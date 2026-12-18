@@ -5,6 +5,7 @@ import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } f
 import { displayName, escapeHtml, floodKey, messageText, normalise } from './text.js';
 import { GROUP_WELCOME, sendCard } from './cards.js';
 import { handleConfessionDm, handleGameCallback, handleGameMessage } from './games.js';
+import { handleFileMessage } from './files.js';
 import {
   drainTagQueue,
   handlePrivate,
@@ -91,6 +92,7 @@ export async function handleUpdate(env, update) {
     if (!message.from?.is_bot) {
       if (await handleGameMessage(env, message)) return { ok: true };
       if (await handleConfessionDm(env, message)) return { ok: true };
+      if (await handleFileMessage(env, message, { isPrivate: true })) return { ok: true };
       return handlePrivate(env, message);
     }
     return { ok: true };
@@ -135,6 +137,8 @@ export async function handleUpdate(env, update) {
       return { ok: true };
     }
   }
+
+  if (await handleFileMessage(env, message, { settings })) return { ok: true };
 
   if (await handleGameMessage(env, message)) return { ok: true };
 
