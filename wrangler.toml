@@ -9,8 +9,8 @@ compatibility_date = "2026-12-01"
 enabled = true
 
 [vars]
-MAX_GROUPS = "70"
-DEGRADE_AT = "0.8"
+MAX_GROUPS = "75"
+DEGRADE_AT = "0.85"
 DEFAULT_LANG = "ar"
 
 [[kv_namespaces]]
