@@ -3,6 +3,7 @@ import { call, setWebhook, getWebhookInfo, getMe, sendMessage, leaveChat, delete
 import { budget, getSettings, registerGroup, deactivateGroup, touchMember, run } from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
 import { floodKey, messageText, normalise } from './text.js';
+import { handleConfessionDm, handleGameCallback, handleGameMessage } from './games.js';
 import {
   drainTagQueue,
   handleCallback,
@@ -70,6 +71,7 @@ export async function handleUpdate(env, update) {
   }
 
   if (update.callback_query) {
+    if (await handleGameCallback(env, update.callback_query)) return { ok: true };
     return handleCallback(env, update.callback_query, {});
   }
 
@@ -88,9 +90,10 @@ export async function handleUpdate(env, update) {
   const message = update.message;
   if (!message) return { ok: true };
 
-  // الخاص: رد قصير يعرّف بالبوت
+  // الخاص: صراحة مستنية، أو رد قصير يعرّف بالبوت
   if (message.chat.type === 'private') {
     if (!message.from?.is_bot) {
+      if (await handleConfessionDm(env, message)) return { ok: true };
       await sendMessage(
         env,
         message.chat.id,
@@ -139,6 +142,8 @@ export async function handleUpdate(env, update) {
       return { ok: true };
     }
   }
+
+  if (await handleGameMessage(env, message)) return { ok: true };
 
   const handled = await handleCommand(env, message, { state, settings });
   if (handled) return { ok: true };
