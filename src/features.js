@@ -42,15 +42,15 @@ export const HELP_TEXT =
   '✨ <b>كل مميزات حامي</b>\n' +
   '——————————\n' +
   '🔒 <b>الحماية</b>\n' +
-  'قفل الروابط | التوجيه | المعرفات | الكلام الوسخ | التكرار | الصور | الملصقات | المتحركة\n' +
+  'قفل الروابط ، التوجيه ، المعرفات ، الكلام الوسخ ، التكرار ، الصور ، الملصقات ، المتحركة\n' +
   'ونفس الأمر بـ «فتح» بدل «قفل».\n' +
-  '⚖️ <b>العقوبات</b> : إنذار | كتم | طرد | حظر | تقييد (بالرد على الرسالة)\n' +
+  '⚖️ <b>العقوبات</b> : إنذار ، كتم ، طرد ، حظر ، تقييد (بالرد على الرسالة)\n' +
   '⚙️ <b>الاعدادات</b> : كل الأقفال والعقوبات بالزراير\n' +
   '🪶 <b>حماية جاهزه</b> : خفيفة أو متوسطة أو قوية بضغطة\n' +
   '📣 <b>تاك للكل</b> : منشن للأعضاء، ٨ في الرسالة\n' +
-  '🎮 <b>الالعاب</b> : تخمين | سؤال وجواب | أسرع واحد | صارحني\n' +
+  '🎮 <b>الالعاب</b> : تخمين ، سؤال وجواب ، أسرع واحد ، صارحني\n' +
   '🤫 <b>همسه</b> بالرد على حد : رسالة سرية\n' +
-  '🏆 <b>نقاطي</b> | <b>توب</b> | <b>ايدي</b> | و<b>شكرا</b> بالرد بتدي سمعة';
+  '🏆 <b>نقاطي</b> ، <b>توب</b> ، <b>ايدي</b> ، و<b>شكرا</b> بالرد بتدي سمعة';
 
 const PENALTIES = ['delete', 'warn', 'mute', 'kick', 'ban'];
 const PENALTY_LABELS = { delete: 'مسح بس', warn: 'إنذار', mute: 'كتم', kick: 'طرد', ban: 'حظر' };
@@ -103,7 +103,7 @@ export function panelText(settings, chatId) {
     DIVIDER,
     `<b>العقوبة:</b> ${PENALTY_LABELS[settings.penalty] || settings.penalty}`,
     `<b>الإنذارات:</b> ${settings.warn_limit} وبعدها ${PENALTY_LABELS[settings.warn_action] || settings.warn_action}`,
-    `<b>مميزات:</b> الترحيب ${settings.welcome?.enabled ? 'شغال ✅' : 'مقفول ⬜️'} | الهمسة ${settings.whisper?.enabled ? 'شغالة ✅' : 'مقفولة ⬜️'}`,
+    `<b>مميزات:</b> الترحيب ${settings.welcome?.enabled ? 'شغال ✅' : 'مقفول ⬜️'} ، الهمسة ${settings.whisper?.enabled ? 'شغالة ✅' : 'مقفولة ⬜️'}`,
     `🆔 <code>${chatId}</code>`,
   ].join('\n');
 }
@@ -403,7 +403,7 @@ export async function handleCommand(env, message, ctx) {
 
   if (raw === 'نقاطي') {
     const row = await first(env, 'SELECT points, reputation FROM members WHERE chat_id = ? AND user_id = ?', [chatId, user.id]);
-    return sendMessage(env, chatId, `${displayName(user)}: ${row?.points || 0} نقطة | سمعة ${row?.reputation || 0}`);
+    return sendMessage(env, chatId, `${displayName(user)}: ${row?.points || 0} نقطة ، سمعة ${row?.reputation || 0}`);
   }
 
   if (raw === 'توب') {
@@ -589,7 +589,7 @@ export const MENU = {
   confess: '💌 صارحني',
   protect: '🛡 الحماية',
   points: '🏆 النقط',
-  all: '✨ كل المميزات ›',
+  all: '✨ كل المميزات »',
 };
 
 export function privateKeyboard() {

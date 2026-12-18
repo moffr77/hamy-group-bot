@@ -103,11 +103,13 @@ def draw_runs(img, runs, x_right, y):
                     img.paste(im, (int(x_right - px), int(y + SIZE * 0.18)), im)
                 x_right -= px + 2
             else:
-                seg_font = font
-                if not re.search(r"[\u0600-\u06FF]", seg):
-                    seg_font = ImageFont.truetype(DEJAVU, SIZE if not bold else SIZE)
-                d.text((x_right, y), seg, font=seg_font, fill=WHITE, anchor="ra")
-                x_right -= seg_font.getlength(seg)
+                for piece in re.split(r"([:!?.,%()\[\]/«»]+)", seg):
+                    if not piece:
+                        continue
+                    latin = not re.search(r"[\u0600-\u06FF]", piece)
+                    pf = ImageFont.truetype(DEJAVU, SIZE) if latin else font
+                    d.text((x_right, y), piece, font=pf, fill=WHITE, anchor="ra")
+                    x_right -= pf.getlength(piece)
     return x_right
 
 
@@ -232,7 +234,7 @@ B = "/downloads/group-guard/assets/banners"
 
 MAIN_CAPTION = (
     "🛡 <b>حامي</b> : بوت جروباتك\n"
-    "<i>حماية | ألعاب | همسة | نقط</i>\n"
+    "<i>حماية ، ألعاب ، همسة ، نقط</i>\n"
     "——————————\n"
     "🔒 <b>حماية</b> : قفل الروابط والتوجيه والكلام الوسخ، وإنذار وكتم وطرد وحظر بالرد\n"
     "🎮 <b>ألعاب</b> : تخمين، سؤال وجواب، أسرع واحد\n"
@@ -247,7 +249,7 @@ KEYBOARD = [
     ["➕ ضيفني لجروبك واكسب نقط"],
     ["🎮 الالعاب", "🤫 ابعت همسه"],
     ["💌 صارحني", "🛡 الحماية"],
-    ["✨ كل المميزات ›"],
+    ["✨ كل المميزات »"],
 ]
 
 GROUP_CAPTION = (
@@ -270,7 +272,7 @@ PANEL_CAPTION = (
     "——————————\n"
     "<b>العقوبة:</b> مسح بس\n"
     "<b>الإنذارات:</b> 3 وبعدها طرد\n"
-    "<b>مميزات:</b> الترحيب مقفول ⬜️ | الهمسة مقفولة ⬜️"
+    "<b>مميزات:</b> الترحيب مقفول ⬜️ ، الهمسة مقفولة ⬜️"
 )
 PANEL_BUTTONS = [
     ["⬜️ 🔗 الروابط", "⬜️ ↪️ التوجيه"],
