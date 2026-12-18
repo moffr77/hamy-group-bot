@@ -1,0 +1,23 @@
+name = "hamy-group-bot"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# كل حاجة من الإعدادات: تغيير الحساب أو الأسماء = نشر جديد، مش إعادة كتابة.
+# worker name / D1 binding / KV binding / التوكن كلهم هنا أو في أسرار Cloudflare.
+
+[observability]
+enabled = true
+
+[vars]
+MAX_GROUPS = "70"
+DEGRADE_AT = "0.8"
+DEFAULT_LANG = "ar"
+
+[[kv_namespaces]]
+binding = "SETTINGS"
+id = "d5007fe294834983a024815ef83f7e3e"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "hamy-db"
+database_id = "aea46234-69cb-49bd-8a67-076cdc387f5d"
