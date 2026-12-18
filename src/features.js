@@ -23,6 +23,7 @@ import {
   warningsFor,
 } from './store.js';
 import { mute, unmute } from './protect.js';
+import { startConfess, startFast, startGuess, startQuiz } from './games.js';
 
 export const LOCK_LABELS = {
   links: 'الروابط',
@@ -122,6 +123,15 @@ export async function handleCallback(env, cb, ctx) {
   const messageId = cb.message?.message_id;
   const user = cb.from;
 
+  if (data.startsWith('g:')) {
+    const kind = data.slice(2);
+    const fake = { chat: { id: chatId }, from: cb.from };
+    await answerCallback(env, cb.id, 'يلا بينا');
+    if (kind === 'guess') return startGuess(env, fake);
+    if (kind === 'quiz') return startQuiz(env, fake);
+    if (kind === 'fast') return startFast(env, fake);
+    if (kind === 'confess') return startConfess(env, fake);
+  }
   if (data.startsWith('wh:')) return openWhisper(env, cb, data.slice(3));
   if (data.startsWith('gate:')) return passGate(env, cb, Number(data.slice(5)));
 
@@ -213,6 +223,25 @@ export async function handleCommand(env, message, ctx) {
   if (alias === 'tag') {
     return tagAll(env, message, settings, admin);
   }
+
+  // كل الأوامر عربي من غير سلاش. السلاش باقي كتوافق بس، مش الطريقة المعروضة.
+  if (['ابدا', 'ابدأ', 'يلا نبدا', 'help'].includes(raw)) {
+    return sendMessage(env, chatId, HELP_TEXT);
+  }
+  if (['الالعاب', 'العاب', 'ألعاب'].includes(raw)) {
+    return sendMessage(env, chatId, '🎮 <b>الألعاب</b>\nاختار:', {
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: '🔎 تخمين', callback_data: 'g:guess' }, { text: '❓ سؤال وجواب', callback_data: 'g:quiz' }],
+          [{ text: '⚡ أسرع واحد', callback_data: 'g:fast' }, { text: '✍️ صارحني', callback_data: 'g:confess' }],
+        ],
+      },
+    });
+  }
+  if (['تخمين', 'خمن'].includes(raw)) return startGuess(env, message);
+  if (['سؤال', 'سؤال وجواب', 'كويز'].includes(raw)) return startQuiz(env, message);
+  if (['اسرع', 'اسرع واحد'].includes(raw)) return startFast(env, message);
+  if (['صارحني', 'صارحنى'].includes(raw)) return startConfess(env, message);
 
   // قفل/فتح بالأمر
   for (const [phrase, [key, value]] of Object.entries(LOCK_WORDS)) {
