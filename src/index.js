@@ -150,6 +150,17 @@ export async function handleUpdate(env, update) {
   return { ok: true };
 }
 
+// الاحتفاظ: الهمسات 7 أيام، سجل الإدارة 30 يوم، الطابور يوم، العدادات 30 يوم.
+export async function cleanup(env) {
+  const day = 24 * 60 * 60 * 1000;
+  const iso = (ms) => new Date(Date.now() - ms).toISOString();
+  await run(env, 'DELETE FROM whispers WHERE created_at < ?', [iso(7 * day)]);
+  await run(env, 'DELETE FROM admin_log WHERE at < ?', [iso(30 * day)]);
+  await run(env, 'DELETE FROM tag_queue WHERE created_at < ?', [iso(day)]);
+  await run(env, 'DELETE FROM counters WHERE day < ?', [new Date(Date.now() - 30 * day).toISOString().slice(0, 10)]);
+  return true;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -190,5 +201,6 @@ export default {
 
   async scheduled(event, env, ctx) {
     ctx.waitUntil(drainTagQueue(env).catch(() => {}));
+    ctx.waitUntil(cleanup(env).catch(() => {}));
   },
 };
