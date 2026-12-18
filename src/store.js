@@ -117,7 +117,7 @@ export async function registerGroup(env, chatId, title, addedBy) {
     await run(env, 'UPDATE groups SET title = ? WHERE chat_id = ?', [title || '', chatId]);
     return { ok: true, existing: true };
   }
-  const cap = Number(env.MAX_GROUPS || 70);
+  const cap = Number(env.MAX_GROUPS || 75);
   const count = await groupCount(env);
   if (count >= cap) return { ok: false, reason: 'cap', cap, count };
   await run(
@@ -205,8 +205,8 @@ export async function budget(env) {
       [day],
     );
   }
-  const cap = Number(env.MAX_GROUPS || 70);
-  const share = 70_000; // the bot's own daily slice of the account budget
-  const threshold = Number(env.DEGRADE_AT || 0.8) * share;
+  const cap = Number(env.MAX_GROUPS || 75);
+  const share = 75_000; // the bot's own daily slice of the account budget
+  const threshold = Number(env.DEGRADE_AT || 0.85) * share;
   return { used: flush.count, share, degraded: flush.count >= threshold, groupsCap: cap };
 }
