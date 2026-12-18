@@ -21,6 +21,14 @@ export function normalise(input) {
     .toLowerCase();
 }
 
+/** مفتاح مطابقة لأزرار القايمة: يشيل الإيموجي والرموز ويسيب الحروف بس. */
+export function menuKey(input) {
+  return normalise(input)
+    .replace(/[^\p{L}\p{N} ]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /** Collapse a name for impersonation comparison: letters and digits only. */
 export function fingerprint(input) {
   return normalise(input).replace(/[^\p{L}\p{N}]/gu, '');

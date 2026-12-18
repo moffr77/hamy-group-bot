@@ -4,13 +4,14 @@ import {
   sendMessage,
   editMessage,
   answerCallback,
+  deleteMessage,
   getChatMember,
   restrictMember,
   banMember,
   kickMember,
   FREE_PERMISSIONS,
 } from './tg.js';
-import { displayName, escapeHtml, messageText, normalise } from './text.js';
+import { displayName, escapeHtml, menuKey, messageText, normalise } from './text.js';
 import {
   addPoints,
   all,
@@ -24,6 +25,7 @@ import {
 } from './store.js';
 import { mute, unmute } from './protect.js';
 import { startConfess, startFast, startGuess, startQuiz } from './games.js';
+import { CARD, PRIVATE_QUICK, addButton, backButton, editCard, groupsCard, sendCard } from './cards.js';
 
 export const LOCK_LABELS = {
   links: 'الروابط',
@@ -37,13 +39,18 @@ export const LOCK_LABELS = {
 };
 
 export const HELP_TEXT =
-  '<b>حامي — أوامرك</b>\n' +
-  '🔒 <b>قفل الروابط</b> / <b>فتح الروابط</b> — ونفس الفكرة مع التوجيه، المعرفات، الكلام الوسخ، التكرار، الصور، الملصقات، المتحركة.\n' +
-  '⚙️ <b>الاعدادات</b> — كل الأقفال والعقوبات بالزراير.\n' +
-  '⚠️ <b>انذار</b> بالرد · <b>حظر</b> · <b>كتم</b> · <b>طرد</b> · <b>تقييد</b>.\n' +
-  '📣 <b>تاك للكل</b> — منشن للأعضاء، 8 في الرسالة.\n' +
-  '🤫 <b>همسه</b> بالرد على حد — محدش يفتحها غير صاحبه.\n' +
-  '🏆 <b>نقاطي</b> · <b>توب</b> · <b>ايدي</b> · و<b>شكرا</b> بالرد بتدي سمعة.';
+  '✨ <b>كل مميزات حامي</b>\n' +
+  '——————————\n' +
+  '🔒 <b>الحماية</b>\n' +
+  'قفل الروابط | التوجيه | المعرفات | الكلام الوسخ | التكرار | الصور | الملصقات | المتحركة\n' +
+  'ونفس الأمر بـ «فتح» بدل «قفل».\n' +
+  '⚖️ <b>العقوبات</b> : إنذار | كتم | طرد | حظر | تقييد (بالرد على الرسالة)\n' +
+  '⚙️ <b>الاعدادات</b> : كل الأقفال والعقوبات بالزراير\n' +
+  '🪶 <b>حماية جاهزه</b> : خفيفة أو متوسطة أو قوية بضغطة\n' +
+  '📣 <b>تاك للكل</b> : منشن للأعضاء، ٨ في الرسالة\n' +
+  '🎮 <b>الالعاب</b> : تخمين | سؤال وجواب | أسرع واحد | صارحني\n' +
+  '🤫 <b>همسه</b> بالرد على حد : رسالة سرية\n' +
+  '🏆 <b>نقاطي</b> | <b>توب</b> | <b>ايدي</b> | و<b>شكرا</b> بالرد بتدي سمعة';
 
 const PENALTIES = ['delete', 'warn', 'mute', 'kick', 'ban'];
 const PENALTY_LABELS = { delete: 'مسح بس', warn: 'إنذار', mute: 'كتم', kick: 'طرد', ban: 'حظر' };
@@ -64,18 +71,40 @@ export function isAdminRole(role) {
 
 // ---------------- panel ----------------
 
+const LOCK_EMOJI = {
+  links: '🔗',
+  forwards: '↪️',
+  mentions: '📣',
+  words: '🤬',
+  flood: '🌊',
+  media: '🖼',
+  stickers: '🏷',
+  gifs: '🎞',
+};
+
+const DIVIDER = '——————————';
+
 export function panelText(settings, chatId) {
-  const on = Object.entries(LOCK_LABELS)
-    .map(([key, label]) => `${settings.locks?.[key] ? '🔒' : '•'} ${label}`)
-    .join('\n');
+  const keys = Object.keys(LOCK_LABELS);
+  const rows = [];
+  for (let i = 0; i < keys.length; i += 2) {
+    rows.push(
+      keys
+        .slice(i, i + 2)
+        .map((key) => `${settings.locks?.[key] ? '🔒' : '⬜️'} ${LOCK_LABELS[key]}`)
+        .join('   '),
+    );
+  }
   return [
-    '<b>إعدادات حامي</b>',
-    on,
-    '',
-    `العقوبة: <b>${PENALTY_LABELS[settings.penalty] || settings.penalty}</b>`,
-    `الإنذارات: ${settings.warn_limit} وبعدها ${PENALTY_LABELS[settings.warn_action] || settings.warn_action}`,
-    `الترحيب: ${settings.welcome?.enabled ? 'شغال' : 'مقفول'} · الهمسة: ${settings.whisper?.enabled ? 'شغالة' : 'مقفولة'}`,
-    `معرف الجروب: <code>${chatId}</code>`,
+    '🛡 <b>إعدادات حامي</b>',
+    DIVIDER,
+    '<b>الأقفال</b>',
+    ...rows,
+    DIVIDER,
+    `<b>العقوبة:</b> ${PENALTY_LABELS[settings.penalty] || settings.penalty}`,
+    `<b>الإنذارات:</b> ${settings.warn_limit} وبعدها ${PENALTY_LABELS[settings.warn_action] || settings.warn_action}`,
+    `<b>مميزات:</b> الترحيب ${settings.welcome?.enabled ? 'شغال ✅' : 'مقفول ⬜️'} | الهمسة ${settings.whisper?.enabled ? 'شغالة ✅' : 'مقفولة ⬜️'}`,
+    `🆔 <code>${chatId}</code>`,
   ].join('\n');
 }
 
@@ -85,20 +114,20 @@ export function panelKeyboard(settings) {
   for (let i = 0; i < keys.length; i += 2) {
     rows.push(
       keys.slice(i, i + 2).map((key) => ({
-        text: `${settings.locks?.[key] ? '✅' : '⬜️'} ${LOCK_LABELS[key]}`,
+        text: `${settings.locks?.[key] ? '✅' : '⬜️'} ${LOCK_EMOJI[key] || ''} ${LOCK_LABELS[key]}`.replace(/\s+/g, ' '),
         callback_data: `l:${key}`,
       })),
     );
   }
-  rows.push([{ text: `العقوبة: ${PENALTY_LABELS[settings.penalty] || settings.penalty}`, callback_data: 'p:next' }]);
+  rows.push([{ text: `⚖️ العقوبة: ${PENALTY_LABELS[settings.penalty] || settings.penalty}`, callback_data: 'p:next' }]);
   rows.push([
-    { text: 'حماية خفيفة', callback_data: 'pre:light' },
-    { text: 'متوسطة', callback_data: 'pre:medium' },
-    { text: 'قوية', callback_data: 'pre:strong' },
+    { text: '🪶 حماية خفيفة', callback_data: 'pre:light' },
+    { text: '⚖️ متوسطة', callback_data: 'pre:medium' },
+    { text: '🛡 قوية', callback_data: 'pre:strong' },
   ]);
   rows.push([
-    { text: `${settings.welcome?.enabled ? '✅' : '⬜️'} الترحيب`, callback_data: 'w:toggle' },
-    { text: `${settings.whisper?.enabled ? '✅' : '⬜️'} الهمسة`, callback_data: 'h:toggle' },
+    { text: `${settings.welcome?.enabled ? '✅' : '⬜️'} 👋 الترحيب`, callback_data: 'w:toggle' },
+    { text: `${settings.whisper?.enabled ? '✅' : '⬜️'} 🤫 الهمسة`, callback_data: 'h:toggle' },
   ]);
   return { inline_keyboard: rows };
 }
@@ -129,6 +158,13 @@ export async function handleCallback(env, cb, ctx) {
   const messageId = cb.message?.message_id;
   const user = cb.from;
 
+  if (data.startsWith('c:')) return openCardCallback(env, cb, data.slice(2));
+  if (data === 'x:close') {
+    if (messageId) await deleteMessage(env, chatId, messageId);
+    await answerCallback(env, cb.id, '');
+    return { ok: true };
+  }
+
   if (data.startsWith('dg:')) {
     const target = Number(data.slice(3));
     const role = await roleOf(env, target, user.id);
@@ -143,6 +179,15 @@ export async function handleCallback(env, cb, ctx) {
   if (data.startsWith('g:')) {
     const kind = data.slice(2);
     const fake = { chat: { id: chatId }, from: cb.from };
+    if (kind === 'panel') {
+      const r = await roleOf(env, chatId, cb.from.id);
+      if (!isAdminRole(r)) {
+        await answerCallback(env, cb.id, 'لوحة الإعدادات للأدمن.');
+        return { ok: true };
+      }
+      await answerCallback(env, cb.id, '');
+      return openPanel(env, chatId, messageId);
+    }
     await answerCallback(env, cb.id, 'يلا بينا');
     const s2 = await getSettings(env, chatId);
     if (kind === 'guess') return startGuess(env, fake, s2);
@@ -184,7 +229,7 @@ export async function handleCallback(env, cb, ctx) {
     await saveSettings(env, chatId, settings);
     await answerCallback(env, cb.id, settings.whisper.enabled ? 'الهمسة شغالة' : 'الهمسة مقفولة');
   }
-  if (dmChat) return dmPanel(env, chatId, user.id, messageId);
+  if (dmChat) return dmPanel(env, chatId, user.id, messageId, Boolean(cb.message?.photo));
   if (messageId) await openPanel(env, chatId, messageId);
   return { ok: true };
 }
@@ -236,7 +281,7 @@ export async function handleCommand(env, message, ctx) {
   if (alias === 'top') {
     const rows = await topMembers(env, chatId, 10);
     if (!rows.length) return sendMessage(env, chatId, 'لسه مفيش نقاط.');
-    const lines = rows.map((r, i) => `${i + 1}. ${escapeHtml(r.first_name || 'عضو')} — ${r.points}`);
+    const lines = rows.map((r, i) => `${i + 1}. ${escapeHtml(r.first_name || 'عضو')} : ${r.points}`);
     return sendMessage(env, chatId, `<b>توب النقط</b>\n${lines.join('\n')}`);
   }
   if (alias === 'tag') {
@@ -244,11 +289,21 @@ export async function handleCommand(env, message, ctx) {
   }
 
   // كل الأوامر عربي من غير سلاش. السلاش باقي كتوافق بس، مش الطريقة المعروضة.
-  if (['ابدا', 'ابدأ', 'يلا نبدا', 'help'].includes(raw)) {
+  if (['ابدا', 'ابدأ', 'يلا نبدا', 'help', 'كل المميزات', 'المميزات', 'مساعده'].includes(raw)) {
     return sendMessage(env, chatId, HELP_TEXT);
   }
-  if (['الالعاب', 'العاب', 'ألعاب'].includes(raw)) {
-    return sendMessage(env, chatId, '🎮 <b>الألعاب</b>\nاختار:', {
+  if (['الالعاب', 'العاب', 'ألعاب', 'اللعبه', 'فتح الالعاب'].includes(raw)) {
+    return sendMessage(
+      env,
+      chatId,
+      '🎮 <b>الألعاب</b>\n' +
+        '↳ 🔎 <b>تخمين</b> : البوت بيفكر في حاجة وانتم تخمنوا\n' +
+        '↳ ❓ <b>سؤال وجواب</b> : سؤال باختيارات ووقت\n' +
+        '↳ ⚡ <b>أسرع واحد</b> : أول واحد يكتب الإجابة الصح\n' +
+        '↳ 💌 <b>صارحني</b> : صراحتك توصل لصاحبك من غير اسم\n' +
+        '↳ 🤫 <b>همسه</b> بالرد على حد : رسالة سرية\n' +
+        '——————————\n' +
+        'اختار لعبة:', {
       reply_markup: {
         inline_keyboard: [
           [{ text: '🔎 تخمين', callback_data: 'g:guess' }, { text: '❓ سؤال وجواب', callback_data: 'g:quiz' }],
@@ -317,7 +372,7 @@ export async function handleCommand(env, message, ctx) {
       else if (settings.warn_action === 'mute') await mute(env, chatId, target.id, 'restrict');
       else await kickMember(env, chatId, target.id);
       await run(env, 'UPDATE members SET warnings = 0 WHERE chat_id = ? AND user_id = ?', [chatId, target.id]);
-      return sendMessage(env, chatId, `⚠️ ${displayName(target)} وصل ${after} إنذارات — اتنفذت العقوبة.`);
+      return sendMessage(env, chatId, `⚠️ ${displayName(target)} وصل ${after} إنذارات : اتنفذت العقوبة.`);
     }
     return sendMessage(env, chatId, `⚠️ ${displayName(target)}: إنذار ${after} من ${settings.warn_limit}`);
   }
@@ -329,7 +384,7 @@ export async function handleCommand(env, message, ctx) {
     if (raw === 'طرد') await kickMember(env, chatId, target.id);
     if (raw === 'كتم') await mute(env, chatId, target.id, 'delete');
     if (raw === 'تقييد') await mute(env, chatId, target.id, 'restrict');
-    return sendMessage(env, chatId, `تم: ${raw} — ${displayName(target)}`);
+    return sendMessage(env, chatId, `تم: ${raw} : ${displayName(target)}`);
   }
 
   if (raw === 'الغاء كتم' && message.reply_to_message) {
@@ -348,14 +403,14 @@ export async function handleCommand(env, message, ctx) {
 
   if (raw === 'نقاطي') {
     const row = await first(env, 'SELECT points, reputation FROM members WHERE chat_id = ? AND user_id = ?', [chatId, user.id]);
-    return sendMessage(env, chatId, `${displayName(user)}: ${row?.points || 0} نقطة · سمعة ${row?.reputation || 0}`);
+    return sendMessage(env, chatId, `${displayName(user)}: ${row?.points || 0} نقطة | سمعة ${row?.reputation || 0}`);
   }
 
   if (raw === 'توب') {
     if (!settings.points?.enabled) return { ok: true };
     const rows = await topMembers(env, chatId, 10);
     if (!rows.length) return sendMessage(env, chatId, 'لسه مفيش نقاط.');
-    const lines = rows.map((r, i) => `${i + 1}. ${escapeHtml(r.first_name || 'عضو')} — ${r.points}`);
+    const lines = rows.map((r, i) => `${i + 1}. ${escapeHtml(r.first_name || 'عضو')} : ${r.points}`);
     return sendMessage(env, chatId, `<b>توب النقط</b>\n${lines.join('\n')}`);
   }
 
@@ -440,7 +495,7 @@ export async function startWhisper(env, message, settings) {
   return sendMessage(
     env,
     chatId,
-    `🤫 همسة لـ <b>${escapeHtml(displayName(target))}</b> — محدش يفتحها غيره.\n` +
+    `🤫 همسة لـ <b>${escapeHtml(displayName(target))}</b> : محدش يفتحها غيره.\n` +
       '<i>البوت بيقرا نص الهمسة عشان يوصّلها، والأعضاء التانيين مش شايفينه.</i>',
     { reply_markup: { inline_keyboard: [[{ text: 'افتح الهمسة', callback_data: `wh:${id}` }]] } },
   );
@@ -524,24 +579,26 @@ export async function onJoinRequest(env, update, settings) {
 }
 
 
-// ---------------- الخاص: قايمة الأزرار ----------------
+// ---------------- الخاص: القايمة والكروت ----------------
 
 export const MENU = {
-  groups: 'جروباتي',
-  add: 'ضيفني لجروبك واكسب نقط',
-  games: 'الألعاب',
-  whisper: 'همسة',
-  confess: 'صارحني',
-  settings: 'الاعدادات',
-  all: 'كل المميزات',
+  groups: '⚙️ جروباتي',
+  add: '➕ ضيفني لجروبك واكسب نقط',
+  games: '🎮 الالعاب',
+  whisper: '🤫 ابعت همسه',
+  confess: '💌 صارحني',
+  protect: '🛡 الحماية',
+  points: '🏆 النقط',
+  all: '✨ كل المميزات ›',
 };
 
 export function privateKeyboard() {
   return {
     keyboard: [
-      [{ text: MENU.groups }, { text: MENU.add }],
+      [{ text: MENU.groups }],
+      [{ text: MENU.add }],
       [{ text: MENU.games }, { text: MENU.whisper }],
-      [{ text: MENU.confess }, { text: MENU.settings }],
+      [{ text: MENU.confess }, { text: MENU.protect }],
       [{ text: MENU.all }],
     ],
     resize_keyboard: true,
@@ -550,9 +607,44 @@ export function privateKeyboard() {
   };
 }
 
-export const PRIVATE_INTRO =
-  'أنا <b>حامي</b> — بوت جروباتك.\n' +
-  'اختار من الأزرار تحت، أو ضيفني لجروب وارفعني مشرف عشان الحماية تشتغل.';
+export const PRIVATE_INTRO = CARD.main().caption;
+
+/** كل زرار في القايمة -> مفتاح. المطابقة بالحروف بس، فالإيموجي مش بتفرق. */
+export function menuRoutes() {
+  const map = new Map();
+  const add = (label, route) => map.set(menuKey(label), route);
+  add(MENU.groups, 'groups');
+  add('جروباتي', 'groups');
+  add('الاعدادات', 'groups');
+  add('اعدادات', 'groups');
+  add(MENU.add, 'add');
+  add('ضيفني', 'add');
+  add('ضيفني لجروبك', 'add');
+  add(MENU.games, 'games');
+  add('الالعاب', 'games');
+  add('العاب', 'games');
+  add(MENU.whisper, 'whisper');
+  add('همسه', 'whisper');
+  add('ابعت همسه', 'whisper');
+  add(MENU.confess, 'confess');
+  add('صارحني', 'confess');
+  add(MENU.protect, 'protect');
+  add('الحمايه', 'protect');
+  add('حمايه جاهزه', 'protect');
+  add(MENU.points, 'points');
+  add('نقاطي', 'points');
+  add(MENU.all, 'all');
+  add('كل المميزات', 'all');
+  add('المميزات', 'all');
+  add('مساعده', 'all');
+  add('help', 'all');
+  add('ازاي اشغله', 'how');
+  add('ازاي اشغله؟', 'how');
+  add('عن البوت', 'about');
+  return map;
+}
+
+const START_WORDS = new Set(['start', 'ابدا', 'القائمه', 'القايمه', 'منيو', 'menu', 'هاي', 'هلا']);
 
 /** جروبات العضو اللي البوت فيها وهو مشرف عليها. */
 export async function groupsFor(env, userId) {
@@ -565,69 +657,68 @@ export async function groupsFor(env, userId) {
   return mine;
 }
 
-export async function dmPanel(env, chatId, userId, messageId = null) {
+export async function sendMainCard(env, userId) {
+  await sendCard(env, userId, CARD.main());
+  return sendMessage(env, userId, PRIVATE_QUICK.caption, { reply_markup: privateKeyboard() });
+}
+
+export async function sendGroupsCard(env, userId, title = 'جروباتي') {
+  const groups = await groupsFor(env, userId);
+  const note = groups.length
+    ? '👇 اختار الجروب اللي عايز تظبطه'
+    : 'ضيفني لجروبك وارفعني مشرف، وبعدها هتلاقي جروباتك هنا.';
+  return sendCard(env, userId, groupsCard(groups, { title, note }));
+}
+
+async function openCardCallback(env, cb, kind) {
+  const chatId = cb.message?.chat?.id;
+  const messageId = cb.message?.message_id;
+  const isPhoto = Boolean(cb.message?.photo);
+  const user = cb.from;
+  let card;
+  if (kind === 'groups' || kind === 'settings') {
+    const groups = await groupsFor(env, user.id);
+    const note = groups.length
+      ? '👇 اختار الجروب اللي عايز تظبطه'
+      : 'ضيفني لجروبك وارفعني مشرف، وبعدها هتلاقي جروباتك هنا.';
+    card = groupsCard(groups, { title: kind === 'settings' ? 'الاعدادات' : 'جروباتي', note });
+  } else if (kind === 'add') {
+    card = CARD.add();
+  } else {
+    card = (CARD[kind] || CARD.main)();
+  }
+  await answerCallback(env, cb.id, '');
+  return editCard(env, chatId, messageId, card, isPhoto);
+}
+
+export async function dmPanel(env, chatId, userId, messageId = null, isPhoto = false) {
   const settings = await getSettings(env, chatId);
   const row = await first(env, 'SELECT title FROM groups WHERE chat_id = ?', [chatId]);
-  const text = `⚙️ <b>${escapeHtml(row?.title || 'جروب')}</b>\n\n` + panelText(settings, chatId);
-  const keyboard = {
-    inline_keyboard: panelKeyboard(settings).inline_keyboard.map((r) =>
+  const card = {
+    banner: 'settings',
+    caption: '⚙️ <b>' + escapeHtml(row?.title || 'جروب') + '</b>\n' + panelText(settings, chatId),
+    buttons: panelKeyboard(settings).inline_keyboard.map((r) =>
       r.map((b) => ({ text: b.text, callback_data: 'd:' + chatId + ':' + b.callback_data })),
     ),
   };
-  if (messageId) return editMessage(env, userId, messageId, text, { reply_markup: keyboard });
-  return sendMessage(env, userId, text, { reply_markup: keyboard });
+  if (messageId) return editCard(env, userId, messageId, card, isPhoto);
+  return sendCard(env, userId, card);
 }
 
 export async function handlePrivate(env, message) {
   const user = message.from;
-  const text = normalise(messageText(message));
   const userId = user.id;
+  const key = menuKey(messageText(message));
 
-  if (['/start', 'ابدا', 'ابدأ', 'start', 'القائمه', 'القايمه'].includes(text)) {
-    return sendMessage(env, userId, PRIVATE_INTRO, { reply_markup: privateKeyboard() });
+  if (!key || START_WORDS.has(key)) return sendMainCard(env, userId);
+
+  const route = menuRoutes().get(key);
+  if (!route) {
+    return sendMessage(env, userId, PRIVATE_QUICK.caption, { reply_markup: privateKeyboard() });
   }
-
-  if (text === normalise(MENU.groups) || text === normalise(MENU.settings)) {
-    const groups = await groupsFor(env, userId);
-    if (!groups.length) {
-      return sendMessage(
-        env,
-        userId,
-        'لسه مش في جروب شايفني فيه مشرف.\nضيفني لجروبك وارفعني مشرف، وبعدها هتلاقي جروباتك هنا.',
-        { reply_markup: privateKeyboard() },
-      );
-    }
-    return sendMessage(env, userId, 'جروباتك:', {
-      reply_markup: {
-        inline_keyboard: groups.map((g) => [{ text: g.title || String(g.chat_id), callback_data: 'dg:' + g.chat_id }]),
-      },
-    });
-  }
-
-  if (text === normalise(MENU.add)) {
-    const link = `https://t.me/${env.BOT_USERNAME || 'HamyGroupBot'}?startgroup=true`;
-    return sendMessage(
-      env,
-      userId,
-      'ضيفني لجروبك من اللينك ده، وبعدها ارفعني <b>مشرف</b> بصلاحية مسح الرسايل وحظر الأعضاء.\n' +
-        'كل واحد يدخل جروبك عن طريقك بياخد نقاط في جروبه — والنقط للحوافز جوه البوت، مش فلوس.\n\n' +
-        link,
-      { reply_markup: privateKeyboard() },
-    );
-  }
-
-  if (text === normalise(MENU.all)) {
-    return sendMessage(env, userId, HELP_TEXT, { reply_markup: privateKeyboard() });
-  }
-
-  if ([normalise(MENU.games), normalise(MENU.whisper), normalise(MENU.confess)].includes(text)) {
-    return sendMessage(
-      env,
-      userId,
-      'دي بتشتغل جوه الجروب: افتح جروبك، وارفعني مشرف، وبعدها اكتب <b>' + escapeHtml(messageText(message)) + '</b> هناك.',
-      { reply_markup: privateKeyboard() },
-    );
-  }
-
-  return sendMessage(env, userId, 'اختار من الأزرار تحت 👇', { reply_markup: privateKeyboard() });
+  if (route === 'groups') return sendGroupsCard(env, userId, 'جروباتي');
+  if (route === 'add') return sendCard(env, userId, CARD.add());
+  const card = CARD[route];
+  if (card) return sendCard(env, userId, card());
+  return sendMessage(env, userId, PRIVATE_QUICK.caption, { reply_markup: privateKeyboard() });
 }

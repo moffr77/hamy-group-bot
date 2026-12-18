@@ -15,7 +15,14 @@ export function makeEnv({ maxGroups = 70, owner = 1 } = {}) {
 
   globalThis.fetch = async (url, init = {}) => {
     const method = String(url).split('/').pop();
-    const body = init.body ? JSON.parse(init.body) : {};
+    let body = {};
+    if (typeof FormData !== 'undefined' && init.body instanceof FormData) {
+      for (const [key, value] of init.body.entries()) {
+        body[key] = typeof value === 'string' ? value : { blob: true, size: value.size, type: value.type };
+      }
+    } else if (init.body) {
+      body = JSON.parse(init.body);
+    }
     calls.push({ method, body });
 
     let result = true;
@@ -26,6 +33,12 @@ export function makeEnv({ maxGroups = 70, owner = 1 } = {}) {
       result = { id: 42, username: 'HamyGroupBot', is_bot: true };
     } else if (method === 'sendMessage') {
       result = { message_id: 1000 + calls.length, chat: { id: body.chat_id } };
+    } else if (method === 'sendPhoto') {
+      result = {
+        message_id: 2000 + calls.length,
+        chat: { id: body.chat_id },
+        photo: [{ file_id: 'small-' + body.chat_id }, { file_id: 'file-' + body.chat_id }],
+      };
     }
     return { ok: true, json: async () => ({ ok: true, result }) };
   };

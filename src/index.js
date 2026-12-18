@@ -2,7 +2,8 @@
 import { call, setWebhook, getWebhookInfo, getMe, sendMessage, leaveChat, deleteMessage } from './tg.js';
 import { budget, getSettings, registerGroup, deactivateGroup, touchMember, run } from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
-import { floodKey, messageText, normalise } from './text.js';
+import { escapeHtml, floodKey, messageText, normalise } from './text.js';
+import { GROUP_WELCOME, sendCard } from './cards.js';
 import { handleConfessionDm, handleGameCallback, handleGameMessage } from './games.js';
 import {
   drainTagQueue,
@@ -37,13 +38,7 @@ async function botWasAdded(env, chatId, chatTitle, addedBy) {
     await leaveChat(env, chatId);
     return res;
   }
-  await sendMessage(
-    env,
-    chatId,
-    'أهلًا 👋 أنا <b>حامي</b>.\n' +
-      'اكتب <b>الاعدادات</b> عشان تفتح الأقفال والعقوبات، أو <b>حماية جاهزه</b> وتختار خفيفة أو متوسطة أو قوية.\n' +
-      'لازم أكون مشرف بصلاحية مسح الرسايل وحظر الأعضاء عشان الحماية تشتغل.',
-  );
+  await sendCard(env, chatId, GROUP_WELCOME(escapeHtml(chatTitle || 'الجروب')));
   return res;
 }
 

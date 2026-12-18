@@ -28,6 +28,33 @@ export const sendMessage = (env, chat_id, text, extra = {}) =>
 export const editMessage = (env, chat_id, message_id, text, extra = {}) =>
   call(env, 'editMessageText', { chat_id, message_id, text, parse_mode: 'HTML', ...extra });
 
+export async function sendPhoto(env, chat_id, photo, caption, reply_markup) {
+  const form = new FormData();
+  form.append('chat_id', String(chat_id));
+  if (typeof photo === 'string') form.append('photo', photo);
+  else form.append('photo', new Blob([photo], { type: 'image/png' }), 'card.png');
+  if (caption) {
+    form.append('caption', caption);
+    form.append('parse_mode', 'HTML');
+  }
+  if (reply_markup) form.append('reply_markup', JSON.stringify(reply_markup));
+
+  const res = await fetch(`${BASE}/bot${env.BOT_TOKEN}/sendPhoto`, { method: 'POST', body: form }).catch(
+    (e) => ({ ok: false, json: async () => ({ ok: false, description: String(e) }) }),
+  );
+  let body;
+  try {
+    body = await res.json();
+  } catch {
+    return { ok: false, error: 'bad_json' };
+  }
+  if (body.ok) return body;
+  return { ok: false, error: body.description || 'unknown', code: body.error_code };
+}
+
+export const editCaption = (env, chat_id, message_id, caption, extra = {}) =>
+  call(env, 'editMessageCaption', { chat_id, message_id, caption, parse_mode: 'HTML', ...extra });
+
 export const deleteMessage = (env, chat_id, message_id) =>
   call(env, 'deleteMessage', { chat_id, message_id });
 

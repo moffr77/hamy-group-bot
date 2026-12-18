@@ -272,32 +272,61 @@ test('an unregistered group still gets protection once settings exist', async ()
 });
 
 
-test('the private chat answers with a button menu that stays under the message', async () => {
+test('the private chat answers with a banner card and a menu that stays under the message', async () => {
   const { env, calls } = makeEnv();
   const dm = 555;
   await handlePrivate(env, { chat: { id: dm, type: 'private' }, from: { id: dm, first_name: 'محمد' }, text: '/start' });
+  const card = sent(calls, 'sendPhoto').at(-1);
+  assert.match(card.body.caption, /حامي/);
+  assert.equal(card.body.parse_mode, 'HTML');
+  assert.ok(card.body.photo.blob || typeof card.body.photo === 'string', 'the banner goes out as a photo or its file_id');
+  const inline = JSON.parse(card.body.reply_markup).inline_keyboard.flat().map((b) => b.text);
+  assert.ok(inline.includes('⚙️ جروباتي'));
+  assert.ok(inline.some((t) => t.includes('ضيفني لجروبك')));
+
   const msg = sent(calls, 'sendMessage').at(-1);
   const buttons = msg.body.reply_markup.keyboard.flat().map((b) => b.text);
-  assert.deepEqual(buttons, [MENU.groups, MENU.add, MENU.games, MENU.whisper, MENU.confess, MENU.settings, MENU.all]);
+  assert.deepEqual(buttons, [MENU.groups, MENU.add, MENU.games, MENU.whisper, MENU.confess, MENU.protect, MENU.all]);
   assert.equal(msg.body.reply_markup.is_persistent, true);
-  assert.match(msg.body.text, /حامي/);
   assert.ok(!msg.body.text.trim().startsWith('/'), 'the intro does not tell people to type a slash');
 });
 
-test('جروباتي says plainly when there is no group yet, and still shows the menu', async () => {
+test('جروباتي says plainly when there is no group yet', async () => {
   const { env, calls } = makeEnv();
   const dm = 556;
   await handlePrivate(env, { chat: { id: dm, type: 'private' }, from: { id: dm, first_name: 'محمد' }, text: 'جروباتي' });
-  const msg = sent(calls, 'sendMessage').at(-1);
-  assert.match(msg.body.text, /مش في جروب/);
-  assert.ok(msg.body.reply_markup.keyboard);
+  const card = sent(calls, 'sendPhoto').at(-1);
+  assert.match(card.body.caption, /مش في جروب/);
+  const markup = JSON.parse(card.body.reply_markup);
+  assert.equal(markup.inline_keyboard.at(-1)[0].text, '❌ اقفل');
 });
 
-test('ضيفني لجروبك gives the add link, not a promise of cash', async () => {
+test('ضيفني لجروبك gives the add link as a button, not a promise of cash', async () => {
   const { env, calls } = makeEnv();
   const dm = 557;
   await handlePrivate(env, { chat: { id: dm, type: 'private' }, from: { id: dm, first_name: 'محمد' }, text: MENU.add });
-  const msg = sent(calls, 'sendMessage').at(-1);
-  assert.match(msg.body.text, /startgroup=true/);
-  assert.match(msg.body.text, /مش فلوس/);
+  const card = sent(calls, 'sendPhoto').at(-1);
+  assert.match(card.body.caption, /مش فلوس/);
+  const markup = JSON.parse(card.body.reply_markup);
+  assert.match(markup.inline_keyboard[0][0].url, /startgroup=true/);
+});
+
+test('every button in the menu opens its own card, emoji or not', async () => {
+  const { env, calls } = makeEnv();
+  const dm = 558;
+  const from = { id: dm, first_name: 'محمد' };
+  for (const [label, needle] of [
+    [MENU.games, /الألعاب/],
+    [MENU.whisper, /همسة/],
+    [MENU.confess, /صارحني/],
+    [MENU.protect, /الحماية/],
+    [MENU.points, /النقط/],
+    [MENU.all, /كل المميزات/],
+  ]) {
+    const before = calls.length;
+    await handlePrivate(env, { chat: { id: dm, type: 'private' }, from, text: label });
+    const card = sent(calls.slice(before), 'sendPhoto').at(-1);
+    assert.ok(card, 'a card goes out for ' + label);
+    assert.match(card.body.caption, needle);
+  }
 });
