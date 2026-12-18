@@ -2,6 +2,7 @@
 import { deleteMessage, restrictMember, banMember, kickMember, sendMessage, MUTE_PERMISSIONS } from './tg.js';
 import { containsBadWord, displayName, hasLink, hasMention, isForwarded, mediaKind, messageText } from './text.js';
 import { first, run, warningsFor, setWarnings } from './store.js';
+import { violationNote as voiceViolation } from './voice.js';
 
 // Flood window kept in isolate memory: cheap, and a missed window is not dangerous.
 const recent = new Map(); // key -> [timestamps]
@@ -134,8 +135,9 @@ export async function punish(env, message, settings, violation, { actor = 0 } = 
 export function violationNote(violation, user, settings) {
   const who = displayName(user);
   const penalty = settings.penalty || 'delete';
-  const tail = penalty === 'delete' ? '' : penalty === 'warn' ? ' — إنذار' : penalty === 'mute' ? ' — اتكتم' : penalty === 'kick' ? ' — اتطرد' : ' — اتحظر';
-  return `🔒 ${who}، رسالتك اتمسحت (${violation.reason})${tail}`;
+  const label =
+    penalty === 'delete' ? '' : penalty === 'warn' ? 'إنذار' : penalty === 'mute' ? 'اتكتم' : penalty === 'kick' ? 'اتطرد' : 'اتحظر';
+  return voiceViolation(violation, who, label);
 }
 
 export async function announce(env, chatId, text) {

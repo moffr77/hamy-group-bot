@@ -26,6 +26,7 @@ import {
 import { mute, unmute } from './protect.js';
 import { startConfess, startFast, startGuess, startQuiz } from './games.js';
 import { CARD, PRIVATE_QUICK, addButton, backButton, editCard, groupsCard, sendCard } from './cards.js';
+import { G, V, greeting, pick } from './voice.js';
 
 export const LOCK_LABELS = {
   links: 'الروابط',
@@ -40,6 +41,7 @@ export const LOCK_LABELS = {
 
 export const HELP_TEXT =
   '✨ <b>كل مميزات حامي</b>\n' +
+  'ده اللي بعمله، وكل أمر عربي من غير سلاش.\n' +
   '——————————\n' +
   '🔒 <b>الحماية</b>\n' +
   'قفل الروابط ، التوجيه ، المعرفات ، الكلام الوسخ ، التكرار ، الصور ، الملصقات ، المتحركة\n' +
@@ -169,7 +171,7 @@ export async function handleCallback(env, cb, ctx) {
     const target = Number(data.slice(3));
     const role = await roleOf(env, target, user.id);
     if (!isAdminRole(role)) {
-      await answerCallback(env, cb.id, 'انت مش أدمن في الجروب ده');
+      await answerCallback(env, cb.id, 'انت مش أدمن في الجروب ده يا صاحبي');
       return { ok: true };
     }
     await answerCallback(env, cb.id, '');
@@ -182,13 +184,13 @@ export async function handleCallback(env, cb, ctx) {
     if (kind === 'panel') {
       const r = await roleOf(env, chatId, cb.from.id);
       if (!isAdminRole(r)) {
-        await answerCallback(env, cb.id, 'لوحة الإعدادات للأدمن.');
+        await answerCallback(env, cb.id, 'دي للأدمن بس يا صاحبي');
         return { ok: true };
       }
       await answerCallback(env, cb.id, '');
       return openPanel(env, chatId, messageId);
     }
-    await answerCallback(env, cb.id, 'يلا بينا');
+    await answerCallback(env, cb.id, 'يلا بينا 🎮');
     const s2 = cb.message?.chat?.type === 'private' ? null : await getSettings(env, chatId);
     if (kind === 'guess') return startGuess(env, fake, s2);
     if (kind === 'quiz') return startQuiz(env, fake, s2);
@@ -200,7 +202,7 @@ export async function handleCallback(env, cb, ctx) {
 
   const role = await roleOf(env, chatId, user.id);
   if (!isAdminRole(role)) {
-    await answerCallback(env, cb.id, 'الحتة دي للأدمن');
+    await answerCallback(env, cb.id, 'دي للأدمن بس يا صاحبي');
     return { ok: true };
   }
 
@@ -209,7 +211,7 @@ export async function handleCallback(env, cb, ctx) {
     const key = data.slice(2);
     settings.locks[key] = !settings.locks[key];
     await saveSettings(env, chatId, settings);
-    await answerCallback(env, cb.id, `${LOCK_LABELS[key]}: ${settings.locks[key] ? 'مقفول' : 'مفتوح'}`);
+    await answerCallback(env, cb.id, settings.locks[key] ? `قفلت ${LOCK_LABELS[key]} 🔒` : `فتحت ${LOCK_LABELS[key]} 🔓`);
   } else if (data === 'p:next') {
     const i = PENALTIES.indexOf(settings.penalty);
     settings.penalty = PENALTIES[(i + 1) % PENALTIES.length];
@@ -219,15 +221,15 @@ export async function handleCallback(env, cb, ctx) {
     const preset = PRESETS[data.slice(4)] || PRESETS.medium;
     settings.locks = { ...settings.locks, ...preset };
     await saveSettings(env, chatId, settings);
-    await answerCallback(env, cb.id, 'اتظبطت');
+    await answerCallback(env, cb.id, 'ظبطت الحماية 🛡');
   } else if (data === 'w:toggle') {
     settings.welcome.enabled = !settings.welcome.enabled;
     await saveSettings(env, chatId, settings);
-    await answerCallback(env, cb.id, settings.welcome.enabled ? 'الترحيب شغال' : 'الترحيب مقفول');
+    await answerCallback(env, cb.id, settings.welcome.enabled ? 'الترحيب شغال، هرحب بالجداد بنفسي' : 'قفلت الترحيب');
   } else if (data === 'h:toggle') {
     settings.whisper.enabled = !settings.whisper.enabled;
     await saveSettings(env, chatId, settings);
-    await answerCallback(env, cb.id, settings.whisper.enabled ? 'الهمسة شغالة' : 'الهمسة مقفولة');
+    await answerCallback(env, cb.id, settings.whisper.enabled ? 'الهمسة شغالة، ابعتها وأنا هوصلها' : 'قفلت الهمسة');
   }
   if (dmChat) return dmPanel(env, chatId, user.id, messageId, Boolean(cb.message?.photo));
   if (messageId) await openPanel(env, chatId, messageId);
@@ -275,12 +277,12 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, HELP_TEXT);
   }
   if (alias === 'settings') {
-    if (!admin) return sendMessage(env, chatId, 'لوحة الإعدادات للأدمن.');
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
     return openPanel(env, chatId);
   }
   if (alias === 'top') {
     const rows = await topMembers(env, chatId, 10);
-    if (!rows.length) return sendMessage(env, chatId, 'لسه مفيش نقاط.');
+    if (!rows.length) return sendMessage(env, chatId, V.noPoints());
     const lines = rows.map((r, i) => `${i + 1}. ${escapeHtml(r.first_name || 'عضو')} : ${r.points}`);
     return sendMessage(env, chatId, `<b>توب النقط</b>\n${lines.join('\n')}`);
   }
@@ -297,7 +299,8 @@ export async function handleCommand(env, message, ctx) {
       env,
       chatId,
       '🎮 <b>الألعاب</b>\n' +
-        '↳ 🔎 <b>تخمين</b> : البوت بيفكر في حاجة وانتم تخمنوا\n' +
+        'تعالى نلعب، وأنا هحاسب على النقط.\n' +
+        '↳ 🔎 <b>تخمين</b> : بفكر في كلمة وأوصفها، وانتم تخمنوا\n' +
         '↳ ❓ <b>سؤال وجواب</b> : سؤال باختيارات ووقت\n' +
         '↳ ⚡ <b>أسرع واحد</b> : أول واحد يكتب الإجابة الصح\n' +
         '↳ 💌 <b>صارحني</b> : صراحتك توصل لصاحبك من غير اسم\n' +
@@ -320,44 +323,44 @@ export async function handleCommand(env, message, ctx) {
   // قفل/فتح بالأمر
   for (const [phrase, [key, value]] of Object.entries(LOCK_WORDS)) {
     if (raw === normalise(phrase) || raw.startsWith(normalise(phrase) + ' ')) {
-      if (!admin) return sendMessage(env, chatId, 'الأمر ده للأدمن.');
+      if (!admin) return sendMessage(env, chatId, V.notAdmin());
       settings.locks[key] = value;
       if (raw.includes('بالكتم')) settings.penalty = 'mute';
       if (raw.includes('بالطرد')) settings.penalty = 'kick';
       await saveSettings(env, chatId, settings);
-      return sendMessage(env, chatId, `${value ? '🔒 قفلت' : '🔓 فتحت'} ${LOCK_LABELS[key]}`);
+      return sendMessage(env, chatId, V.lockChanged(LOCK_LABELS[key], value));
     }
   }
 
   if (raw === 'قفل الكل' || raw === 'فتح الكل') {
-    if (!admin) return sendMessage(env, chatId, 'الأمر ده للمالك.');
+    if (!admin) return sendMessage(env, chatId, V.notOwner());
     const value = raw === 'قفل الكل';
     for (const key of Object.keys(LOCK_LABELS)) settings.locks[key] = value;
     await saveSettings(env, chatId, settings);
-    return sendMessage(env, chatId, value ? '🔒 كل حاجة اتقفلت' : '🔓 كل حاجة اتفتحت');
+    return sendMessage(env, chatId, V.allLocks(value));
   }
 
   if (raw === 'الاعدادات' || raw === 'اعدادات' || raw === 'حامي') {
-    if (!admin) return sendMessage(env, chatId, 'لوحة الإعدادات للأدمن.');
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
     return openPanel(env, chatId);
   }
 
   if (raw === 'حمايه جاهزه') {
-    if (!admin) return sendMessage(env, chatId, 'الأمر ده للأدمن.');
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
     return openPanel(env, chatId);
   }
 
   if (raw.startsWith('عدد الانذارات')) {
-    if (!admin) return sendMessage(env, chatId, 'الأمر ده للأدمن.');
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
     const n = Number((raw.match(/\d+/) || [])[0]);
     if (!n || n < 2 || n > 10) return sendMessage(env, chatId, 'اكتب رقم من 2 لـ10، مثال: عدد الانذارات 5');
     settings.warn_limit = n;
     await saveSettings(env, chatId, settings);
-    return sendMessage(env, chatId, `الإنذارات بقت ${n}، وبعدها ${PENALTY_LABELS[settings.warn_action] || settings.warn_action}.`);
+    return sendMessage(env, chatId, V.warnLimit(n, PENALTY_LABELS[settings.warn_action] || settings.warn_action));
   }
 
   if (raw === 'انذار' && message.reply_to_message) {
-    if (!admin) return sendMessage(env, chatId, 'الأمر ده للأدمن.');
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
     const target = message.reply_to_message.from;
     const before = await warningsFor(env, chatId, target.id);
     const after = before + 1;
@@ -372,25 +375,25 @@ export async function handleCommand(env, message, ctx) {
       else if (settings.warn_action === 'mute') await mute(env, chatId, target.id, 'restrict');
       else await kickMember(env, chatId, target.id);
       await run(env, 'UPDATE members SET warnings = 0 WHERE chat_id = ? AND user_id = ?', [chatId, target.id]);
-      return sendMessage(env, chatId, `⚠️ ${displayName(target)} وصل ${after} إنذارات : اتنفذت العقوبة.`);
+      return sendMessage(env, chatId, V.warnLimitHit(displayName(target), after));
     }
-    return sendMessage(env, chatId, `⚠️ ${displayName(target)}: إنذار ${after} من ${settings.warn_limit}`);
+    return sendMessage(env, chatId, V.warnGiven(displayName(target), after, settings.warn_limit));
   }
 
   if (['حظر', 'كتم', 'طرد', 'تقييد'].includes(raw) && message.reply_to_message) {
-    if (!admin) return sendMessage(env, chatId, 'الأمر ده للأدمن.');
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
     const target = message.reply_to_message.from;
     if (raw === 'حظر') await banMember(env, chatId, target.id);
     if (raw === 'طرد') await kickMember(env, chatId, target.id);
     if (raw === 'كتم') await mute(env, chatId, target.id, 'delete');
     if (raw === 'تقييد') await mute(env, chatId, target.id, 'restrict');
-    return sendMessage(env, chatId, `تم: ${raw} : ${displayName(target)}`);
+    return sendMessage(env, chatId, V.punishmentDone(raw, displayName(target)));
   }
 
   if (raw === 'الغاء كتم' && message.reply_to_message) {
-    if (!admin) return sendMessage(env, chatId, 'الأمر ده للأدمن.');
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
     await unmute(env, chatId, message.reply_to_message.from.id);
-    return sendMessage(env, chatId, 'اتفك الكتم.');
+    return sendMessage(env, chatId, 'فكيت الكتم، خليه يتكلم.');
   }
 
   if (raw === 'تاك للكل' || raw === 'تاج للكل' || raw === '@all' || raw === 'تاك') {
@@ -409,7 +412,7 @@ export async function handleCommand(env, message, ctx) {
   if (raw === 'توب') {
     if (!settings.points?.enabled) return { ok: true };
     const rows = await topMembers(env, chatId, 10);
-    if (!rows.length) return sendMessage(env, chatId, 'لسه مفيش نقاط.');
+    if (!rows.length) return sendMessage(env, chatId, V.noPoints());
     const lines = rows.map((r, i) => `${i + 1}. ${escapeHtml(r.first_name || 'عضو')} : ${r.points}`);
     return sendMessage(env, chatId, `<b>توب النقط</b>\n${lines.join('\n')}`);
   }
@@ -423,7 +426,7 @@ export async function handleCommand(env, message, ctx) {
          ON CONFLICT(chat_id, user_id) DO UPDATE SET reputation = reputation + 1`,
         [chatId, message.reply_to_message.from.id],
       );
-      return sendMessage(env, chatId, `+1 سمعة لـ ${displayName(message.reply_to_message.from)} 🤍`);
+      return sendMessage(env, chatId, V.thanks(displayName(message.reply_to_message.from)));
     }
     return { ok: true };
   }
@@ -444,9 +447,9 @@ export async function handleCommand(env, message, ctx) {
 
 export async function tagAll(env, message, settings, admin) {
   const chatId = message.chat.id;
-  if (!admin) return sendMessage(env, chatId, 'التاك للأدمن.');
+  if (!admin) return sendMessage(env, chatId, V.notAdmin());
   const members = await all(env, 'SELECT user_id, first_name FROM members WHERE chat_id = ? ORDER BY last_seen DESC LIMIT 2000', [chatId]);
-  if (!members.length) return sendMessage(env, chatId, 'لسه معرفش حد في الجروب ده. خلي الناس تتكلم الأول.');
+  if (!members.length) return sendMessage(env, chatId, V.tagNoMembers());
   const chunks = [];
   for (let i = 0; i < members.length; i += 8) chunks.push(members.slice(i, i + 8));
   const text = (messageText(message).split(/\s+/).slice(2).join(' ') || 'تاك للكل').trim();
@@ -462,7 +465,7 @@ export async function tagAll(env, message, settings, admin) {
   return sendMessage(
     env,
     chatId,
-    `تمام، هبعت ${queued} رسالة تاك على ${members.length} عضو. تليجرام بيسمح بـ20 رسالة في الدقيقة للجروب، فهياخدوا وقت.`,
+    V.tagQueued(queued, members.length),
   );
 }
 
@@ -479,10 +482,10 @@ export async function drainTagQueue(env) {
 
 export async function startWhisper(env, message, settings) {
   const chatId = message.chat.id;
-  if (!settings.whisper?.enabled) return sendMessage(env, chatId, 'الهمسة مقفولة في الجروب ده. الأدمن يفتحها من «الاعدادات».');
+  if (!settings.whisper?.enabled) return sendMessage(env, chatId, G.whisperOff());
   const target = message.reply_to_message?.from;
-  if (!target) return sendMessage(env, chatId, 'رد على رسالة الشخص اللي عايز تهمسله واكتب «همسه».');
-  if (target.id === message.from.id) return sendMessage(env, chatId, 'مش هتهمس لنفسك 🙂');
+  if (!target) return sendMessage(env, chatId, G.whisperNoReply());
+  if (target.id === message.from.id) return sendMessage(env, chatId, G.whisperSelf());
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
   await run(env, 'INSERT INTO whispers (id, chat_id, from_id, to_id, body, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
     id,
@@ -495,8 +498,7 @@ export async function startWhisper(env, message, settings) {
   return sendMessage(
     env,
     chatId,
-    `🤫 همسة لـ <b>${escapeHtml(displayName(target))}</b> : محدش يفتحها غيره.\n` +
-      '<i>البوت بيقرا نص الهمسة عشان يوصّلها، والأعضاء التانيين مش شايفينه.</i>',
+    G.whisperCard(escapeHtml(displayName(target))),
     { reply_markup: { inline_keyboard: [[{ text: 'افتح الهمسة', callback_data: `wh:${id}` }]] } },
   );
 }
@@ -504,27 +506,27 @@ export async function startWhisper(env, message, settings) {
 export async function openWhisper(env, cb, id) {
   const row = await first(env, 'SELECT * FROM whispers WHERE id = ?', [id]);
   if (!row) {
-    await answerCallback(env, cb.id, 'الهمسة دي مش موجودة');
+    await answerCallback(env, cb.id, G.whisperMissing());
     return { ok: true };
   }
   if (cb.from.id !== row.to_id) {
-    await answerCallback(env, cb.id, 'مش ليك يا قلبي');
+    await answerCallback(env, cb.id, G.whisperNotYours());
     return { ok: true };
   }
   const sent = await sendMessage(env, row.to_id, `🤫 <b>همسة</b>\n${escapeHtml(row.body)}`);
   if (!sent.ok) {
-    await answerCallback(env, cb.id, 'افتح البوت في الخاص الأول واضغط Start، وبعدها افتح الهمسة.', { show_alert: true });
+    await answerCallback(env, cb.id, G.whisperDmFirst(), { show_alert: true });
     return { ok: true };
   }
   await run(env, 'UPDATE whispers SET opened_at = ? WHERE id = ?', [new Date().toISOString(), id]);
-  await answerCallback(env, cb.id, 'الهمسة وصلتلك في الخاص');
+  await answerCallback(env, cb.id, G.whisperDelivered());
   return { ok: true };
 }
 
 // ---------------- welcome, gate, join requests ----------------
 
 export function welcomeText(settings, chat, user) {
-  const template = settings.welcome?.text || 'أهلًا {NAME} في {GROUP}';
+  const template = settings.welcome?.text || 'نوّرت يا {NAME} 🌿 {GROUP} بقى أحلى.';
   return escapeHtml(
     template
       .replace(/\{NAME\}/g, displayName(user))
@@ -542,7 +544,7 @@ export async function onNewMembers(env, message, settings) {
       await sendMessage(
         env,
         chat.id,
-        `أهلًا ${escapeHtml(displayName(user))} 👋 اضغط الزرار تحت عشان تقدر تكتب.`,
+        `أهلاً ${escapeHtml(displayName(user))} 👋 قبل ما تكتب، اضغط الزرار تحت وأنا أفتحلك الباب.`,
         { reply_markup: { inline_keyboard: [[{ text: 'أنا هنا 👍', callback_data: `gate:${user.id}` }]] } },
       );
     } else if (settings.welcome?.enabled) {
@@ -554,12 +556,12 @@ export async function onNewMembers(env, message, settings) {
 
 export async function passGate(env, cb, userId) {
   if (cb.from.id !== userId) {
-    await answerCallback(env, cb.id, 'الزرار ده مش ليك');
+    await answerCallback(env, cb.id, 'الزرار ده مش ليك يا صاحبي');
     return { ok: true };
   }
   await restrictMember(env, cb.message.chat.id, userId, FREE_PERMISSIONS);
-  await answerCallback(env, cb.id, 'أهلًا بيك 🌿');
-  await sendMessage(env, cb.message.chat.id, `${escapeHtml(displayName(cb.from))} دخل الجروب 🎉`);
+  await answerCallback(env, cb.id, 'أهلاً بيك 🌿');
+  await sendMessage(env, cb.message.chat.id, `${escapeHtml(displayName(cb.from))} دخل الجروب 🎉 خدوا بالكم منه.`);
   return { ok: true };
 }
 
@@ -666,7 +668,7 @@ export async function sendGroupsCard(env, userId, title = 'جروباتي') {
   const groups = await groupsFor(env, userId);
   const note = groups.length
     ? '👇 اختار الجروب اللي عايز تظبطه'
-    : 'ضيفني لجروبك وارفعني مشرف، وبعدها هتلاقي جروباتك هنا.';
+    : 'ضيفني لجروبك وارفعني مشرف، وبعدها هتلاقي جروباتك هنا. أنا مستني.';
   return sendCard(env, userId, groupsCard(groups, { title, note }));
 }
 
@@ -696,7 +698,7 @@ async function openCardCallback(env, cb, kind) {
     const groups = await groupsFor(env, user.id);
     const note = groups.length
       ? '👇 اختار الجروب اللي عايز تظبطه'
-      : 'ضيفني لجروبك وارفعني مشرف، وبعدها هتلاقي جروباتك هنا.';
+      : 'ضيفني لجروبك وارفعني مشرف، وبعدها هتلاقي جروباتك هنا. أنا مستني.';
     card = groupsCard(groups, { title: kind === 'settings' ? 'الاعدادات' : 'جروباتي', note });
   } else if (kind === 'add') {
     card = CARD.add();

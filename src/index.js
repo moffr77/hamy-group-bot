@@ -2,7 +2,7 @@
 import { call, setWebhook, getWebhookInfo, getMe, sendMessage, leaveChat, deleteMessage } from './tg.js';
 import { budget, getSettings, registerGroup, deactivateGroup, touchMember, run } from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
-import { escapeHtml, floodKey, messageText, normalise } from './text.js';
+import { displayName, escapeHtml, floodKey, messageText, normalise } from './text.js';
 import { GROUP_WELCOME, sendCard } from './cards.js';
 import { handleConfessionDm, handleGameCallback, handleGameMessage } from './games.js';
 import {
@@ -33,7 +33,7 @@ async function botWasAdded(env, chatId, chatTitle, addedBy) {
     await sendMessage(
       env,
       chatId,
-      `آسف، حامي وصل للحد اللي بيقدر يخدمه دلوقتي (${res.cap} جروب). مش هينفع أشتغل هنا صح، فمش هفضل معلّق في الجروب.`,
+      `معلش يا جماعة، أنا وصلت لحدّي (${res.cap} جروب) ومش هعرف أخدم هنا صح، فمش هفضل معلّق في الجروب.`,
     );
     await leaveChat(env, chatId);
     return res;
@@ -77,7 +77,7 @@ export async function handleUpdate(env, update) {
       const settings = await getSettings(env, message.chat.id);
       if (settings.locks?.edited && message.from && !message.from.is_bot) {
         await deleteMessage(env, message.chat.id, message.message_id);
-        await announce(env, message.chat.id, '✏️ رسالة اتعدّلت بعد ما اتبعتت — اتمسحت.');
+        await announce(env, message.chat.id, `✏️ ${displayName(message.from)}، عدّلت الرسالة؟ خلاص، مش شايفها.`);
       }
     }
     return { ok: true };
@@ -131,7 +131,7 @@ export async function handleUpdate(env, update) {
     // Degraded: protection and welcome keep working, everything playful stops.
     const raw = normalise(messageText(message));
     if (['توب', 'نقاطي', 'همسه', 'اهمس', 'تاك للكل', 'تاج للكل', '@all'].includes(raw)) {
-      await announce(env, chatId, 'مشغول شوية دلوقتي — الألعاب والنقط راجعة بعد شوية.');
+      await announce(env, chatId, 'مشغول شوية دلوقتي يا جماعة، الألعاب والنقط راجعة بعد شوية.');
       return { ok: true };
     }
   }

@@ -3,6 +3,7 @@
 import { sendMessage, answerCallback, editMessage } from './tg.js';
 import { escapeHtml, displayName, normalise, messageText } from './text.js';
 import { addPoints, first, run } from './store.js';
+import { G } from './voice.js';
 
 export const games = new Map(); // chatId -> game
 
@@ -60,40 +61,38 @@ function scramble(word) {
   return out === word ? scramble(word) : out;
 }
 
-async function win(env, chatId, userId, amount, what) {
+async function win(env, chatId, userId, amount, name, what) {
   await addPoints(env, chatId, userId, amount);
   games.delete(chatId);
-  return sendMessage(env, chatId, `🏆 ${escapeHtml(what)} — ${amount} نقطة.`);
+  return sendMessage(env, chatId, G.win(escapeHtml(name), escapeHtml(what), amount));
 }
-
-const OFF = 'الألعاب مقفولة في الجروب ده. الأدمن يفتحها من «الاعدادات».';
 
 export async function startGuess(env, message, settings = null) {
   const chatId = message.chat.id;
-  if (settings && !settings.games?.enabled) return sendMessage(env, chatId, OFF);
-  if (games.has(chatId)) return sendMessage(env, chatId, 'فيه لعبة شغالة. خلصوها الأول.');
+  if (settings && !settings.games?.enabled) return sendMessage(env, chatId, G.gamesOff());
+  if (games.has(chatId)) return sendMessage(env, chatId, G.busy());
   const [word, hint] = pick(WORDS);
   games.set(chatId, { type: 'guess', answer: normalise(word), hint, startedBy: message.from.id, at: Date.now() });
-  return sendMessage(env, chatId, `🔎 <b>تخمين</b>\n${hint}\nأول حرف: <b>${escapeHtml(word[0])}</b>\nاكتب الكلمة.`);
+  return sendMessage(env, chatId, G.guessStart(escapeHtml(hint), escapeHtml(word[0])));
 }
 
 export async function startFast(env, message, settings = null) {
   const chatId = message.chat.id;
-  if (settings && !settings.games?.enabled) return sendMessage(env, chatId, OFF);
-  if (games.has(chatId)) return sendMessage(env, chatId, 'فيه لعبة شغالة. خلصوها الأول.');
+  if (settings && !settings.games?.enabled) return sendMessage(env, chatId, G.gamesOff());
+  if (games.has(chatId)) return sendMessage(env, chatId, G.busy());
   const word = pick(FAST);
   games.set(chatId, { type: 'fast', answer: normalise(word), startedBy: message.from.id, at: Date.now() });
-  return sendMessage(env, chatId, `⚡ <b>أسرع واحد</b>\nرتّب الحروف: <b>${escapeHtml(scramble(word))}</b>`);
+  return sendMessage(env, chatId, G.fastStart(escapeHtml(scramble(word))));
 }
 
 export async function startQuiz(env, message, settings = null) {
   const chatId = message.chat.id;
-  if (settings && !settings.games?.enabled) return sendMessage(env, chatId, OFF);
-  if (games.has(chatId)) return sendMessage(env, chatId, 'فيه لعبة شغالة. خلصوها الأول.');
+  if (settings && !settings.games?.enabled) return sendMessage(env, chatId, G.gamesOff());
+  if (games.has(chatId)) return sendMessage(env, chatId, G.busy());
   const item = pick(QUESTIONS);
   const id = `${Date.now().toString(36)}`;
   games.set(chatId, { type: 'quiz', answer: item.answer, id, startedBy: message.from.id, at: Date.now() });
-  return sendMessage(env, chatId, `❓ <b>سؤال</b>\n${escapeHtml(item.q)}`, {
+  return sendMessage(env, chatId, G.quizStart(escapeHtml(item.q)), {
     reply_markup: {
       inline_keyboard: [item.options.map((opt, i) => ({ text: opt, callback_data: `qz:${id}:${i}` }))],
     },
@@ -109,7 +108,7 @@ export async function handleGameMessage(env, message) {
   const text = normalise(messageText(message));
   if (!text) return false;
   if (text === game.answer) {
-    await win(env, chatId, message.from.id, game.type === 'fast' ? 3 : 2, `${escapeHtml(displayName(message.from))} عرفها: ${escapeHtml(game.answer)}`);
+    await win(env, chatId, message.from.id, game.type === 'fast' ? 3 : 2, displayName(message.from), game.answer);
     return true;
   }
   return false;
@@ -122,15 +121,15 @@ export async function handleGameCallback(env, cb) {
   const chatId = cb.message.chat.id;
   const game = games.get(chatId);
   if (!game || game.type !== 'quiz' || game.id !== id) {
-    await answerCallback(env, cb.id, 'السؤال ده خلص');
+    await answerCallback(env, cb.id, G.quizDone());
     return true;
   }
   if (Number(index) !== game.answer) {
-    await answerCallback(env, cb.id, 'غلط، جرّب تاني');
+    await answerCallback(env, cb.id, G.quizWrong());
     return true;
   }
-  await answerCallback(env, cb.id, 'صح 🎉');
-  await win(env, chatId, cb.from.id, 2, `${escapeHtml(displayName(cb.from))} جاوب صح`);
+  await answerCallback(env, cb.id, G.quizRight());
+  await win(env, chatId, cb.from.id, 2, displayName(cb.from), 'جاوب صح');
   return true;
 }
 
@@ -140,22 +139,17 @@ const pending = new Map(); // userId -> { targetId, chatId }
 
 export async function startConfess(env, message, settings = null) {
   const chatId = message.chat.id;
-  if (settings && !settings.whisper?.enabled) return sendMessage(env, chatId, 'صارحني مقفول في الجروب ده. الأدمن يفتحه من «الاعدادات».');
+  if (settings && !settings.whisper?.enabled) return sendMessage(env, chatId, G.whisperOff());
   const target = message.reply_to_message?.from;
-  if (!target) return sendMessage(env, chatId, 'رد على رسالة الشخص اللي عايز تصارحه واكتب «صارحني».');
-  if (target.id === message.from.id) return sendMessage(env, chatId, 'مش هتصارح نفسك 🙂');
+  if (!target) return sendMessage(env, chatId, G.confessNoReply());
+  if (target.id === message.from.id) return sendMessage(env, chatId, G.confessSelf());
   pending.set(message.from.id, { targetId: target.id, chatId });
-  const dm = await sendMessage(
-    env,
-    message.from.id,
-    `✍️ اكتب اللي عايز تقوله لـ ${escapeHtml(displayName(target))} هنا في الخاص، وهيوصلوه من غير اسمك.\n\n` +
-      'ملاحظة: البوت بيقرا النص ده عشان يوصّله — الأعضاء التانيين مش شايفينه، بس هو مش سري عن البوت.',
-  );
+  const dm = await sendMessage(env, message.from.id, G.confessStart(escapeHtml(displayName(target))));
   if (!dm.ok) {
     pending.delete(message.from.id);
-    return sendMessage(env, chatId, 'ابعتلي رسالة في الخاص الأول (اضغط Start)، وبعدها اكتب «صارحني» تاني.');
+    return sendMessage(env, chatId, G.whisperDmFirst());
   }
-  return sendMessage(env, chatId, `✍️ ${escapeHtml(displayName(message.from))} بيجهّز صراحة…`);
+  return sendMessage(env, chatId, G.confessQueued(escapeHtml(displayName(message.from))));
 }
 
 /** A DM from someone with a pending confession. */
@@ -167,7 +161,7 @@ export async function handleConfessionDm(env, message) {
   if (!body) return false;
   const sent = await sendMessage(env, entry.targetId, `💬 <b>صراحة مجهولة</b>\n${escapeHtml(body)}`);
   if (!sent.ok) {
-    await sendMessage(env, message.from.id, 'معرفتش أوصلها، يمكن الشخص ده مفتحش البوت قبل كده.');
+    await sendMessage(env, message.from.id, G.confessFailed());
     return true;
   }
   await run(env, 'INSERT INTO admin_log (chat_id, actor, action, target, at) VALUES (?, ?, ?, ?, ?)', [
@@ -177,6 +171,6 @@ export async function handleConfessionDm(env, message) {
     entry.targetId,
     new Date().toISOString(),
   ]);
-  await sendMessage(env, message.from.id, 'وصلت من غير اسمك 🤫');
+  await sendMessage(env, message.from.id, G.confessSent());
   return true;
 }

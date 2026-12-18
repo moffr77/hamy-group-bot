@@ -45,7 +45,7 @@ test('the whisper card says the bot can read it', async () => {
   const settings = await getSettings(env, chat);
   settings.whisper.enabled = true;
   await startWhisper(env, msg(chat, OWNER, 'همسه', { reply_to_message: { from: { id: 900, first_name: 'سارة' } } }), settings);
-  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /البوت بيقرا/);
+  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /بقرا النص/);
 });
 
 test('an admin locks links by typing the Arabic command', async () => {
@@ -133,7 +133,7 @@ test('tag all refuses a member and queues chunks of eight for an admin', async (
   await tagAll(env, msg(chat, OWNER, 'تاك للكل'), await getSettings(env, chat), true);
   const rows = db.prepare('SELECT * FROM tag_queue WHERE chat_id = ?').all(chat);
   assert.equal(rows.length, 3, '20 members at 8 per message is three messages');
-  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /3 رسالة/);
+  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /٣ رسالة/);
 });
 
 test('the tag queue drains and clears itself', async () => {
@@ -240,7 +240,7 @@ test('adding the bot past the cap makes it say so and leave', async () => {
   });
   assert.equal(sent(calls, 'leaveChat').length, 1);
   assert.equal(sent(calls, 'leaveChat')[0].body.chat_id, secondChat);
-  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /للحد/);
+  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /لحدّي/);
 });
 
 test('a group message that breaks a lock is deleted end to end', async () => {
@@ -260,7 +260,7 @@ test('a group message that breaks a lock is deleted end to end', async () => {
 
   await handleUpdate(env, { message: msg(chat, MEMBER, 'خدوا اللينك https://example.com') });
   assert.equal(sent(calls, 'deleteMessage').length, 1);
-  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /اتمسحت/);
+  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /محمد/);
 });
 
 test('an unregistered group still gets protection once settings exist', async () => {
