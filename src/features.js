@@ -35,6 +35,15 @@ export const LOCK_LABELS = {
   gifs: 'المتحركة',
 };
 
+export const HELP_TEXT =
+  '<b>حامي — أوامرك</b>\n' +
+  '🔒 <b>قفل الروابط</b> / <b>فتح الروابط</b> — ونفس الفكرة مع التوجيه، المعرفات، الكلام الوسخ، التكرار، الصور، الملصقات، المتحركة.\n' +
+  '⚙️ <b>الاعدادات</b> — كل الأقفال والعقوبات بالزراير.\n' +
+  '⚠️ <b>انذار</b> بالرد · <b>حظر</b> · <b>كتم</b> · <b>طرد</b> · <b>تقييد</b>.\n' +
+  '📣 <b>تاك للكل</b> — منشن للأعضاء، 8 في الرسالة.\n' +
+  '🤫 <b>همسه</b> بالرد على حد — محدش يفتحها غير صاحبه.\n' +
+  '🏆 <b>نقاطي</b> · <b>توب</b> · <b>ايدي</b> · و<b>شكرا</b> بالرد بتدي سمعة.';
+
 const PENALTIES = ['delete', 'warn', 'mute', 'kick', 'ban'];
 const PENALTY_LABELS = { delete: 'مسح بس', warn: 'إنذار', mute: 'كتم', kick: 'طرد', ban: 'حظر' };
 
@@ -183,6 +192,27 @@ export async function handleCommand(env, message, ctx) {
   const settings = await getSettings(env, chatId);
   const role = await roleOf(env, chatId, user.id);
   const admin = isAdminRole(role) || user.id === Number(env.OWNER_ID || 0);
+
+  // أوامر السلاش للقائمة: /settings /help /top
+  const slash = (messageText(message).trim().split(/\s+/)[0] || '').toLowerCase();
+  const aliases = { '/start': 'help', '/help': 'help', '/settings': 'settings', '/top': 'top', '/tag': 'tag' };
+  const alias = aliases[slash];
+  if (alias === 'help') {
+    return sendMessage(env, chatId, HELP_TEXT);
+  }
+  if (alias === 'settings') {
+    if (!admin) return sendMessage(env, chatId, 'لوحة الإعدادات للأدمن.');
+    return openPanel(env, chatId);
+  }
+  if (alias === 'top') {
+    const rows = await topMembers(env, chatId, 10);
+    if (!rows.length) return sendMessage(env, chatId, 'لسه مفيش نقاط.');
+    const lines = rows.map((r, i) => `${i + 1}. ${escapeHtml(r.first_name || 'عضو')} — ${r.points}`);
+    return sendMessage(env, chatId, `<b>توب النقط</b>\n${lines.join('\n')}`);
+  }
+  if (alias === 'tag') {
+    return tagAll(env, message, settings, admin);
+  }
 
   // قفل/فتح بالأمر
   for (const [phrase, [key, value]] of Object.entries(LOCK_WORDS)) {
