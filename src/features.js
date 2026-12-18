@@ -127,10 +127,11 @@ export async function handleCallback(env, cb, ctx) {
     const kind = data.slice(2);
     const fake = { chat: { id: chatId }, from: cb.from };
     await answerCallback(env, cb.id, 'يلا بينا');
-    if (kind === 'guess') return startGuess(env, fake);
-    if (kind === 'quiz') return startQuiz(env, fake);
-    if (kind === 'fast') return startFast(env, fake);
-    if (kind === 'confess') return startConfess(env, fake);
+    const s2 = await getSettings(env, chatId);
+    if (kind === 'guess') return startGuess(env, fake, s2);
+    if (kind === 'quiz') return startQuiz(env, fake, s2);
+    if (kind === 'fast') return startFast(env, fake, s2);
+    if (kind === 'confess') return startConfess(env, fake, s2);
   }
   if (data.startsWith('wh:')) return openWhisper(env, cb, data.slice(3));
   if (data.startsWith('gate:')) return passGate(env, cb, Number(data.slice(5)));
@@ -238,10 +239,10 @@ export async function handleCommand(env, message, ctx) {
       },
     });
   }
-  if (['تخمين', 'خمن'].includes(raw)) return startGuess(env, message);
-  if (['سؤال', 'سؤال وجواب', 'كويز'].includes(raw)) return startQuiz(env, message);
-  if (['اسرع', 'اسرع واحد'].includes(raw)) return startFast(env, message);
-  if (['صارحني', 'صارحنى'].includes(raw)) return startConfess(env, message);
+  if (['تخمين', 'خمن'].includes(raw)) return startGuess(env, message, settings);
+  if (['سؤال', 'سؤال وجواب', 'كويز'].includes(raw)) return startQuiz(env, message, settings);
+  if (['اسرع', 'اسرع واحد'].includes(raw)) return startFast(env, message, settings);
+  if (['صارحني', 'صارحنى'].includes(raw)) return startConfess(env, message, settings);
 
   // قفل/فتح بالأمر
   for (const [phrase, [key, value]] of Object.entries(LOCK_WORDS)) {
@@ -405,7 +406,7 @@ export async function drainTagQueue(env) {
 
 export async function startWhisper(env, message, settings) {
   const chatId = message.chat.id;
-  if (!settings.whisper?.enabled) return { ok: true };
+  if (!settings.whisper?.enabled) return sendMessage(env, chatId, 'الهمسة مقفولة في الجروب ده. الأدمن يفتحها من «الاعدادات».');
   const target = message.reply_to_message?.from;
   if (!target) return sendMessage(env, chatId, 'رد على رسالة الشخص اللي عايز تهمسله واكتب «همسه».');
   if (target.id === message.from.id) return sendMessage(env, chatId, 'مش هتهمس لنفسك 🙂');
@@ -421,7 +422,8 @@ export async function startWhisper(env, message, settings) {
   return sendMessage(
     env,
     chatId,
-    `🤫 همسة لـ <b>${escapeHtml(displayName(target))}</b> — محدش يفتحها غيره.`,
+    `🤫 همسة لـ <b>${escapeHtml(displayName(target))}</b> — محدش يفتحها غيره.\n` +
+      '<i>البوت بيقرا نص الهمسة عشان يوصّلها، والأعضاء التانيين مش شايفينه.</i>',
     { reply_markup: { inline_keyboard: [[{ text: 'افتح الهمسة', callback_data: `wh:${id}` }]] } },
   );
 }
