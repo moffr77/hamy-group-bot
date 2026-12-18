@@ -118,10 +118,27 @@ const PRESETS = {
 };
 
 export async function handleCallback(env, cb, ctx) {
-  const data = cb.data || '';
-  const chatId = cb.message?.chat?.id;
+  let data = cb.data || '';
+  let dmChat = null;
+  if (data.startsWith('d:')) {
+    const parts = data.split(':');
+    dmChat = Number(parts[1]);
+    data = parts.slice(2).join(':');
+  }
+  const chatId = dmChat || cb.message?.chat?.id;
   const messageId = cb.message?.message_id;
   const user = cb.from;
+
+  if (data.startsWith('dg:')) {
+    const target = Number(data.slice(3));
+    const role = await roleOf(env, target, user.id);
+    if (!isAdminRole(role)) {
+      await answerCallback(env, cb.id, 'انت مش أدمن في الجروب ده');
+      return { ok: true };
+    }
+    await answerCallback(env, cb.id, '');
+    return dmPanel(env, target, user.id, messageId);
+  }
 
   if (data.startsWith('g:')) {
     const kind = data.slice(2);
@@ -167,6 +184,7 @@ export async function handleCallback(env, cb, ctx) {
     await saveSettings(env, chatId, settings);
     await answerCallback(env, cb.id, settings.whisper.enabled ? 'الهمسة شغالة' : 'الهمسة مقفولة');
   }
+  if (dmChat) return dmPanel(env, chatId, user.id, messageId);
   if (messageId) await openPanel(env, chatId, messageId);
   return { ok: true };
 }
@@ -503,4 +521,113 @@ export async function onJoinRequest(env, update, settings) {
     return { ok: Boolean(res?.ok) };
   }
   return { ok: true };
+}
+
+
+// ---------------- الخاص: قايمة الأزرار ----------------
+
+export const MENU = {
+  groups: 'جروباتي',
+  add: 'ضيفني لجروبك واكسب نقط',
+  games: 'الألعاب',
+  whisper: 'همسة',
+  confess: 'صارحني',
+  settings: 'الاعدادات',
+  all: 'كل المميزات',
+};
+
+export function privateKeyboard() {
+  return {
+    keyboard: [
+      [{ text: MENU.groups }, { text: MENU.add }],
+      [{ text: MENU.games }, { text: MENU.whisper }],
+      [{ text: MENU.confess }, { text: MENU.settings }],
+      [{ text: MENU.all }],
+    ],
+    resize_keyboard: true,
+    is_persistent: true,
+    input_field_placeholder: 'اكتب أو اختار من الأزرار',
+  };
+}
+
+export const PRIVATE_INTRO =
+  'أنا <b>حامي</b> — بوت جروباتك.\n' +
+  'اختار من الأزرار تحت، أو ضيفني لجروب وارفعني مشرف عشان الحماية تشتغل.';
+
+/** جروبات العضو اللي البوت فيها وهو مشرف عليها. */
+export async function groupsFor(env, userId) {
+  const rows = await all(env, 'SELECT chat_id, title FROM groups WHERE active = 1 ORDER BY created_at DESC LIMIT 20', []);
+  const mine = [];
+  for (const row of rows) {
+    const role = await roleOf(env, row.chat_id, userId);
+    if (isAdminRole(role)) mine.push(row);
+  }
+  return mine;
+}
+
+export async function dmPanel(env, chatId, userId, messageId = null) {
+  const settings = await getSettings(env, chatId);
+  const row = await first(env, 'SELECT title FROM groups WHERE chat_id = ?', [chatId]);
+  const text = `⚙️ <b>${escapeHtml(row?.title || 'جروب')}</b>\n\n` + panelText(settings, chatId);
+  const keyboard = {
+    inline_keyboard: panelKeyboard(settings).inline_keyboard.map((r) =>
+      r.map((b) => ({ text: b.text, callback_data: 'd:' + chatId + ':' + b.callback_data })),
+    ),
+  };
+  if (messageId) return editMessage(env, userId, messageId, text, { reply_markup: keyboard });
+  return sendMessage(env, userId, text, { reply_markup: keyboard });
+}
+
+export async function handlePrivate(env, message) {
+  const user = message.from;
+  const text = normalise(messageText(message));
+  const userId = user.id;
+
+  if (['/start', 'ابدا', 'ابدأ', 'start', 'القائمه', 'القايمه'].includes(text)) {
+    return sendMessage(env, userId, PRIVATE_INTRO, { reply_markup: privateKeyboard() });
+  }
+
+  if (text === normalise(MENU.groups) || text === normalise(MENU.settings)) {
+    const groups = await groupsFor(env, userId);
+    if (!groups.length) {
+      return sendMessage(
+        env,
+        userId,
+        'لسه مش في جروب شايفني فيه مشرف.\nضيفني لجروبك وارفعني مشرف، وبعدها هتلاقي جروباتك هنا.',
+        { reply_markup: privateKeyboard() },
+      );
+    }
+    return sendMessage(env, userId, 'جروباتك:', {
+      reply_markup: {
+        inline_keyboard: groups.map((g) => [{ text: g.title || String(g.chat_id), callback_data: 'dg:' + g.chat_id }]),
+      },
+    });
+  }
+
+  if (text === normalise(MENU.add)) {
+    const link = `https://t.me/${env.BOT_USERNAME || 'HamyGroupBot'}?startgroup=true`;
+    return sendMessage(
+      env,
+      userId,
+      'ضيفني لجروبك من اللينك ده، وبعدها ارفعني <b>مشرف</b> بصلاحية مسح الرسايل وحظر الأعضاء.\n' +
+        'كل واحد يدخل جروبك عن طريقك بياخد نقاط في جروبه — والنقط للحوافز جوه البوت، مش فلوس.\n\n' +
+        link,
+      { reply_markup: privateKeyboard() },
+    );
+  }
+
+  if (text === normalise(MENU.all)) {
+    return sendMessage(env, userId, HELP_TEXT, { reply_markup: privateKeyboard() });
+  }
+
+  if ([normalise(MENU.games), normalise(MENU.whisper), normalise(MENU.confess)].includes(text)) {
+    return sendMessage(
+      env,
+      userId,
+      'دي بتشتغل جوه الجروب: افتح جروبك، وارفعني مشرف، وبعدها اكتب <b>' + escapeHtml(messageText(message)) + '</b> هناك.',
+      { reply_markup: privateKeyboard() },
+    );
+  }
+
+  return sendMessage(env, userId, 'اختار من الأزرار تحت 👇', { reply_markup: privateKeyboard() });
 }
