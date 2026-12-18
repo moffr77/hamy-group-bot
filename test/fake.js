@@ -1,0 +1,78 @@
+// Test harness: a real SQLite database behind a D1-shaped shim, a KV shim,
+// and a fetch stub that records every Telegram call instead of sending it.
+import { DatabaseSync } from 'node:sqlite';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const schema = fs.readFileSync(fileURLToPath(new URL('../schema.sql', import.meta.url)), 'utf8');
+
+export function makeEnv({ maxGroups = 70, owner = 1 } = {}) {
+  const db = new DatabaseSync(':memory:');
+  db.exec(schema);
+
+  const kv = new Map();
+  const calls = [];
+
+  globalThis.fetch = async (url, init = {}) => {
+    const method = String(url).split('/').pop();
+    const body = init.body ? JSON.parse(init.body) : {};
+    calls.push({ method, body });
+
+    let result = true;
+    if (method === 'getChatMember') {
+      const status = body.user_id === owner ? 'creator' : 'member';
+      result = { status, user: { id: body.user_id } };
+    } else if (method === 'getMe') {
+      result = { id: 42, username: 'HamyGroupBot', is_bot: true };
+    } else if (method === 'sendMessage') {
+      result = { message_id: 1000 + calls.length, chat: { id: body.chat_id } };
+    }
+    return { ok: true, json: async () => ({ ok: true, result }) };
+  };
+
+  const prepare = (sql) => ({
+    bind: (...args) => ({
+      first: async () => db.prepare(sql).get(...args) ?? null,
+      all: async () => ({ results: db.prepare(sql).all(...args) }),
+      run: async () => {
+        db.prepare(sql).run(...args);
+        return { success: true };
+      },
+    }),
+  });
+
+  const env = {
+    BOT_TOKEN: 'test-token',
+    MAX_GROUPS: String(maxGroups),
+    DEGRADE_AT: '0.8',
+    OWNER_ID: String(owner),
+    SETUP_KEY: 'setup-key',
+    DB: { prepare },
+    SETTINGS: {
+      get: async (key, type) => {
+        const value = kv.get(key);
+        if (value == null) return null;
+        return type === 'json' ? JSON.parse(value) : value;
+      },
+      put: async (key, value) => {
+        kv.set(key, value);
+      },
+    },
+  };
+
+  return { env, calls, db, kv };
+}
+
+let counter = 0;
+export function uniqueChat() {
+  counter += 1;
+  return -100000 - counter;
+}
+
+export function sent(calls, method) {
+  return calls.filter((c) => c.method === method);
+}
+
+export function textOf(call) {
+  return call?.body?.text || '';
+}
