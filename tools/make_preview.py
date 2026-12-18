@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """معاينة شكل الكروت: بانر حقيقي + كابشن منسّق + أزرار إنلاين + كيبورد (محاكاة لعرض تيليجرام)."""
-import os, re
+import json, os, re
 from PIL import Image, ImageDraw, ImageFont
 from pilmoji.source import TwitterEmojiSource
 
@@ -91,7 +91,7 @@ def emoji_image(seq, px):
 def draw_runs(img, runs, x_right, y):
     """يرسم مقاطع السطر من اليمين للشمال، والإيموجي كصور حقيقية."""
     d = ImageDraw.Draw(img)
-    for text, bold in reversed(runs):
+    for text, bold in runs:
         font = f_bold if bold else f_reg
         for seg in EMOJI_RE.split(text):
             if not seg:
@@ -133,20 +133,31 @@ def rounded(d, box, r, fill, outline=None, width=2):
 
 
 def draw_label(img, label, cx, cy, size, color):
+    """زرار: إيموجي كصور + نص، في الوسط، بترتيب عربي صحيح."""
     font = ImageFont.truetype(F_REG, size)
-    m = re.match(r"^([\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F]+)\s*(.*)$", label)
-    if not m:
-        ImageDraw.Draw(img).text((cx, cy), label, font=font, fill=color, anchor="mm")
-        return
-    emo, rest = m.group(1), m.group(2)
+    pieces = []
+    for part in EMOJI_RE.split(label):
+        if not part:
+            continue
+        if EMOJI_RE.fullmatch(part):
+            pieces.append(("emoji", part))
+        else:
+            pieces.append(("text", part))
     px = int(size * 1.15)
-    tw = font.getlength(rest)
-    total = px + 4 + tw
-    right = cx + total / 2
-    im = emoji_image(emo, px)
-    if im is not None:
-        img.paste(im, (int(right - px), int(cy - px / 2)), im)
-    ImageDraw.Draw(img).text((right - px - 4, cy), rest, font=font, fill=color, anchor="rm")
+    widths = []
+    for kind, value in pieces:
+        widths.append(px + 2 if kind == "emoji" else font.getlength(value))
+    total = sum(widths)
+    x_right = cx + total / 2
+    d = ImageDraw.Draw(img)
+    for (kind, value), w in zip(pieces, widths):
+        if kind == "emoji":
+            im = emoji_image(value, px)
+            if im is not None:
+                img.paste(im, (int(x_right - px), int(cy - px / 2)), im)
+        else:
+            d.text((x_right, cy), value, font=font, fill=color, anchor="rm")
+        x_right -= w
 
 
 def draw_inline(img, rows, x0, y, w):
@@ -231,60 +242,9 @@ def build(out, banner, caption, buttons, keyboard=None, name="حامي", sub="@H
 
 
 B = "/downloads/group-guard/assets/banners"
-
-MAIN_CAPTION = (
-    "🛡 <b>حامي</b> : بوت جروباتك\n"
-    "<i>حماية ، ألعاب ، همسة ، نقط</i>\n"
-    "——————————\n"
-    "🔒 <b>حماية</b> : قفل الروابط والتوجيه والكلام الوسخ، وإنذار وكتم وطرد وحظر بالرد\n"
-    "🎮 <b>ألعاب</b> : تخمين، سؤال وجواب، أسرع واحد\n"
-    "🤫 <b>همسة</b> و 💌 <b>صارحني</b> : رسالة سرية محدش يشوفها غير صاحبها\n"
-    "🏆 <b>نقط وتوب</b> : نقاط على الكلام والمشاركة\n"
-    "——————————\n"
-    "ضيفني لجروبك وارفعني <b>مشرف</b> (مسح رسايل + حظر)، وبعدها اكتب <b>الاعدادات</b> في الجروب."
-)
-MAIN_BUTTONS = [["⚙️ جروباتي", "🎮 الالعاب"], ["➕ ضيفني لجروبك واكسب نقط"], ["✨ كل المميزات"]]
-KEYBOARD = [
-    ["⚙️ جروباتي"],
-    ["➕ ضيفني لجروبك واكسب نقط"],
-    ["🎮 الالعاب", "🤫 ابعت همسه"],
-    ["💌 صارحني", "🛡 الحماية"],
-    ["✨ كل المميزات »"],
-]
-
-GROUP_CAPTION = (
-    "🛡 <b>أهلًا، أنا حامي</b>\n"
-    "هحمي <b>احا</b>، وأشغّل الألعاب، وأوصّل الهمس.\n"
-    "——————————\n"
-    "<b>عشان أشتغل صح:</b> ارفعني <b>مشرف</b> بصلاحية «مسح الرسايل» و«حظر الأعضاء».\n"
-    "وبعدها اكتب <b>الاعدادات</b> واختار «حماية خفيفة» أو «متوسطة» أو «قوية»."
-)
-GROUP_BUTTONS = [["⚙️ الاعدادات", "🎮 الالعاب"], ["✨ كل المميزات"]]
-
-PANEL_CAPTION = (
-    "🛡 <b>إعدادات حامي</b>\n"
-    "——————————\n"
-    "<b>الأقفال</b>\n"
-    "⬜️ الروابط    ⬜️ التوجيه\n"
-    "⬜️ المنشن    ⬜️ الكلام الوسخ\n"
-    "⬜️ التكرار    ⬜️ الصور والفيديو\n"
-    "⬜️ الملصقات    ⬜️ المتحركة\n"
-    "——————————\n"
-    "<b>العقوبة:</b> مسح بس\n"
-    "<b>الإنذارات:</b> 3 وبعدها طرد\n"
-    "<b>مميزات:</b> الترحيب مقفول ⬜️ ، الهمسة مقفولة ⬜️"
-)
-PANEL_BUTTONS = [
-    ["⬜️ 🔗 الروابط", "⬜️ ↪️ التوجيه"],
-    ["⬜️ 📣 المنشن", "⬜️ 🤬 الكلام الوسخ"],
-    ["⬜️ 🌊 التكرار", "⬜️ 🖼 الصور"],
-    ["⬜️ 🏷 الملصقات", "⬜️ 🎞 المتحركة"],
-    ["⚖️ العقوبة: مسح بس"],
-    ["🪶 حماية خفيفة", "⚖️ متوسطة", "🛡 قوية"],
-    ["⬜️ 👋 الترحيب", "⬜️ 🤫 الهمسة"],
-]
+DATA = json.load(open("/tmp/captions.json"))
 
 if __name__ == "__main__":
-    build("/downloads/hamy-preview-dm.png", os.path.join(B, "main.png"), MAIN_CAPTION, MAIN_BUTTONS, KEYBOARD)
-    build("/downloads/hamy-preview-group.png", os.path.join(B, "main.png"), GROUP_CAPTION, GROUP_BUTTONS, None, sub="جروب «احا»")
-    build("/downloads/hamy-preview-panel.png", os.path.join(B, "settings.png"), PANEL_CAPTION, PANEL_BUTTONS, None, sub="جروب «احا»")
+    build("/downloads/hamy-preview-dm.png", os.path.join(B, "main.png"), DATA["main"]["caption"], DATA["main"]["buttons"], DATA["keyboard"])
+    build("/downloads/hamy-preview-group.png", os.path.join(B, "main.png"), DATA["group"]["caption"], DATA["group"]["buttons"], None, sub="جروب «احا»")
+    build("/downloads/hamy-preview-panel.png", os.path.join(B, "settings.png"), DATA["panel"]["caption"], DATA["panel"]["buttons"], None, sub="جروب «احا»")

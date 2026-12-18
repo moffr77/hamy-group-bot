@@ -129,7 +129,7 @@ export async function handleGameCallback(env, cb) {
     await answerCallback(env, cb.id, 'غلط، جرّب تاني');
     return true;
   }
-  await answerCallback(env, cb.id, 'صح ✅');
+  await answerCallback(env, cb.id, 'صح 🎉');
   await win(env, chatId, cb.from.id, 2, `${escapeHtml(displayName(cb.from))} جاوب صح`);
   return true;
 }
@@ -177,6 +177,6 @@ export async function handleConfessionDm(env, message) {
     entry.targetId,
     new Date().toISOString(),
   ]);
-  await sendMessage(env, message.from.id, 'وصلت من غير اسمك ✅');
+  await sendMessage(env, message.from.id, 'وصلت من غير اسمك 🤫');
   return true;
 }

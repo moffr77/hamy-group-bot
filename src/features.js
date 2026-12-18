@@ -85,26 +85,26 @@ const LOCK_EMOJI = {
 const DIVIDER = '——————————';
 
 export function panelText(settings, chatId) {
-  const keys = Object.keys(LOCK_LABELS);
-  const rows = [];
-  for (let i = 0; i < keys.length; i += 2) {
-    rows.push(
-      keys
-        .slice(i, i + 2)
-        .map((key) => `${settings.locks?.[key] ? '🔒' : '⬜️'} ${LOCK_LABELS[key]}`)
-        .join('   '),
-    );
+  const lines = [];
+  for (const key of Object.keys(LOCK_LABELS)) {
+    const on = Boolean(settings.locks?.[key]);
+    lines.push(`${on ? '🔒' : '🔓'} ${LOCK_LABELS[key]}: ${on ? 'مقفول' : 'مفتوح'}`);
   }
   return [
     '🛡 <b>إعدادات حامي</b>',
-    DIVIDER,
+    '',
     '<b>الأقفال</b>',
-    ...rows,
-    DIVIDER,
-    `<b>العقوبة:</b> ${PENALTY_LABELS[settings.penalty] || settings.penalty}`,
-    `<b>الإنذارات:</b> ${settings.warn_limit} وبعدها ${PENALTY_LABELS[settings.warn_action] || settings.warn_action}`,
-    `<b>مميزات:</b> الترحيب ${settings.welcome?.enabled ? 'شغال ✅' : 'مقفول ⬜️'} ، الهمسة ${settings.whisper?.enabled ? 'شغالة ✅' : 'مقفولة ⬜️'}`,
-    `🆔 <code>${chatId}</code>`,
+    ...lines,
+    '',
+    '<b>العقوبة</b>',
+    `⚖️ العقوبة: ${PENALTY_LABELS[settings.penalty] || settings.penalty}`,
+    `⚠️ الإنذارات: ${settings.warn_limit} وبعدها ${PENALTY_LABELS[settings.warn_action] || settings.warn_action}`,
+    '',
+    '<b>المميزات</b>',
+    `👋 الترحيب: ${settings.welcome?.enabled ? 'شغال' : 'مقفول'}`,
+    `🤫 الهمسة: ${settings.whisper?.enabled ? 'شغالة' : 'مقفولة'}`,
+    '',
+    `🆔 معرف الجروب: <code>${chatId}</code>`,
   ].join('\n');
 }
 
@@ -114,7 +114,7 @@ export function panelKeyboard(settings) {
   for (let i = 0; i < keys.length; i += 2) {
     rows.push(
       keys.slice(i, i + 2).map((key) => ({
-        text: `${settings.locks?.[key] ? '✅' : '⬜️'} ${LOCK_EMOJI[key] || ''} ${LOCK_LABELS[key]}`.replace(/\s+/g, ' '),
+        text: `${settings.locks?.[key] ? '🔒' : '🔓'} ${LOCK_LABELS[key]}`,
         callback_data: `l:${key}`,
       })),
     );
@@ -126,8 +126,8 @@ export function panelKeyboard(settings) {
     { text: '🛡 قوية', callback_data: 'pre:strong' },
   ]);
   rows.push([
-    { text: `${settings.welcome?.enabled ? '✅' : '⬜️'} 👋 الترحيب`, callback_data: 'w:toggle' },
-    { text: `${settings.whisper?.enabled ? '✅' : '⬜️'} 🤫 الهمسة`, callback_data: 'h:toggle' },
+    { text: `${settings.welcome?.enabled ? '🔒' : '🔓'} 👋 الترحيب`, callback_data: 'w:toggle' },
+    { text: `${settings.whisper?.enabled ? '🔒' : '🔓'} 🤫 الهمسة`, callback_data: 'h:toggle' },
   ]);
   return { inline_keyboard: rows };
 }
@@ -543,7 +543,7 @@ export async function onNewMembers(env, message, settings) {
         env,
         chat.id,
         `أهلًا ${escapeHtml(displayName(user))} 👋 اضغط الزرار تحت عشان تقدر تكتب.`,
-        { reply_markup: { inline_keyboard: [[{ text: 'أنا هنا ✅', callback_data: `gate:${user.id}` }]] } },
+        { reply_markup: { inline_keyboard: [[{ text: 'أنا هنا 👍', callback_data: `gate:${user.id}` }]] } },
       );
     } else if (settings.welcome?.enabled) {
       await sendMessage(env, chat.id, welcomeText(settings, chat, user));
@@ -559,7 +559,7 @@ export async function passGate(env, cb, userId) {
   }
   await restrictMember(env, cb.message.chat.id, userId, FREE_PERMISSIONS);
   await answerCallback(env, cb.id, 'أهلًا بيك 🌿');
-  await sendMessage(env, cb.message.chat.id, `${escapeHtml(displayName(cb.from))} دخل الجروب ✅`);
+  await sendMessage(env, cb.message.chat.id, `${escapeHtml(displayName(cb.from))} دخل الجروب 🎉`);
   return { ok: true };
 }
 
