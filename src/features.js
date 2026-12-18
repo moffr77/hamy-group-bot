@@ -273,6 +273,15 @@ export async function handleCommand(env, message, ctx) {
     return openPanel(env, chatId);
   }
 
+  if (raw.startsWith('عدد الانذارات')) {
+    if (!admin) return sendMessage(env, chatId, 'الأمر ده للأدمن.');
+    const n = Number((raw.match(/\d+/) || [])[0]);
+    if (!n || n < 2 || n > 10) return sendMessage(env, chatId, 'اكتب رقم من 2 لـ10، مثال: عدد الانذارات 5');
+    settings.warn_limit = n;
+    await saveSettings(env, chatId, settings);
+    return sendMessage(env, chatId, `الإنذارات بقت ${n}، وبعدها ${PENALTY_LABELS[settings.warn_action] || settings.warn_action}.`);
+  }
+
   if (raw === 'انذار' && message.reply_to_message) {
     if (!admin) return sendMessage(env, chatId, 'الأمر ده للأدمن.');
     const target = message.reply_to_message.from;
@@ -362,13 +371,13 @@ export async function handleCommand(env, message, ctx) {
 export async function tagAll(env, message, settings, admin) {
   const chatId = message.chat.id;
   if (!admin) return sendMessage(env, chatId, 'التاك للأدمن.');
-  const members = await all(env, 'SELECT user_id, first_name FROM members WHERE chat_id = ? ORDER BY last_seen DESC LIMIT 800', [chatId]);
+  const members = await all(env, 'SELECT user_id, first_name FROM members WHERE chat_id = ? ORDER BY last_seen DESC LIMIT 2000', [chatId]);
   if (!members.length) return sendMessage(env, chatId, 'لسه معرفش حد في الجروب ده. خلي الناس تتكلم الأول.');
   const chunks = [];
   for (let i = 0; i < members.length; i += 8) chunks.push(members.slice(i, i + 8));
   const text = (messageText(message).split(/\s+/).slice(2).join(' ') || 'تاك للكل').trim();
   let queued = 0;
-  for (const chunk of chunks.slice(0, 100)) {
+  for (const chunk of chunks.slice(0, 250)) {
     await run(env, 'INSERT INTO tag_queue (chat_id, text, created_at) VALUES (?, ?, ?)', [
       chatId,
       `${escapeHtml(text)}\n${chunk.map((m) => `<a href="tg://user?id=${m.user_id}">${escapeHtml(m.first_name || 'عضو')}</a>`).join(' ')}`,
