@@ -1,0 +1,70 @@
+-- حامي — مجموعة الجروبات (قاعدة بيانات مستقلة تمامًا عن بوت المناهج)
+
+CREATE TABLE IF NOT EXISTS groups (
+  chat_id     INTEGER PRIMARY KEY,
+  title       TEXT,
+  added_by    INTEGER,
+  active      INTEGER NOT NULL DEFAULT 1,
+  created_at  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS members (
+  chat_id     INTEGER NOT NULL,
+  user_id     INTEGER NOT NULL,
+  first_name  TEXT,
+  username    TEXT,
+  points      INTEGER NOT NULL DEFAULT 0,
+  reputation  INTEGER NOT NULL DEFAULT 0,
+  warnings    INTEGER NOT NULL DEFAULT 0,
+  last_seen   TEXT,
+  PRIMARY KEY (chat_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_members_points ON members (chat_id, points DESC);
+
+CREATE TABLE IF NOT EXISTS mutes (
+  chat_id   INTEGER NOT NULL,
+  user_id   INTEGER NOT NULL,
+  mode      TEXT NOT NULL,
+  until     TEXT,
+  PRIMARY KEY (chat_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS whispers (
+  id          TEXT PRIMARY KEY,
+  chat_id     INTEGER NOT NULL,
+  from_id     INTEGER NOT NULL,
+  to_id       INTEGER NOT NULL,
+  body        TEXT NOT NULL,
+  created_at  TEXT NOT NULL,
+  opened_at   TEXT
+);
+
+CREATE TABLE IF NOT EXISTS tag_queue (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  chat_id     INTEGER NOT NULL,
+  text        TEXT,
+  created_at  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS counters (
+  day       TEXT PRIMARY KEY,
+  requests  INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS admin_log (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  chat_id  INTEGER NOT NULL,
+  actor    INTEGER NOT NULL,
+  action   TEXT NOT NULL,
+  target   INTEGER,
+  at       TEXT NOT NULL
+);
+
+-- إعدادات كل جروب في D1 مش في KV: KV حصته 1000 كتابة في اليوم للحساب كله،
+-- وإعدادات الجروبات بتتغير كتير. القراءة هنا صف واحد لكل رسالة، وده رخيص في D1.
+CREATE TABLE IF NOT EXISTS settings (
+  chat_id     INTEGER PRIMARY KEY,
+  json        TEXT NOT NULL,
+  updated_at  TEXT NOT NULL
+);
