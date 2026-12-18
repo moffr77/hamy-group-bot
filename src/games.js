@@ -66,24 +66,29 @@ async function win(env, chatId, userId, amount, what) {
   return sendMessage(env, chatId, `🏆 ${escapeHtml(what)} — ${amount} نقطة.`);
 }
 
-export async function startGuess(env, message) {
+const OFF = 'الألعاب مقفولة في الجروب ده. الأدمن يفتحها من «الاعدادات».';
+
+export async function startGuess(env, message, settings = null) {
   const chatId = message.chat.id;
+  if (settings && !settings.games?.enabled) return sendMessage(env, chatId, OFF);
   if (games.has(chatId)) return sendMessage(env, chatId, 'فيه لعبة شغالة. خلصوها الأول.');
   const [word, hint] = pick(WORDS);
   games.set(chatId, { type: 'guess', answer: normalise(word), hint, startedBy: message.from.id, at: Date.now() });
   return sendMessage(env, chatId, `🔎 <b>تخمين</b>\n${hint}\nأول حرف: <b>${escapeHtml(word[0])}</b>\nاكتب الكلمة في الجروب.`);
 }
 
-export async function startFast(env, message) {
+export async function startFast(env, message, settings = null) {
   const chatId = message.chat.id;
+  if (settings && !settings.games?.enabled) return sendMessage(env, chatId, OFF);
   if (games.has(chatId)) return sendMessage(env, chatId, 'فيه لعبة شغالة. خلصوها الأول.');
   const word = pick(FAST);
   games.set(chatId, { type: 'fast', answer: normalise(word), startedBy: message.from.id, at: Date.now() });
   return sendMessage(env, chatId, `⚡ <b>أسرع واحد</b>\nرتّب الحروف: <b>${escapeHtml(scramble(word))}</b>`);
 }
 
-export async function startQuiz(env, message) {
+export async function startQuiz(env, message, settings = null) {
   const chatId = message.chat.id;
+  if (settings && !settings.games?.enabled) return sendMessage(env, chatId, OFF);
   if (games.has(chatId)) return sendMessage(env, chatId, 'فيه لعبة شغالة. خلصوها الأول.');
   const item = pick(QUESTIONS);
   const id = `${Date.now().toString(36)}`;
@@ -133,8 +138,9 @@ export async function handleGameCallback(env, cb) {
 
 const pending = new Map(); // userId -> { targetId, chatId }
 
-export async function startConfess(env, message) {
+export async function startConfess(env, message, settings = null) {
   const chatId = message.chat.id;
+  if (settings && !settings.whisper?.enabled) return sendMessage(env, chatId, 'صارحني مقفول في الجروب ده. الأدمن يفتحه من «الاعدادات».');
   const target = message.reply_to_message?.from;
   if (!target) return sendMessage(env, chatId, 'رد على رسالة الشخص اللي عايز تصارحه واكتب «صارحني».');
   if (target.id === message.from.id) return sendMessage(env, chatId, 'مش هتصارح نفسك 🙂');
@@ -142,7 +148,8 @@ export async function startConfess(env, message) {
   const dm = await sendMessage(
     env,
     message.from.id,
-    `✍️ اكتب اللي عايز تقوله لـ ${escapeHtml(displayName(target))} هنا في الخاص، وهيوصلوه من غير اسمك.`,
+    `✍️ اكتب اللي عايز تقوله لـ ${escapeHtml(displayName(target))} هنا في الخاص، وهيوصلوه من غير اسمك.\n\n` +
+      'ملاحظة: البوت بيقرا النص ده عشان يوصّله — الأعضاء التانيين مش شايفينه، بس هو مش سري عن البوت.',
   );
   if (!dm.ok) {
     pending.delete(message.from.id);
