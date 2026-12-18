@@ -30,6 +30,22 @@ function msg(chatId, userId, text, extra = {}) {
   };
 }
 
+test('whisper is refused until an admin turns it on', async () => {
+  const { env, calls } = makeEnv();
+  const chat = uniqueChat();
+  await startWhisper(env, msg(chat, OWNER, 'همسه', { reply_to_message: { from: { id: 900 } } }), await getSettings(env, chat));
+  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /مقفولة/);
+});
+
+test('the whisper card says the bot can read it', async () => {
+  const { env, calls } = makeEnv();
+  const chat = uniqueChat();
+  const settings = await getSettings(env, chat);
+  settings.whisper.enabled = true;
+  await startWhisper(env, msg(chat, OWNER, 'همسه', { reply_to_message: { from: { id: 900, first_name: 'سارة' } } }), settings);
+  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /البوت بيقرا/);
+});
+
 test('an admin locks links by typing the Arabic command', async () => {
   const { env, calls } = makeEnv();
   const chat = uniqueChat();
@@ -134,6 +150,7 @@ test('a whisper needs a reply, then only the named member can open it', async ()
   const { env, calls, db } = makeEnv();
   const chat = uniqueChat();
   const settings = await getSettings(env, chat);
+  settings.whisper.enabled = true;
 
   await startWhisper(env, msg(chat, OWNER, 'همسه'), settings);
   assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /رد على رسالة/);
