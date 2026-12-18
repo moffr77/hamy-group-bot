@@ -1,0 +1,436 @@
+// Everything the bot does in a group: commands, welcome, join requests, tags, whispers, points.
+import {
+  approveJoinRequest,
+  sendMessage,
+  editMessage,
+  answerCallback,
+  getChatMember,
+  restrictMember,
+  banMember,
+  kickMember,
+  FREE_PERMISSIONS,
+} from './tg.js';
+import { displayName, escapeHtml, messageText, normalise } from './text.js';
+import {
+  addPoints,
+  all,
+  first,
+  getSettings,
+  run,
+  saveSettings,
+  touchMember,
+  topMembers,
+  warningsFor,
+} from './store.js';
+import { mute, unmute } from './protect.js';
+
+export const LOCK_LABELS = {
+  links: 'الروابط',
+  forwards: 'التوجيه',
+  mentions: 'المنشن',
+  words: 'الكلام الوسخ',
+  flood: 'التكرار',
+  media: 'الصور والفيديو',
+  stickers: 'الملصقات',
+  gifs: 'المتحركة',
+};
+
+const PENALTIES = ['delete', 'warn', 'mute', 'kick', 'ban'];
+const PENALTY_LABELS = { delete: 'مسح بس', warn: 'إنذار', mute: 'كتم', kick: 'طرد', ban: 'حظر' };
+
+export async function roleOf(env, chatId, userId) {
+  if (!userId) return 'member';
+  const res = await getChatMember(env, chatId, userId);
+  const status = res?.result?.status;
+  if (status === 'creator') return 'creator';
+  if (status === 'administrator') return 'admin';
+  if (status === 'member') return 'member';
+  return 'other';
+}
+
+export function isAdminRole(role) {
+  return role === 'creator' || role === 'admin';
+}
+
+// ---------------- panel ----------------
+
+export function panelText(settings, chatId) {
+  const on = Object.entries(LOCK_LABELS)
+    .map(([key, label]) => `${settings.locks?.[key] ? '🔒' : '•'} ${label}`)
+    .join('\n');
+  return [
+    '<b>إعدادات حامي</b>',
+    on,
+    '',
+    `العقوبة: <b>${PENALTY_LABELS[settings.penalty] || settings.penalty}</b>`,
+    `الإنذارات: ${settings.warn_limit} وبعدها ${PENALTY_LABELS[settings.warn_action] || settings.warn_action}`,
+    `الترحيب: ${settings.welcome?.enabled ? 'شغال' : 'مقفول'} · الهمسة: ${settings.whisper?.enabled ? 'شغالة' : 'مقفولة'}`,
+    `معرف الجروب: <code>${chatId}</code>`,
+  ].join('\n');
+}
+
+export function panelKeyboard(settings) {
+  const rows = [];
+  const keys = Object.keys(LOCK_LABELS);
+  for (let i = 0; i < keys.length; i += 2) {
+    rows.push(
+      keys.slice(i, i + 2).map((key) => ({
+        text: `${settings.locks?.[key] ? '✅' : '⬜️'} ${LOCK_LABELS[key]}`,
+        callback_data: `l:${key}`,
+      })),
+    );
+  }
+  rows.push([{ text: `العقوبة: ${PENALTY_LABELS[settings.penalty] || settings.penalty}`, callback_data: 'p:next' }]);
+  rows.push([
+    { text: 'حماية خفيفة', callback_data: 'pre:light' },
+    { text: 'متوسطة', callback_data: 'pre:medium' },
+    { text: 'قوية', callback_data: 'pre:strong' },
+  ]);
+  rows.push([
+    { text: `${settings.welcome?.enabled ? '✅' : '⬜️'} الترحيب`, callback_data: 'w:toggle' },
+    { text: `${settings.whisper?.enabled ? '✅' : '⬜️'} الهمسة`, callback_data: 'h:toggle' },
+  ]);
+  return { inline_keyboard: rows };
+}
+
+export async function openPanel(env, chatId, messageId = null) {
+  const settings = await getSettings(env, chatId);
+  const text = panelText(settings, chatId);
+  const keyboard = panelKeyboard(settings);
+  if (messageId) return editMessage(env, chatId, messageId, text, { reply_markup: keyboard });
+  return sendMessage(env, chatId, text, { reply_markup: keyboard });
+}
+
+const PRESETS = {
+  light: { links: true, forwards: false, mentions: false, words: true, flood: true, media: false, stickers: false, gifs: false },
+  medium: { links: true, forwards: true, mentions: false, words: true, flood: true, media: false, stickers: false, gifs: false },
+  strong: { links: true, forwards: true, mentions: true, words: true, flood: true, media: true, stickers: true, gifs: true },
+};
+
+export async function handleCallback(env, cb, ctx) {
+  const data = cb.data || '';
+  const chatId = cb.message?.chat?.id;
+  const messageId = cb.message?.message_id;
+  const user = cb.from;
+
+  if (data.startsWith('wh:')) return openWhisper(env, cb, data.slice(3));
+  if (data.startsWith('gate:')) return passGate(env, cb, Number(data.slice(5)));
+
+  const role = await roleOf(env, chatId, user.id);
+  if (!isAdminRole(role)) {
+    await answerCallback(env, cb.id, 'الحتة دي للأدمن');
+    return { ok: true };
+  }
+
+  const settings = await getSettings(env, chatId);
+  if (data.startsWith('l:')) {
+    const key = data.slice(2);
+    settings.locks[key] = !settings.locks[key];
+    await saveSettings(env, chatId, settings);
+    await answerCallback(env, cb.id, `${LOCK_LABELS[key]}: ${settings.locks[key] ? 'مقفول' : 'مفتوح'}`);
+  } else if (data === 'p:next') {
+    const i = PENALTIES.indexOf(settings.penalty);
+    settings.penalty = PENALTIES[(i + 1) % PENALTIES.length];
+    await saveSettings(env, chatId, settings);
+    await answerCallback(env, cb.id, `العقوبة: ${PENALTY_LABELS[settings.penalty]}`);
+  } else if (data.startsWith('pre:')) {
+    const preset = PRESETS[data.slice(4)] || PRESETS.medium;
+    settings.locks = { ...settings.locks, ...preset };
+    await saveSettings(env, chatId, settings);
+    await answerCallback(env, cb.id, 'اتظبطت');
+  } else if (data === 'w:toggle') {
+    settings.welcome.enabled = !settings.welcome.enabled;
+    await saveSettings(env, chatId, settings);
+    await answerCallback(env, cb.id, settings.welcome.enabled ? 'الترحيب شغال' : 'الترحيب مقفول');
+  } else if (data === 'h:toggle') {
+    settings.whisper.enabled = !settings.whisper.enabled;
+    await saveSettings(env, chatId, settings);
+    await answerCallback(env, cb.id, settings.whisper.enabled ? 'الهمسة شغالة' : 'الهمسة مقفولة');
+  }
+  if (messageId) await openPanel(env, chatId, messageId);
+  return { ok: true };
+}
+
+// ---------------- commands ----------------
+
+const LOCK_WORDS = {
+  'قفل الروابط': ['links', true],
+  'فتح الروابط': ['links', false],
+  'قفل التوجيه': ['forwards', true],
+  'فتح التوجيه': ['forwards', false],
+  'قفل المعرفات': ['mentions', true],
+  'قفل المنشن': ['mentions', true],
+  'فتح المعرفات': ['mentions', false],
+  'قفل الكلام': ['words', true],
+  'قفل السب': ['words', true],
+  'فتح الكلام': ['words', false],
+  'فتح السب': ['words', false],
+  'قفل التكرار': ['flood', true],
+  'فتح التكرار': ['flood', false],
+  'قفل الصور': ['media', true],
+  'قفل الفديوهات': ['media', true],
+  'فتح الصور': ['media', false],
+  'قفل الملصقات': ['stickers', true],
+  'فتح الملصقات': ['stickers', false],
+  'قفل المتحركه': ['gifs', true],
+  'فتح المتحركه': ['gifs', false],
+};
+
+export async function handleCommand(env, message, ctx) {
+  const raw = normalise(messageText(message));
+  const chatId = message.chat.id;
+  const user = message.from || {};
+  const settings = await getSettings(env, chatId);
+  const role = await roleOf(env, chatId, user.id);
+  const admin = isAdminRole(role) || user.id === Number(env.OWNER_ID || 0);
+
+  // قفل/فتح بالأمر
+  for (const [phrase, [key, value]] of Object.entries(LOCK_WORDS)) {
+    if (raw === normalise(phrase) || raw.startsWith(normalise(phrase) + ' ')) {
+      if (!admin) return sendMessage(env, chatId, 'الأمر ده للأدمن.');
+      settings.locks[key] = value;
+      if (raw.includes('بالكتم')) settings.penalty = 'mute';
+      if (raw.includes('بالطرد')) settings.penalty = 'kick';
+      await saveSettings(env, chatId, settings);
+      return sendMessage(env, chatId, `${value ? '🔒 قفلت' : '🔓 فتحت'} ${LOCK_LABELS[key]}`);
+    }
+  }
+
+  if (raw === 'قفل الكل' || raw === 'فتح الكل') {
+    if (!admin) return sendMessage(env, chatId, 'الأمر ده للمالك.');
+    const value = raw === 'قفل الكل';
+    for (const key of Object.keys(LOCK_LABELS)) settings.locks[key] = value;
+    await saveSettings(env, chatId, settings);
+    return sendMessage(env, chatId, value ? '🔒 كل حاجة اتقفلت' : '🔓 كل حاجة اتفتحت');
+  }
+
+  if (raw === 'الاعدادات' || raw === 'اعدادات' || raw === 'حامي') {
+    if (!admin) return sendMessage(env, chatId, 'لوحة الإعدادات للأدمن.');
+    return openPanel(env, chatId);
+  }
+
+  if (raw === 'حمايه جاهزه') {
+    if (!admin) return sendMessage(env, chatId, 'الأمر ده للأدمن.');
+    return openPanel(env, chatId);
+  }
+
+  if (raw === 'انذار' && message.reply_to_message) {
+    if (!admin) return sendMessage(env, chatId, 'الأمر ده للأدمن.');
+    const target = message.reply_to_message.from;
+    const before = await warningsFor(env, chatId, target.id);
+    const after = before + 1;
+    await run(
+      env,
+      `INSERT INTO members (chat_id, user_id, warnings) VALUES (?, ?, ?)
+       ON CONFLICT(chat_id, user_id) DO UPDATE SET warnings = excluded.warnings`,
+      [chatId, target.id, after],
+    );
+    if (after >= Number(settings.warn_limit || 3)) {
+      if (settings.warn_action === 'ban') await banMember(env, chatId, target.id);
+      else if (settings.warn_action === 'mute') await mute(env, chatId, target.id, 'restrict');
+      else await kickMember(env, chatId, target.id);
+      await run(env, 'UPDATE members SET warnings = 0 WHERE chat_id = ? AND user_id = ?', [chatId, target.id]);
+      return sendMessage(env, chatId, `⚠️ ${displayName(target)} وصل ${after} إنذارات — اتنفذت العقوبة.`);
+    }
+    return sendMessage(env, chatId, `⚠️ ${displayName(target)}: إنذار ${after} من ${settings.warn_limit}`);
+  }
+
+  if (['حظر', 'كتم', 'طرد', 'تقييد'].includes(raw) && message.reply_to_message) {
+    if (!admin) return sendMessage(env, chatId, 'الأمر ده للأدمن.');
+    const target = message.reply_to_message.from;
+    if (raw === 'حظر') await banMember(env, chatId, target.id);
+    if (raw === 'طرد') await kickMember(env, chatId, target.id);
+    if (raw === 'كتم') await mute(env, chatId, target.id, 'delete');
+    if (raw === 'تقييد') await mute(env, chatId, target.id, 'restrict');
+    return sendMessage(env, chatId, `تم: ${raw} — ${displayName(target)}`);
+  }
+
+  if (raw === 'الغاء كتم' && message.reply_to_message) {
+    if (!admin) return sendMessage(env, chatId, 'الأمر ده للأدمن.');
+    await unmute(env, chatId, message.reply_to_message.from.id);
+    return sendMessage(env, chatId, 'اتفك الكتم.');
+  }
+
+  if (raw === 'تاك للكل' || raw === 'تاج للكل' || raw === '@all' || raw === 'تاك') {
+    return tagAll(env, message, settings, admin);
+  }
+
+  if (raw === 'همسه' || raw === 'اهمس') {
+    return startWhisper(env, message, settings);
+  }
+
+  if (raw === 'نقاطي') {
+    const row = await first(env, 'SELECT points, reputation FROM members WHERE chat_id = ? AND user_id = ?', [chatId, user.id]);
+    return sendMessage(env, chatId, `${displayName(user)}: ${row?.points || 0} نقطة · سمعة ${row?.reputation || 0}`);
+  }
+
+  if (raw === 'توب') {
+    if (!settings.points?.enabled) return { ok: true };
+    const rows = await topMembers(env, chatId, 10);
+    if (!rows.length) return sendMessage(env, chatId, 'لسه مفيش نقاط.');
+    const lines = rows.map((r, i) => `${i + 1}. ${escapeHtml(r.first_name || 'عضو')} — ${r.points}`);
+    return sendMessage(env, chatId, `<b>توب النقط</b>\n${lines.join('\n')}`);
+  }
+
+  if (raw === 'شكرا' || raw === 'تسلم' || raw === 'تسلم ايدك') {
+    if (message.reply_to_message?.from && message.reply_to_message.from.id !== user.id) {
+      await addPoints(env, chatId, message.reply_to_message.from.id, 1);
+      await run(
+        env,
+        `INSERT INTO members (chat_id, user_id, reputation) VALUES (?, ?, 1)
+         ON CONFLICT(chat_id, user_id) DO UPDATE SET reputation = reputation + 1`,
+        [chatId, message.reply_to_message.from.id],
+      );
+      return sendMessage(env, chatId, `+1 سمعة لـ ${displayName(message.reply_to_message.from)} 🤍`);
+    }
+    return { ok: true };
+  }
+
+  if (raw === 'ايدي' || raw === 'معلوماتي') {
+    const row = await first(env, 'SELECT points, reputation, warnings FROM members WHERE chat_id = ? AND user_id = ?', [chatId, user.id]);
+    return sendMessage(
+      env,
+      chatId,
+      `<b>${escapeHtml(displayName(user))}</b>\nمعرف: <code>${user.id}</code>\nنقط: ${row?.points || 0}\nسمعة: ${row?.reputation || 0}\nإنذارات: ${row?.warnings || 0}`,
+    );
+  }
+
+  return null;
+}
+
+// ---------------- tag all ----------------
+
+export async function tagAll(env, message, settings, admin) {
+  const chatId = message.chat.id;
+  if (!admin) return sendMessage(env, chatId, 'التاك للأدمن.');
+  const members = await all(env, 'SELECT user_id, first_name FROM members WHERE chat_id = ? ORDER BY last_seen DESC LIMIT 800', [chatId]);
+  if (!members.length) return sendMessage(env, chatId, 'لسه معرفش حد في الجروب ده. خلي الناس تتكلم الأول.');
+  const chunks = [];
+  for (let i = 0; i < members.length; i += 8) chunks.push(members.slice(i, i + 8));
+  const text = (messageText(message).split(/\s+/).slice(2).join(' ') || 'تاك للكل').trim();
+  let queued = 0;
+  for (const chunk of chunks.slice(0, 100)) {
+    await run(env, 'INSERT INTO tag_queue (chat_id, text, created_at) VALUES (?, ?, ?)', [
+      chatId,
+      `${escapeHtml(text)}\n${chunk.map((m) => `<a href="tg://user?id=${m.user_id}">${escapeHtml(m.first_name || 'عضو')}</a>`).join(' ')}`,
+      new Date().toISOString(),
+    ]);
+    queued += 1;
+  }
+  return sendMessage(
+    env,
+    chatId,
+    `تمام، هبعت ${queued} رسالة تاك على ${members.length} عضو. تليجرام بيسمح بـ20 رسالة في الدقيقة للجروب، فهياخدوا وقت.`,
+  );
+}
+
+export async function drainTagQueue(env) {
+  const rows = await all(env, 'SELECT id, chat_id, text FROM tag_queue ORDER BY id LIMIT 20', []);
+  for (const row of rows) {
+    await sendMessage(env, row.chat_id, row.text, { disable_web_page_preview: true });
+    await run(env, 'DELETE FROM tag_queue WHERE id = ?', [row.id]);
+  }
+  return rows.length;
+}
+
+// ---------------- whispers ----------------
+
+export async function startWhisper(env, message, settings) {
+  const chatId = message.chat.id;
+  if (!settings.whisper?.enabled) return { ok: true };
+  const target = message.reply_to_message?.from;
+  if (!target) return sendMessage(env, chatId, 'رد على رسالة الشخص اللي عايز تهمسله واكتب «همسه».');
+  if (target.id === message.from.id) return sendMessage(env, chatId, 'مش هتهمس لنفسك 🙂');
+  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+  await run(env, 'INSERT INTO whispers (id, chat_id, from_id, to_id, body, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
+    id,
+    chatId,
+    message.from.id,
+    target.id,
+    messageText(message).replace(/^همسه|^اهمس/, '').trim() || '—',
+    new Date().toISOString(),
+  ]);
+  return sendMessage(
+    env,
+    chatId,
+    `🤫 همسة لـ <b>${escapeHtml(displayName(target))}</b> — محدش يفتحها غيره.`,
+    { reply_markup: { inline_keyboard: [[{ text: 'افتح الهمسة', callback_data: `wh:${id}` }]] } },
+  );
+}
+
+export async function openWhisper(env, cb, id) {
+  const row = await first(env, 'SELECT * FROM whispers WHERE id = ?', [id]);
+  if (!row) {
+    await answerCallback(env, cb.id, 'الهمسة دي مش موجودة');
+    return { ok: true };
+  }
+  if (cb.from.id !== row.to_id) {
+    await answerCallback(env, cb.id, 'مش ليك يا قلبي');
+    return { ok: true };
+  }
+  const sent = await sendMessage(env, row.to_id, `🤫 <b>همسة</b>\n${escapeHtml(row.body)}`);
+  if (!sent.ok) {
+    await answerCallback(env, cb.id, 'افتح البوت في الخاص الأول واضغط Start، وبعدها افتح الهمسة.', { show_alert: true });
+    return { ok: true };
+  }
+  await run(env, 'UPDATE whispers SET opened_at = ? WHERE id = ?', [new Date().toISOString(), id]);
+  await answerCallback(env, cb.id, 'الهمسة وصلتلك في الخاص');
+  return { ok: true };
+}
+
+// ---------------- welcome, gate, join requests ----------------
+
+export function welcomeText(settings, chat, user) {
+  const template = settings.welcome?.text || 'أهلًا {NAME} في {GROUP}';
+  return escapeHtml(
+    template
+      .replace(/\{NAME\}/g, displayName(user))
+      .replace(/\{GROUP\}/g, chat.title || 'الجروب'),
+  );
+}
+
+export async function onNewMembers(env, message, settings) {
+  const chat = message.chat;
+  for (const user of message.new_chat_members || []) {
+    if (user.is_bot) continue;
+    await touchMember(env, chat.id, user);
+    if (settings.gate?.enabled) {
+      await restrictMember(env, chat.id, user.id, { can_send_messages: false });
+      await sendMessage(
+        env,
+        chat.id,
+        `أهلًا ${escapeHtml(displayName(user))} 👋 اضغط الزرار تحت عشان تقدر تكتب.`,
+        { reply_markup: { inline_keyboard: [[{ text: 'أنا هنا ✅', callback_data: `gate:${user.id}` }]] } },
+      );
+    } else if (settings.welcome?.enabled) {
+      await sendMessage(env, chat.id, welcomeText(settings, chat, user));
+    }
+  }
+  return { ok: true };
+}
+
+export async function passGate(env, cb, userId) {
+  if (cb.from.id !== userId) {
+    await answerCallback(env, cb.id, 'الزرار ده مش ليك');
+    return { ok: true };
+  }
+  await restrictMember(env, cb.message.chat.id, userId, FREE_PERMISSIONS);
+  await answerCallback(env, cb.id, 'أهلًا بيك 🌿');
+  await sendMessage(env, cb.message.chat.id, `${escapeHtml(displayName(cb.from))} دخل الجروب ✅`);
+  return { ok: true };
+}
+
+export async function onJoinRequest(env, update, settings) {
+  const req = update.chat_join_request;
+  const chatId = req.chat.id;
+  await touchMember(env, chatId, req.from);
+  if (settings.gate?.enabled) {
+    const res = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/approveChatJoinRequest`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, user_id: req.from.id }),
+    }).catch(() => null);
+    return { ok: Boolean(res?.ok) };
+  }
+  return { ok: true };
+}
