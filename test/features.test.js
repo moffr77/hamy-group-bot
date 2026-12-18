@@ -330,3 +330,33 @@ test('every button in the menu opens its own card, emoji or not', async () => {
     assert.match(card.body.caption, needle);
   }
 });
+
+test('الألعاب تشتغل في الخاص حتى لو الألعاب مقفولة في الجروبات', async () => {
+  const { env, calls } = makeEnv();
+  const dm = 559;
+  await handleUpdate(env, {
+    callback_query: {
+      id: 'cb-game',
+      from: { id: dm, first_name: 'محمد' },
+      message: { message_id: 9, chat: { id: dm, type: 'private' } },
+      data: 'g:guess',
+    },
+  });
+  const msg = sent(calls, 'sendMessage').at(-1);
+  assert.match(msg.body.text, /تخمين/);
+});
+
+test('زر نقاطي في كارت النقط بيرد بإجمالي النقط', async () => {
+  const { env, calls } = makeEnv();
+  const dm = 560;
+  await handleUpdate(env, {
+    callback_query: {
+      id: 'cb-points',
+      from: { id: dm, first_name: 'محمد' },
+      message: { message_id: 9, chat: { id: dm, type: 'private' }, photo: [{ file_id: 'x' }] },
+      data: 'c:points:me',
+    },
+  });
+  const msg = sent(calls, 'sendMessage').at(-1);
+  assert.match(msg.body.text, /نقاطك/);
+});

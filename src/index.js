@@ -89,6 +89,7 @@ export async function handleUpdate(env, update) {
   // الخاص: صراحة مستنية، أو قايمة الأزرار
   if (message.chat.type === 'private') {
     if (!message.from?.is_bot) {
+      if (await handleGameMessage(env, message)) return { ok: true };
       if (await handleConfessionDm(env, message)) return { ok: true };
       return handlePrivate(env, message);
     }

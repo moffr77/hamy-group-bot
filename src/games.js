@@ -74,7 +74,7 @@ export async function startGuess(env, message, settings = null) {
   if (games.has(chatId)) return sendMessage(env, chatId, 'فيه لعبة شغالة. خلصوها الأول.');
   const [word, hint] = pick(WORDS);
   games.set(chatId, { type: 'guess', answer: normalise(word), hint, startedBy: message.from.id, at: Date.now() });
-  return sendMessage(env, chatId, `🔎 <b>تخمين</b>\n${hint}\nأول حرف: <b>${escapeHtml(word[0])}</b>\nاكتب الكلمة في الجروب.`);
+  return sendMessage(env, chatId, `🔎 <b>تخمين</b>\n${hint}\nأول حرف: <b>${escapeHtml(word[0])}</b>\nاكتب الكلمة.`);
 }
 
 export async function startFast(env, message, settings = null) {

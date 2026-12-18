@@ -189,7 +189,7 @@ export async function handleCallback(env, cb, ctx) {
       return openPanel(env, chatId, messageId);
     }
     await answerCallback(env, cb.id, 'يلا بينا');
-    const s2 = await getSettings(env, chatId);
+    const s2 = cb.message?.chat?.type === 'private' ? null : await getSettings(env, chatId);
     if (kind === 'guess') return startGuess(env, fake, s2);
     if (kind === 'quiz') return startQuiz(env, fake, s2);
     if (kind === 'fast') return startFast(env, fake, s2);
@@ -675,6 +675,22 @@ async function openCardCallback(env, cb, kind) {
   const messageId = cb.message?.message_id;
   const isPhoto = Boolean(cb.message?.photo);
   const user = cb.from;
+  if (kind === 'points:me') {
+    const row = await first(
+      env,
+      'SELECT COALESCE(SUM(points),0) AS points, COALESCE(SUM(reputation),0) AS rep, COUNT(*) AS n FROM members WHERE user_id = ?',
+      [user.id],
+    );
+    await answerCallback(env, cb.id, '');
+    return sendMessage(
+      env,
+      user.id,
+      '🏆 <b>نقاطك</b>\n' +
+        `النقط: <b>${row?.points || 0}</b>\n` +
+        `السمعة: <b>${row?.rep || 0}</b>\n` +
+        `في ${row?.n || 0} جروب.`,
+    );
+  }
   let card;
   if (kind === 'groups' || kind === 'settings') {
     const groups = await groupsFor(env, user.id);
