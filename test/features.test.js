@@ -5,7 +5,9 @@ import { makeEnv, uniqueChat, sent, textOf } from './fake.js';
 import { getSettings, first } from '../src/store.js';
 import { handleUpdate } from '../src/index.js';
 import {
+  MENU,
   drainTagQueue,
+  handlePrivate,
   handleCallback,
   handleCommand,
   onNewMembers,
@@ -267,4 +269,35 @@ test('an unregistered group still gets protection once settings exist', async ()
   const settings = await getSettings(env, chat);
   assert.equal(settings.locks.links, false);
   assert.ok(await first(env, 'SELECT COUNT(*) AS n FROM groups'));
+});
+
+
+test('the private chat answers with a button menu that stays under the message', async () => {
+  const { env, calls } = makeEnv();
+  const dm = 555;
+  await handlePrivate(env, { chat: { id: dm, type: 'private' }, from: { id: dm, first_name: 'محمد' }, text: '/start' });
+  const msg = sent(calls, 'sendMessage').at(-1);
+  const buttons = msg.body.reply_markup.keyboard.flat().map((b) => b.text);
+  assert.deepEqual(buttons, [MENU.groups, MENU.add, MENU.games, MENU.whisper, MENU.confess, MENU.settings, MENU.all]);
+  assert.equal(msg.body.reply_markup.is_persistent, true);
+  assert.match(msg.body.text, /حامي/);
+  assert.ok(!msg.body.text.trim().startsWith('/'), 'the intro does not tell people to type a slash');
+});
+
+test('جروباتي says plainly when there is no group yet, and still shows the menu', async () => {
+  const { env, calls } = makeEnv();
+  const dm = 556;
+  await handlePrivate(env, { chat: { id: dm, type: 'private' }, from: { id: dm, first_name: 'محمد' }, text: 'جروباتي' });
+  const msg = sent(calls, 'sendMessage').at(-1);
+  assert.match(msg.body.text, /مش في جروب/);
+  assert.ok(msg.body.reply_markup.keyboard);
+});
+
+test('ضيفني لجروبك gives the add link, not a promise of cash', async () => {
+  const { env, calls } = makeEnv();
+  const dm = 557;
+  await handlePrivate(env, { chat: { id: dm, type: 'private' }, from: { id: dm, first_name: 'محمد' }, text: MENU.add });
+  const msg = sent(calls, 'sendMessage').at(-1);
+  assert.match(msg.body.text, /startgroup=true/);
+  assert.match(msg.body.text, /مش فلوس/);
 });
