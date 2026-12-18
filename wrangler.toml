@@ -12,6 +12,7 @@ enabled = true
 MAX_GROUPS = "75"
 DEGRADE_AT = "0.85"
 DEFAULT_LANG = "ar"
+BOT_USERNAME = "HamyGroupBot"
 
 [[kv_namespaces]]
 binding = "SETTINGS"
