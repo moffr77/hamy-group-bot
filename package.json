@@ -1,0 +1,15 @@
+{
+  "name": "hamy-group-bot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "حامي — بوت جروبات تيليجرام بالعربي: حماية، ترحيب، تاك، همسة، نقاط. مستقل تمامًا عن بوت المناهج.",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "deploy": "wrangler deploy",
+    "schema": "wrangler d1 execute hamy-db --file=schema.sql --remote"
+  },
+  "devDependencies": {
+    "wrangler": "^4.42.0"
+  }
+}
