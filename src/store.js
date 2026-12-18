@@ -22,11 +22,11 @@ export function defaultSettings() {
     penalty: 'delete', // delete | warn | mute | kick | ban
     warn_limit: 3,
     warn_action: 'kick',
-    welcome: { enabled: true, text: 'أهلًا {NAME} في {GROUP} 🌿' },
+    welcome: { enabled: false, text: 'أهلًا {NAME} في {GROUP} 🌿' },
     gate: { enabled: false },
-    whisper: { enabled: true },
-    games: { enabled: true },
-    points: { enabled: true },
+    whisper: { enabled: false },
+    games: { enabled: false },
+    points: { enabled: false },
     tags: { min_role: 'creator' },
     ai: { enabled: false },
   };
