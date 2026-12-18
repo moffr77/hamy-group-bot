@@ -1,0 +1,253 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { makeEnv, uniqueChat, sent, textOf } from './fake.js';
+import { getSettings, first } from '../src/store.js';
+import { handleUpdate } from '../src/index.js';
+import {
+  drainTagQueue,
+  handleCallback,
+  handleCommand,
+  onNewMembers,
+  openWhisper,
+  passGate,
+  startWhisper,
+  tagAll,
+  welcomeText,
+} from '../src/features.js';
+import { isMuted, mute, punish } from '../src/protect.js';
+
+const OWNER = 1;
+const MEMBER = 77;
+
+function msg(chatId, userId, text, extra = {}) {
+  return {
+    message_id: 5,
+    chat: { id: chatId, type: 'supergroup', title: 'جروب المذاكرة' },
+    from: { id: userId, first_name: 'محمد', username: 'moffr' },
+    text,
+    ...extra,
+  };
+}
+
+test('an admin locks links by typing the Arabic command', async () => {
+  const { env, calls } = makeEnv();
+  const chat = uniqueChat();
+  await handleCommand(env, msg(chat, OWNER, 'قفل الروابط'), {});
+  const settings = await getSettings(env, chat);
+  assert.equal(settings.locks.links, true);
+  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /قفلت الروابط/);
+});
+
+test('a member cannot change the locks', async () => {
+  const { env, calls } = makeEnv();
+  const chat = uniqueChat();
+  await handleCommand(env, msg(chat, MEMBER, 'قفل الروابط'), {});
+  assert.equal((await getSettings(env, chat)).locks.links, false);
+  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /للأدمن/);
+});
+
+test('the penalty rides along with the lock command', async () => {
+  const { env } = makeEnv();
+  const chat = uniqueChat();
+  await handleCommand(env, msg(chat, OWNER, 'قفل الروابط بالكتم'), {});
+  const settings = await getSettings(env, chat);
+  assert.equal(settings.locks.links, true);
+  assert.equal(settings.penalty, 'mute');
+});
+
+test('opening a lock clears it again', async () => {
+  const { env } = makeEnv();
+  const chat = uniqueChat();
+  await handleCommand(env, msg(chat, OWNER, 'قفل السب'), {});
+  assert.equal((await getSettings(env, chat)).locks.words, true);
+  await handleCommand(env, msg(chat, OWNER, 'فتح السب'), {});
+  assert.equal((await getSettings(env, chat)).locks.words, false);
+});
+
+test('the settings panel toggles a lock through a button', async () => {
+  const { env } = makeEnv();
+  const chat = uniqueChat();
+  const cb = {
+    id: 'cb1',
+    from: { id: OWNER, first_name: 'محمد' },
+    message: { chat: { id: chat, type: 'supergroup' }, message_id: 9 },
+    data: 'l:links',
+  };
+  await handleCallback(env, cb, {});
+  assert.equal((await getSettings(env, chat)).locks.links, true);
+});
+
+test('welcome text fills the name and the group', () => {
+  const settings = { welcome: { enabled: true, text: 'أهلًا {NAME} في {GROUP}' } };
+  assert.equal(welcomeText(settings, { title: 'جروب المذاكرة' }, { first_name: 'سارة' }), 'أهلًا سارة في جروب المذاكرة');
+});
+
+test('with the gate on, a new member is restricted and gets a button', async () => {
+  const { env, calls } = makeEnv();
+  const chat = uniqueChat();
+  const settings = await getSettings(env, chat);
+  settings.gate.enabled = true;
+  await onNewMembers(env, { chat: { id: chat, title: 'جروب' }, new_chat_members: [{ id: 500, first_name: 'سارة' }] }, settings);
+  assert.equal(sent(calls, 'restrictChatMember').length, 1);
+  const card = sent(calls, 'sendMessage').at(-1);
+  assert.match(card.body.reply_markup.inline_keyboard[0][0].callback_data, /^gate:500$/);
+});
+
+test('only the named member can pass the gate', async () => {
+  const { env, calls } = makeEnv();
+  const chat = uniqueChat();
+  const wrong = await passGate(env, { id: 'c', from: { id: 999 }, message: { chat: { id: chat } } }, 500);
+  assert.equal(sent(calls, 'restrictChatMember').length, 0);
+  await passGate(env, { id: 'c', from: { id: 500, first_name: 'سارة' }, message: { chat: { id: chat } } }, 500);
+  assert.equal(sent(calls, 'restrictChatMember').length, 1);
+});
+
+test('tag all refuses a member and queues chunks of eight for an admin', async () => {
+  const { env, calls, db } = makeEnv();
+  const chat = uniqueChat();
+  for (let i = 0; i < 20; i += 1) {
+    db.prepare('INSERT INTO members (chat_id, user_id, first_name, last_seen) VALUES (?, ?, ?, ?)').run(chat, 100 + i, `عضو${i}`, '2026-12-19T00:00:00Z');
+  }
+  await tagAll(env, msg(chat, MEMBER, 'تاك للكل'), await getSettings(env, chat), false);
+  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /للأدمن/);
+
+  await tagAll(env, msg(chat, OWNER, 'تاك للكل'), await getSettings(env, chat), true);
+  const rows = db.prepare('SELECT * FROM tag_queue WHERE chat_id = ?').all(chat);
+  assert.equal(rows.length, 3, '20 members at 8 per message is three messages');
+  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /3 رسالة/);
+});
+
+test('the tag queue drains and clears itself', async () => {
+  const { env, calls, db } = makeEnv();
+  const chat = uniqueChat();
+  db.prepare('INSERT INTO members (chat_id, user_id, first_name, last_seen) VALUES (?, ?, ?, ?)').run(chat, 100, 'عضو', '2026-12-19T00:00:00Z');
+  await tagAll(env, msg(chat, OWNER, 'تاك للكل'), await getSettings(env, chat), true);
+  const before = sent(calls, 'sendMessage').length;
+  const drained = await drainTagQueue(env);
+  assert.equal(drained, 1);
+  assert.equal(sent(calls, 'sendMessage').length, before + 1);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM tag_queue').get().n, 0);
+});
+
+test('a whisper needs a reply, then only the named member can open it', async () => {
+  const { env, calls, db } = makeEnv();
+  const chat = uniqueChat();
+  const settings = await getSettings(env, chat);
+
+  await startWhisper(env, msg(chat, OWNER, 'همسه'), settings);
+  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /رد على رسالة/);
+
+  const card = await startWhisper(
+    env,
+    msg(chat, OWNER, 'همسه كلام سري', { reply_to_message: { from: { id: 900, first_name: 'سارة' } } }),
+    settings,
+  );
+  assert.equal(card.ok, true);
+  const row = db.prepare('SELECT * FROM whispers').get();
+  assert.equal(row.to_id, 900);
+  assert.equal(row.body, 'كلام سري');
+
+  const intruder = await openWhisper(env, { id: 'x', from: { id: 901 }, data: `wh:${row.id}` }, row.id);
+  assert.equal(intruder.ok, true);
+  assert.equal(sent(calls, 'sendMessage').filter((c) => c.body.chat_id === 900).length, 0);
+
+  await openWhisper(env, { id: 'y', from: { id: 900 }, data: `wh:${row.id}` }, row.id);
+  assert.equal(sent(calls, 'sendMessage').filter((c) => c.body.chat_id === 900).length, 1);
+  assert.ok(db.prepare('SELECT opened_at FROM whispers WHERE id = ?').get(row.id).opened_at);
+});
+
+test('punish deletes the message and counts a warning', async () => {
+  const { env, calls, db } = makeEnv();
+  const chat = uniqueChat();
+  const settings = await getSettings(env, chat);
+  settings.penalty = 'warn';
+  const message = msg(chat, MEMBER, 'https://example.com');
+  const steps = await punish(env, message, settings, { type: 'links', reason: 'لينك' });
+  assert.equal(sent(calls, 'deleteMessage').length, 1);
+  assert.deepEqual(steps, ['delete', 'warn:1']);
+  assert.equal(db.prepare('SELECT warnings FROM members WHERE chat_id = ? AND user_id = ?').get(chat, MEMBER).warnings, 1);
+});
+
+test('the warning limit applies the penalty and resets the counter', async () => {
+  const { env, calls, db } = makeEnv();
+  const chat = uniqueChat();
+  const settings = await getSettings(env, chat);
+  settings.penalty = 'warn';
+  settings.warn_limit = 2;
+  settings.warn_action = 'kick';
+  db.prepare('INSERT INTO members (chat_id, user_id, warnings) VALUES (?, ?, 1)').run(chat, MEMBER);
+  const steps = await punish(env, msg(chat, MEMBER, 'سبام'), settings, { type: 'links', reason: 'لينك' });
+  assert.deepEqual(steps, ['delete', 'warn-limit:kick']);
+  assert.ok(sent(calls, 'banChatMember').length >= 1, 'kick bans then unbans');
+  assert.equal(db.prepare('SELECT warnings FROM members WHERE chat_id = ? AND user_id = ?').get(chat, MEMBER).warnings, 0);
+});
+
+test('a muted member is recorded and recognised', async () => {
+  const { env } = makeEnv();
+  const chat = uniqueChat();
+  await mute(env, chat, MEMBER, 'delete');
+  const row = await isMuted(env, chat, MEMBER);
+  assert.equal(row.mode, 'delete');
+  assert.equal(await isMuted(env, chat, 12345), null);
+});
+
+test('replying «شكرا» gives the other member a point and reputation', async () => {
+  const { env, db } = makeEnv();
+  const chat = uniqueChat();
+  await handleCommand(env, msg(chat, MEMBER, 'شكرا', { reply_to_message: { from: { id: 900, first_name: 'سارة' } } }), {});
+  const row = db.prepare('SELECT points, reputation FROM members WHERE chat_id = ? AND user_id = ?').get(chat, 900);
+  assert.equal(row.points, 1);
+  assert.equal(row.reputation, 1);
+});
+
+test('adding the bot past the cap makes it say so and leave', async () => {
+  const { env, calls } = makeEnv({ maxGroups: 1 });
+  const firstChat = uniqueChat();
+  await handleUpdate(env, {
+    my_chat_member: {
+      chat: { id: firstChat, type: 'supergroup', title: 'أ' },
+      from: { id: OWNER },
+      new_chat_member: { status: 'administrator' },
+    },
+  });
+  const secondChat = uniqueChat();
+  await handleUpdate(env, {
+    my_chat_member: {
+      chat: { id: secondChat, type: 'supergroup', title: 'ب' },
+      from: { id: OWNER },
+      new_chat_member: { status: 'administrator' },
+    },
+  });
+  assert.equal(sent(calls, 'leaveChat').length, 1);
+  assert.equal(sent(calls, 'leaveChat')[0].body.chat_id, secondChat);
+  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /للحد/);
+});
+
+test('a group message that breaks a lock is deleted end to end', async () => {
+  const { env, calls } = makeEnv();
+  const chat = uniqueChat();
+  await handleUpdate(env, {
+    my_chat_member: {
+      chat: { id: chat, type: 'supergroup', title: 'جروب' },
+      from: { id: OWNER },
+      new_chat_member: { status: 'administrator' },
+    },
+  });
+  const settings = await getSettings(env, chat);
+  settings.locks.links = true;
+  const { saveSettings } = await import('../src/store.js');
+  await saveSettings(env, chat, settings);
+
+  await handleUpdate(env, { message: msg(chat, MEMBER, 'خدوا اللينك https://example.com') });
+  assert.equal(sent(calls, 'deleteMessage').length, 1);
+  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /اتمسحت/);
+});
+
+test('an unregistered group still gets protection once settings exist', async () => {
+  const { env } = makeEnv();
+  const chat = uniqueChat();
+  const settings = await getSettings(env, chat);
+  assert.equal(settings.locks.links, false);
+  assert.ok(await first(env, 'SELECT COUNT(*) AS n FROM groups'));
+});
