@@ -1,4 +1,4 @@
-// حامي — بوت جروبات مستقل: Worker منفصل، توكن منفصل، تخزين منفصل.
+// Cyborg — بوت جروبات مستقل: Worker منفصل، توكن منفصل، تخزين منفصل.
 import { call, setWebhook, getWebhookInfo, getMe, sendMessage, leaveChat, deleteMessage } from './tg.js';
 import { budget, getSettings, registerGroup, deactivateGroup, touchMember, run } from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';

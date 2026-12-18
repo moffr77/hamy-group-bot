@@ -40,7 +40,7 @@ export const LOCK_LABELS = {
 };
 
 export const HELP_TEXT =
-  '✨ <b>كل مميزات حامي</b>\n' +
+  '✨ <b>كل مميزات Cyborg</b>\n' +
   'ده اللي بعمله، وكل أمر عربي من غير سلاش.\n' +
   '——————————\n' +
   '🔒 <b>الحماية</b>\n' +
@@ -93,7 +93,7 @@ export function panelText(settings, chatId) {
     lines.push(`${on ? '🔒' : '🔓'} ${LOCK_LABELS[key]}: ${on ? 'مقفول' : 'مفتوح'}`);
   }
   return [
-    '🛡 <b>إعدادات حامي</b>',
+    '🛡 <b>إعدادات Cyborg</b>',
     '',
     '<b>الأقفال</b>',
     ...lines,
@@ -340,7 +340,7 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, V.allLocks(value));
   }
 
-  if (raw === 'الاعدادات' || raw === 'اعدادات' || raw === 'حامي') {
+  if (['الاعدادات', 'اعدادات', 'cyborg', 'سايبورج', 'حامي'].includes(raw)) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
     return openPanel(env, chatId);
   }

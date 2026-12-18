@@ -1,4 +1,4 @@
-// كروت حامي: بانر + كابشن منسّق + أزرار. نفس التنسيق في كل قسم.
+// كروت Cyborg: بانر + كابشن منسّق + أزرار. نفس التنسيق في كل قسم.
 import { BANNERS } from './banners.js';
 import { sendMessage, editMessage, editCaption, sendPhoto } from './tg.js';
 import { greeting } from './voice.js';
@@ -72,7 +72,7 @@ export const CARD = {
   main: () => ({
     banner: 'main',
     caption:
-      '🛡 <b>أنا حامي</b>\n' +
+      '🛡 <b>أنا Cyborg</b>\n' +
       '<i>ابن بلد بيحرس جروبك: حماية، ألعاب، همسة، نقط</i>\n' +
       LINE + '\n' +
       '🔒 <b>حماية</b>: قفل الروابط والتوجيه والكلام الوسخ، وإنذار وكتم وطرد وحظر بالرد\n' +
@@ -265,7 +265,7 @@ export const CARD = {
   how: () => ({
     banner: 'settings',
     caption:
-      '📖 <b>ازاي أشغّل حامي؟</b>\n' +
+      '📖 <b>ازاي أشغّل Cyborg؟</b>\n' +
       'خطوتين وشغلانة.\n' +
       '١. ضيفني لجروبك من زرار «ضيفني لجروبك»\n' +
       '٢. ارفعني <b>مشرف</b> بصلاحية «مسح الرسايل» و«حظر الأعضاء»\n' +
@@ -279,7 +279,7 @@ export const CARD = {
   about: () => ({
     banner: 'main',
     caption:
-      'ℹ️ <b>عن حامي</b>\n' +
+      'ℹ️ <b>عن Cyborg</b>\n' +
       'ابن بلد شغال على النت ببلاش، مفيش فلوس ومفيش اشتراكات.\n' +
       LINE + '\n' +
       'بيشتغل على Cloudflare بحدود الخطة المجانية: صفر تكلفة، وبيستحمل لحد ٧٥ جروب.\n' +
