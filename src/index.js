@@ -6,6 +6,7 @@ import { floodKey, messageText, normalise } from './text.js';
 import { handleConfessionDm, handleGameCallback, handleGameMessage } from './games.js';
 import {
   drainTagQueue,
+  handlePrivate,
   handleCallback,
   handleCommand,
   onJoinRequest,
@@ -90,15 +91,11 @@ export async function handleUpdate(env, update) {
   const message = update.message;
   if (!message) return { ok: true };
 
-  // الخاص: صراحة مستنية، أو رد قصير يعرّف بالبوت
+  // الخاص: صراحة مستنية، أو قايمة الأزرار
   if (message.chat.type === 'private') {
     if (!message.from?.is_bot) {
       if (await handleConfessionDm(env, message)) return { ok: true };
-      await sendMessage(
-        env,
-        message.chat.id,
-        'أنا <b>حامي</b> — بوت جروبات.\nضيفني لجروبك وارفعني مشرف، وبعدها اكتب <b>الاعدادات</b> في الجروب.',
-      );
+      return handlePrivate(env, message);
     }
     return { ok: true };
   }
