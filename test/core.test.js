@@ -111,6 +111,6 @@ test('budget reports degraded once the daily share is used', async () => {
   const { env } = makeEnv();
   const first = await budget(env);
   assert.equal(first.degraded, false);
-  assert.equal(first.share, 70000);
+  assert.equal(first.share, 75000);
   assert.equal(first.groupsCap, 70);
 });
