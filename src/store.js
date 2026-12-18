@@ -1,0 +1,212 @@
+// Settings live in KV (written rarely, read on every message, cached per isolate).
+// Counters and per-member state live in D1.
+
+const CACHE_TTL_MS = 60_000;
+const cache = new Map(); // chatId -> { value, expires }
+const flush = { day: null, count: 0 };
+
+export function defaultSettings() {
+  return {
+    locks: {
+      links: false,
+      forwards: false,
+      mentions: false,
+      bots: false,
+      media: false,
+      stickers: false,
+      gifs: false,
+      words: false,
+      flood: false,
+      edited: false,
+    },
+    penalty: 'delete', // delete | warn | mute | kick | ban
+    warn_limit: 3,
+    warn_action: 'kick',
+    welcome: { enabled: true, text: 'أهلًا {NAME} في {GROUP} 🌿' },
+    gate: { enabled: false },
+    whisper: { enabled: true },
+    games: { enabled: true },
+    points: { enabled: true },
+    tags: { min_role: 'creator' },
+    ai: { enabled: false },
+  };
+}
+
+export function mergeSettings(base, patch) {
+  if (!patch || typeof patch !== 'object') return base;
+  const out = { ...base };
+  for (const [key, value] of Object.entries(patch)) {
+    if (value && typeof value === 'object' && !Array.isArray(value) && base[key] && typeof base[key] === 'object') {
+      out[key] = { ...base[key], ...value };
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+export async function getSettings(env, chatId) {
+  const key = String(chatId);
+  const hit = cache.get(key);
+  if (hit && hit.expires > Date.now()) return hit.value;
+
+  let stored = null;
+  try {
+    const row = await first(env, 'SELECT json FROM settings WHERE chat_id = ?', [chatId]);
+    stored = row?.json ? JSON.parse(row.json) : null;
+  } catch {
+    stored = null; // storage failing must never break a group
+  }
+  const value = mergeSettings(defaultSettings(), stored);
+  cache.set(key, { value, expires: Date.now() + CACHE_TTL_MS });
+  return value;
+}
+
+export async function saveSettings(env, chatId, settings) {
+  cache.set(String(chatId), { value: settings, expires: Date.now() + CACHE_TTL_MS });
+  return run(
+    env,
+    `INSERT INTO settings (chat_id, json, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(chat_id) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at`,
+    [chatId, JSON.stringify(settings), new Date().toISOString()],
+  );
+}
+
+export function forgetSettings(chatId) {
+  cache.delete(String(chatId));
+}
+
+// ---------- D1 ----------
+
+export async function first(env, sql, args = []) {
+  try {
+    return await env.DB.prepare(sql).bind(...args).first();
+  } catch (e) {
+    return null;
+  }
+}
+
+export async function all(env, sql, args = []) {
+  try {
+    const res = await env.DB.prepare(sql).bind(...args).all();
+    return res?.results || [];
+  } catch {
+    return [];
+  }
+}
+
+export async function run(env, sql, args = []) {
+  try {
+    await env.DB.prepare(sql).bind(...args).run();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function groupCount(env) {
+  const row = await first(env, 'SELECT COUNT(*) AS n FROM groups WHERE active = 1');
+  return row?.n || 0;
+}
+
+/** Register a group, or refuse when the cap is reached. */
+export async function registerGroup(env, chatId, title, addedBy) {
+  const existing = await first(env, 'SELECT chat_id, active FROM groups WHERE chat_id = ?', [chatId]);
+  if (existing) {
+    if (!existing.active) await run(env, 'UPDATE groups SET active = 1 WHERE chat_id = ?', [chatId]);
+    await run(env, 'UPDATE groups SET title = ? WHERE chat_id = ?', [title || '', chatId]);
+    return { ok: true, existing: true };
+  }
+  const cap = Number(env.MAX_GROUPS || 70);
+  const count = await groupCount(env);
+  if (count >= cap) return { ok: false, reason: 'cap', cap, count };
+  await run(
+    env,
+    'INSERT INTO groups (chat_id, title, added_by, active, created_at) VALUES (?, ?, ?, 1, ?)',
+    [chatId, title || '', addedBy || 0, new Date().toISOString()],
+  );
+  return { ok: true, existing: false };
+}
+
+export async function deactivateGroup(env, chatId) {
+  await run(env, 'UPDATE groups SET active = 0 WHERE chat_id = ?', [chatId]);
+}
+
+export async function touchMember(env, chatId, user) {
+  if (!user || user.is_bot) return;
+  await run(
+    env,
+    `INSERT INTO members (chat_id, user_id, first_name, username, last_seen)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(chat_id, user_id) DO UPDATE SET
+       first_name = excluded.first_name,
+       username = excluded.username,
+       last_seen = excluded.last_seen`,
+    [chatId, user.id, user.first_name || '', user.username || '', new Date().toISOString()],
+  );
+}
+
+export async function addPoints(env, chatId, userId, amount) {
+  await run(
+    env,
+    `INSERT INTO members (chat_id, user_id, points, last_seen) VALUES (?, ?, ?, ?)
+     ON CONFLICT(chat_id, user_id) DO UPDATE SET points = points + excluded.points`,
+    [chatId, userId, amount, new Date().toISOString()],
+  );
+}
+
+export async function topMembers(env, chatId, limit = 10) {
+  return all(
+    env,
+    'SELECT user_id, first_name, points FROM members WHERE chat_id = ? AND points > 0 ORDER BY points DESC LIMIT ?',
+    [chatId, limit],
+  );
+}
+
+export async function warningsFor(env, chatId, userId) {
+  const row = await first(env, 'SELECT warnings FROM members WHERE chat_id = ? AND user_id = ?', [chatId, userId]);
+  return row?.warnings || 0;
+}
+
+export async function setWarnings(env, chatId, userId, value) {
+  await run(
+    env,
+    `INSERT INTO members (chat_id, user_id, warnings) VALUES (?, ?, ?)
+     ON CONFLICT(chat_id, user_id) DO UPDATE SET warnings = excluded.warnings`,
+    [chatId, userId, value],
+  );
+}
+
+// ---------- request budget ----------
+
+function todayKey(now = new Date()) {
+  return now.toISOString().slice(0, 10); // UTC day, matches Cloudflare's reset
+}
+
+/**
+ * Count this request, and say whether the bot should be in degraded mode.
+ * The counter is approximate on purpose: it is flushed to D1 every 100 requests,
+ * so it costs ~1% of the request budget in writes instead of one write per request.
+ */
+export async function budget(env) {
+  const day = todayKey();
+  if (flush.day !== day) {
+    flush.day = day;
+    flush.count = 0;
+    const row = await first(env, 'SELECT requests FROM counters WHERE day = ?', [day]);
+    flush.count = row?.requests || 0;
+  }
+  flush.count += 1;
+  if (flush.count % 100 === 0) {
+    await run(
+      env,
+      `INSERT INTO counters (day, requests) VALUES (?, 100)
+       ON CONFLICT(day) DO UPDATE SET requests = requests + 100`,
+      [day],
+    );
+  }
+  const cap = Number(env.MAX_GROUPS || 70);
+  const share = 70_000; // the bot's own daily slice of the account budget
+  const threshold = Number(env.DEGRADE_AT || 0.8) * share;
+  return { used: flush.count, share, degraded: flush.count >= threshold, groupsCap: cap };
+}
