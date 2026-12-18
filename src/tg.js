@@ -1,0 +1,106 @@
+// Telegram Bot API client — thin, no dependencies.
+const BASE = 'https://api.telegram.org';
+
+export async function call(env, method, payload = {}) {
+  const res = await fetch(`${BASE}/bot${env.BOT_TOKEN}/${method}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload),
+  }).catch((e) => ({ ok: false, json: async () => ({ ok: false, description: String(e) }) }));
+
+  let body;
+  try {
+    body = await res.json();
+  } catch {
+    return { ok: false, error: 'bad_json' };
+  }
+  if (body.ok) return body;
+
+  const description = body.description || 'unknown';
+  // Benign: nothing to do, not a failure of the feature.
+  if (/message is not modified/i.test(description)) return { ok: true, ignored: true };
+  return { ok: false, error: description, code: body.error_code };
+}
+
+export const sendMessage = (env, chat_id, text, extra = {}) =>
+  call(env, 'sendMessage', { chat_id, text, parse_mode: 'HTML', ...extra });
+
+export const editMessage = (env, chat_id, message_id, text, extra = {}) =>
+  call(env, 'editMessageText', { chat_id, message_id, text, parse_mode: 'HTML', ...extra });
+
+export const deleteMessage = (env, chat_id, message_id) =>
+  call(env, 'deleteMessage', { chat_id, message_id });
+
+export const answerCallback = (env, id, text) =>
+  call(env, 'answerCallbackQuery', { callback_query_id: id, text }).catch(() => ({ ok: true }));
+
+export const restrictMember = (env, chat_id, user_id, permissions) =>
+  call(env, 'restrictChatMember', { chat_id, user_id, permissions });
+
+export const banMember = (env, chat_id, user_id) =>
+  call(env, 'banChatMember', { chat_id, user_id });
+
+export const unbanMember = (env, chat_id, user_id) =>
+  call(env, 'unbanChatMember', { chat_id, user_id, only_if_banned: true });
+
+export const kickMember = async (env, chat_id, user_id) => {
+  await banMember(env, chat_id, user_id);
+  return unbanMember(env, chat_id, user_id);
+};
+
+export const getChatMember = (env, chat_id, user_id) =>
+  call(env, 'getChatMember', { chat_id, user_id });
+
+export const getChat = (env, chat_id) => call(env, 'getChat', { chat_id });
+
+export const leaveChat = (env, chat_id) => call(env, 'leaveChat', { chat_id });
+
+export const getMe = (env) => call(env, 'getMe');
+
+export const approveJoinRequest = (env, chat_id, user_id) =>
+  call(env, 'approveChatJoinRequest', { chat_id, user_id });
+
+export const declineJoinRequest = (env, chat_id, user_id) =>
+  call(env, 'declineChatJoinRequest', { chat_id, user_id });
+
+export const setWebhook = (env, url, secret) =>
+  call(env, 'setWebhook', {
+    url,
+    secret_token: secret,
+    allowed_updates: ['message', 'edited_message', 'callback_query', 'my_chat_member', 'chat_join_request', 'chat_member'],
+    drop_pending_updates: true,
+  });
+
+export const getWebhookInfo = (env) => call(env, 'getWebhookInfo');
+
+export const MUTE_PERMISSIONS = {
+  can_send_messages: false,
+  can_send_audios: false,
+  can_send_documents: false,
+  can_send_photos: false,
+  can_send_videos: false,
+  can_send_video_notes: false,
+  can_send_voice_notes: false,
+  can_send_polls: false,
+  can_send_other_messages: false,
+  can_add_web_page_previews: false,
+  can_change_info: false,
+  can_invite_users: false,
+  can_pin_messages: false,
+};
+
+export const FREE_PERMISSIONS = {
+  can_send_messages: true,
+  can_send_audios: true,
+  can_send_documents: true,
+  can_send_photos: true,
+  can_send_videos: true,
+  can_send_video_notes: true,
+  can_send_voice_notes: true,
+  can_send_polls: true,
+  can_send_other_messages: true,
+  can_add_web_page_previews: true,
+  can_change_info: false,
+  can_invite_users: true,
+  can_pin_messages: false,
+};
