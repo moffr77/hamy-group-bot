@@ -68,3 +68,11 @@ CREATE TABLE IF NOT EXISTS settings (
   json        TEXT NOT NULL,
   updated_at  TEXT NOT NULL
 );
+
+-- سجل الإرسال اليومي (آية اليوم) عشان ما يتبعتش مرتين في نفس اليوم
+CREATE TABLE IF NOT EXISTS daily (
+  chat_id INTEGER NOT NULL,
+  kind    TEXT NOT NULL,
+  day     TEXT NOT NULL,
+  PRIMARY KEY (chat_id, kind, day)
+);

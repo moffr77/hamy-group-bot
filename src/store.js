@@ -28,6 +28,8 @@ export function defaultSettings() {
     games: { enabled: false },
     points: { enabled: false },
     tags: { min_role: 'creator' },
+    quran: { enabled: false },
+    zakhrafa: { enabled: false },
     ai: { enabled: false },
   };
 }
@@ -146,12 +148,14 @@ export async function touchMember(env, chatId, user) {
   );
 }
 
+export const MAX_POINTS = 2000000; // سقف النقط لكل عضو
+
 export async function addPoints(env, chatId, userId, amount) {
   await run(
     env,
-    `INSERT INTO members (chat_id, user_id, points, last_seen) VALUES (?, ?, ?, ?)
-     ON CONFLICT(chat_id, user_id) DO UPDATE SET points = points + excluded.points`,
-    [chatId, userId, amount, new Date().toISOString()],
+    `INSERT INTO members (chat_id, user_id, points, last_seen) VALUES (?, ?, MIN(?, ?), ?)
+     ON CONFLICT(chat_id, user_id) DO UPDATE SET points = MIN(points + excluded.points, ?)`,
+    [chatId, userId, Number(amount) || 0, MAX_POINTS, new Date().toISOString(), MAX_POINTS],
   );
 }
 

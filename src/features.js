@@ -1,6 +1,7 @@
 // Everything the bot does in a group: commands, welcome, join requests, tags, whispers, points.
 import {
   approveJoinRequest,
+  sendAudio,
   sendMessage,
   editMessage,
   answerCallback,
@@ -46,7 +47,9 @@ import {
   openDashboard,
   openGroupPanel,
 } from './panel.js';
-import { G, V, greeting, pick } from './voice.js';
+import { G, V, ar, greeting, pick } from './voice.js';
+import { menuText, sendSurah, surahKeyboard, todayRef, fetchAyah, searchAyahs } from './quran.js';
+import { ZAKHRAFA_HELP, decorate, isDecorable } from './zakhrafa.js';
 
 export { LOCK_LABELS };
 export const HELP_TEXT =
@@ -62,7 +65,9 @@ export const HELP_TEXT =
   '📣 <b>تاك للكل</b> : منشن للأعضاء، ٨ في الرسالة\n' +
   '🎮 <b>الالعاب</b> : تخمين ، سؤال وجواب ، أسرع واحد ، صارحني\n' +
   '🤫 <b>همسه</b> بالرد على حد : رسالة سرية\n' +
-  '🏆 <b>نقاطي</b> ، <b>توب</b> ، <b>ايدي</b> ، و<b>شكرا</b> بالرد بتدي سمعة';
+  '🏆 <b>نقاطي</b> ، <b>توب</b> ، <b>ايدي</b> ، و<b>شكرا</b> بالرد بتدي سمعة\n' +
+  '📖 <b>القرآن</b> : سور كملفات صوتية ، آية اليوم ، وبحث بالكلمة\n' +
+  '✨ <b>الزخرفة</b> : اكتب «زخرفة» وبعدها النص';
 
 
 export async function roleOf(env, chatId, userId) {
@@ -274,6 +279,44 @@ const LOCK_WORDS = {
   'فتح المتحركه': ['gifs', false],
 };
 
+// ---------------- القرآن والزخرفة ----------------
+
+export async function openSurah(env, chatId, number) {
+  const res = await sendSurah(env, chatId, number);
+  if (!res.ok) return sendMessage(env, chatId, 'السورة دي مش موجودة.');
+  if (res.mode === 'link') return sendMessage(env, chatId, res.message);
+  return sendAudio(env, chatId, res.audio, res.title);
+}
+
+export async function sendAyahOfDay(env, chatId, date = new Date()) {
+  const ref = todayRef(date);
+  const text = await fetchAyah(ref);
+  if (!text) return sendMessage(env, chatId, 'مش قادر أوصل لنص الآية دلوقتي، جرّب تاني بعد شوية.');
+  return sendMessage(env, chatId, `📖 <b>آية اليوم</b>\n——————————\n${escapeHtml(text)}\n——————————\n<i>سورة ${escapeHtml(ref.name)} — آية ${ar(ref.ayah)}</i>`);
+}
+
+export async function searchQuran(env, chatId, keyword) {
+  const word = String(keyword || '').trim();
+  if (word.length < 2) return sendMessage(env, chatId, 'اكتب كلمة أطول من حرفين عشان أقدر أدوّر.');
+  const rows = await searchAyahs(word, 5);
+  if (rows === null) return sendMessage(env, chatId, 'البحث في القرآن محتاج نت ومش متاح دلوقتي. جرّب بعد شوية.');
+  if (!rows.length) return sendMessage(env, chatId, `مفيش آية فيها «${escapeHtml(word)}».`);
+  const body = rows
+    .map((r, i) => `${ar(i + 1)}. ${escapeHtml(r.text)}\n<i>${escapeHtml(r.surahName)} — آية ${ar(r.ayah)}</i>`)
+    .join('\n\n');
+  return sendMessage(env, chatId, `🔎 <b>«${escapeHtml(word)}» في القرآن</b>\n——————————\n${body}`);
+}
+
+export async function sendZakhrafa(env, chatId, text) {
+  const value = String(text || '').trim();
+  if (!isDecorable(value)) {
+    return sendMessage(env, chatId, 'النص طويل أو فيه لينك أو منشن — الزخرفة للنص العادي بس (لحد ٦٠ حرف).');
+  }
+  const shapes = decorate(value);
+  const body = shapes.map((s, i) => `${ar(i + 1)}. ${escapeHtml(s.value)}`).join('\n');
+  return sendMessage(env, chatId, `✨ <b>زخرفة «${escapeHtml(value)}»</b>\n——————————\n${body}`);
+}
+
 export async function handleCommand(env, message, ctx) {
   const raw = normalise(messageText(message));
   const chatId = message.chat.id;
@@ -338,6 +381,29 @@ export async function handleCommand(env, message, ctx) {
   if (['مافيا', 'mafia'].includes(raw)) return startMafia(env, message, settings);
   if (['كلمه السر', 'كلمة السر', 'password'].includes(raw)) return startPassword(env, message, settings);
   if (['اوصف وخمن', 'اوصف'].includes(raw)) return startDescribe(env, message, settings);
+
+  // القرآن: ملف صوتي للسورة + آية اليوم + بحث بالكلمة
+  if (['قران', 'القران', 'سور', 'القران الكريم'].includes(raw)) {
+    if (!settings.quran?.enabled) return sendMessage(env, chatId, 'القرآن مقفول هنا. الأدمن يفتحه من «الاعدادات» ← «المميزات».');
+    return sendMessage(env, chatId, menuText(0), { reply_markup: surahKeyboard(0) });
+  }
+  if (['ايه اليوم', 'ايه النهارده', 'اية اليوم'].includes(raw)) {
+    if (!settings.quran?.enabled) return sendMessage(env, chatId, 'القرآن مقفول هنا. الأدمن يفتحه من «الاعدادات» ← «المميزات».');
+    return sendAyahOfDay(env, chatId);
+  }
+  const searchMatch = messageText(message).trim().match(/^(?:ابحث|بحث)\s+(?:في\s+)?(?:ال)?قرآن\s+(.+)$/);
+  if (searchMatch) {
+    if (!settings.quran?.enabled) return sendMessage(env, chatId, 'القرآن مقفول هنا. الأدمن يفتحه من «الاعدادات» ← «المميزات».');
+    return searchQuran(env, chatId, searchMatch[1].trim());
+  }
+
+  // الزخرفة
+  const zakhrafaMatch = messageText(message).trim().match(/^زخرف(?:ه|ة)\s+([\s\S]+)$/);
+  if (zakhrafaMatch) {
+    if (!settings.zakhrafa?.enabled) return sendMessage(env, chatId, 'الزخرفة مقفولة هنا. الأدمن يفتحها من «الاعدادات» ← «المميزات».');
+    return sendZakhrafa(env, chatId, zakhrafaMatch[1]);
+  }
+  if (['زخرفه', 'زخرفة', 'زخارف'].includes(raw)) return sendMessage(env, chatId, ZAKHRAFA_HELP);
   if (['تخمين', 'خمن'].includes(raw)) return startGuess(env, message, settings);
   if (['سؤال', 'سؤال وجواب', 'كويز', 'اسئله', 'أسئلة'].includes(raw)) return startQuiz(env, message, settings);
   if (['اسرع', 'اسرع واحد'].includes(raw)) return startFast(env, message, settings);

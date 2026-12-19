@@ -55,6 +55,9 @@ export async function sendPhoto(env, chat_id, photo, caption, reply_markup) {
 export const editCaption = (env, chat_id, message_id, caption, extra = {}) =>
   call(env, 'editMessageCaption', { chat_id, message_id, caption, parse_mode: 'HTML', ...extra });
 
+export const sendAudio = (env, chat_id, audio, caption) =>
+  call(env, 'sendAudio', { chat_id, audio, caption, parse_mode: 'HTML' });
+
 export const deleteMessage = (env, chat_id, message_id) =>
   call(env, 'deleteMessage', { chat_id, message_id });
 

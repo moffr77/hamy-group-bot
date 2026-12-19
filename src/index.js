@@ -1,5 +1,5 @@
 // Cyborg — بوت جروبات مستقل: Worker منفصل، توكن منفصل، تخزين منفصل.
-import { call, setWebhook, getWebhookInfo, getMe, sendMessage, leaveChat, deleteMessage } from './tg.js';
+import { call, setWebhook, getWebhookInfo, getMe, sendMessage, leaveChat, deleteMessage, answerCallback, editMessage } from './tg.js';
 import { budget, getSettings, registerGroup, deactivateGroup, touchMember, run } from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
 import { displayName, escapeHtml, floodKey, messageText, normalise } from './text.js';
@@ -7,6 +7,9 @@ import { GROUP_WELCOME, sendCard } from './cards.js';
 import { handleConfessionDm, handleGameCallback, handleGameMessage } from './games.js';
 import { handleFileMessage } from './files.js';
 import { handlePanelCallback, handlePanelText } from './panel.js';
+import { runDaily } from './daily.js';
+import { openSurah } from './features.js';
+import { surahKeyboard, menuText } from './quran.js';
 import { handleArenaCallback, handleArenaMessage } from './arena.js';
 import {
   drainTagQueue,
@@ -71,6 +74,19 @@ export async function handleUpdate(env, update) {
 
   if (update.callback_query) {
     if (String(update.callback_query.data || '').startsWith('p:')) return handlePanelCallback(env, update.callback_query);
+    const qdata = String(update.callback_query.data || '');
+    if (qdata.startsWith('q:')) {
+      const cb = update.callback_query;
+      const chatId = cb.message?.chat?.id;
+      const parts = qdata.slice(2).split(':');
+      if (parts[0] === 'p') {
+        const page = Math.max(0, Number(parts[1] || 0));
+        await answerCallback(env, cb.id, '');
+        return editMessage(env, chatId, cb.message.message_id, menuText(page), { reply_markup: surahKeyboard(page) });
+      }
+      await answerCallback(env, cb.id, 'ثانية واحدة 📖');
+      return openSurah(env, chatId, Number(parts[0]));
+    }
     if (await handleArenaCallback(env, update.callback_query)) return { ok: true };
     if (await handleGameCallback(env, update.callback_query)) return { ok: true };
     return handleCallback(env, update.callback_query, {});
@@ -179,6 +195,21 @@ export default {
       });
     }
 
+    // فحص للقراءة بس: البوت شايف نفسه إيه في الجروب (مشرف ولا لأ) — بمفتاح، ومفيش أي رسالة بتطلع.
+    if (url.pathname === '/status') {
+      if (!env.STATUS_KEY || url.searchParams.get('key') !== env.STATUS_KEY) {
+        return new Response('forbidden', { status: 403 });
+      }
+      const me = await getMe(env);
+      const chat = url.searchParams.get('chat');
+      let member = null;
+      if (chat && me.ok) {
+        const res = await call(env, 'getChatMember', { chat_id: chat, user_id: me.result.id });
+        member = res.ok ? res.result : { error: res.error || 'failed' };
+      }
+      return Response.json({ bot: me.result?.username || null, id: me.result?.id || null, member });
+    }
+
     if (url.pathname === '/setup') {
       if (!env.SETUP_KEY || url.searchParams.get('key') !== env.SETUP_KEY) {
         return new Response('forbidden', { status: 403 });
@@ -207,5 +238,6 @@ export default {
     ctx.waitUntil(drainTagQueue(env).catch(() => {}));
     ctx.waitUntil(cleanup(env).catch(() => {}));
     ctx.waitUntil(import('./download.js').then((m) => m.cleanupDownloads(env)).catch(() => {}));
+    ctx.waitUntil(runDaily(env).catch(() => {}));
   },
 };

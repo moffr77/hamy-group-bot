@@ -24,3 +24,7 @@ id = "d5007fe294834983a024815ef83f7e3e"
 binding = "DB"
 database_name = "hamy-db"
 database_id = "aea46234-69cb-49bd-8a67-076cdc387f5d"
+
+# الكرون: كل ١٥ دقيقة — بيستخدمه طابور التاك، التنضيف، وآية اليوم (بتبعت مرة واحدة في اليوم).
+[triggers]
+crons = ["*/15 * * * *"]

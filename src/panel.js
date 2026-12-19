@@ -40,6 +40,8 @@ const FEATURES = [
   ['whisper', '🤫 الهمسة'],
   ['games', '🎮 الألعاب'],
   ['points', '🏆 النقاط'],
+  ['quran', '📖 القرآن'],
+  ['zakhrafa', '✨ الزخرفة'],
 ];
 
 const TABS = ['home', 'locks', 'punish', 'features', 'stats'];
