@@ -172,40 +172,6 @@ export default {
       });
     }
 
-    if (url.pathname === '/dlprobe') {
-      if (url.searchParams.get('k') !== 'dl-7a31c9e2f4') return new Response('forbidden', { status: 403 });
-      const { resolve, sizeOf, INSTANCES } = await import('./download.js');
-      const target = url.searchParams.get('url');
-      const audio = url.searchParams.get('audio') === '1';
-      if (!target) return Response.json({ instances: INSTANCES });
-      const got = await resolve(env, target, { audio });
-      const size = got.ok ? await sizeOf(got.url) : 0;
-      return Response.json({ target, audio, ok: got.ok, instance: got.instance, filename: got.filename, size, ms: got.ms, tried: got.tried });
-    }
-
-    if (url.pathname === '/dltest') {
-      if (url.searchParams.get('k') !== 'dl-7a31c9e2f4') return new Response('forbidden', { status: 403 });
-      const { deliver } = await import('./download.js');
-      const target = url.searchParams.get('url');
-      const chat = url.searchParams.get('chat');
-      const name = url.searchParams.get('name') || 'file';
-      if (!target || !chat) return Response.json({ error: 'url and chat required' });
-      const out = await deliver(env, chat, { url: target, filename: name, instance: 'manual' });
-      return Response.json(out);
-    }
-
-    if (url.pathname === '/dlclean') {
-      if (url.searchParams.get('k') !== 'dl-7a31c9e2f4') return new Response('forbidden', { status: 403 });
-      const chat = url.searchParams.get('chat');
-      const ids = (url.searchParams.get('ids') || '').split(',').filter(Boolean);
-      const out = [];
-      for (const id of ids) {
-        const res = await deleteMessage(env, chat, Number(id));
-        out.push({ id, ok: res.ok, error: res.description || null });
-      }
-      return Response.json(out);
-    }
-
     if (url.pathname === '/setup') {
       if (!env.SETUP_KEY || url.searchParams.get('key') !== env.SETUP_KEY) {
         return new Response('forbidden', { status: 403 });
