@@ -199,5 +199,6 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(drainTagQueue(env).catch(() => {}));
     ctx.waitUntil(cleanup(env).catch(() => {}));
+    ctx.waitUntil(import('./download.js').then((m) => m.cleanupDownloads(env)).catch(() => {}));
   },
 };

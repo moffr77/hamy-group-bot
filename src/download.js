@@ -227,3 +227,26 @@ export async function uploadToGithub(env, resolved, filename) {
   if (!up?.browser_download_url) return { ok: false, error: `upload: ${up?.message || 'failed'}` };
   return { ok: true, url: up.browser_download_url, size: up.size };
 }
+
+/**
+ * تنضيف التحميلات القديمة: أي أصل على release التحميلات عدّى عليه ٧ أيام بيتمسح،
+ * عشان الريبو ما يتقلش. بيتنادى من الـcron اليومي.
+ */
+export async function cleanupDownloads(env, days = 7) {
+  const token = env.GITHUB_DL_TOKEN;
+  const repo = env.GITHUB_DL_REPO || 'moffr77/hamy-downloads';
+  const tag = env.GITHUB_DL_TAG || 'downloads';
+  if (!token) return { ok: false, error: 'no token' };
+  const headers = { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'user-agent': UA };
+  const rel = await fetch(`https://api.github.com/repos/${repo}/releases/tags/${tag}`, { headers }).then((r) => (r.ok ? r.json() : null));
+  if (!rel?.assets) return { ok: false, error: 'no release' };
+  const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+  const removed = [];
+  for (const asset of rel.assets) {
+    const created = new Date(asset.created_at || asset.updated_at || 0).getTime();
+    if (!created || created >= cutoff) continue;
+    const res = await fetch(`https://api.github.com/repos/${repo}/releases/assets/${asset.id}`, { method: 'DELETE', headers });
+    if (res.status === 204) removed.push(asset.name);
+  }
+  return { ok: true, removed: removed.length, names: removed.slice(0, 10) };
+}
