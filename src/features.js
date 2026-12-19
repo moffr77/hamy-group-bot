@@ -49,6 +49,8 @@ export const LOCK_LABELS = {
   media: 'الصور والفيديو',
   stickers: 'الملصقات',
   gifs: 'المتحركة',
+  raid: 'درع الجروب (هجوم انضمام)',
+  fake: 'كشف التنكر',
 };
 
 export const HELP_TEXT =
@@ -566,11 +568,46 @@ export function welcomeText(settings, chat, user) {
   );
 }
 
+const joinBurst = new Map();
+
+function isRaid(chatId) {
+  const now = Date.now();
+  const list = (joinBurst.get(chatId) || []).filter((t) => now - t < 60 * 1000);
+  list.push(now);
+  joinBurst.set(chatId, list);
+  return list.length >= 5;
+}
+
+function looksFake(user, admins) {
+  const name = normalise(user.first_name || '');
+  if (!name) return false;
+  if (/(ادمن|admin|مشرف|owner|مالك|support|دعم)/.test(name)) return true;
+  return admins.some((a) => a && normalise(a) === name);
+}
+
 export async function onNewMembers(env, message, settings) {
   const chat = message.chat;
   for (const user of message.new_chat_members || []) {
     if (user.is_bot) continue;
     await touchMember(env, chat.id, user);
+    if (settings.locks?.raid && isRaid(chat.id)) {
+      await restrictMember(env, chat.id, user.id, { can_send_messages: false });
+      await sendMessage(env, chat.id, `🚨 ${escapeHtml(displayName(user))}، في هجوم انضمام، فكتمتك لحد ما الهدوء يرجع.`);
+      continue;
+    }
+    if (settings.locks?.fake) {
+      let admins = [];
+      try {
+        admins = JSON.parse((await env.SETTINGS.get(`admins:${chat.id}`)) || '[]');
+      } catch {
+        admins = [];
+      }
+      if (looksFake(user, admins)) {
+        await restrictMember(env, chat.id, user.id, { can_send_messages: false });
+        await sendMessage(env, chat.id, `🎭 ${escapeHtml(displayName(user))}، الاسم ده مش ليك. كتمتك لحد ما تغيّره.`);
+        continue;
+      }
+    }
     if (settings.gate?.enabled) {
       await restrictMember(env, chat.id, user.id, { can_send_messages: false });
       await sendMessage(

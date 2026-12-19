@@ -360,3 +360,26 @@ test('زر نقاطي في كارت النقط بيرد بإجمالي النق�
   const msg = sent(calls, 'sendMessage').at(-1);
   assert.match(msg.body.text, /نقاطك/);
 });
+
+test('درع الجروب بيكتم الانضمام المتتابع لما يتفتح', async () => {
+  const { env, calls } = makeEnv();
+  const chat = uniqueChat();
+  const settings = await getSettings(env, chat);
+  settings.locks.raid = true;
+  for (let i = 0; i < 6; i += 1) {
+    await onNewMembers(env, { chat: { id: chat, type: 'supergroup', title: 'احا' }, new_chat_members: [{ id: 900 + i, first_name: 'عضو' + i }] }, settings);
+  }
+  assert.ok(sent(calls, 'restrictChatMember').length >= 1, 'فيه كتم للجداد');
+  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /هجوم انضمام/);
+});
+
+test('كشف التنكر بيكتم اسم بيقوله أدمن', async () => {
+  const { env, calls, kv } = makeEnv();
+  const chat = uniqueChat();
+  const settings = await getSettings(env, chat);
+  settings.locks.fake = true;
+  kv.set(`admins:${chat}`, JSON.stringify(['ميسي']));
+  await onNewMembers(env, { chat: { id: chat, type: 'supergroup', title: 'احا' }, new_chat_members: [{ id: 777, first_name: 'ميسي' }] }, settings);
+  assert.ok(sent(calls, 'restrictChatMember').length >= 1);
+  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /الاسم ده مش ليك/);
+});
