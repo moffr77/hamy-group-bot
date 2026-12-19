@@ -201,12 +201,13 @@ def header(d, name, sub):
     d.ellipse([cx - 30, cy - 30, cx + 30, cy + 30], fill=(38, 120, 116))
     d.polygon([(cx, cy - 16), (cx + 13, cy - 10), (cx + 13, cy + 2), (cx, cy + 16), (cx - 13, cy + 2), (cx - 13, cy - 10)],
               fill=(200, 250, 245))
-    d.text((W - 110, 28), name, font=ImageFont.truetype(F_BOLD, 30), fill=WHITE, anchor="ra")
+    name_font = F_BOLD if re.search(r"[\u0600-\u06FF]", name) else DEJAVU
+    d.text((W - 110, 28), name, font=ImageFont.truetype(name_font, 30), fill=WHITE, anchor="ra")
     d.text((W - 110, 74), sub, font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 20), fill=MUTED, anchor="ra")
     return 120
 
 
-def build(out, banner, caption, buttons, keyboard=None, name="حامي", sub="@HamyGroupBot"):
+def build(out, banner, caption, buttons, keyboard=None, name="Cyborg", sub="@HamyGroupBot"):
     banner_img = Image.open(banner).convert("RGB")
     bw = BUBBLE_W - 8
     bh = int(banner_img.height * bw / banner_img.width)
@@ -245,6 +246,6 @@ B = "/downloads/group-guard/assets/banners"
 DATA = json.load(open("/tmp/captions.json"))
 
 if __name__ == "__main__":
-    build("/downloads/hamy-preview-dm.png", os.path.join(B, "main.png"), DATA["main"]["caption"], DATA["main"]["buttons"], DATA["keyboard"])
-    build("/downloads/hamy-preview-group.png", os.path.join(B, "main.png"), DATA["group"]["caption"], DATA["group"]["buttons"], None, sub="جروب «احا»")
-    build("/downloads/hamy-preview-panel.png", os.path.join(B, "settings.png"), DATA["panel"]["caption"], DATA["panel"]["buttons"], None, sub="جروب «احا»")
+    build("/downloads/cyborg-preview-start.png", os.path.join(B, "main.png"), DATA["main"]["caption"], DATA["main"]["buttons"], DATA["keyboard"])
+    build("/downloads/cyborg-preview-group.png", os.path.join(B, "main.png"), DATA["group"]["caption"], DATA["group"]["buttons"], None, sub="جروب «احا»")
+    build("/downloads/cyborg-preview-panel.png", os.path.join(B, "settings.png"), DATA["panel"]["caption"], DATA["panel"]["buttons"], None, sub="جروب «احا»")

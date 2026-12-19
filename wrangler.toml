@@ -13,6 +13,8 @@ MAX_GROUPS = "75"
 DEGRADE_AT = "0.85"
 DEFAULT_LANG = "ar"
 BOT_USERNAME = "HamyGroupBot"
+GITHUB_DL_REPO = "moffr77/hamy-downloads"
+GITHUB_DL_TAG = "downloads"
 
 [[kv_namespaces]]
 binding = "SETTINGS"
