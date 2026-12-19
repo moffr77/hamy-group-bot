@@ -1,7 +1,7 @@
 // كروت Cyborg: بانر + كابشن منسّق + أزرار. نفس التنسيق في كل قسم.
 import { BANNERS } from './banners.js';
 import { sendMessage, editMessage, editCaption, sendPhoto } from './tg.js';
-import { greeting } from './voice.js';
+import { ar, greeting } from './voice.js';
 
 const fileIds = new Map(); // نوع البانر -> file_id في تيليجرام، عشان مش نرفع كل مرة
 const bytesCache = new Map();
@@ -299,7 +299,7 @@ export function groupsCard(groups, { title = 'جروباتي', note = '👇 اخ
     banner: 'settings',
     caption:
       '⚙️ <b>' + title + '</b>\n' + note + '\n' + LINE + '\n' +
-      (groups.length ? `عندك <b>${groups.length}</b> جروب شايفني فيه مشرف.`: 'لسه مش في جروب شايفني فيه مشرف.'),
+      (groups.length ? `عندك <b>${ar(groups.length)}</b> جروب شايفني فيه مشرف.`: 'لسه مش في جروب شايفني فيه مشرف.'),
     buttons: rows,
   };
 }

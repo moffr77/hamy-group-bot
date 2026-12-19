@@ -233,7 +233,7 @@ def build(out, banner, caption, buttons, keyboard=None, name="Cyborg", sub="@Ham
     cy = draw_caption(img, caption, W - MARGIN - 20, cy, bw - 40)
     if buttons:
         draw_inline(img, buttons, MARGIN + 10, cy + 4, bw - 20)
-    d.text((W - MARGIN - 18, y + bubble_h - 30), "1:20 ص", font=ImageFont.truetype(F_REG, 17), fill=MUTED, anchor="ra")
+
 
     if keyboard:
         draw_reply_keyboard(img, keyboard, MARGIN, y + bubble_h + 16, BUBBLE_W)

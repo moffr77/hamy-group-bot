@@ -339,7 +339,7 @@ export async function handleCommand(env, message, ctx) {
   if (alias === 'top') {
     const rows = await topMembers(env, chatId, 10);
     if (!rows.length) return sendMessage(env, chatId, V.noPoints());
-    const lines = rows.map((r, i) => `${i + 1}. ${escapeHtml(r.first_name || 'عضو')} : ${r.points}`);
+    const lines = rows.map((r, i) => `${ar(i + 1)}. ${escapeHtml(r.first_name || 'عضو')} : ${ar(r.points)}`);
     return sendMessage(env, chatId, `<b>توب النقط</b>\n${lines.join('\n')}`);
   }
   if (alias === 'tag') {
@@ -495,14 +495,14 @@ export async function handleCommand(env, message, ctx) {
 
   if (raw === 'نقاطي') {
     const row = await first(env, 'SELECT points, reputation FROM members WHERE chat_id = ? AND user_id = ?', [chatId, user.id]);
-    return sendMessage(env, chatId, `${displayName(user)}: ${row?.points || 0} نقطة ، سمعة ${row?.reputation || 0}`);
+    return sendMessage(env, chatId, `${displayName(user)}: ${ar(row?.points || 0)} نقطة ، سمعة ${ar(row?.reputation || 0)}`);
   }
 
   if (raw === 'توب') {
     if (!settings.points?.enabled) return { ok: true };
     const rows = await topMembers(env, chatId, 10);
     if (!rows.length) return sendMessage(env, chatId, V.noPoints());
-    const lines = rows.map((r, i) => `${i + 1}. ${escapeHtml(r.first_name || 'عضو')} : ${r.points}`);
+    const lines = rows.map((r, i) => `${ar(i + 1)}. ${escapeHtml(r.first_name || 'عضو')} : ${ar(r.points)}`);
     return sendMessage(env, chatId, `<b>توب النقط</b>\n${lines.join('\n')}`);
   }
 
@@ -525,7 +525,7 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(
       env,
       chatId,
-      `<b>${escapeHtml(displayName(user))}</b>\nمعرف: <code>${user.id}</code>\nنقط: ${row?.points || 0}\nسمعة: ${row?.reputation || 0}\nإنذارات: ${row?.warnings || 0}`,
+      `<b>${escapeHtml(displayName(user))}</b>\nمعرف: <code>${user.id}</code>\nنقط: ${ar(row?.points || 0)}\nسمعة: ${ar(row?.reputation || 0)}\nإنذارات: ${ar(row?.warnings || 0)}`,
     );
   }
 
@@ -822,9 +822,9 @@ async function openCardCallback(env, cb, kind) {
       env,
       user.id,
       '🏆 <b>نقاطك</b>\n' +
-        `النقط: <b>${row?.points || 0}</b>\n` +
-        `السمعة: <b>${row?.rep || 0}</b>\n` +
-        `في ${row?.n || 0} جروب.`,
+        `النقط: <b>${ar(row?.points || 0)}</b>\n` +
+        `السمعة: <b>${ar(row?.rep || 0)}</b>\n` +
+        `في ${ar(row?.n || 0)} جروب.`,
     );
   }
   let card;

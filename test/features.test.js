@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { makeEnv, uniqueChat, sent, textOf } from './fake.js';
-import { getSettings, first } from '../src/store.js';
+import { getSettings, first, registerGroup } from '../src/store.js';
 import { handleUpdate } from '../src/index.js';
 import {
   MENU,
@@ -20,6 +20,7 @@ import {
 import { isMuted, mute, punish } from '../src/protect.js';
 
 const OWNER = 1;
+const ADMIN_ID = 4242;
 const MEMBER = 77;
 
 function msg(chatId, userId, text, extra = {}) {
@@ -382,4 +383,17 @@ test('كشف التنكر بيكتم اسم بيقوله أدمن', async () => 
   await onNewMembers(env, { chat: { id: chat, type: 'supergroup', title: 'احا' }, new_chat_members: [{ id: 777, first_name: 'ميسي' }] }, settings);
   assert.ok(sent(calls, 'restrictChatMember').length >= 1);
   assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /الاسم ده مش ليك/);
+});
+
+test('جروباتي بتعرض الجروبات اللي هو مشرف فيها وبتفتح لوحة كل واحد', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER, admins: [ADMIN_ID] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'جروب المذاكرة', OWNER);
+  await handlePrivate(env, { chat: { id: ADMIN_ID, type: 'private' }, from: { id: ADMIN_ID, first_name: 'محمد' }, text: 'جروباتي' });
+  const card = sent(calls, 'sendPhoto').at(-1);
+  assert.match(card.body.caption, /عندك <b>١<\/b> جروب/, 'العدد بأرقام عربي-هندي');
+  const buttons = JSON.parse(card.body.reply_markup).inline_keyboard.flat();
+  const mine = buttons.find((b) => b.callback_data === 'dg:' + chat);
+  assert.ok(mine, 'كل جروب ليه زرار يفتح لوحته');
+  assert.match(mine.text, /جروب المذاكرة/);
 });
