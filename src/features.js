@@ -25,6 +25,18 @@ import {
 } from './store.js';
 import { mute, unmute } from './protect.js';
 import { startConfess, startFast, startGuess, startQuiz } from './games.js';
+import {
+  handleArenaCallback,
+  handleArenaMessage,
+  startDescribe,
+  startDomino,
+  startHangman,
+  startLudo,
+  startMafia,
+  startNumGuess,
+  startPassword,
+  startRps,
+} from './arena.js';
 import { CARD, PRIVATE_QUICK, addButton, backButton, editCard, groupsCard, sendCard } from './cards.js';
 import { G, V, greeting, pick } from './voice.js';
 
@@ -181,6 +193,16 @@ export async function handleCallback(env, cb, ctx) {
   if (data.startsWith('g:')) {
     const kind = data.slice(2);
     const fake = { chat: { id: chatId }, from: cb.from };
+    const arenaStarts = {
+      hangman: startHangman, rps: startRps, num: startNumGuess, fast: startFast,
+      quiz: startQuiz, ludo: startLudo, domino: startDomino, mafia: startMafia,
+      password: startPassword, describe: startDescribe,
+    };
+    if (arenaStarts[kind]) {
+      const settings = await getSettings(env, chatId);
+      await answerCallback(env, cb.id, 'يلا بينا 🎮');
+      return arenaStarts[kind](env, fake, settings);
+    }
     if (kind === 'panel') {
       const r = await roleOf(env, chatId, cb.from.id);
       if (!isAdminRole(r)) {
@@ -299,24 +321,34 @@ export async function handleCommand(env, message, ctx) {
       env,
       chatId,
       '🎮 <b>الألعاب</b>\n' +
-        'تعالى نلعب، وأنا هحاسب على النقط.\n' +
-        '↳ 🔎 <b>تخمين</b> : بفكر في كلمة وأوصفها، وانتم تخمنوا\n' +
-        '↳ ❓ <b>سؤال وجواب</b> : سؤال باختيارات ووقت\n' +
-        '↳ ⚡ <b>أسرع واحد</b> : أول واحد يكتب الإجابة الصح\n' +
-        '↳ 💌 <b>صارحني</b> : صراحتك توصل لصاحبك من غير اسم\n' +
-        '↳ 🤫 <b>همسه</b> بالرد على حد : رسالة سرية\n' +
+        'عشرة ألعاب، وكل واحدة بنقط. اختار من الأزرار أو اكتب اسمها.\n' +
         '——————————\n' +
-        'اختار لعبة:', {
-      reply_markup: {
-        inline_keyboard: [
-          [{ text: '🔎 تخمين', callback_data: 'g:guess' }, { text: '❓ سؤال وجواب', callback_data: 'g:quiz' }],
-          [{ text: '⚡ أسرع واحد', callback_data: 'g:fast' }, { text: '✍️ صارحني', callback_data: 'g:confess' }],
-        ],
+        '🪢 المشنقة · ✊ حجر ورقة مقص · 🔢 خمّن الرقم\n' +
+        '⚡ تحدي سريع · ❓ أسئلة ثقافية · 🎲 لودو\n' +
+        '🁫 دومينو · 🕵️ مافيا · 🗝 كلمة السر · 🎯 اوصف وخمن',
+      {
+        reply_markup: {
+          inline_keyboard: [
+            [{ text: '🪢 المشنقة', callback_data: 'g:hangman' }, { text: '✊ حجر ورقة مقص', callback_data: 'g:rps' }],
+            [{ text: '🔢 خمّن الرقم', callback_data: 'g:num' }, { text: '⚡ تحدي سريع', callback_data: 'g:fast' }],
+            [{ text: '❓ أسئلة ثقافية', callback_data: 'g:quiz' }, { text: '🎲 لودو', callback_data: 'g:ludo' }],
+            [{ text: '🁫 دومينو', callback_data: 'g:domino' }, { text: '🕵️ مافيا', callback_data: 'g:mafia' }],
+            [{ text: '🗝 كلمة السر', callback_data: 'g:password' }, { text: '🎯 اوصف وخمن', callback_data: 'g:describe' }],
+          ],
+        },
       },
-    });
+    );
   }
+  if (['المشنقه', 'مشنقه', 'hangman'].includes(raw)) return startHangman(env, message, settings);
+  if (['حجر ورقه مقص', 'حجر ورقة مقص', 'rps'].includes(raw)) return startRps(env, message, settings);
+  if (['خمن الرقم', 'خمن رقم', 'رقم'].includes(raw)) return startNumGuess(env, message, settings);
+  if (['لودو', 'ludo'].includes(raw)) return startLudo(env, message, settings);
+  if (['دومينو', 'domino'].includes(raw)) return startDomino(env, message, settings);
+  if (['مافيا', 'mafia'].includes(raw)) return startMafia(env, message, settings);
+  if (['كلمه السر', 'كلمة السر', 'password'].includes(raw)) return startPassword(env, message, settings);
+  if (['اوصف وخمن', 'اوصف'].includes(raw)) return startDescribe(env, message, settings);
   if (['تخمين', 'خمن'].includes(raw)) return startGuess(env, message, settings);
-  if (['سؤال', 'سؤال وجواب', 'كويز'].includes(raw)) return startQuiz(env, message, settings);
+  if (['سؤال', 'سؤال وجواب', 'كويز', 'اسئله', 'أسئلة'].includes(raw)) return startQuiz(env, message, settings);
   if (['اسرع', 'اسرع واحد'].includes(raw)) return startFast(env, message, settings);
   if (['صارحني', 'صارحنى'].includes(raw)) return startConfess(env, message, settings);
 
@@ -597,13 +629,11 @@ export const MENU = {
 
 export function privateKeyboard() {
   return {
+    // القايمة نفسها بقت رسالة جوه الشات (كارت بأزرار inline)،
+    // والكيبورد تحت اتقلّل لتلات زراير بس.
     keyboard: [
       [{ text: MENU.home }],
-      [{ text: MENU.groups }],
-      [{ text: MENU.add }],
-      [{ text: MENU.games }, { text: MENU.whisper }],
-      [{ text: MENU.confess }, { text: MENU.protect }],
-      [{ text: MENU.all }],
+      [{ text: MENU.groups }, { text: MENU.all }],
     ],
     resize_keyboard: true,
     is_persistent: true,

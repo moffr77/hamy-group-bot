@@ -51,8 +51,10 @@ test('menuKey يشيل الإيموجي ويوحّد الحروف', () => {
 test('كل زرار في الكيبورد له مسار مفتوح', () => {
   const routes = menuRoutes();
   const labels = privateKeyboard().keyboard.flat().map((b) => b.text);
-  assert.equal(labels.length, 7);
+  assert.equal(labels.length, 3);
+  assert.equal(labels[0], MENU.home);
   for (const label of labels) assert.ok(routes.has(menuKey(label)), label + ' has a route');
+  assert.equal(routes.get(menuKey(MENU.home)), 'home');
   assert.equal(routes.get(menuKey(MENU.groups)), 'groups');
   assert.equal(routes.get(menuKey(MENU.all)), 'all');
 });
