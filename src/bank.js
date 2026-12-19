@@ -3,6 +3,7 @@
 // التقدّم (الأسئلة اللي اتسألت) بيتخزن في KV عشان ما تتكررش.
 
 import { ar } from './voice.js';
+import { PACKS } from './bank-data.js';
 
 const CAPITALS = [
   ['مصر', 'القاهرة'], ['السعودية', 'الرياض'], ['الإمارات', 'أبوظبي'], ['الكويت', 'الكويت'],
@@ -152,7 +153,18 @@ function buildBank() {
   return out;
 }
 
-export const BANK = buildBank();
+function importPacks() {
+  const out = [];
+  for (const pack of Object.values(PACKS)) {
+    for (const [q, correct, w1, w2, w3, level] of pack.rows) {
+      const options = [correct, w1, w2, w3].sort(() => Math.random() - 0.5);
+      out.push({ q, options, answer: options.indexOf(correct), cat: pack.cat, level });
+    }
+  }
+  return out;
+}
+
+export const BANK = [...buildBank(), ...importPacks()];
 
 export const CATEGORIES = ['عام', 'رياضة', 'علوم', 'تاريخ', 'جغرافيا', 'دين', 'فن'];
 
