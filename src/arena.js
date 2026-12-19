@@ -1,6 +1,6 @@
 // ملعب Cyborg: ١٠ ألعاب كاملة (بداية، أدوار، نقط، نهاية، إعادة).
 // الحالة في الذاكرة (اللعبة دقايق مش أيام)، والنقط في D1، وتقدّم الأسئلة في KV.
-import { sendMessage, editMessage, answerCallback } from './tg.js';
+import { sendMessage, editMessage, answerCallback, deleteMessage } from './tg.js';
 import { escapeHtml, displayName, normalise, messageText } from './text.js';
 import { addPoints } from './store.js';
 import { ar, pick } from './voice.js';
@@ -540,9 +540,9 @@ export async function startPassword(env, message, settings) {
   if (settings && !settings.games?.enabled) return sendMessage(env, chatId, LIVE.off());
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
   const [word] = pick(WORDS);
-  setGame(chatId, { type: 'password', answer: normalise(word), describer: message.from.id, tries: 0 });
-  await sendMessage(env, message.from.id, `🗝 كلمة السر: <b>${word}</b>\nاوصفها للجروب في الجروب نفسه من غير ما تقولها، وخليهم يخمنوا.`);
-  return sendMessage(env, chatId, `🗝 <b>كلمة السر</b>\n${escapeHtml(displayName(message.from))} عنده كلمة، هيوصفها واللي يعرفها يكتبها.\nممنوع يقولها بنفسها.`);
+  const note = await sendMessage(env, chatId, `🗝 <b>كلمة السر لـ${escapeHtml(displayName(message.from))}:</b> ${word}\n<i>هتتمسح أول ما حد يكتب.</i>`);
+  setGame(chatId, { type: 'password', answer: normalise(word), describer: message.from.id, tries: 0, noteId: note?.result?.message_id || null });
+  return true;
 }
 
 // ---------------- ١٠) اوصف وخمن ----------------
@@ -604,7 +604,11 @@ export async function handleArenaMessage(env, message) {
   }
 
   if (state.type === 'password' || state.type === 'describe') {
-    if (userId === state.describer) return false;
+    if (state.noteId) {
+      await deleteMessage(env, chatId, state.noteId).catch(() => {});
+      state.noteId = null;
+    }
+    if (state.type === 'password' && userId === state.describer) return false;
     if (text === state.answer) {
       end(chatId);
       await award(env, chatId, userId, 3);
