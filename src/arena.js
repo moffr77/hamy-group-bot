@@ -301,6 +301,18 @@ function dominoHand(tiles) {
   return tiles.map((t, i) => ({ text: `${t[0]}|${t[1]}`, callback_data: `dm:p:${i}` }));
 }
 
+function canPlayTile(player, state) {
+  return player.hand.some((t) => t[0] === state.left || t[1] === state.left || t[0] === state.right || t[1] === state.right);
+}
+
+/** يخلي الدور على واحد عنده قطعة تمشي. بيرجع false لو الاتنين واقفين. */
+function advanceToPlayable(state) {
+  const [a, b] = state.players;
+  if (!canPlayTile(a, state) && !canPlayTile(b, state)) return false;
+  if (!canPlayTile(state.players[state.turn], state)) state.turn = (state.turn + 1) % 2;
+  return true;
+}
+
 async function dominoCallback(env, cb, action, arg) {
   const chatId = cb.message.chat.id;
   const state = arena.get(chatId);
@@ -319,16 +331,21 @@ async function dominoCallback(env, cb, action, arg) {
     if (state.players.length < 2) return answerCallback(env, cb.id, 'محتاج لاعبين اتنين.');
     const tiles = [];
     for (let a = 0; a <= 6; a += 1) for (let b = a; b <= 6; b += 1) tiles.push([a, b]);
-    tiles.sort(() => Math.random() - 0.5);
-    state.players[0].hand = tiles.slice(0, 5);
-    state.players[1].hand = tiles.slice(5, 10);
-    const start = tiles[10] || [3, 3];
-    state.left = start[0];
-    state.right = start[1];
+    // التوزيع عشوائي، فلازم نتأكد إن فيه واحد على الأقل عنده قطعة تمشي على البداية،
+    // وإلا اللعبة بتقف من أول ضغطة ومحدش عارف يلعب.
+    for (let deal = 0; deal < 40; deal += 1) {
+      tiles.sort(() => Math.random() - 0.5);
+      state.players[0].hand = tiles.slice(0, 5);
+      state.players[1].hand = tiles.slice(5, 10);
+      const start = tiles[10] || [3, 3];
+      state.left = start[0];
+      state.right = start[1];
+      state.turn = 0;
+      if (advanceToPlayable(state)) break;
+    }
     state.started = true;
-    state.turn = 0;
     await answerCallback(env, cb.id, 'يلا 🚀');
-    return sendMessage(env, chatId, dominoText(state), { reply_markup: { inline_keyboard: [dominoHand(state.players[0].hand)] } });
+    return sendMessage(env, chatId, dominoText(state), { reply_markup: { inline_keyboard: [dominoHand(state.players[state.turn].hand)] } });
   }
   if (action === 'p') {
     const current = state.players[state.turn];
@@ -348,10 +365,9 @@ async function dominoCallback(env, cb, action, arg) {
       return editMessage(env, chatId, cb.message.message_id, `🏆 ${escapeHtml(current.name)} خلّص قطعه وكسب الدومينو.\nخد <b>٤</b> نقط.`);
     }
     // لو اللي بعده مش عنده قطعة تمشي، بنعدّيه. ولو الاتنين واقفين، اللي قطعه أقل يكسب.
-    const canPlay = (pl) => pl.hand.some((t) => t[0] === state.left || t[1] === state.left || t[0] === state.right || t[1] === state.right);
     state.turn = (state.turn + 1) % 2;
-    if (!canPlay(state.players[state.turn])) {
-      if (!canPlay(current)) {
+    if (!canPlayTile(state.players[state.turn], state)) {
+      if (!canPlayTile(current, state)) {
         const [a, b] = state.players;
         const winner = a.hand.length <= b.hand.length ? a : b;
         end(chatId);

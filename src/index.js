@@ -6,6 +6,7 @@ import { displayName, escapeHtml, floodKey, messageText, normalise } from './tex
 import { GROUP_WELCOME, sendCard } from './cards.js';
 import { handleConfessionDm, handleGameCallback, handleGameMessage } from './games.js';
 import { handleFileMessage } from './files.js';
+import { handlePanelCallback, handlePanelText } from './panel.js';
 import { handleArenaCallback, handleArenaMessage } from './arena.js';
 import {
   drainTagQueue,
@@ -69,6 +70,7 @@ export async function handleUpdate(env, update) {
   }
 
   if (update.callback_query) {
+    if (String(update.callback_query.data || '').startsWith('p:')) return handlePanelCallback(env, update.callback_query);
     if (await handleArenaCallback(env, update.callback_query)) return { ok: true };
     if (await handleGameCallback(env, update.callback_query)) return { ok: true };
     return handleCallback(env, update.callback_query, {});
@@ -96,6 +98,7 @@ export async function handleUpdate(env, update) {
       if (await handleArenaMessage(env, message)) return { ok: true };
       if (await handleConfessionDm(env, message)) return { ok: true };
       if (await handleFileMessage(env, message, { isPrivate: true })) return { ok: true };
+      if (await handlePanelText(env, message)) return { ok: true };
       return handlePrivate(env, message);
     }
     return { ok: true };

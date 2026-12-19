@@ -286,7 +286,7 @@ test('the private chat answers with a banner card and a menu that stays under th
 
   const msg = sent(calls, 'sendMessage').at(-1);
   const buttons = msg.body.reply_markup.keyboard.flat().map((b) => b.text);
-  assert.deepEqual(buttons, [MENU.home, MENU.groups, MENU.all]);
+  assert.deepEqual(buttons, [MENU.home, MENU.groups, MENU.panel, MENU.all]);
   assert.equal(msg.body.reply_markup.is_persistent, true);
   assert.ok(!msg.body.text.trim().startsWith('/'), 'the intro does not tell people to type a slash');
 });

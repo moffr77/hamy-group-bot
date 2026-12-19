@@ -84,8 +84,9 @@ export const CARD = {
     buttons: [
       [
         { text: '⚙️ جروباتي', callback_data: 'c:groups' },
-        { text: '🎮 الالعاب', callback_data: 'c:games' },
+        { text: '🛡 لوحة التحكم', callback_data: 'p:dash:0' },
       ],
+      [{ text: '🎮 الالعاب', callback_data: 'c:games' }],
       [ADD_BUTTON],
       [{ text: '✨ كل المميزات', callback_data: 'c:all' }],
     ],

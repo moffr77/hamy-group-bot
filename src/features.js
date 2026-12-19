@@ -38,21 +38,17 @@ import {
   startRps,
 } from './arena.js';
 import { CARD, PRIVATE_QUICK, addButton, backButton, editCard, groupsCard, sendCard } from './cards.js';
+import {
+  LOCK_LABELS,
+  PENALTIES,
+  PENALTY_LABELS,
+  PRESETS,
+  openDashboard,
+  openGroupPanel,
+} from './panel.js';
 import { G, V, greeting, pick } from './voice.js';
 
-export const LOCK_LABELS = {
-  links: 'الروابط',
-  forwards: 'التوجيه',
-  mentions: 'المنشن',
-  words: 'الكلام الوسخ',
-  flood: 'التكرار',
-  media: 'الصور والفيديو',
-  stickers: 'الملصقات',
-  gifs: 'المتحركة',
-  raid: 'درع الجروب (هجوم انضمام)',
-  fake: 'كشف التنكر',
-};
-
+export { LOCK_LABELS };
 export const HELP_TEXT =
   '✨ <b>كل مميزات Cyborg</b>\n' +
   'ده اللي بعمله، وكل أمر عربي من غير سلاش.\n' +
@@ -68,8 +64,6 @@ export const HELP_TEXT =
   '🤫 <b>همسه</b> بالرد على حد : رسالة سرية\n' +
   '🏆 <b>نقاطي</b> ، <b>توب</b> ، <b>ايدي</b> ، و<b>شكرا</b> بالرد بتدي سمعة';
 
-const PENALTIES = ['delete', 'warn', 'mute', 'kick', 'ban'];
-const PENALTY_LABELS = { delete: 'مسح بس', warn: 'إنذار', mute: 'كتم', kick: 'طرد', ban: 'حظر' };
 
 export async function roleOf(env, chatId, userId) {
   if (!userId) return 'member';
@@ -156,11 +150,6 @@ export async function openPanel(env, chatId, messageId = null) {
   return sendMessage(env, chatId, text, { reply_markup: keyboard });
 }
 
-const PRESETS = {
-  light: { links: true, forwards: false, mentions: false, words: true, flood: true, media: false, stickers: false, gifs: false },
-  medium: { links: true, forwards: true, mentions: false, words: true, flood: true, media: false, stickers: false, gifs: false },
-  strong: { links: true, forwards: true, mentions: true, words: true, flood: true, media: true, stickers: true, gifs: true },
-};
 
 export async function handleCallback(env, cb, ctx) {
   let data = cb.data || '';
@@ -189,7 +178,7 @@ export async function handleCallback(env, cb, ctx) {
       return { ok: true };
     }
     await answerCallback(env, cb.id, '');
-    return dmPanel(env, target, user.id, messageId);
+    return openGroupPanel(env, user.id, target, 'home', messageId, Boolean(cb.message?.photo));
   }
 
   if (data.startsWith('g:')) {
@@ -662,6 +651,7 @@ export const MENU = {
   protect: '🛡 الحماية',
   points: '🏆 النقط',
   all: '✨ كل المميزات »',
+  panel: '🛡 لوحة التحكم',
 };
 
 export function privateKeyboard() {
@@ -670,7 +660,8 @@ export function privateKeyboard() {
     // والكيبورد تحت اتقلّل لتلات زراير بس.
     keyboard: [
       [{ text: MENU.home }],
-      [{ text: MENU.groups }, { text: MENU.all }],
+      [{ text: MENU.groups }, { text: MENU.panel }],
+      [{ text: MENU.all }],
     ],
     resize_keyboard: true,
     is_persistent: true,
@@ -690,6 +681,10 @@ export function menuRoutes() {
   add('القائمه', 'home');
   add(MENU.groups, 'groups');
   add('جروباتي', 'groups');
+  add(MENU.panel, 'panel');
+  add('لوحة التحكم', 'panel');
+  add('لوحه التحكم', 'panel');
+  add('الادارة', 'panel');
   add('الاعدادات', 'groups');
   add('اعدادات', 'groups');
   add(MENU.add, 'add');
@@ -783,17 +778,7 @@ async function openCardCallback(env, cb, kind) {
 }
 
 export async function dmPanel(env, chatId, userId, messageId = null, isPhoto = false) {
-  const settings = await getSettings(env, chatId);
-  const row = await first(env, 'SELECT title FROM groups WHERE chat_id = ?', [chatId]);
-  const card = {
-    banner: 'settings',
-    caption: '⚙️ <b>' + escapeHtml(row?.title || 'جروب') + '</b>\n' + panelText(settings, chatId),
-    buttons: panelKeyboard(settings).inline_keyboard.map((r) =>
-      r.map((b) => ({ text: b.text, callback_data: 'd:' + chatId + ':' + b.callback_data })),
-    ),
-  };
-  if (messageId) return editCard(env, userId, messageId, card, isPhoto);
-  return sendCard(env, userId, card);
+  return openGroupPanel(env, userId, chatId, 'home', messageId, isPhoto);
 }
 
 export async function handlePrivate(env, message) {
@@ -809,6 +794,7 @@ export async function handlePrivate(env, message) {
   }
   if (route === 'home') return sendMainCard(env, userId);
   if (route === 'groups') return sendGroupsCard(env, userId, 'جروباتي');
+  if (route === 'panel') return openDashboard(env, userId);
   if (route === 'add') return sendCard(env, userId, CARD.add());
   const card = CARD[route];
   if (card) return sendCard(env, userId, card());

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const schema = fs.readFileSync(fileURLToPath(new URL('../schema.sql', import.meta.url)), 'utf8');
 
-export function makeEnv({ maxGroups = 70, owner = 1 } = {}) {
+export function makeEnv({ maxGroups = 70, owner = 1, admins = [] } = {}) {
   const db = new DatabaseSync(':memory:');
   db.exec(schema);
 
@@ -27,7 +27,7 @@ export function makeEnv({ maxGroups = 70, owner = 1 } = {}) {
 
     let result = true;
     if (method === 'getChatMember') {
-      const status = body.user_id === owner ? 'creator' : 'member';
+      const status = body.user_id === owner ? 'creator' : admins.includes(body.user_id) ? 'administrator' : 'member';
       result = { status, user: { id: body.user_id } };
     } else if (method === 'getMe') {
       result = { id: 42, username: 'HamyGroupBot', is_bot: true };

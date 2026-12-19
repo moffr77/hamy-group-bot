@@ -128,3 +128,19 @@ test('اوصف وخمن: اللي يعرفها ياخد ٣', async () => {
   assert.equal(A.arena.has(chat), false);
   assert.equal(await points(env, chat, P2.id), 3);
 });
+
+test('دومينو: البداية ما بتسيبش الدور على واحد مش عنده قطعة تمشي (٢٠٠ توزيعة)', async () => {
+  const { env } = makeEnv();
+  for (let round = 0; round < 200; round += 1) {
+    const chat = uniqueChat();
+    await A.startDomino(env, msg(chat, P1, 'دومينو'), ON);
+    await A.handleArenaCallback(env, cb(chat, P1, 'dm:join'));
+    await A.handleArenaCallback(env, cb(chat, P2, 'dm:join'));
+    await A.handleArenaCallback(env, cb(chat, P1, 'dm:go'));
+    const st = A.arena.get(chat);
+    const who = st.players[st.turn];
+    const playable = who.hand.some((t) => t[0] === st.left || t[1] === st.left || t[0] === st.right || t[1] === st.right);
+    assert.ok(playable, `round ${round}: الدور على لاعب مش عنده قطعة`);
+    A.arena.delete(chat);
+  }
+});
