@@ -425,8 +425,14 @@ function mafiaAlive(state) {
 }
 
 async function mafiaCallback(env, cb, action, arg) {
-  const chatId = cb.message.chat.id;
-  const state = arena.get(chatId);
+  let chatId = cb.message.chat.id;
+  let state = arena.get(chatId);
+  // أوامر الليل بتيجي من الخاص، واللعبة متخزنة على آيدي الجروب — فبندور على اللعبة اللي فيها اللاعب ده.
+  if ((!state || state.type !== 'mafia') && cb.message?.chat?.type === 'private') {
+    for (const [id, game] of arena) {
+      if (game.type === 'mafia' && game.players?.some((p) => p.id === cb.from.id)) { chatId = id; state = game; }
+    }
+  }
   if (!state || state.type !== 'mafia') return answerCallback(env, cb.id, 'مفيش مافيا شغالة.');
   if (action === 'join') {
     if (state.phase !== 'join') return answerCallback(env, cb.id, 'اللعبة بدأت.');
