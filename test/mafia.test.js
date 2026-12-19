@@ -136,3 +136,17 @@ test('اللعبة بتكمّل بعد إعادة تشغيل الوركر (ال�
   assert.equal(arena.get(chat).phase, 'night', 'ونفس المرحلة');
   assert.ok(arena.get(chat).kill, 'والاختيار اللي اتعمل بعد إعادة التشغيل اتسجل');
 });
+
+test('ضغطتين «سجّلني» في نفس اللحظة: الاتنين بيتسجلوا', async () => {
+  const { env } = makeEnv({ owner: HOST });
+  const chat = uniqueChat();
+  await startMafia(env, msg(chat, HOST, 'مافيا'), ON);
+  await Promise.all([
+    handleArenaCallback(env, cb(chat, HOST, 'mf:join')),
+    handleArenaCallback(env, cb(chat, P2, 'mf:join')),
+    handleArenaCallback(env, cb(chat, P3, 'mf:join')),
+  ]);
+  const state = arena.get(chat);
+  const ids = state.players.map((p) => p.id).sort();
+  assert.deepEqual(ids, [HOST, P2, P3].sort(), 'كل اللي ضغطوا اتسجلوا');
+});
