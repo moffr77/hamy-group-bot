@@ -253,7 +253,7 @@ const DEMO_DATA = { ok:true, user:{ id:1, name:'محمد' },
   points:1240, reputation:18, rank:1, players:214, next_points:null,
   top:[{name:'محمد',points:1240,me:true},{name:'سارة',points:980},{name:'أحمد',points:745},{name:'منة',points:520}],
   total_locks:4 };
-const DEMO_GROUP = { ok:true, title:'احا', members:128, settings:{
+const DEMO_GROUP = { ok:true, title:'احا', members:137, settings:{
   preset:'light',
   locks:{links:true,forwards:false,mentions:false,words:true,flood:true,media:false,stickers:false,gifs:false,raid:false,fake:false},
   penalty:'mute', warn_limit:3, warn_action:'kick',
