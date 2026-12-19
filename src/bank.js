@@ -2,6 +2,8 @@
 // كل سؤال { q, options[4], answer (index), cat, level }. التوزيع بيتعمل في الكود.
 // التقدّم (الأسئلة اللي اتسألت) بيتخزن في KV عشان ما تتكررش.
 
+import { ar } from './voice.js';
+
 const CAPITALS = [
   ['مصر', 'القاهرة'], ['السعودية', 'الرياض'], ['الإمارات', 'أبوظبي'], ['الكويت', 'الكويت'],
   ['قطر', 'الدوحة'], ['البحرين', 'المنامة'], ['عمان', 'مسقط'], ['الأردن', 'عمان'],
@@ -130,16 +132,16 @@ function buildBank() {
   // جدول الضرب: ٢..١٢ (كل واحد بيتولّد كسؤال لوحده)
   for (let a = 2; a <= 12; a += 1) {
     for (let b = 2; b <= 12; b += 1) {
-      const right = String(a * b);
-      const pool = [String(a * b + a), String(a * b - b), String(a * b + 1), String(a * b - 1), String(a * b + 10)];
-      const q = four(`كام ${a} × ${b}؟`, right, pool, 'رياضة', 1);
+      const right = ar(a * b);
+      const pool = [ar(a * b + a), ar(a * b - b), ar(a * b + 1), ar(a * b - 1), ar(a * b + 10)];
+      const q = four(`كام ${ar(a)} × ${ar(b)}؟`, right, pool, 'رياضة', 1);
       if (q) out.push(q);
     }
   }
   for (let n = 2; n <= 20; n += 1) {
-    const right = String(n * n);
-    const pool = [String(n * n + n), String(n * n - n), String(n * n + 1), String(n * n - 2)];
-    const q = four(`كام مربع ${n}؟`, right, pool, 'رياضة', 1);
+    const right = ar(n * n);
+    const pool = [ar(n * n + n), ar(n * n - n), ar(n * n + 1), ar(n * n - 2)];
+    const q = four(`كام مربع ${ar(n)}؟`, right, pool, 'رياضة', 1);
     if (q) out.push(q);
   }
   for (const list of [SPORTS, SCIENCE, HISTORY, GEO, RELIGION, ART]) {
