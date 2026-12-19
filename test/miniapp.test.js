@@ -113,3 +113,25 @@ test('الحماية الجاهزة والعقوبة بيتغيّروا من ا�
   const cycled = await (await post(env, { initData, action: 'cycle_penalty', chatId: chat })).json();
   assert.notEqual(cycled.settings.penalty, before);
 });
+
+test('الواجهة بتعرف الحماية الجاهزة الشغالة دلوقتي', async () => {
+  const { env } = makeEnv({ owner: OWNER, admins: [ADMIN] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', OWNER);
+  const initData = await signInitData({ id: OWNER, first_name: 'محمد' });
+
+  const before = await (await post(env, { initData, action: 'group', chatId: chat })).json();
+  assert.equal(before.settings.preset, null, 'جروب جديد مفيهوش أقفال = مفيش حماية جاهزة متطابقة');
+
+  await post(env, { initData, action: 'preset', chatId: chat, key: 'light' });
+  const light = await (await post(env, { initData, action: 'group', chatId: chat })).json();
+  assert.equal(light.settings.preset, 'light', 'بعد ما دوست خفيفة');
+
+  await post(env, { initData, action: 'preset', chatId: chat, key: 'strong' });
+  const after = await (await post(env, { initData, action: 'group', chatId: chat })).json();
+  assert.equal(after.settings.preset, 'strong', 'بعد ما دوست قوية');
+
+  await post(env, { initData, action: 'toggle_lock', chatId: chat, key: 'gifs' });
+  const mixed = await (await post(env, { initData, action: 'group', chatId: chat })).json();
+  assert.equal(mixed.settings.preset, null, 'قفل مخصص مش تابع لأي حماية جاهزة');
+});

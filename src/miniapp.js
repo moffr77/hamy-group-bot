@@ -46,8 +46,17 @@ async function isAdminOf(env, chatId, userId) {
   return status === 'creator' || status === 'administrator';
 }
 
+function activePreset(locks) {
+  for (const [key, preset] of Object.entries(PRESETS)) {
+    const same = Object.keys(preset).every((k) => Boolean(locks?.[k]) === Boolean(preset[k]));
+    if (same) return key;
+  }
+  return null;
+}
+
 export function summary(settings) {
   return {
+    preset: activePreset(settings.locks),
     locks: Object.fromEntries(Object.keys(LOCK_LABELS).map((key) => [key, Boolean(settings.locks?.[key])])),
     penalty: settings.penalty,
     warn_limit: settings.warn_limit,
@@ -227,6 +236,7 @@ const DEMO_DATA = { ok:true, user:{ id:1, name:'محمد' },
   top:[{name:'محمد',points:1240,me:true},{name:'سارة',points:980},{name:'أحمد',points:745},{name:'منة',points:520}],
   total_locks:4 };
 const DEMO_GROUP = { ok:true, title:'احا', members:128, settings:{
+  preset:'light',
   locks:{links:true,forwards:false,mentions:false,words:true,flood:true,media:false,stickers:false,gifs:false,raid:false,fake:false},
   penalty:'mute', warn_limit:3, warn_action:'kick',
   features:{welcome:true,gate:true,whisper:true,games:true,points:true,quran:true,zakhrafa:false} } };
@@ -305,7 +315,8 @@ function renderGroup(){
   box.appendChild(back);
   box.appendChild(el('<div class="hero"><h1>' + g.title + '</h1><p>' + num(g.members) + ' عضو · العقوبة الحالية: ' + (PEN[g.settings.penalty] || 'مسح') + '</p></div>'));
   box.appendChild(el('<div class="section">حماية جاهزة</div>'));
-  const seg = el('<div class="seg"><button data-preset="light">خفيفة</button><button data-preset="medium">متوسطة</button><button data-preset="strong">قوية</button></div>');
+  const active = g.settings.preset || '';
+  const seg = el('<div class="seg"><button data-preset="light" class="' + (active === 'light' ? 'on' : '') + '">خفيفة</button><button data-preset="medium" class="' + (active === 'medium' ? 'on' : '') + '">متوسطة</button><button data-preset="strong" class="' + (active === 'strong' ? 'on' : '') + '">قوية</button></div>');
   seg.querySelectorAll('[data-preset]').forEach(b => b.onclick = async () => { const r = await api('preset', { chatId: g.chat_id, key: b.dataset.preset }); if (r.ok) { g.settings = r.settings; renderGroup(); toast(r.toast || 'تم'); } });
   box.appendChild(seg);
   box.appendChild(el('<div class="section">الأقفال</div>'));
