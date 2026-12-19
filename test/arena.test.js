@@ -29,7 +29,7 @@ test('حجر ورقة مقص: مباراة كاملة', async () => {
   const { env } = makeEnv();
   const chat = uniqueChat();
   await A.startRps(env, msg(chat, P1, 'حجر ورقة مقص'), ON);
-  for (let i = 0; i < 8 && A.arena.has(chat); i += 1) await A.handleArenaCallback(env, cb(chat, P1, 'rps:rock'));
+  for (let i = 0; i < 40 && A.arena.has(chat); i += 1) await A.handleArenaCallback(env, cb(chat, P1, ['rps:rock', 'rps:paper', 'rps:scissors'][i % 3]));
   assert.equal(A.arena.has(chat), false);
 });
 
