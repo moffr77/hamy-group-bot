@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""بانرات حامي: ألوان زاهية، لون مختلف لكل قسم، ونص أبيض على مساحة غامقة شفافة عشان التباين."""
+"""بانرات Cyborg: ألوان زاهية، لون مختلف لكل قسم، ونص أبيض على مساحة غامقة شفافة عشان التباين."""
 import os, math
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
@@ -8,6 +8,7 @@ OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 F_KUFI = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Black.ttf"
 F_SANS_B = "/usr/share/fonts/truetype/noto/NotoSansArabic-Bold.ttf"
 F_LAT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+F_LAT_TITLE = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
 
 def hexc(h):
@@ -81,7 +82,9 @@ def make(kind, title, subtitle, c1, c2):
 
     d = ImageDraw.Draw(img)
     right = W - 78
-    ft = fit_font(F_KUFI, title, 700, 104)
+    # عنوان لاتيني زي Cyborg مالوش حروف في خط الكوفي، فبيتكتب بخط لاتيني عريض.
+    title_font = F_KUFI if any("\u0600" <= ch <= "\u06ff" for ch in title) else F_LAT_TITLE
+    ft = fit_font(title_font, title, 700, 104)
     bb = ft.getbbox(title)
     d.text((right, H / 2 - 92 - bb[1] / 2 + 8), title, font=ft, fill=(255, 255, 255), anchor="ra")
     fs = fit_font(F_SANS_B, subtitle, 660, 40, 28)
@@ -96,7 +99,7 @@ def make(kind, title, subtitle, c1, c2):
 
 
 CARDS = [
-    ("main",     "حامي",      "حماية وألعاب وهمسة ونقط", "#22D3EE", "#2563EB"),
+    ("main",     "Cyborg",    "حماية وألعاب وهمسة ونقط", "#22D3EE", "#2563EB"),
     ("protect",  "الحماية",   "قفل الروابط والتوجيه والكلام", "#34D399", "#0D9488"),
     ("settings", "الإعدادات", "كل حاجة بالزراير، من غير أوامر", "#60A5FA", "#4338CA"),
     ("games",    "الألعاب",   "تخمين، سؤال وجواب، أسرع واحد", "#C084FC", "#7C3AED"),
