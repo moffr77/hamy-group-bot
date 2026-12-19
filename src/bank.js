@@ -182,12 +182,17 @@ export function questionKey(question) {
 
 /** يسجّل إن السؤال ده اتسأل في الجروب، ويرجع عدد اللي اتسأل قبل كده. */
 export async function rememberQuestion(env, chatId, question) {
-  const key = `qbank:${chatId}`;
-  const raw = await env.SETTINGS.get(key);
-  const seen = raw ? JSON.parse(raw) : {};
-  const k = questionKey(question);
-  const count = Object.keys(seen).length;
-  seen[k] = Date.now();
-  await env.SETTINGS.put(key, JSON.stringify(seen));
-  return count;
+  // KV عنده حد كتابة يومي. لو عدّى، اللعبة ما تقفش — بنسيب التتبّع ونكمّل.
+  try {
+    const key = `qbank:${chatId}`;
+    const raw = await env.SETTINGS.get(key);
+    const seen = raw ? JSON.parse(raw) : {};
+    const k = questionKey(question);
+    const count = Object.keys(seen).length;
+    seen[k] = Date.now();
+    await env.SETTINGS.put(key, JSON.stringify(seen));
+    return count;
+  } catch {
+    return -1;
+  }
 }
