@@ -2,7 +2,7 @@
 // مفيش أي مفتاح في المتصفح، والصلاحيات بتتأكد من تيليجرام نفسها.
 
 import { call } from './tg.js';
-import { getSettings, saveSettings, all, first } from './store.js';
+import { getSettings, saveSettings, all, first, run } from './store.js';
 import { PRESETS, LOCK_LABELS, PENALTY_LABELS, PENALTIES } from './panel.js';
 
 const enc = new TextEncoder();
@@ -37,6 +37,27 @@ export async function verifyInitData(botToken, initData) {
   } catch {
     return null;
   }
+}
+
+/** اسم اللاعب من تيليجرام لو مش متخزن عندنا — مرة كل ساعة بالكتير. */
+async function nameFromTelegram(env, userId) {
+  const key = 'nm:' + userId;
+  try {
+    const hit = await env.SETTINGS.get(key);
+    if (hit !== null && hit !== undefined) return hit || null;
+  } catch {}
+  const rows = await all(env, 'SELECT chat_id FROM members WHERE user_id = ? LIMIT 1', [userId]);
+  const chatId = rows[0]?.chat_id;
+  let name = null;
+  if (chatId) {
+    try {
+      const res = await call(env, 'getChatMember', { chat_id: chatId, user_id: userId });
+      const u = res?.result?.user;
+      name = u?.first_name || u?.username || null;
+    } catch {}
+  }
+  try { await env.SETTINGS.put(key, name || '', { expirationTtl: 3600 }); } catch {}
+  return name;
 }
 
 /** عدد الأعضاء من تيليجرام نفسه، متكاش ١٠ دقايق — مبيتاخدش أبدًا من جدول البوت. */
@@ -97,6 +118,11 @@ export async function handleAppApi(env, request) {
   const userId = user.id;
 
   if (body.action === 'me') {
+    await run(
+      env,
+      `UPDATE members SET first_name = COALESCE(NULLIF(?, ''), first_name), username = COALESCE(NULLIF(?, ''), username) WHERE user_id = ?`,
+      [user.first_name || '', user.username || '', userId],
+    );
     const rows = await all(env, 'SELECT chat_id, title FROM groups WHERE active = 1 ORDER BY created_at DESC LIMIT 50', []);
     const mine = [];
     for (const row of rows) {
@@ -113,7 +139,16 @@ export async function handleAppApi(env, request) {
     const ahead = myRank > 1
       ? await first(env, 'SELECT p FROM (SELECT user_id, SUM(points) AS p FROM members GROUP BY user_id) t ORDER BY p DESC LIMIT 1 OFFSET ?', [myRank - 2])
       : null;
-    const top = await all(env, 'SELECT user_id, first_name, SUM(points) AS points FROM members WHERE points > 0 GROUP BY user_id ORDER BY points DESC LIMIT 5', []);
+    const top = await all(env, 'SELECT user_id, first_name, username, SUM(points) AS points FROM members WHERE points > 0 GROUP BY user_id ORDER BY points DESC LIMIT 5', []);
+    for (const row of top) {
+      if (row.first_name) continue;
+      const name = await nameFromTelegram(env, row.user_id);
+      if (!name) continue;
+      row.first_name = name;
+      try {
+        await run(env, 'UPDATE members SET first_name = ? WHERE user_id = ? AND (first_name IS NULL OR first_name = \'\')', [name, row.user_id]);
+      } catch {}
+    }
     return Response.json({
       ok: true,
       user: { id: userId, name: [user.first_name, user.last_name].filter(Boolean).join(' ') || 'صاحبنا' },
@@ -123,7 +158,7 @@ export async function handleAppApi(env, request) {
       rank: myRank,
       players: Math.max(Number(totalRow?.n || 0), myRank),
       next_points: ahead ? Number(ahead.p) : null,
-      top: top.map((row) => ({ name: row.first_name || 'عضو', points: row.points, me: String(row.user_id) === String(userId) })),
+      top: top.map((row) => ({ name: row.first_name || row.username || '', points: row.points, me: String(row.user_id) === String(userId) })),
       total_locks: mine.reduce((sum, g) => sum + (g.locks || 0), 0),
     });
   }
@@ -273,7 +308,7 @@ function renderHome(){
   box.appendChild(grid);
   if (d.top && d.top.length) {
     box.appendChild(el('<div class="section">أول ' + num(Math.min(3, d.top.length)) + ' في النقط</div>'));
-    d.top.slice(0, 3).forEach((row, i) => box.appendChild(el('<div class="row"><div><div class="name">' + num(i + 1) + '. ' + row.name + '</div></div><span class="chip">' + num(row.points) + ' نقطة</span></div>')));
+    d.top.slice(0, 3).forEach((row, i) => box.appendChild(el('<div class="row"><div><div class="name">' + num(i + 1) + '. ' + (row.name || 'لاعب') + '</div></div><span class="chip">' + num(row.points) + ' نقطة</span></div>')));
   } else {
     box.appendChild(el('<div class="empty">مفيش ترتيب لسه — أول ما حد يلعب هيظهر هنا.</div>'));
   }
@@ -351,7 +386,7 @@ function renderPoints(){
   }
   box.appendChild(el('<div class="section">أول ' + num(Math.min(5, d.top.length || 0)) + ' في النقط</div>'));
   if (!d.top.length) box.appendChild(el('<div class="empty">مفيش ترتيب لسه — أول ما حد يلعب هيظهر هنا.</div>'));
-  d.top.forEach((row, i) => box.appendChild(el('<div class="row' + (row.me ? ' me' : '') + '"><div><div class="name">' + num(i+1) + '. ' + row.name + (row.me ? ' (إنت)' : '') + '</div></div><span class="chip">' + num(row.points) + ' نقطة</span></div>')));
+  d.top.forEach((row, i) => box.appendChild(el('<div class="row' + (row.me ? ' me' : '') + '"><div><div class="name">' + num(i+1) + '. ' + (row.name || 'لاعب') + (row.me ? ' (إنت)' : '') + '</div></div><span class="chip">' + num(row.points) + ' نقطة</span></div>')));
   document.getElementById('app').replaceChildren(box);
 }
 

@@ -324,7 +324,7 @@ export async function handleCommand(env, message, ctx) {
   if (alias === 'top') {
     const rows = await topMembers(env, chatId, 10);
     if (!rows.length) return sendMessage(env, chatId, V.noPoints());
-    const lines = rows.map((r, i) => `${ar(i + 1)}. ${escapeHtml(r.first_name || 'عضو')} : ${ar(r.points)}`);
+    const lines = rows.map((r, i) => `${ar(i + 1)}. ${escapeHtml(r.first_name || r.username || 'لاعب')} : ${ar(r.points)}`);
     return sendMessage(env, chatId, `<b>توب النقط</b>\n${lines.join('\n')}`);
   }
   if (alias === 'tag') {
@@ -477,7 +477,7 @@ export async function handleCommand(env, message, ctx) {
     if (!settings.points?.enabled) return { ok: true };
     const rows = await topMembers(env, chatId, 10);
     if (!rows.length) return sendMessage(env, chatId, V.noPoints());
-    const lines = rows.map((r, i) => `${ar(i + 1)}. ${escapeHtml(r.first_name || 'عضو')} : ${ar(r.points)}`);
+    const lines = rows.map((r, i) => `${ar(i + 1)}. ${escapeHtml(r.first_name || r.username || 'لاعب')} : ${ar(r.points)}`);
     return sendMessage(env, chatId, `<b>توب النقط</b>\n${lines.join('\n')}`);
   }
 

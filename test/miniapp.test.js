@@ -156,3 +156,16 @@ test('عدد الأعضاء بيتقرا من تيليجرام مش من جدو�
   globalThis.fetch = realFetch;
   assert.equal(failed.members, null, 'لو تيليجرام رفض، مفيش رقم');
 });
+
+test('التوب بيعرض اسم حقيقي من تيليجرام لو الاسم مش متخزن', async () => {
+  const { env, db } = makeEnv({ owner: OWNER, admins: [ADMIN] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', OWNER);
+  // لاعب عنده نقط بس من غير اسم متخزن (زي اللي بيدخل من لعبة)
+  db.prepare('INSERT INTO members (chat_id, user_id, points) VALUES (?, ?, ?)').run(chat, 999111, 50);
+  const initData = await signInitData({ id: OWNER, first_name: 'محمد' });
+  const body = await (await post(env, { initData, action: 'me' })).json();
+  assert.equal(body.top[0].name, 'اسم999111', 'الاسم اتجاب من getChatMember واستُخدم');
+  const stored = db.prepare('SELECT first_name FROM members WHERE user_id = 999111').get();
+  assert.equal(stored.first_name, 'اسم999111', 'والاسم اتخزن مش كل مرة');
+});
