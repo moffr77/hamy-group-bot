@@ -309,12 +309,4 @@ export const GROUP_WELCOME = (groupTitle) => ({
   ],
 });
 
-/** كل قايمة في البوت — الحارس بيمشي عليها ويتأكد من «رجوع» واسم عربي لكل زرار. */
-export function MENUS() {
-  const list = Object.keys(CARD).map((kind) => ({ name: kind, card: CARD[kind]() }));
-  list.push({ name: 'groups', card: groupsCard([{ chat_id: -100123, title: 'جروب تجربة' }]) });
-  list.push({ name: 'groups_empty', card: groupsCard([]) });
-  return list;
-}
-
 export { BACK };

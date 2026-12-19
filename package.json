@@ -10,6 +10,6 @@
     "schema": "wrangler d1 execute hamy-db --file=schema.sql --remote"
   },
   "devDependencies": {
-    "wrangler": "^4.42.0"
+    "wrangler": "^4.176.0"
   }
 }
