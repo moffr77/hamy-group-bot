@@ -4,6 +4,7 @@ import { DESCRIBE_ITEMS } from './describe-data.js';
 import { sendMessage, editMessage, answerCallback, deleteMessage } from './tg.js';
 import { escapeHtml, displayName, normalise, messageText } from './text.js';
 import { addPoints, getSettings, saveSettings, logGame } from './store.js';
+import { loadGame, saveGame, dropGame, appendPlayer, findGameWithPlayer } from './gamestate.js';
 import { isChatAdmin } from './admins.js';
 import { ar, pick } from './voice.js';
 import { BANK, pickQuestion, rememberQuestion } from './bank.js';
@@ -62,7 +63,7 @@ async function award(env, chatId, userId, points) {
 
 // ---------------- ١) المشنقة ----------------
 
-export async function startHangman(env, message, settings) {
+async function startHangmanImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
@@ -128,7 +129,7 @@ async function hangmanGuess(env, cb, ch) {
 const RPS = { rock: '✊ حجر', paper: '✋ ورقة', scissors: '✌️ مقص' };
 const BEATS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
 
-export async function startRps(env, message, settings) {
+async function startRpsImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
@@ -183,7 +184,7 @@ async function rpsPlay(env, cb, choice) {
 
 // ---------------- ٣) تخمين الرقم ----------------
 
-export async function startNumGuess(env, message, settings) {
+async function startNumGuessImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
@@ -195,7 +196,7 @@ export async function startNumGuess(env, message, settings) {
 
 const FAST = ['مذاكره', 'امتحانات', 'هندسه', 'كيمياء', 'تاريخ', 'جغرافيا', 'فيزياء', 'احياء', 'مدرسه', 'اجازه'];
 
-export async function startFast(env, message, settings) {
+async function startFastImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
@@ -207,7 +208,7 @@ export async function startFast(env, message, settings) {
 
 // ---------------- ٥) أسئلة ثقافية ----------------
 
-export async function startQuiz(env, message, settings, category = null) {
+async function startQuizImpl(env, message, settings, category = null) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
@@ -233,7 +234,7 @@ async function quizAnswer(env, cb, id, index) {
 
 // ---------------- ٦) لودو ----------------
 
-export async function startLudo(env, message, settings) {
+async function startLudoImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
@@ -305,7 +306,7 @@ async function ludoCallback(env, cb, action) {
 
 // ---------------- ٧) دومينو ----------------
 
-export async function startDomino(env, message, settings) {
+async function startDominoImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
@@ -410,7 +411,7 @@ function dominoText(state) {
 
 // ---------------- ٨) مافيا ----------------
 
-export async function startMafia(env, message, settings) {
+async function startMafiaImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
@@ -511,7 +512,7 @@ async function mafiaCallback(env, cb, action, arg) {
 }
 
 /** بينفّذ نهاية الليل وبداية النهار — بيتنادى من رسالة في الجروب أو من الأمر «ليل خلص». */
-export async function mafiaResolveNight(env, chatId) {
+async function mafiaResolveNightImpl(env, chatId) {
   const state = arena.get(chatId);
   if (!state || state.type !== 'mafia' || state.phase !== 'night') return false;
   const victim = state.players.find((p) => p.id === state.kill);
@@ -549,7 +550,7 @@ export async function mafiaResolveNight(env, chatId) {
 }
 
 /** يحسب نتيجة تصويت النهار. */
-export async function mafiaResolveVote(env, chatId) {
+async function mafiaResolveVoteImpl(env, chatId) {
   const state = arena.get(chatId);
   if (!state || state.type !== 'mafia' || state.phase !== 'day') return false;
   const tally = {};
@@ -584,7 +585,7 @@ export async function mafiaResolveVote(env, chatId) {
 
 // ---------------- ٩) كلمة السر ----------------
 
-export async function startPassword(env, message, settings) {
+async function startPasswordImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
@@ -604,7 +605,7 @@ export async function startPassword(env, message, settings) {
 // ---------------- ١٠) اوصف وخمن ----------------
 
 
-export async function startDescribe(env, message, settings) {
+async function startDescribeImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
@@ -627,7 +628,7 @@ export async function startDescribe(env, message, settings) {
 
 // ---------------- الموجّه ----------------
 
-export async function handleArenaMessage(env, message) {
+async function handleArenaMessageImpl(env, message) {
   const chatId = message.chat.id;
   const state = arena.get(chatId);
   if (!state || message.from?.is_bot) return false;
@@ -707,7 +708,7 @@ export async function handleArenaMessage(env, message) {
   return false;
 }
 
-export async function handleArenaCallback(env, cb) {
+async function handleArenaCallbackImpl(env, cb) {
   const data = cb.data || '';
   if (data.startsWith('hm:')) return hangmanGuess(env, cb, data.slice(3));
   if (data.startsWith('rps:')) return rpsPlay(env, cb, data.slice(4));
@@ -726,3 +727,55 @@ export async function handleArenaCallback(env, cb) {
   }
   return false;
 }
+
+// ——— التخزين: الحالة في D1، والـMap مجرد نسخة للطلب الواحد ———
+
+async function hydrate(env, chatId) {
+  const row = await loadGame(env, chatId);
+  if (row) arena.set(chatId, row.state);
+  else arena.delete(chatId);
+  return row ? row.version : 0;
+}
+
+async function persist(env, chatId, version) {
+  const state = arena.get(chatId);
+  if (!state) return dropGame(env, chatId);
+  return saveGame(env, chatId, state, version);
+}
+
+/** يشتغل على نسخة طازة من الداتابيز ويكتبها بعدين. */
+export async function withChat(env, chatId, fn) {
+  if (!chatId) return fn();
+  const version = await hydrate(env, chatId);
+  const out = await fn();
+  await persist(env, chatId, version);
+  return out;
+}
+
+export const startHangman = (env, message, settings) => withChat(env, message.chat.id, () => startHangmanImpl(env, message, settings));
+export const startRps = (env, message, settings) => withChat(env, message.chat.id, () => startRpsImpl(env, message, settings));
+export const startNumGuess = (env, message, settings) => withChat(env, message.chat.id, () => startNumGuessImpl(env, message, settings));
+export const startFast = (env, message, settings) => withChat(env, message.chat.id, () => startFastImpl(env, message, settings));
+export const startQuiz = (env, message, settings, category = null) => withChat(env, message.chat.id, () => startQuizImpl(env, message, settings, category));
+export const startLudo = (env, message, settings) => withChat(env, message.chat.id, () => startLudoImpl(env, message, settings));
+export const startDomino = (env, message, settings) => withChat(env, message.chat.id, () => startDominoImpl(env, message, settings));
+export const startMafia = (env, message, settings) => withChat(env, message.chat.id, () => startMafiaImpl(env, message, settings));
+export const startPassword = (env, message, settings) => withChat(env, message.chat.id, () => startPasswordImpl(env, message, settings));
+export const startDescribe = (env, message, settings) => withChat(env, message.chat.id, () => startDescribeImpl(env, message, settings));
+
+export const handleArenaMessage = (env, message) => withChat(env, message.chat?.id, () => handleArenaMessageImpl(env, message));
+export async function handleArenaCallback(env, cb) {
+  const chat = cb.message?.chat;
+  // أوامر الليل بتيجي من الخاص: بنلاقي اللعبة من الداتابيز ونشتغل على جروبها.
+  if (chat?.type === 'private') {
+    const found = await findGameWithPlayer(env, cb.from?.id);
+    if (!found) return handleArenaCallbackImpl(env, cb);
+    arena.set(found.chatId, found.state);
+    const out = await handleArenaCallbackImpl(env, { ...cb, message: { ...cb.message, chat: { ...chat, id: found.chatId, type: 'supergroup' } } });
+    await persist(env, found.chatId, found.version);
+    return out;
+  }
+  return withChat(env, chat?.id, () => handleArenaCallbackImpl(env, cb));
+}
+export const mafiaResolveNight = (env, chatId) => withChat(env, chatId, () => mafiaResolveNightImpl(env, chatId));
+export const mafiaResolveVote = (env, chatId) => withChat(env, chatId, () => mafiaResolveVoteImpl(env, chatId));

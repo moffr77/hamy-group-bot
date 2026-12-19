@@ -89,3 +89,12 @@ CREATE TABLE IF NOT EXISTS game_log (
   at        TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_game_log_chat ON game_log (chat_id, id DESC);
+
+-- حالة اللعبة الشغالة: مكان واحد ثابت بدل ذاكرة الوركر.
+CREATE TABLE IF NOT EXISTS game_state (
+  chat_id    INTEGER PRIMARY KEY,
+  game       TEXT NOT NULL,
+  json       TEXT NOT NULL,
+  version    INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL
+);

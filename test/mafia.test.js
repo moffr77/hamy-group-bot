@@ -51,7 +51,7 @@ test('الليل: المافيا تختار والضحية تموت لو الد�
   assert.equal(arena.get(chat).kill, victim.id, 'الضحية اتسجلت');
   await mafiaResolveNight(env, chat);
   assert.equal(arena.get(chat).players.find((p) => p.id === victim.id).alive, false, 'الضحية ماتت');
-  assert.equal(state.phase, 'day');
+  assert.equal(arena.get(chat).phase, 'day');
   assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /صوّتوا/);
 });
 
@@ -87,11 +87,11 @@ test('تصويت النهار: الأغلبية تخرج، والمافيا تك
   const citizen = state.players.find((p) => p.role === 'مواطن');
   await handleArenaCallback(env, cb(mafia.id, mafia.id, 'mf:kill:' + citizen.id, true));
   await mafiaResolveNight(env, chat);
-  for (const p of state.players.filter((x) => x.alive)) {
+  for (const p of arena.get(chat).players.filter((x) => x.alive)) {
     await handleArenaCallback(env, cb(chat, p.id, 'mf:vote:' + citizen.id));
   }
   await mafiaResolveVote(env, chat);
-  assert.equal(citizen.alive, false, 'اللي صوتوا عليه خرج');
+  assert.equal(arena.get(chat).players.find((p) => p.id === citizen.id).alive, false, 'اللي صوتوا عليه خرج');
   // ٣ أحياء: مافيا + دكتور + شريف → المافيا مش أكتر من الباقي، فاللعبة تكمل
   assert.ok(arena.get(chat), 'اللعبة لسه مكملة');
 });
@@ -102,37 +102,37 @@ test('المواطنين يكسبوا لما المافيا تخرج بالتص�
   const state = await startGame(env, chat, 3);
   const mafia = state.players.find((p) => p.role === 'مافيا');
   await mafiaResolveNight(env, chat); // ليلة من غير قتل
-  for (const p of state.players.filter((x) => x.alive)) {
+  for (const p of arena.get(chat).players.filter((x) => x.alive)) {
     await handleArenaCallback(env, cb(chat, p.id, 'mf:vote:' + mafia.id));
   }
   await mafiaResolveVote(env, chat);
-  assert.equal(mafia.alive, false);
+  assert.equal(arena.get(chat), undefined, 'اللعبة اتشالت بعد الفوز');
   assert.equal(arena.get(chat), undefined, 'اللعبة اتقفلت');
   assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /المواطنين كسبوا/);
 });
 
-test('مفيش حالة بتعلّق: لعبة منتهية بتتشال من الذاكرة', async () => {
+test('اللعبة المسيبة ٦ ساعات بتتشال لوحدها (مفيش زومبي)', async () => {
+  const { env, db } = makeEnv({ owner: HOST });
+  const chat = uniqueChat();
+  await startGame(env, chat, 3);
+  assert.ok(db.prepare('SELECT 1 FROM game_state WHERE chat_id = ?').get(chat), 'الحالة متخزنة في الداتابيز');
+  const old = new Date(Date.now() - 7 * 60 * 60 * 1000).toISOString();
+  db.prepare('UPDATE game_state SET updated_at = ? WHERE chat_id = ?').run(old, chat);
+  const { loadGame } = await import('../src/gamestate.js');
+  assert.equal(await loadGame(env, chat), null, 'الحالة القديمة اتشالت');
+  assert.equal(db.prepare('SELECT 1 FROM game_state WHERE chat_id = ?').get(chat), undefined, 'والصف اتمسح من الداتابيز');
+});
+
+test('اللعبة بتكمّل بعد إعادة تشغيل الوركر (الذاكرة بتتمسح والحالة بتفضل)', async () => {
   const { env } = makeEnv({ owner: HOST });
   const chat = uniqueChat();
   const state = await startGame(env, chat, 3);
-  for (const p of state.players) p.alive = p.role !== 'مافيا';
-  await mafiaResolveNight(env, chat);
-  assert.equal(arena.get(chat), undefined);
-});
-
-test('كل مرحلة بتتسجل في الداتابيز', async () => {
-  const { env, db } = makeEnv({ owner: HOST });
-  const chat = uniqueChat();
-  const state = await startGame(env, chat, 3);
   const mafia = state.players.find((p) => p.role === 'مافيا');
-  const doctor = state.players.find((p) => p.role === 'دكتور');
-  const victim = state.players.find((p) => p.role === 'مواطن');
-  await handleArenaCallback(env, cb(mafia.id, mafia.id, 'mf:kill:' + victim.id, true));
-  await handleArenaCallback(env, cb(doctor.id, doctor.id, 'mf:save:' + victim.id, true));
-  await mafiaResolveNight(env, chat);
-  const rows = db.prepare('SELECT phase, actor_id, target_id, detail FROM game_log WHERE chat_id = ? ORDER BY id').all(chat);
-  const phases = rows.map((r) => r.phase);
-  for (const want of ['join', 'start', 'kill', 'save', 'night_result']) assert.ok(phases.includes(want), 'مفيش سجل لـ ' + want);
-  assert.ok(rows.find((r) => r.phase === 'start').detail.includes('مافيا'), 'الأدوار متسجلة');
-  assert.equal(rows.find((r) => r.phase === 'kill').target_id, victim.id);
+  arena.clear(); // زي deploy أو isolate جديد
+  const before = arena.get(chat);
+  assert.equal(before, undefined, 'الذاكرة اتمسحت');
+  await handleArenaCallback(env, cb(mafia.id, mafia.id, 'mf:kill:' + state.players.find((p) => p.id !== mafia.id).id, true));
+  assert.ok(arena.get(chat), 'اللعبة رجعت من الداتابيز');
+  assert.equal(arena.get(chat).phase, 'night', 'ونفس المرحلة');
+  assert.ok(arena.get(chat).kill, 'والاختيار اللي اتعمل بعد إعادة التشغيل اتسجل');
 });

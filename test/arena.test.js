@@ -201,11 +201,14 @@ test('بنك «اوصف وخمن» كبير ومفيهوش تكرار وكل ك�
 });
 
 test('اللعبة اللي محدش لعبها بتقفل لوحدها بعد وقتها', async () => {
-  const { env, calls } = makeEnv();
+  const { env, calls, db } = makeEnv();
   const chat = uniqueChat();
   await A.startDescribe(env, msg(chat, P1, 'اوصف وخمن'), ON);
   assert.ok(A.arena.get(chat).expiresAt > Date.now());
-  A.arena.get(chat).expiresAt = Date.now() - 1;
+  const row = db.prepare('SELECT json FROM game_state WHERE chat_id = ?').get(chat);
+  const stored = JSON.parse(row.json);
+  stored.expiresAt = Date.now() - 1;
+  db.prepare('UPDATE game_state SET json = ? WHERE chat_id = ?').run(JSON.stringify(stored), chat);
   const handled = await A.handleArenaMessage(env, msg(chat, P2, 'كلام عادي'));
   assert.equal(handled, false, 'الرسالة العادية تكمل مسارها الطبيعي');
   assert.equal(A.arena.has(chat), false, 'اللعبة اتقفلت');

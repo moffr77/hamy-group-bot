@@ -1,0 +1,89 @@
+// حالة الألعاب في D1 بدل ذاكرة الوركر: بتفضل بعد أي إعادة تشغيل، وبتتقرا في كل isolate.
+import { first, run, all } from './store.js';
+
+const TTL_MS = 6 * 60 * 60 * 1000; // لعبة مسيبة ٦ ساعات = زومبي
+
+// Set/Map مش بيتخزنوا في JSON — بنلفّهم ونفكّهم.
+const pack = (key, value) => (value instanceof Set ? { __set: [...value] } : value instanceof Map ? { __map: [...value] } : value);
+const unpack = (key, value) => {
+  if (value && typeof value === 'object' && Array.isArray(value.__set)) return new Set(value.__set);
+  if (value && typeof value === 'object' && Array.isArray(value.__map)) return new Map(value.__map);
+  return value;
+};
+
+/** بيقرا الحالة من الداتابيز. بيرجع null لو مفيش لعبة أو انتهت صلاحيتها. */
+export async function loadGame(env, chatId) {
+  const row = await first(env, 'SELECT game, json, version, updated_at FROM game_state WHERE chat_id = ?', [chatId]);
+  if (!row) return null;
+  const age = Date.now() - Date.parse(row.updated_at || 0);
+  if (!Number.isFinite(age) || age > TTL_MS) {
+    await dropGame(env, chatId);
+    return null;
+  }
+  try {
+    return { state: JSON.parse(row.json, unpack), version: Number(row.version) || 0 };
+  } catch {
+    await dropGame(env, chatId);
+    return null;
+  }
+}
+
+/** بيكتب الحالة بشرط إن النسخة ما اتغيّرتش (compare-and-set). */
+export async function saveGame(env, chatId, state, version = 0) {
+  const json = JSON.stringify(state, pack);
+  const now = new Date().toISOString();
+  if (version === 0) {
+    const res = await run(
+      env,
+      'INSERT INTO game_state (chat_id, game, json, version, updated_at) VALUES (?, ?, ?, 1, ?) ON CONFLICT(chat_id) DO UPDATE SET game = excluded.game, json = excluded.json, version = game_state.version + 1, updated_at = excluded.updated_at',
+      [chatId, state?.type || 'game', json, now],
+    );
+    return res !== false;
+  }
+  const res = await run(
+    env,
+    'UPDATE game_state SET game = ?, json = ?, version = version + 1, updated_at = ? WHERE chat_id = ? AND version = ?',
+    [state?.type || 'game', json, now, chatId, version],
+  );
+  const changed = await first(env, 'SELECT version FROM game_state WHERE chat_id = ?', [chatId]);
+  return Boolean(changed) && Number(changed.version) > version;
+}
+
+export async function dropGame(env, chatId) {
+  try { await run(env, 'DELETE FROM game_state WHERE chat_id = ?', [chatId]); } catch {}
+}
+
+/** إضافة لاعب بذرّة واحدة: append في JSON جوه استعلام واحد، فضغطتين في نفس اللحظة مبيضيّعوش حد. */
+export async function appendPlayer(env, chatId, player) {
+  const row = await first(env, 'SELECT json FROM game_state WHERE chat_id = ?', [chatId]);
+  if (!row) return false;
+  let state;
+  try { state = JSON.parse(row.json); } catch { return false; }
+  if (state.players?.some((p) => p.id === player.id)) return 'already';
+  await run(
+    env,
+    "UPDATE game_state SET json = json_insert(json, '$.players[#]', json(?)), version = version + 1, updated_at = ? WHERE chat_id = ?",
+    [JSON.stringify(player), new Date().toISOString(), chatId],
+  );
+  return true;
+}
+
+/** بينضّف الألعاب الزومبي — بينادى من الكرون. */
+export async function expireGames(env) {
+  const cutoff = new Date(Date.now() - TTL_MS).toISOString();
+  try { await run(env, 'DELETE FROM game_state WHERE updated_at < ?', [cutoff]); } catch {}
+}
+
+export async function openGames(env) {
+  try { return await all(env, 'SELECT chat_id, game, json FROM game_state', []); } catch { return []; }
+}
+
+/** بيدور على اللعبة اللي فيها اللاعب ده (أوامر الخاص بتيجي من غير آيدي الجروب). */
+export async function findGameWithPlayer(env, userId) {
+  for (const row of await openGames(env)) {
+    let state;
+    try { state = JSON.parse(row.json, unpack); } catch { continue; }
+    if (state?.players?.some((p) => p.id === userId)) return { chatId: row.chat_id, state, version: 0 };
+  }
+  return null;
+}
