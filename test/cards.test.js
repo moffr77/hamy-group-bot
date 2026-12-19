@@ -18,7 +18,7 @@ test('كل كارت: كابشن تحت حد تيليجرام ١٠٢٤، وأزر
       for (const b of row) {
         assert.ok(b.text.length <= 64, kind + ' button text');
         if (b.callback_data) assert.ok(b.callback_data.length <= 64, kind + ' callback data');
-        assert.ok(b.callback_data || b.url, kind + ' button does something');
+        assert.ok(b.callback_data || b.url || b.web_app, kind + ' button does something');
       }
     }
   }

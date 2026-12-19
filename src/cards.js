@@ -8,6 +8,7 @@ const fileIds = new Map(); // نوع البانر -> file_id في تيليجرا
 const bytesCache = new Map();
 
 const ADD_URL = 'https://t.me/HamyGroupBot?startgroup=true';
+const APP_URL = 'https://hamy-group-bot.moffr77.workers.dev/app';
 
 function toBytes(b64) {
   const bin = atob(b64);
@@ -104,6 +105,7 @@ export const CARD = {
       foot: null,
     }),
     buttons: [
+      [{ text: '🖥 افتح الواجهة', web_app: { url: APP_URL } }],
       [btn('🎮 الألعاب', 'c:games'), btn('📖 القرآن', 'c:quran')],
       [btn('🛡 الحماية', 'c:protect'), btn('🏆 النقط', 'c:points')],
       [btn('🤫 همسة', 'c:whisper'), btn('💌 صارحني', 'c:confess')],

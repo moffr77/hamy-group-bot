@@ -9,6 +9,7 @@ import { handleFileMessage } from './files.js';
 import { handlePanelCallback, handlePanelText } from './panel.js';
 import { runDaily } from './daily.js';
 import { openSurah, sendAyahOfDay } from './features.js';
+import { MINI_HTML, handleAppApi } from './miniapp.js';
 import { surahKeyboard, menuText } from './quran.js';
 import { handleArenaCallback, handleArenaMessage } from './arena.js';
 import {
@@ -192,6 +193,16 @@ export async function cleanup(env) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    // الواجهة (Mini App): صفحة واحدة، والبيانات بتيجي من /app/api بعد التحقق من تيليجرام.
+    if (url.pathname === '/app' || url.pathname === '/app/') {
+      return new Response(MINI_HTML, {
+        headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
+      });
+    }
+    if (url.pathname === '/app/api' && request.method === 'POST') {
+      return handleAppApi(env, request);
+    }
 
     if (url.pathname === '/health') {
       const me = await getMe(env);

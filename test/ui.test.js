@@ -93,7 +93,7 @@ test('كل زرار اسمه عربي واضح، من غير أرقام لاتي
       if (!ARABIC.test(text)) bad.push(menu.name + ': «' + text + '» من غير حروف عربية');
       if (LATIN_DIGITS.test(text)) bad.push(menu.name + ': «' + text + '» فيه أرقام لاتيني');
       if (text.length > 40) bad.push(menu.name + ': «' + text + '» أطول من ٤٠ حرف');
-      if (!b.callback_data && !b.url) bad.push(menu.name + ': «' + text + '» مش بيعمل حاجة');
+      if (!b.callback_data && !b.url && !b.web_app) bad.push(menu.name + ': «' + text + '» مش بيعمل حاجة');
       if (b.url && !String(b.url).startsWith('https://')) bad.push(menu.name + ': «' + text + '» لينك مش آمن');
     }
   }
@@ -107,7 +107,7 @@ test('اتنين في السطر، ومفيش زرار مكرر في نفس ال
     for (const row of rows(menu.card)) {
       if (row.length > 2) bad.push(menu.name + ': صف فيه ' + row.length + ' أزرار');
       for (const b of row) {
-        const key = b.callback_data || b.url;
+        const key = b.callback_data || b.url || (b.web_app && b.web_app.url);
         if (seen.has(key)) bad.push(menu.name + ': «' + b.text + '» مكرر');
         seen.add(key);
       }
