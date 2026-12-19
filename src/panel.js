@@ -19,8 +19,7 @@ export const LOCK_LABELS = {
   media: 'الصور والفيديو',
   stickers: 'الملصقات',
   gifs: 'المتحركة',
-  raid: 'درع الجروب',
-  fake: 'كشف التنكر',
+  edited: 'تعديل الرسائل',
 };
 
 export const PENALTIES = ['delete', 'warn', 'mute', 'kick', 'ban'];
@@ -41,8 +40,7 @@ const SHORT = {
   media: 'صور',
   stickers: 'ملصقات',
   gifs: 'متحركة',
-  raid: 'درع الجروب',
-  fake: 'كشف التنكر',
+  edited: 'تعديل',
 };
 
 const FEATURE_SHORT = {

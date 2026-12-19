@@ -11,7 +11,6 @@ export function defaultSettings() {
       links: false,
       forwards: false,
       mentions: false,
-      bots: false,
       media: false,
       stickers: false,
       gifs: false,

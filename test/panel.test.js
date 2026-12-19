@@ -83,7 +83,7 @@ test('المشرف بيقفل رابط من الخاص والإعداد بيتح
   assert.equal(settings.locks.links, true);
   const caption = lastCaption(calls);
   assert.match(caption, /الحماية/);
-  assert.match(caption, /١ من ١٠/);
+  assert.match(caption, /١ من ٩/);
   assert.match(caption, /🔒 روابط/);
 });
 
@@ -159,7 +159,7 @@ test('كارت الجروب بيعرض الأقفال والمميزات وال�
     stats: { members: 5, warnings: 1, mutes: 0 },
     tab: 'home',
   });
-  assert.match(text, /١ من ١٠/);
+  assert.match(text, /١ من ٩/);
   assert.match(text, /كتم/);
   assert.match(text, /الترحيب: شغال/);
   const locks = groupCaption({
@@ -169,7 +169,7 @@ test('كارت الجروب بيعرض الأقفال والمميزات وال�
     tab: 'locks',
   });
   assert.match(locks, /🔒 روابط/);
-  assert.match(locks, /الحماية: ١ من ١٠/);
+  assert.match(locks, /الحماية: ١ من ٩/);
   const stats = groupCaption({ title: 'جروب', chatId: -100, settings: {}, stats: { members: 5 }, tab: 'stats' });
   assert.match(stats, /<code>-100<\/code>/);
 });

@@ -245,21 +245,8 @@ export const MINI_HTML = `<!doctype html>
 <script>
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 if (tg) { try { tg.ready(); tg.expand(); tg.setHeaderColor('#08080a'); tg.setBackgroundColor('#08080a'); } catch (e) {} }
-const DEMO = new URLSearchParams(location.search).get('demo') === '1';
 const state = { tab: 'home', data: null, group: null };
-
-const DEMO_DATA = { ok:true, user:{ id:1, name:'محمد' },
-  groups:[{chat_id:-100123,title:'احا',locks:3},{chat_id:-100124,title:'جروب المذاكرة',locks:1}],
-  points:1240, reputation:18, rank:1, players:214, next_points:null,
-  top:[{name:'محمد',points:1240,me:true},{name:'سارة',points:980},{name:'أحمد',points:745},{name:'منة',points:520}],
-  total_locks:4 };
-const DEMO_GROUP = { ok:true, title:'احا', members:137, settings:{
-  preset:'light',
-  locks:{links:true,forwards:false,mentions:false,words:true,flood:true,media:false,stickers:false,gifs:false,raid:false,fake:false},
-  penalty:'mute', warn_limit:3, warn_action:'kick',
-  features:{welcome:true,gate:true,whisper:true,games:true,points:true,quran:true,zakhrafa:false} } };
-
-const LOCK_NAMES = { links:'الروابط', forwards:'التوجيه', mentions:'المنشن', words:'الكلام الوسخ', flood:'التكرار', media:'الصور والفيديو', stickers:'الملصقات', gifs:'المتحركة', raid:'درع الجروب', fake:'كشف التنكر' };
+const LOCK_NAMES = { links:'الروابط', forwards:'التوجيه', mentions:'المنشن', words:'الكلام الوسخ', flood:'التكرار', media:'الصور والفيديو', stickers:'الملصقات', gifs:'المتحركة', edited:'تعديل الرسائل' };
 const FEATURE_NAMES = { welcome:'👋 الترحيب', gate:'🚪 بوابة الانضمام', whisper:'🤫 الهمسة', games:'🎮 الألعاب', points:'🏆 النقاط', quran:'📖 القرآن', zakhrafa:'✨ الزخرفة' };
 const PEN = { delete:'مسح بس', warn:'إنذار', mute:'كتم', kick:'طرد', ban:'حظر' };
 const GAMES = [['🪢','المشنقة','hangman'],['✊','حجر ورقة مقص','rps'],['🔢','خمّن الرقم','num'],['⚡','تحدي سريع','fast'],['❓','أسئلة ثقافية','quiz'],['🎲','لودو','ludo'],['🧱','دومينو','domino'],['🕵️','مافيا','mafia'],['🔑','كلمة السر','password'],['🎯','اوصف وخمن','describe']];
@@ -269,15 +256,6 @@ function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg
 function num(n){ return String(n).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[Number(d)]); }
 
 async function api(action, extra){
-  if (DEMO) {
-    if (action === 'me') return DEMO_DATA;
-    if (action === 'group') return DEMO_GROUP;
-    if (action === 'toggle_lock') { const s=DEMO_GROUP.settings; s.locks[extra.key]=!s.locks[extra.key]; return {ok:true,settings:s,toast:'تم'}; }
-    if (action === 'toggle_feature') { const s=DEMO_GROUP.settings; s.features[extra.key]=!s.features[extra.key]; return {ok:true,settings:s,toast:'تم'}; }
-    if (action === 'preset') { const s=DEMO_GROUP.settings; Object.keys(s.locks).forEach(k=>s.locks[k]=true); return {ok:true,settings:s,toast:'ظبطت الحماية'}; }
-    if (action === 'cycle_penalty') { const s=DEMO_GROUP.settings; s.penalty='kick'; return {ok:true,settings:s,toast:'العقوبة: طرد'}; }
-    return { ok:false };
-  }
   const initData = tg ? tg.initData : '';
   const res = await fetch('/app/api', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(Object.assign({ initData, action }, extra||{})) });
   return res.json();
@@ -296,6 +274,8 @@ function renderHome(){
   if (d.top && d.top.length) {
     box.appendChild(el('<div class="section">أول ' + num(Math.min(3, d.top.length)) + ' في النقط</div>'));
     d.top.slice(0, 3).forEach((row, i) => box.appendChild(el('<div class="row"><div><div class="name">' + num(i + 1) + '. ' + row.name + '</div></div><span class="chip">' + num(row.points) + ' نقطة</span></div>')));
+  } else {
+    box.appendChild(el('<div class="empty">مفيش ترتيب لسه — أول ما حد يلعب هيظهر هنا.</div>'));
   }
   box.querySelectorAll('[data-go]').forEach(n => n.onclick = () => setTab(n.dataset.go));
   document.getElementById('app').replaceChildren(box);
@@ -370,7 +350,7 @@ function renderPoints(){
     box.appendChild(el('<div class="row rank"><div><div class="name">ترتيبك ' + num(d.rank || 1) + ' من ' + num(d.players || 0) + ' لاعب</div><div class="sub">' + (gap == null ? 'إنت الأول في النقط' : 'فاضلك ' + num(gap) + ' نقطة تعدي اللي قبلك') + '</div></div><span class="chip">' + num(d.rank || 1) + '</span></div>'));
   }
   box.appendChild(el('<div class="section">أول ' + num(Math.min(5, d.top.length || 0)) + ' في النقط</div>'));
-  if (!d.top.length) box.appendChild(el('<div class="empty">لسه مفيش نقط. اتكلم في جروبك وأنا هحسب.</div>'));
+  if (!d.top.length) box.appendChild(el('<div class="empty">مفيش ترتيب لسه — أول ما حد يلعب هيظهر هنا.</div>'));
   d.top.forEach((row, i) => box.appendChild(el('<div class="row' + (row.me ? ' me' : '') + '"><div><div class="name">' + num(i+1) + '. ' + row.name + (row.me ? ' (إنت)' : '') + '</div></div><span class="chip">' + num(row.points) + ' نقطة</span></div>')));
   document.getElementById('app').replaceChildren(box);
 }
@@ -404,15 +384,13 @@ function setTab(tab){
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
 
 (async function start(){
-  state.data = DEMO ? DEMO_DATA : await api('me');
+  state.data = await api('me');
   if (!state.data || !state.data.ok) {
     document.getElementById('app').innerHTML = '<div class="empty">افتح الواجهة من جوه تيليجرام — من زرار «الواجهة» في البوت.</div>';
     return;
   }
   document.getElementById('who').textContent = state.data.user.name;
-  const hash = (location.hash || '').replace('#','');
-  if (DEMO && hash === 'group') { await openGroup(-100123); return; }
-  setTab(['home','groups','points','games'].includes(hash) ? hash : 'home');
+  setTab('home');
 })();
 </script>
 </body>
