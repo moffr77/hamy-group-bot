@@ -4,7 +4,7 @@ import { budget, getSettings, registerGroup, deactivateGroup, touchMember, run }
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
 import { displayName, escapeHtml, floodKey, messageText, normalise } from './text.js';
 import { GROUP_WELCOME, sendCard } from './cards.js';
-import { handleConfessionDm, handleGameCallback, handleGameMessage } from './games.js';
+import { handleConfessionDm } from './games.js';
 import { handleFileMessage } from './files.js';
 import { handlePanelCallback, handlePanelText } from './panel.js';
 import { runDaily } from './daily.js';
@@ -97,7 +97,6 @@ export async function handleUpdate(env, update) {
       return openSurah(env, chatId, Number(parts[0]));
     }
     if (await handleArenaCallback(env, update.callback_query)) return { ok: true };
-    if (await handleGameCallback(env, update.callback_query)) return { ok: true };
     return handleCallback(env, update.callback_query, {});
   }
 
@@ -119,7 +118,6 @@ export async function handleUpdate(env, update) {
   // الخاص: صراحة مستنية، أو قايمة الأزرار
   if (message.chat.type === 'private') {
     if (!message.from?.is_bot) {
-      if (await handleGameMessage(env, message)) return { ok: true };
       if (await handleArenaMessage(env, message)) return { ok: true };
       if (await handleConfessionDm(env, message)) return { ok: true };
       if (await handleFileMessage(env, message, { isPrivate: true })) return { ok: true };
@@ -172,7 +170,6 @@ export async function handleUpdate(env, update) {
   if (await handleArenaMessage(env, message)) return { ok: true };
   if (await handleFileMessage(env, message, { settings })) return { ok: true };
 
-  if (await handleGameMessage(env, message)) return { ok: true };
 
   const handled = await handleCommand(env, message, { state, settings });
   if (handled) return { ok: true };

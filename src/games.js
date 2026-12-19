@@ -5,7 +5,6 @@ import { escapeHtml, displayName, normalise, messageText } from './text.js';
 import { addPoints, first, run } from './store.js';
 import { G } from './voice.js';
 
-export const games = new Map(); // chatId -> game
 
 const WORDS = [
   ['مدرسه', 'بنتعلم فيها'],
@@ -59,78 +58,6 @@ function scramble(word) {
   }
   const out = letters.join('');
   return out === word ? scramble(word) : out;
-}
-
-async function win(env, chatId, userId, amount, name, what) {
-  await addPoints(env, chatId, userId, amount);
-  games.delete(chatId);
-  return sendMessage(env, chatId, G.win(escapeHtml(name), escapeHtml(what), amount));
-}
-
-export async function startGuess(env, message, settings = null) {
-  const chatId = message.chat.id;
-  if (settings && !settings.games?.enabled) return sendMessage(env, chatId, G.gamesOff());
-  if (games.has(chatId)) return sendMessage(env, chatId, G.busy());
-  const [word, hint] = pick(WORDS);
-  games.set(chatId, { type: 'guess', answer: normalise(word), hint, startedBy: message.from.id, at: Date.now() });
-  return sendMessage(env, chatId, G.guessStart(escapeHtml(hint), escapeHtml(word[0])));
-}
-
-export async function startFast(env, message, settings = null) {
-  const chatId = message.chat.id;
-  if (settings && !settings.games?.enabled) return sendMessage(env, chatId, G.gamesOff());
-  if (games.has(chatId)) return sendMessage(env, chatId, G.busy());
-  const word = pick(FAST);
-  games.set(chatId, { type: 'fast', answer: normalise(word), startedBy: message.from.id, at: Date.now() });
-  return sendMessage(env, chatId, G.fastStart(escapeHtml(scramble(word))));
-}
-
-export async function startQuiz(env, message, settings = null) {
-  const chatId = message.chat.id;
-  if (settings && !settings.games?.enabled) return sendMessage(env, chatId, G.gamesOff());
-  if (games.has(chatId)) return sendMessage(env, chatId, G.busy());
-  const item = pick(QUESTIONS);
-  const id = `${Date.now().toString(36)}`;
-  games.set(chatId, { type: 'quiz', answer: item.answer, id, startedBy: message.from.id, at: Date.now() });
-  return sendMessage(env, chatId, G.quizStart(escapeHtml(item.q)), {
-    reply_markup: {
-      inline_keyboard: [item.options.map((opt, i) => ({ text: opt, callback_data: `qz:${id}:${i}` }))],
-    },
-  });
-}
-
-/** A message in a group may be the answer to the running game. */
-export async function handleGameMessage(env, message) {
-  const chatId = message.chat.id;
-  const game = games.get(chatId);
-  if (!game || game.type === 'quiz') return false;
-  if (message.from?.is_bot) return false;
-  const text = normalise(messageText(message));
-  if (!text) return false;
-  if (text === game.answer) {
-    await win(env, chatId, message.from.id, game.type === 'fast' ? 3 : 2, displayName(message.from), game.answer);
-    return true;
-  }
-  return false;
-}
-
-export async function handleGameCallback(env, cb) {
-  const data = cb.data || '';
-  if (!data.startsWith('qz:')) return false;
-  const [, id, index] = data.split(':');
-  const chatId = cb.message.chat.id;
-  const game = games.get(chatId);
-  if (!game || game.type !== 'quiz' || game.id !== id) {
-    await answerCallback(env, cb.id, G.quizDone());
-    return true;
-  }
-  if (Number(index) !== game.answer) {
-    await answerCallback(env, cb.id, G.quizWrong());
-    return true;
-  }
-  await answerCallback(env, cb.id, G.quizRight());
-  await win(env, chatId, cb.from.id, 2, displayName(cb.from), 'جاوب صح');
-  return true;
 }
 
 // ---------------- صارحني ----------------

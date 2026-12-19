@@ -344,7 +344,7 @@ test('الألعاب تشتغل في الخاص حتى لو الألعاب مق�
     },
   });
   const msg = sent(calls, 'sendMessage').at(-1);
-  assert.match(msg.body.text, /تخمين/);
+  assert.match(msg.body.text, /خمّن الرقم|رقم/);
 });
 
 test('زر نقاطي في كارت النقط بيرد بإجمالي النقط', async () => {

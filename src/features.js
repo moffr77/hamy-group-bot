@@ -25,17 +25,19 @@ import {
   warningsFor,
 } from './store.js';
 import { mute, unmute } from './protect.js';
-import { startConfess, startFast, startGuess, startQuiz } from './games.js';
+import { startConfess } from './games.js';
 import {
   handleArenaCallback,
   handleArenaMessage,
   startDescribe,
   startDomino,
+  startFast,
   startHangman,
   startLudo,
   startMafia,
   startNumGuess,
   startPassword,
+  startQuiz,
   startRps,
 } from './arena.js';
 import { CARD, PRIVATE_QUICK, addButton, backButton, editCard, groupsCard, sendCard } from './cards.js';
@@ -195,7 +197,7 @@ export async function handleCallback(env, cb, ctx) {
     }
     await answerCallback(env, cb.id, 'يلا بينا 🎮');
     const s2 = cb.message?.chat?.type === 'private' ? null : await getSettings(env, chatId);
-    if (kind === 'guess') return startGuess(env, fake, s2);
+    if (kind === 'guess') return startNumGuess(env, fake, s2);
     if (kind === 'quiz') return startQuiz(env, fake, s2);
     if (kind === 'fast') return startFast(env, fake, s2);
     if (kind === 'confess') return startConfess(env, fake, s2);
@@ -379,7 +381,7 @@ export async function handleCommand(env, message, ctx) {
     return sendZakhrafa(env, chatId, zakhrafaMatch[1]);
   }
   if (['زخرفه', 'زخرفة', 'زخارف'].includes(raw)) return sendMessage(env, chatId, ZAKHRAFA_HELP);
-  if (['تخمين', 'خمن'].includes(raw)) return startGuess(env, message, settings);
+  if (['تخمين', 'خمن'].includes(raw)) return startNumGuess(env, message, settings);
   if (['سؤال', 'سؤال وجواب', 'كويز', 'اسئله', 'أسئلة'].includes(raw)) return startQuiz(env, message, settings);
   if (['اسرع', 'اسرع واحد'].includes(raw)) return startFast(env, message, settings);
   if (['صارحني', 'صارحنى'].includes(raw)) return startConfess(env, message, settings);
