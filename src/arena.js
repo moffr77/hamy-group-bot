@@ -347,7 +347,19 @@ async function dominoCallback(env, cb, action, arg) {
       await answerCallback(env, cb.id, 'خلصت 🏆');
       return editMessage(env, chatId, cb.message.message_id, `🏆 ${escapeHtml(current.name)} خلّص قطعه وكسب الدومينو.\nخد <b>٤</b> نقط.`);
     }
+    // لو اللي بعده مش عنده قطعة تمشي، بنعدّيه. ولو الاتنين واقفين، اللي قطعه أقل يكسب.
+    const canPlay = (pl) => pl.hand.some((t) => t[0] === state.left || t[1] === state.left || t[0] === state.right || t[1] === state.right);
     state.turn = (state.turn + 1) % 2;
+    if (!canPlay(state.players[state.turn])) {
+      if (!canPlay(current)) {
+        const [a, b] = state.players;
+        const winner = a.hand.length <= b.hand.length ? a : b;
+        end(chatId);
+        await award(env, chatId, winner.id, 4);
+        return editMessage(env, chatId, cb.message.message_id, `🁫 الاتنين وقفوا. ${escapeHtml(winner.name)} كان أقرب للفوز وكسب الدومينو.\nخد <b>٤</b> نقط.`);
+      }
+      state.turn = (state.turn + 1) % 2;
+    }
     await answerCallback(env, cb.id, 'اتلعب ✅');
     const next = state.players[state.turn];
     return sendMessage(env, chatId, `${dominoText(state)}\n\nدور ${escapeHtml(next.name)}`, {
