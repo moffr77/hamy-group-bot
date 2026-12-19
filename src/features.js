@@ -11,6 +11,7 @@ import {
   banMember,
   kickMember,
   FREE_PERMISSIONS,
+  sendPhoto,
 } from './tg.js';
 import { displayName, escapeHtml, menuKey, messageText, normalise } from './text.js';
 import {
@@ -26,9 +27,12 @@ import {
 } from './store.js';
 import { mute, unmute } from './protect.js';
 import { startConfess } from './games.js';
+import { findMedia, duration } from './media.js';
+import { bannerBytes } from './cards.js';
 import {
   handleArenaCallback,
   handleArenaMessage,
+  startChain,
   startDescribe,
   startDomino,
   startFast,
@@ -39,6 +43,7 @@ import {
   startPassword,
   startQuiz,
   startRps,
+  startXo,
 } from './arena.js';
 import { CARD, PRIVATE_QUICK, addButton, backButton, editCard, groupsCard, sendCard } from './cards.js';
 import { card as themed, btn, backRow, pairs } from './theme.js';
@@ -90,6 +95,8 @@ const GAME_BUTTONS = [
   ['🕵️ مافيا', 'g:mafia'],
   ['🔑 كلمة السر', 'g:password'],
   ['🎯 اوصف وخمن', 'g:describe'],
+  ['❌ إكس أو', 'g:xo'],
+  ['🔗 سلسلة الكلمات', 'g:chain'],
 ];
 
 const LOCK_EMOJI = {
@@ -155,6 +162,10 @@ export async function handleCallback(env, cb, ctx) {
   const messageId = cb.message?.message_id;
   const user = cb.from;
 
+  if (data === 'w:rules') {
+    await answerCallback(env, cb.id, '');
+    return sendMessage(env, cb.message.chat.id, RULES_TEXT);
+  }
   if (data.startsWith('c:')) return openCardCallback(env, cb, data.slice(2));
   if (data === 'x:close') {
     if (messageId) await deleteMessage(env, chatId, messageId);
@@ -179,7 +190,7 @@ export async function handleCallback(env, cb, ctx) {
     const arenaStarts = {
       hangman: startHangman, rps: startRps, num: startNumGuess, fast: startFast,
       quiz: startQuiz, ludo: startLudo, domino: startDomino, mafia: startMafia,
-      password: startPassword, describe: startDescribe,
+      password: startPassword, describe: startDescribe, xo: startXo, chain: startChain,
     };
     if (arenaStarts[kind]) {
       const settings = await getSettings(env, chatId);
@@ -354,6 +365,8 @@ export async function handleCommand(env, message, ctx) {
   if (['حجر ورقه مقص', 'حجر ورقة مقص', 'rps'].includes(raw)) return startRps(env, message, settings);
   if (['خمن الرقم', 'خمن رقم', 'رقم'].includes(raw)) return startNumGuess(env, message, settings);
   if (['لودو', 'ludo'].includes(raw)) return startLudo(env, message, settings);
+  if (['اكس او', 'إكس أو', 'xo'].includes(raw)) return startXo(env, message, settings);
+  if (['سلسلة', 'سلسله', 'سلسلة كلمات'].includes(raw)) return startChain(env, message, settings);
   if (['دومينو', 'domino'].includes(raw)) return startDomino(env, message, settings);
   if (['مافيا', 'mafia'].includes(raw)) return startMafia(env, message, settings);
   if (['كلمه السر', 'كلمة السر', 'password'].includes(raw)) return startPassword(env, message, settings);
@@ -468,6 +481,22 @@ export async function handleCommand(env, message, ctx) {
 
   if (raw === 'همسه' || raw === 'اهمس' || raw.startsWith('همسه ') || raw.startsWith('اهمس ')) {
     return startWhisper(env, message, settings);
+  }
+
+  const mediaMatch = raw.match(/^(?:اغنيه|اغنية|أغنية|فيديو|بحث|اسم)\s+(.+)$/);
+  if (mediaMatch) {
+    const found = await findMedia(mediaMatch[1]);
+    if (!found) return sendMessage(env, chatId, `معلش، مش لاقي حاجة اسمها «${escapeHtml(mediaMatch[1])}». جرّب تكتب الاسم صح أو بالإنجليزي.`);
+    const mins = duration(found.ms);
+    const caption =
+      `${found.kind === 'song' ? '🎵' : '🎬'} <b>${escapeHtml(found.title)}</b>\n` +
+      (found.artist ? `👤 ${escapeHtml(found.artist)}\n` : '') +
+      (found.album ? `💿 ${escapeHtml(found.album)}\n` : '') +
+      (mins ? `⏱ ${mins}\n` : '') +
+      '\n<i>اللينك تحت — البوت مش بينزّل ملفات.</i>';
+    const markup = found.url ? { inline_keyboard: [[{ text: '▶️ افتح اللينك', url: found.url }]] } : undefined;
+    if (found.thumb) return sendPhoto(env, chatId, found.thumb, caption, markup);
+    return sendMessage(env, chatId, caption, { reply_markup: markup });
   }
 
   if (raw === 'نقاطي') {
@@ -591,6 +620,32 @@ export async function openWhisper(env, cb, id) {
 
 // ---------------- welcome, gate, join requests ----------------
 
+/** ترحيب العضو الجديد: كارت واحد بصورة وأزرار — وبمزاج مصري. */
+export async function sendWelcome(env, chat, user, settings) {
+  const name = escapeHtml(displayName(user));
+  const group = escapeHtml(chat.title || 'الجروب');
+  const caption =
+    `🌿 <b>نوّرت يا ${name}</b>\n` +
+    `${group} بقى أحلى بيك والله.\n\n` +
+    'خد لفة سريعة: القوانين عشان تبقى في السليم، والألعاب عشان تتسلّى، ونقطك عشان تعرف مكانك.';
+  const markup = {
+    inline_keyboard: [
+      [{ text: '📜 القوانين', callback_data: 'w:rules' }, { text: '🎮 الألعاب', callback_data: 'c:games' }],
+      [{ text: '🏆 النقط', callback_data: 'c:points' }],
+    ],
+  };
+  const res = await sendPhoto(env, chat.id, bannerBytes('main'), caption, markup);
+  if (!res?.ok) await sendMessage(env, chat.id, caption, { reply_markup: markup });
+  return res;
+}
+
+export const RULES_TEXT =
+  '📜 <b>قوانين الجروب في سطرين</b>\n' +
+  '١. احترام متبادل — مفيش سب ولا تنمر.\n' +
+  '٢. مفيش لينك أو إعلان من غير إذن الأدمن.\n' +
+  '٣. الهمسة والصراحة موجودين لو محتاج تقول حاجة من غير اسم.\n' +
+  '٤. اللي يخالف هيتاخد إنذار، وبعدها كتم.';
+
 export function welcomeText(settings, chat, user) {
   const template = settings.welcome?.text || 'نوّرت يا {NAME} 🌿 {GROUP} بقى أحلى.';
   return escapeHtml(
@@ -649,7 +704,7 @@ export async function onNewMembers(env, message, settings) {
         { reply_markup: { inline_keyboard: [[{ text: 'أنا هنا 👍', callback_data: `gate:${user.id}` }]] } },
       );
     } else if (settings.welcome?.enabled) {
-      await sendMessage(env, chat.id, welcomeText(settings, chat, user));
+      await sendWelcome(env, chat, user, settings);
     }
   }
   return { ok: true };

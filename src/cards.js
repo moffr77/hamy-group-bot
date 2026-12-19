@@ -78,6 +78,8 @@ const GAMES = [
   ['🕵️ مافيا', 'g:mafia'],
   ['🔑 كلمة السر', 'g:password'],
   ['🎯 اوصف وخمن', 'g:describe'],
+  ['❌ إكس أو', 'g:xo'],
+  ['🔗 سلسلة الكلمات', 'g:chain'],
 ];
 
 const LOCKS = [

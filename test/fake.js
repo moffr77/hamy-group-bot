@@ -16,7 +16,7 @@ export function makeEnv({ maxGroups = 70, owner = 1, admins = [] } = {}) {
   globalThis.fetch = async (url, init = {}) => {
     const method = String(url).split('/').pop();
     let body = {};
-    if (typeof FormData !== 'undefined' && init.body instanceof FormData) {
+    if (init.body && typeof init.body.entries === 'function') {
       for (const [key, value] of init.body.entries()) {
         body[key] = typeof value === 'string' ? value : { blob: true, size: value.size, type: value.type };
       }

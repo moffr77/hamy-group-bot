@@ -284,7 +284,7 @@ const state = { tab: 'home', data: null, group: null };
 const LOCK_NAMES = { links:'الروابط', forwards:'التوجيه', mentions:'المنشن', words:'الكلام الوسخ', flood:'التكرار', media:'الصور والفيديو', stickers:'الملصقات', gifs:'المتحركة', edited:'تعديل الرسائل' };
 const FEATURE_NAMES = { welcome:'👋 الترحيب', gate:'🚪 بوابة الانضمام', whisper:'🤫 الهمسة', games:'🎮 الألعاب', points:'🏆 النقاط', quran:'📖 القرآن', zakhrafa:'✨ الزخرفة' };
 const PEN = { delete:'مسح بس', warn:'إنذار', mute:'كتم', kick:'طرد', ban:'حظر' };
-const GAMES = [['🪢','المشنقة','hangman'],['✊','حجر ورقة مقص','rps'],['🔢','خمّن الرقم','num'],['⚡','تحدي سريع','fast'],['❓','أسئلة ثقافية','quiz'],['🎲','لودو','ludo'],['🧱','دومينو','domino'],['🕵️','مافيا','mafia'],['🔑','كلمة السر','password'],['🎯','اوصف وخمن','describe']];
+const GAMES = [['🪢','المشنقة','hangman'],['✊','حجر ورقة مقص','rps'],['🔢','خمّن الرقم','num'],['⚡','تحدي سريع','fast'],['❓','أسئلة ثقافية','quiz'],['🎲','لودو','ludo'],['🧱','دومينو','domino'],['🕵️','مافيا','mafia'],['🔑','كلمة السر','password'],['🎯','اوصف وخمن','describe'],['❌','إكس أو','xo'],['🔗','سلسلة الكلمات','chain']];
 
 function el(html){ const t=document.createElement('template'); t.innerHTML=html.trim(); return t.content.firstElementChild; }
 function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),1400); }
