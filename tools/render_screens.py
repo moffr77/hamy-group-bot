@@ -97,13 +97,13 @@ def draw_runs(img, runs, x_right, y, size, color=WHITE):
             if not seg:
                 continue
             if EMOJI_RE.fullmatch(seg):
-                em = size * 1.05
+                em = size * 1.18
                 im = emoji_image(seg, em)
                 if im is not None:
                     img.paste(im, (int(x_right - px(em)), int(y + px(2))), im)
                 x_right -= px(em) + px(2)
             else:
-                for piece in re.split(r"([:!?.,%()\[\]/«»،؛]+)", seg):
+                for piece in re.split(r"([:!?.,%()\[\]/«»،؛•·◆+←→]+)", seg):
                     if not piece:
                         continue
                     latin = not re.search(r"[\u0600-\u06FF]", piece)
@@ -152,7 +152,7 @@ def draw_label(img, label, cx, cy, size):
         if not part:
             continue
         pieces.append(("emoji", part) if EMOJI_RE.fullmatch(part) else ("text", part))
-    em = size * 1.05
+    em = size * 1.18
     widths = [px(em) + px(2) if kind == "emoji" else f.getlength(value) for kind, value in pieces]
     total = sum(widths)
     x_right = cx + total / 2

@@ -17,10 +17,10 @@ export function footer(text = 'اختار من الأزرار تحت') {
 }
 
 /** كارت كامل: هيدر + جسم (٣ سطور كحد أقصى) + فوتر. */
-export function card({ title, status, body = [], foot }) {
+export function card({ title, status, body = [], foot = 'اختار من الأزرار تحت' }) {
   const lines = [header(title, status), RULE];
   for (const line of body) if (line) lines.push(line);
-  lines.push(footer(foot));
+  if (foot) lines.push(footer(foot));
   return lines.join('\n');
 }
 
