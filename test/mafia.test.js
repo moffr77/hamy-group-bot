@@ -119,3 +119,20 @@ test('مفيش حالة بتعلّق: لعبة منتهية بتتشال من ا
   await mafiaResolveNight(env, chat);
   assert.equal(arena.get(chat), undefined);
 });
+
+test('كل مرحلة بتتسجل في الداتابيز', async () => {
+  const { env, db } = makeEnv({ owner: HOST });
+  const chat = uniqueChat();
+  const state = await startGame(env, chat, 3);
+  const mafia = state.players.find((p) => p.role === 'مافيا');
+  const doctor = state.players.find((p) => p.role === 'دكتور');
+  const victim = state.players.find((p) => p.role === 'مواطن');
+  await handleArenaCallback(env, cb(mafia.id, mafia.id, 'mf:kill:' + victim.id, true));
+  await handleArenaCallback(env, cb(doctor.id, doctor.id, 'mf:save:' + victim.id, true));
+  await mafiaResolveNight(env, chat);
+  const rows = db.prepare('SELECT phase, actor_id, target_id, detail FROM game_log WHERE chat_id = ? ORDER BY id').all(chat);
+  const phases = rows.map((r) => r.phase);
+  for (const want of ['join', 'start', 'kill', 'save', 'night_result']) assert.ok(phases.includes(want), 'مفيش سجل لـ ' + want);
+  assert.ok(rows.find((r) => r.phase === 'start').detail.includes('مافيا'), 'الأدوار متسجلة');
+  assert.equal(rows.find((r) => r.phase === 'kill').target_id, victim.id);
+});

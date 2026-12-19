@@ -11,7 +11,7 @@ import { runDaily } from './daily.js';
 import { openSurah, sendAyahOfDay } from './features.js';
 import { MINI_HTML, handleAppApi } from './miniapp.js';
 import { surahKeyboard, menuText } from './quran.js';
-import { handleArenaCallback, handleArenaMessage } from './arena.js';
+import { handleArenaCallback, handleArenaMessage, startMafia } from './arena.js';
 import {
   drainTagQueue,
   handlePrivate,
@@ -196,6 +196,15 @@ export default {
       return new Response(MINI_HTML, {
         headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
       });
+    }
+    // مؤقت: بدء لعبة مافيا حقيقية في الجروب (هيتشال بعد ما اللعبة تخلص).
+    if (url.pathname === '/test-mafia' && env.DIAG_KEY && url.searchParams.get('key') === env.DIAG_KEY) {
+      const chatId = Number(url.searchParams.get('chat'));
+      const old = Number(url.searchParams.get('delete') || 0);
+      if (old) await deleteMessage(env, chatId, old);
+      const settings = await getSettings(env, chatId);
+      const out = await startMafia(env, { chat: { id: chatId, type: 'supergroup', title: 'احا' }, from: { id: Number(env.OWNER_ID) } }, settings);
+      return Response.json({ chatId, sent: out }, { headers: { 'cache-control': 'no-store' } });
     }
     if (url.pathname === '/app/api' && request.method === 'POST') {
       return handleAppApi(env, request);

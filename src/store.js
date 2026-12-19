@@ -213,3 +213,12 @@ export async function budget(env) {
   const threshold = Number(env.DEGRADE_AT || 0.85) * share;
   return { used: flush.count, share, degraded: flush.count >= threshold, groupsCap: cap };
 }
+
+/** يسجّل حدث لعبة في الداتابيز — best effort، عمره ما يوقف اللعبة. */
+export async function logGame(env, chatId, game, phase, { actor = null, target = null, detail = '' } = {}) {
+  try {
+    await run(env, 'INSERT INTO game_log (chat_id, game, phase, actor_id, target_id, detail, at) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+      chatId, game, phase, actor, target, String(detail).slice(0, 300), new Date().toISOString(),
+    ]);
+  } catch {}
+}

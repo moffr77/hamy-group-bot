@@ -76,3 +76,16 @@ CREATE TABLE IF NOT EXISTS daily (
   day     TEXT NOT NULL,
   PRIMARY KEY (chat_id, kind, day)
 );
+
+-- سجل أحداث الألعاب: كل مرحلة ومين عمل إيه، عشان نقدر نراجع أي لعبة بعدين من الداتابيز.
+CREATE TABLE IF NOT EXISTS game_log (
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  chat_id   INTEGER NOT NULL,
+  game      TEXT NOT NULL,
+  phase     TEXT NOT NULL,
+  actor_id  INTEGER,
+  target_id INTEGER,
+  detail    TEXT,
+  at        TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_game_log_chat ON game_log (chat_id, id DESC);

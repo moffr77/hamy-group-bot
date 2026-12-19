@@ -3,7 +3,7 @@
 import { DESCRIBE_ITEMS } from './describe-data.js';
 import { sendMessage, editMessage, answerCallback, deleteMessage } from './tg.js';
 import { escapeHtml, displayName, normalise, messageText } from './text.js';
-import { addPoints, getSettings, saveSettings } from './store.js';
+import { addPoints, getSettings, saveSettings, logGame } from './store.js';
 import { isChatAdmin } from './admins.js';
 import { ar, pick } from './voice.js';
 import { BANK, pickQuestion, rememberQuestion } from './bank.js';
@@ -439,6 +439,7 @@ async function mafiaCallback(env, cb, action, arg) {
     if (state.players.some((p) => p.id === cb.from.id)) return answerCallback(env, cb.id, 'إنت مسجّل.');
     if (state.players.length >= 10) return answerCallback(env, cb.id, 'العدد كامل (١٠).');
     state.players.push({ id: cb.from.id, name: displayName(cb.from), alive: true, role: null });
+    await logGame(env, chatId, 'mafia', 'join', { actor: cb.from.id, detail: 'اللاعب رقم ' + state.players.length });
     await answerCallback(env, cb.id, 'سجّلتك 🎯');
     return editMessage(env, chatId, cb.message.message_id, `🕵️ <b>مافيا</b>\nاللاعبين (${ar(state.players.length)}): ${state.players.map((p) => escapeHtml(p.name)).join(' · ')}`, {
       reply_markup: { inline_keyboard: [[{ text: '🎯 سجّلني', callback_data: 'mf:join' }], [{ text: '🚀 ابدأ', callback_data: 'mf:go' }]] },
@@ -454,12 +455,14 @@ async function mafiaCallback(env, cb, action, arg) {
     });
     state.phase = 'night';
     state.round = 1;
+    await logGame(env, chatId, 'mafia', 'start', { actor: cb.from.id, detail: state.players.map((p) => p.id + ':' + p.role).join(' · ') });
     state.kill = null;
     state.save = null;
     state.check = null;
     await answerCallback(env, cb.id, 'الأدوار اتوزّعت، شوف الخاص.');
     for (const p of state.players) {
-      await sendMessage(env, p.id, `🕵️ دورك في مافيا: <b>${p.role}</b>\n${p.role === 'مافيا' ? 'اختار ضحية كل ليلة.' : p.role === 'دكتور' ? 'اختار واحد تحميه كل ليلة.' : p.role === 'شريف' ? 'اختار واحد تعرف حقيقته.' : 'صوّت في النهار على اللي تشك فيه.'}`);
+      const sent = await sendMessage(env, p.id, `🕵️ دورك في مافيا: <b>${p.role}</b>\n${p.role === 'مافيا' ? 'اختار ضحية كل ليلة.' : p.role === 'دكتور' ? 'اختار واحد تحميه كل ليلة.' : p.role === 'شريف' ? 'اختار واحد تعرف حقيقته.' : 'صوّت في النهار على اللي تشك فيه.'}`);
+      if (!sent?.ok) await logGame(env, chatId, 'mafia', 'dm_failed', { actor: p.id, detail: sent?.description || 'send failed' });
     }
     const mafia = state.players.filter((p) => p.role === 'مافيا');
     for (const m of mafia) {
@@ -490,6 +493,7 @@ async function mafiaCallback(env, cb, action, arg) {
       return true;
     }
     state[action] = target.id;
+    await logGame(env, chatId, 'mafia', action, { actor: cb.from.id, target: target.id });
     await answerCallback(env, cb.id, action === 'kill' ? 'الضحية اتحددت 🤫' : 'الحماية اتحددت 🛡');
     return true;
   }
@@ -499,6 +503,7 @@ async function mafiaCallback(env, cb, action, arg) {
     if (!voter || !voter.alive) return answerCallback(env, cb.id, 'إنت مش من الأحياء.');
     state.votes = state.votes || {};
     state.votes[cb.from.id] = Number(arg);
+    await logGame(env, chatId, 'mafia', 'vote', { actor: cb.from.id, target: Number(arg) });
     await answerCallback(env, cb.id, 'صوتك اتسجل 🗳');
     return true;
   }
@@ -521,16 +526,19 @@ export async function mafiaResolveNight(env, chatId) {
     line += 'المافيا ما اختارتش حد.';
   }
   state.phase = 'day';
+  await logGame(env, chatId, 'mafia', 'night_result', { target: victim ? victim.id : null, detail: victim ? (saved ? 'الدكتور لحّق' : 'مات') : 'مفيش اختيار' });
   state.votes = {};
   state.kill = null;
   state.save = null;
   const alive = mafiaAlive(state);
   const mafiaLeft = alive.filter((p) => p.role === 'مافيا').length;
   if (mafiaLeft === 0) {
+    await logGame(env, chatId, 'mafia', 'end', { detail: 'المواطنين كسبوا' });
     end(chatId);
     return sendMessage(env, chatId, `${line}\n\n🏆 المواطنين كسبوا! المافيا خلصت.`);
   }
   if (mafiaLeft >= alive.length - mafiaLeft) {
+    await logGame(env, chatId, 'mafia', 'end', { detail: 'المافيا كسبت' });
     end(chatId);
     return sendMessage(env, chatId, `${line}\n\n🕵️ المافيا كسبت! عددهم بقى أكبر من الباقي.`);
   }
@@ -552,6 +560,7 @@ export async function mafiaResolveVote(env, chatId) {
   } else {
     const out = state.players.find((p) => p.id === Number(top[0]));
     out.alive = false;
+    await logGame(env, chatId, 'mafia', 'vote_result', { target: out.id, detail: 'خرج وكان ' + out.role });
     await sendMessage(env, chatId, `🗳 أكتر الأصوات على ${escapeHtml(out.name)} — خرج من اللعبة. وكان <b>${out.role}</b>.`);
     const alive = mafiaAlive(state);
     const mafiaLeft = alive.filter((p) => p.role === 'مافيا').length;
