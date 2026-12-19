@@ -1,5 +1,6 @@
 // ملعب Cyborg: ١٠ ألعاب كاملة (بداية، أدوار، نقط، نهاية، إعادة).
 // الحالة في الذاكرة (اللعبة دقايق مش أيام)، والنقط في D1، وتقدّم الأسئلة في KV.
+import { DESCRIBE_ITEMS } from './describe-data.js';
 import { sendMessage, editMessage, answerCallback, deleteMessage } from './tg.js';
 import { escapeHtml, displayName, normalise, messageText } from './text.js';
 import { addPoints } from './store.js';
@@ -7,6 +8,7 @@ import { ar, pick } from './voice.js';
 import { BANK, pickQuestion, rememberQuestion } from './bank.js';
 
 export const arena = new Map(); // chatId -> game
+const GAME_TTL_MS = 10 * 60 * 1000; // ١٠ دقايق وبعدها اللعبة بتقفل لوحدها
 
 const WORDS = [
   ['مدرسه', 'بنتعلم فيها'], ['قهوه', 'بنشربها الصبح'], ['نيل', 'أطول نهر في مصر'],
@@ -557,25 +559,39 @@ export async function startPassword(env, message, settings) {
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
   const [word] = pick(WORDS);
   const note = await sendMessage(env, chatId, `🗝 <b>كلمة السر لـ${escapeHtml(displayName(message.from))}:</b> ${word}\n<i>هتتمسح أول ما حد يكتب.</i>`);
-  setGame(chatId, { type: 'password', answer: normalise(word), describer: message.from.id, tries: 0, noteId: note?.result?.message_id || null });
+  setGame(chatId, {
+    type: 'password',
+    answer: normalise(word),
+    describer: message.from.id,
+    tries: 0,
+    noteId: note?.result?.message_id || null,
+    expiresAt: Date.now() + GAME_TTL_MS,
+  });
   return true;
 }
 
 // ---------------- ١٠) اوصف وخمن ----------------
 
-const HINTS = [
-  ['مدرسه', 'مكان بنروحه كل يوم', 'فيه فصول وسبورة', 'فيه طلبة ومدرسين'],
-  ['قهوه', 'مشروب الصبح', 'لونها غامق', 'بنتعمل من حبوب'],
-  ['نيل', 'أطول نهر', 'بيمر بمصر', 'فيه مراكب'],
-];
 
 export async function startDescribe(env, message, settings) {
   const chatId = message.chat.id;
   if (settings && !settings.games?.enabled) return sendMessage(env, chatId, LIVE.off());
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
-  const item = pick(HINTS);
-  setGame(chatId, { type: 'describe', answer: normalise(item[0]), hints: item.slice(1), shown: 1 });
-  return sendMessage(env, chatId, `🎯 <b>اوصف وخمن</b>\nهوصف حاجة واللي يعرفها يكتبها.\nتلميح: ${item[1]}`);
+  const item = pick(DESCRIBE_ITEMS);
+  setGame(chatId, {
+    type: 'describe',
+    answer: normalise(item.a),
+    answers: [normalise(item.a), ...(item.also || []).map((x) => normalise(x))],
+    hints: item.h,
+    shown: 1,
+    tries: 0,
+    expiresAt: Date.now() + GAME_TTL_MS,
+  });
+  return sendMessage(
+    env,
+    chatId,
+    `🎯 <b>اوصف وخمن</b>\nهوصف حاجة، واللي يعرفها يكتبها هنا.\n——————————\nتلميح <b>${ar(1)}</b>: ${item.h[0]}\n<i>كل ٤ محاولات غلط هينزل تلميح جديد.</i>`,
+  );
 }
 
 // ---------------- الموجّه ----------------
@@ -584,6 +600,12 @@ export async function handleArenaMessage(env, message) {
   const chatId = message.chat.id;
   const state = arena.get(chatId);
   if (!state || message.from?.is_bot) return false;
+  // اللعبة اللي محدش لعبها بتقفل لوحدها، مش تفضل ماسكة الجروب للأبد.
+  if (state.expiresAt && Date.now() > state.expiresAt) {
+    end(chatId);
+    await sendMessage(env, chatId, 'خلص وقت اللعبة دي، مفيش حد عرفها. نبدأ واحدة تانية لما تحبوا.');
+    return false;
+  }
   const text = normalise(messageText(message));
   if (!text) return false;
   const userId = message.from.id;
@@ -625,16 +647,20 @@ export async function handleArenaMessage(env, message) {
       state.noteId = null;
     }
     if (state.type === 'password' && userId === state.describer) return false;
-    if (text === state.answer) {
+    const accepted = state.answers || [state.answer];
+    if (accepted.includes(text)) {
+      const points = state.type === 'describe' ? (state.shown <= 1 ? 3 : state.shown === 2 ? 2 : 1) : 3;
       end(chatId);
-      await award(env, chatId, userId, 3);
-      await sendMessage(env, chatId, `🏆 ${escapeHtml(displayName(message.from))} عرفها: <b>${state.answer}</b>\nخد <b>٣</b> نقط.`);
+      await award(env, chatId, userId, points);
+      const after = state.type === 'describe' ? ` بعد ${ar(state.shown)} تلميح` : '';
+      await sendMessage(env, chatId, `🏆 ${escapeHtml(displayName(message.from))} عرفها${after}: <b>${state.answer}</b>\nخد <b>${ar(points)}</b> نقط.`);
       return true;
     }
     if (state.type === 'describe' && state.hints[state.shown]) {
       state.tries = (state.tries || 0) + 1;
       if (state.tries % 4 === 0) {
-        await sendMessage(env, chatId, `تلميح كمان: ${state.hints[state.shown]}`);
+        const last = state.shown === state.hints.length - 1;
+        await sendMessage(env, chatId, `تلميح <b>${ar(state.shown + 1)}</b>: ${state.hints[state.shown]}${last ? '\n<i>ده آخر تلميح.</i>' : ''}`);
         state.shown += 1;
       }
     }

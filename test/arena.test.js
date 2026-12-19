@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEnv, uniqueChat, sent } from './fake.js';
+import { makeEnv, uniqueChat, sent, textOf } from './fake.js';
 import * as A from '../src/arena.js';
+import { getSettings, saveSettings, first } from '../src/store.js';
+import { handleUpdate } from '../src/index.js';
 
 const ON = { games: { enabled: true } };
 const P1 = { id: 11, first_name: 'محمد' };
@@ -143,4 +145,69 @@ test('دومينو: البداية ما بتسيبش الدور على واحد 
     assert.ok(playable, `round ${round}: الدور على لاعب مش عنده قطعة`);
     A.arena.delete(chat);
   }
+});
+
+test('اوصف وخمن: دورة كاملة من رسايل الجروب — تلميح، تلميح تاني، وبعدين الفوز بنقط', async () => {
+  const { env, calls } = makeEnv();
+  const chat = uniqueChat();
+  const settings = await getSettings(env, chat);
+  settings.games.enabled = true;
+  await saveSettings(env, chat, settings);
+
+  let mid = 1000;
+  const say = (user, text) => handleUpdate(env, {
+    update_id: mid += 1,
+    message: { message_id: mid, chat: { id: chat, type: 'supergroup', title: 'جروب' }, from: user, text },
+  });
+
+  await say(P1, 'اوصف وخمن');
+  const started = A.arena.get(chat);
+  assert.equal(started.type, 'describe');
+  const firstHint = textOf(sent(calls, 'sendMessage').at(-1));
+  assert.match(firstHint, /اوصف وخمن/);
+  assert.match(firstHint, /تلميح/);
+
+  for (let i = 0; i < 4; i += 1) await say(P2, 'غلط' + i);
+  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /تلميح/);
+  assert.equal(A.arena.get(chat).shown, 2);
+
+  const answer = A.arena.get(chat).answer;
+  await say(P2, answer);
+  const win = textOf(sent(calls, 'sendMessage').at(-1));
+  assert.match(win, /عرفها/);
+  assert.match(win, /٢ تلميح/);
+  assert.equal(A.arena.has(chat), false, 'اللعبة بتقفل بعد الفوز');
+  const row = await first(env, 'SELECT points FROM members WHERE chat_id = ? AND user_id = ?', [chat, P2.id]);
+  assert.equal(row.points, 2, 'نقطتين لأن التلميح التاني كان نزل');
+});
+
+test('اوصف وخمن: الكلمة البديلة بتتحسب إجابة صح', async () => {
+  const { env } = makeEnv();
+  const chat = uniqueChat();
+  A.arena.set(chat, { type: 'describe', answer: 'قهوه', answers: ['قهوه', 'بن'], hints: ['مشروب الصبح', 'لونها غامق', 'من حبوب'], shown: 1, tries: 0 });
+  await A.handleArenaMessage(env, msg(chat, P2, 'بن'));
+  assert.equal(A.arena.has(chat), false);
+});
+
+test('بنك «اوصف وخمن» كبير ومفيهوش تكرار وكل كلمة ليها ٣ تلميحات', async () => {
+  const { DESCRIBE_ITEMS } = await import('../src/describe-data.js');
+  assert.ok(DESCRIBE_ITEMS.length >= 40, 'البنك صغير: ' + DESCRIBE_ITEMS.length);
+  const seen = new Set();
+  for (const item of DESCRIBE_ITEMS) {
+    assert.ok(item.a && item.h && item.h.length === 3, 'ناقص تلميحات: ' + JSON.stringify(item));
+    assert.ok(!seen.has(item.a), 'تكرار: ' + item.a);
+    seen.add(item.a);
+  }
+});
+
+test('اللعبة اللي محدش لعبها بتقفل لوحدها بعد وقتها', async () => {
+  const { env, calls } = makeEnv();
+  const chat = uniqueChat();
+  await A.startDescribe(env, msg(chat, P1, 'اوصف وخمن'), ON);
+  assert.ok(A.arena.get(chat).expiresAt > Date.now());
+  A.arena.get(chat).expiresAt = Date.now() - 1;
+  const handled = await A.handleArenaMessage(env, msg(chat, P2, 'كلام عادي'));
+  assert.equal(handled, false, 'الرسالة العادية تكمل مسارها الطبيعي');
+  assert.equal(A.arena.has(chat), false, 'اللعبة اتقفلت');
+  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /خلص وقت اللعبة/);
 });
