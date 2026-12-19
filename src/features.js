@@ -584,6 +584,7 @@ export async function onJoinRequest(env, update, settings) {
 // ---------------- الخاص: القايمة والكروت ----------------
 
 export const MENU = {
+  home: '🏠 ابدأ',
   groups: '⚙️ جروباتي',
   add: '➕ ضيفني لجروبك واكسب نقط',
   games: '🎮 الالعاب',
@@ -597,6 +598,7 @@ export const MENU = {
 export function privateKeyboard() {
   return {
     keyboard: [
+      [{ text: MENU.home }],
       [{ text: MENU.groups }],
       [{ text: MENU.add }],
       [{ text: MENU.games }, { text: MENU.whisper }],
@@ -615,6 +617,10 @@ export const PRIVATE_INTRO = CARD.main().caption;
 export function menuRoutes() {
   const map = new Map();
   const add = (label, route) => map.set(menuKey(label), route);
+  add(MENU.home, 'home');
+  add('ابدا', 'home');
+  add('الرئيسيه', 'home');
+  add('القائمه', 'home');
   add(MENU.groups, 'groups');
   add('جروباتي', 'groups');
   add('الاعدادات', 'groups');
@@ -734,6 +740,7 @@ export async function handlePrivate(env, message) {
   if (!route) {
     return sendMessage(env, userId, PRIVATE_QUICK.caption, { reply_markup: privateKeyboard() });
   }
+  if (route === 'home') return sendMainCard(env, userId);
   if (route === 'groups') return sendGroupsCard(env, userId, 'جروباتي');
   if (route === 'add') return sendCard(env, userId, CARD.add());
   const card = CARD[route];
