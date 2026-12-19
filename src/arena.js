@@ -3,7 +3,8 @@
 import { DESCRIBE_ITEMS } from './describe-data.js';
 import { sendMessage, editMessage, answerCallback, deleteMessage } from './tg.js';
 import { escapeHtml, displayName, normalise, messageText } from './text.js';
-import { addPoints } from './store.js';
+import { addPoints, getSettings, saveSettings } from './store.js';
+import { isChatAdmin } from './admins.js';
 import { ar, pick } from './voice.js';
 import { BANK, pickQuestion, rememberQuestion } from './bank.js';
 
@@ -21,6 +22,21 @@ const WORDS = [
 ];
 
 const ARABIC = 'ابتثجحخدذرزسشصضطظعغفقكلمنهوي'.split('');
+
+/** الألعاب مقفولة؟ الأدمن بيفتحها بضغطة واحدة، والعضو بياخد رسالة واضحة. */
+async function gamesAllowed(env, message, settings) {
+  if (!settings || settings.games?.enabled) return true;
+  const chatId = message.chat.id;
+  if (await isChatAdmin(env, chatId, message.from?.id)) {
+    settings.games = { ...(settings.games || {}), enabled: true };
+    await saveSettings(env, chatId, settings);
+    await sendMessage(env, chatId, 'الألعاب كانت مقفولة، فتحتها لك. يلا بينا 🎮');
+    return true;
+  }
+  await sendMessage(env, chatId, LIVE.off());
+  return false;
+}
+
 
 const LIVE = {
   busy: () => 'فيه لعبة شغالة يا صاحبي. خلّصوها الأول أو اكتب «الغاء».',
@@ -48,7 +64,7 @@ async function award(env, chatId, userId, points) {
 
 export async function startHangman(env, message, settings) {
   const chatId = message.chat.id;
-  if (settings && !settings.games?.enabled) return sendMessage(env, chatId, LIVE.off());
+  if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
   const [word, hint] = pick(WORDS);
   const state = setGame(chatId, { type: 'hangman', word: normalise(word), shown: new Set(), wrong: new Set(), tries: 6 });
@@ -114,7 +130,7 @@ const BEATS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
 
 export async function startRps(env, message, settings) {
   const chatId = message.chat.id;
-  if (settings && !settings.games?.enabled) return sendMessage(env, chatId, LIVE.off());
+  if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
   setGame(chatId, { type: 'rps', player: message.from.id, name: displayName(message.from), score: 0, bot: 0, round: 1 });
   return sendMessage(env, chatId, `✊✋✌️ <b>حجر ورقة مقص</b>\n${escapeHtml(displayName(message.from))} قصاديّ أنا. أفضل من ٣ جولات.\nاختار:`, {
@@ -169,7 +185,7 @@ async function rpsPlay(env, cb, choice) {
 
 export async function startNumGuess(env, message, settings) {
   const chatId = message.chat.id;
-  if (settings && !settings.games?.enabled) return sendMessage(env, chatId, LIVE.off());
+  if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
   setGame(chatId, { type: 'num', answer: 1 + Math.floor(Math.random() * 100), tries: 0 });
   return sendMessage(env, chatId, '🔢 <b>خمّن الرقم</b>\nفكرت في رقم من ١ لـ١٠٠. اكتبوا أرقامكم، وأنا هقول أكبر ولا أصغر.');
@@ -181,7 +197,7 @@ const FAST = ['مذاكره', 'امتحانات', 'هندسه', 'كيمياء', 
 
 export async function startFast(env, message, settings) {
   const chatId = message.chat.id;
-  if (settings && !settings.games?.enabled) return sendMessage(env, chatId, LIVE.off());
+  if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
   const word = pick(FAST);
   setGame(chatId, { type: 'fast', answer: normalise(word), started: Date.now() });
@@ -193,7 +209,7 @@ export async function startFast(env, message, settings) {
 
 export async function startQuiz(env, message, settings, category = null) {
   const chatId = message.chat.id;
-  if (settings && !settings.games?.enabled) return sendMessage(env, chatId, LIVE.off());
+  if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
   const q = pickQuestion(env, chatId, category);
   const id = Date.now().toString(36);
@@ -219,7 +235,7 @@ async function quizAnswer(env, cb, id, index) {
 
 export async function startLudo(env, message, settings) {
   const chatId = message.chat.id;
-  if (settings && !settings.games?.enabled) return sendMessage(env, chatId, LIVE.off());
+  if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
   setGame(chatId, { type: 'ludo', players: [], turn: 0, started: false, host: message.from.id });
   return sendMessage(env, chatId, ludoText(arena.get(chatId)), {
@@ -291,7 +307,7 @@ async function ludoCallback(env, cb, action) {
 
 export async function startDomino(env, message, settings) {
   const chatId = message.chat.id;
-  if (settings && !settings.games?.enabled) return sendMessage(env, chatId, LIVE.off());
+  if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
   setGame(chatId, { type: 'domino', players: [], turn: 0, left: null, right: null, started: false });
   return sendMessage(env, chatId, '🧱 <b>دومينو</b>\nسجّلوا نفسكم (٢ لاعبين)، وبعدين ابدأ. كل واحد ٥ قطع، واللي يخلص قبل التاني يكسب.', {
@@ -396,7 +412,7 @@ function dominoText(state) {
 
 export async function startMafia(env, message, settings) {
   const chatId = message.chat.id;
-  if (settings && !settings.games?.enabled) return sendMessage(env, chatId, LIVE.off());
+  if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
   setGame(chatId, { type: 'mafia', phase: 'join', players: [], host: message.from.id, round: 0 });
   return sendMessage(env, chatId, '🕵️ <b>مافيا</b>\nسجّلوا نفسكم (٤ على الأقل). كل واحد هياخد دوره في الخاص.\nمفيش كلام في الخاص مع حد — اللي يخالف بيخرج.', {
@@ -555,7 +571,7 @@ export async function mafiaResolveVote(env, chatId) {
 
 export async function startPassword(env, message, settings) {
   const chatId = message.chat.id;
-  if (settings && !settings.games?.enabled) return sendMessage(env, chatId, LIVE.off());
+  if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
   const [word] = pick(WORDS);
   const note = await sendMessage(env, chatId, `🔑 <b>كلمة السر لـ${escapeHtml(displayName(message.from))}:</b> ${word}\n<i>هتتمسح أول ما حد يكتب.</i>`);
@@ -575,7 +591,7 @@ export async function startPassword(env, message, settings) {
 
 export async function startDescribe(env, message, settings) {
   const chatId = message.chat.id;
-  if (settings && !settings.games?.enabled) return sendMessage(env, chatId, LIVE.off());
+  if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
   const item = pick(DESCRIBE_ITEMS);
   setGame(chatId, {

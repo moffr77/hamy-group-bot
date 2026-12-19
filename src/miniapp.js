@@ -39,6 +39,24 @@ export async function verifyInitData(botToken, initData) {
   }
 }
 
+/** عدد الأعضاء من تيليجرام نفسه، متكاش ١٠ دقايق — مبيتاخدش أبدًا من جدول البوت. */
+async function memberCount(env, chatId) {
+  const key = 'mc:' + chatId;
+  try {
+    const hit = await env.SETTINGS.get(key);
+    if (hit != null) return Number(hit);
+  } catch {}
+  try {
+    const res = await call(env, 'getChatMemberCount', { chat_id: chatId });
+    const total = res?.result;
+    if (typeof total === 'number') {
+      try { await env.SETTINGS.put(key, String(total), { expirationTtl: 600 }); } catch {}
+      return total;
+    }
+  } catch {}
+  return null;
+}
+
 async function isAdminOf(env, chatId, userId) {
   if (String(userId) === String(env.OWNER_ID || 0)) return true;
   const res = await call(env, 'getChatMember', { chat_id: chatId, user_id: userId });
@@ -118,8 +136,8 @@ export async function handleAppApi(env, request) {
   const row = await first(env, 'SELECT title FROM groups WHERE chat_id = ?', [chatId]);
 
   if (body.action === 'group') {
-    const members = await first(env, 'SELECT COUNT(*) AS n FROM members WHERE chat_id = ?', [chatId]);
-    return Response.json({ ok: true, chatId, title: row?.title || String(chatId), settings: summary(settings), members: members?.n || 0 });
+    const members = await memberCount(env, chatId);
+    return Response.json({ ok: true, chatId, title: row?.title || String(chatId), settings: summary(settings), members });
   }
 
   if (body.action === 'toggle_lock') {
@@ -313,7 +331,7 @@ function renderGroup(){
   const back = el('<div class="back">‹ رجوع لجروباتي</div>');
   back.onclick = () => setTab('groups');
   box.appendChild(back);
-  box.appendChild(el('<div class="hero"><h1>' + g.title + '</h1><p>' + num(g.members) + ' عضو · العقوبة الحالية: ' + (PEN[g.settings.penalty] || 'مسح') + '</p></div>'));
+  box.appendChild(el('<div class="hero"><h1>' + g.title + '</h1><p>' + (g.members == null ? '—' : num(g.members)) + ' عضو · العقوبة الحالية: ' + (PEN[g.settings.penalty] || 'مسح') + '</p></div>'));
   box.appendChild(el('<div class="section">حماية جاهزة</div>'));
   const active = g.settings.preset || '';
   const seg = el('<div class="seg"><button data-preset="light" class="' + (active === 'light' ? 'on' : '') + '">خفيفة</button><button data-preset="medium" class="' + (active === 'medium' ? 'on' : '') + '">متوسطة</button><button data-preset="strong" class="' + (active === 'strong' ? 'on' : '') + '">قوية</button></div>');
@@ -349,7 +367,7 @@ function renderPoints(){
   if (!d.points) {
     box.appendChild(el('<div class="row rank"><div><div class="name">لسه معندكش نقط</div><div class="sub">العب في جروبك أو اتكلم، وأنا هحسبلك.</div></div></div>'));
   } else {
-    box.appendChild(el('<div class="row rank"><div><div class="name">ترتيبك ' + num(d.rank || 1) + ' من ' + num(d.players || 0) + '</div><div class="sub">' + (gap == null ? 'إنت الأول في النقط' : 'فاضلك ' + num(gap) + ' نقطة تعدي اللي قبلك') + '</div></div><span class="chip">' + num(d.rank || 1) + '</span></div>'));
+    box.appendChild(el('<div class="row rank"><div><div class="name">ترتيبك ' + num(d.rank || 1) + ' من ' + num(d.players || 0) + ' لاعب</div><div class="sub">' + (gap == null ? 'إنت الأول في النقط' : 'فاضلك ' + num(gap) + ' نقطة تعدي اللي قبلك') + '</div></div><span class="chip">' + num(d.rank || 1) + '</span></div>'));
   }
   box.appendChild(el('<div class="section">أول ' + num(Math.min(5, d.top.length || 0)) + ' في النقط</div>'));
   if (!d.top.length) box.appendChild(el('<div class="empty">لسه مفيش نقط. اتكلم في جروبك وأنا هحسب.</div>'));

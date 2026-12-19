@@ -135,3 +135,24 @@ test('الواجهة بتعرف الحماية الجاهزة الشغالة د�
   const mixed = await (await post(env, { initData, action: 'group', chatId: chat })).json();
   assert.equal(mixed.settings.preset, null, 'قفل مخصص مش تابع لأي حماية جاهزة');
 });
+
+test('عدد الأعضاء بيتقرا من تيليجرام مش من جدول البوت', async () => {
+  const { env, db } = makeEnv({ owner: OWNER, admins: [ADMIN] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', OWNER);
+  // ٣ أعضاء مسجلين في الداتابيز — الرقم المعروض لازم يبقى رد تيليجرام (١٣٧) مش ٣
+  for (const id of [OWNER, ADMIN, MEMBER]) {
+    db.prepare('INSERT INTO members (chat_id, user_id, first_name) VALUES (?, ?, ?)').run(chat, id, 'عضو');
+  }
+  const initData = await signInitData({ id: OWNER, first_name: 'محمد' });
+  const body = await (await post(env, { initData, action: 'group', chatId: chat })).json();
+  assert.equal(body.members, 137, 'الرقم من getChatMemberCount');
+
+  // ولما تيليجرام يفشل: «—» مش رقم من الداتابيز
+  const broken = { ...env, SETTINGS: { get: async () => null, put: async () => {} } };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ ok: false, description: 'not enough rights' }) });
+  const failed = await (await handleAppApi(broken, new Request('https://x/app/api', { method: 'POST', body: JSON.stringify({ initData, action: 'group', chatId: chat }) }))).json();
+  globalThis.fetch = realFetch;
+  assert.equal(failed.members, null, 'لو تيليجرام رفض، مفيش رقم');
+});

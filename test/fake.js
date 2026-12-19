@@ -29,6 +29,8 @@ export function makeEnv({ maxGroups = 70, owner = 1, admins = [] } = {}) {
     if (method === 'getChatMember') {
       const status = body.user_id === owner ? 'creator' : admins.includes(body.user_id) ? 'administrator' : 'member';
       result = { status, user: { id: body.user_id } };
+    } else if (method === 'getChatMemberCount') {
+      result = 137;
     } else if (method === 'getMe') {
       result = { id: 42, username: 'HamyGroupBot', is_bot: true };
     } else if (method === 'sendMessage') {
