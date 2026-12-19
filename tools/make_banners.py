@@ -1,113 +1,197 @@
 #!/usr/bin/env python3
-"""بانرات Cyborg: ألوان زاهية، لون مختلف لكل قسم، ونص أبيض على مساحة غامقة شفافة عشان التباين."""
-import os, math
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+"""بانرات Cyborg الجديدة: أسود وذهبي، إطار مزخرف، عنوان عربي بخط كوفي، وتدرّج ذهبي على النص."""
+import math, os
+from PIL import Image, ImageDraw, ImageFont
 
-W, H = 1024, 410
+W, H = 1200, 480
+S = 2  # supersample عشان الحروف تطلع ناعمة
+w, h = W * S, H * S
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "banners")
+
 F_KUFI = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Black.ttf"
+F_SANS = "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf"
 F_SANS_B = "/usr/share/fonts/truetype/noto/NotoSansArabic-Bold.ttf"
-F_LAT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-F_LAT_TITLE = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+F_SERIF = "/usr/share/fonts/truetype/liberation2/LiberationSerif-Bold.ttf"
+
+BLACK = (7, 7, 10)
+GOLD_D = (150, 112, 44)
+GOLD = (201, 166, 78)
+GOLD_L = (243, 223, 162)
+CREAM = (233, 223, 199)
+INK = (18, 15, 11)
 
 
-def hexc(h):
-    h = h.lstrip("#")
-    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+def font(path, size):
+    try:
+        return ImageFont.truetype(path, size)
+    except Exception:
+        return ImageFont.truetype(F_SANS_B, size)
 
 
-def gradient(c1, c2):
-    small = Image.new("RGB", (16, 16))
-    d = ImageDraw.Draw(small)
-    a, b = hexc(c1), hexc(c2)
-    for y in range(16):
-        for x in range(16):
-            t = x / 15 * 0.6 + y / 15 * 0.4
-            d.point((x, y), tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3)))
-    return small.resize((W, H), Image.BICUBIC)
+def glow(img):
+    """هالة ذهبية خفيفة في النص الشمال + تدرّج عمودي بسيط."""
+    px = img.load()
+    cx, cy = w * 0.68, h * 0.52
+    rad = w * 0.55
+    for y in range(0, h, 2):
+        for x in range(0, w, 2):
+            d = math.hypot(x - cx, y - cy) / rad
+            t = max(0.0, 1.0 - d) ** 2.2
+            r = int(BLACK[0] + 26 * t)
+            g = int(BLACK[1] + 20 * t)
+            b = int(BLACK[2] + 6 * t)
+            for dy in (0, 1):
+                for dx in (0, 1):
+                    if x + dx < w and y + dy < h:
+                        px[x + dx, y + dy] = (r, g, b)
+    return img
 
 
-def shield_poly(cx, cy, w, h):
-    pts = [(cx - w / 2, cy - h / 2 + h * 0.10), (cx, cy - h / 2), (cx + w / 2, cy - h / 2 + h * 0.10),
-           (cx + w / 2, cy - h / 2 + h * 0.52)]
-    top = cy - h / 2
-    for i in range(25):
-        t = i / 24
-        x = (cx + w / 2) + ((cx - w / 2) - (cx + w / 2)) * t
-        y = top + h * 0.52 + math.sin(math.pi * t) * ((cy + h / 2) - (top + h * 0.52))
-        pts.append((x, y))
-    return pts
+def star8(d, cx, cy, r, color, width=2):
+    """نجمة ثمانية (رُبع الحزب) — زخرفة إسلامية."""
+    for rot in (0, math.pi / 4):
+        pts = []
+        for i in range(4):
+            a = rot + i * math.pi / 2
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+        d.polygon(pts, outline=color, width=width)
 
 
-def draw_mark(img, cx, cy, scale=1.0):
-    w, h = 185 * scale, 225 * scale
-    mask = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(mask).polygon(shield_poly(cx, cy, w, h), fill=255)
-    fill = Image.new("RGB", (W, H), (255, 255, 255))
-    img.paste(fill, (0, 0), mask)
+def pattern(img):
+    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    step = 150 * S
+    for gy in range(-1, h // step + 2):
+        for gx in range(-1, w // step + 2):
+            cx = gx * step + (step // 2 if gy % 2 else 0)
+            cy = gy * step
+            star8(d, cx, cy, 34 * S, (201, 166, 78, 20), max(1, S))
+            star8(d, cx, cy, 15 * S, (201, 166, 78, 14), max(1, S))
+    return Image.alpha_composite(img.convert("RGBA"), layer)
+
+
+def frame(img):
     d = ImageDraw.Draw(img)
-    poly = shield_poly(cx, cy, w, h)
-    d.line(poly + [poly[0]], fill=(255, 255, 255), width=4, joint="curve")
-    d.line([(cx - w * 0.22, cy + h * 0.02), (cx - w * 0.05, cy + h * 0.17)], fill=(24, 40, 60), width=int(15 * scale))
-    d.line([(cx - w * 0.05, cy + h * 0.17), (cx + w * 0.26, cy - h * 0.18)], fill=(24, 40, 60), width=int(15 * scale))
+    m1, m2 = 22 * S, 34 * S
+    d.rectangle([m1, m1, w - m1, h - m1], outline=GOLD_D + (255,), width=2 * S)
+    d.rectangle([m2, m2, w - m2, h - m2], outline=GOLD + (255,), width=max(1, S))
+    # زوايا مزخرفة
+    L = 70 * S
+    for (x, y, sx, sy) in ((m2, m2, 1, 1), (w - m2, m2, -1, 1), (m2, h - m2, 1, -1), (w - m2, h - m2, -1, -1)):
+        d.line([(x, y), (x + sx * L, y)], fill=GOLD_L + (255,), width=3 * S)
+        d.line([(x, y), (x, y + sy * L)], fill=GOLD_L + (255,), width=3 * S)
+        d.regular_polygon((x + sx * 16 * S, y + sy * 16 * S, 6 * S), 4, rotation=45, fill=GOLD_L + (255,))
+    return img
 
 
-def fit_font(path, text, max_w, start, min_size=28):
+def medallion(img):
+    d = ImageDraw.Draw(img)
+    cx, cy, r = 200 * S, h // 2, 128 * S
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=GOLD_D + (255,), width=3 * S)
+    d.ellipse([cx - r + 12 * S, cy - r + 12 * S, cx + r - 12 * S, cy + r - 12 * S], outline=GOLD + (255,), width=max(1, S))
+    star8(d, cx, cy, r * 0.78, GOLD + (230,), 2 * S)
+    # درع صغير في النص
+    sw, sh = 74 * S, 90 * S
+    pts = [(cx - sw / 2, cy - sh / 2 + 10 * S), (cx, cy - sh / 2), (cx + sw / 2, cy - sh / 2 + 10 * S),
+           (cx + sw / 2, cy - sh / 2 + 46 * S)]
+    top = cy - sh / 2
+    for i in range(30):
+        t = i / 29
+        x = (cx + sw / 2) + ((cx - sw / 2) - (cx + sw / 2)) * t
+        y = top + 46 * S + math.sin(math.pi * t) * ((cy + sh / 2) - (top + 46 * S))
+        pts.append((x, y))
+    d.polygon(pts, outline=GOLD_L + (255,), width=3 * S)
+    d.line([(cx - 15 * S, cy + 2 * S), (cx - 3 * S, cy + 16 * S)], fill=GOLD_L + (255,), width=7 * S)
+    d.line([(cx - 3 * S, cy + 16 * S), (cx + 20 * S, cy - 14 * S)], fill=GOLD_L + (255,), width=7 * S)
+    return img
+
+
+def gold_text(img, xy, text, fnt, anchor="ra"):
+    """نص بتدرّج ذهبي: قناع + تدرّج عمودي."""
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).text(xy, text, font=fnt, fill=255, anchor=anchor)
+    grad = Image.new("RGB", (w, h), GOLD_D)
+    d = ImageDraw.Draw(grad)
+    for y in range(h):
+        t = y / h
+        c = tuple(int(GOLD_L[i] + (GOLD_D[i] - GOLD_L[i]) * min(1, max(0, t * 1.6))) for i in range(3))
+        d.line([(0, y), (w, y)], fill=c)
+    img.paste(grad, (0, 0), mask)
+    return img
+
+
+def fit(path, text, max_w, start, min_size=20):
     size = start
     while size > min_size:
-        f = ImageFont.truetype(path, size)
-        if f.getbbox(text)[2] <= max_w:
+        f = font(path, size)
+        box = f.getbbox(text)
+        if box[2] - box[0] <= max_w:
             return f
         size -= 2
-    return ImageFont.truetype(path, min_size)
+    return font(path, min_size)
 
 
-def make(kind, title, subtitle, c1, c2):
-    img = gradient(c1, c2).convert("RGBA")
-    # دوائر فاتحة زخرفية
-    deco = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    dd = ImageDraw.Draw(deco)
-    for r, a in ((420, 26), (300, 30), (180, 34)):
-        dd.ellipse([W * 0.16 - r, H * 0.5 - r, W * 0.16 + r, H * 0.5 + r], outline=(255, 255, 255, a), width=3)
-    for i in range(-H, W, 54):
-        dd.line([(i, H), (i + H, 0)], fill=(255, 255, 255, 14), width=2)
-    img = Image.alpha_composite(img, deco)
+def make(kind, eyebrow, title, tagline, latin=False):
+    img = Image.new("RGB", (w, h), BLACK)
+    img = glow(img)
+    img = pattern(img).convert("RGB")
+    img = frame(img.convert("RGBA"))
+    img = medallion(img).convert("RGBA")
 
-    draw_mark(img, 190, H / 2 - 6, 1.0)
-
-    # مساحة نص شبه شفافة عشان النص الأبيض يبان على أي لون
-    scrim = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(scrim).rounded_rectangle([W * 0.34, 58, W - 40, H - 58], radius=28, fill=(10, 22, 36, 74))
-    img = Image.alpha_composite(img, scrim)
-
+    right = w - 96 * S
     d = ImageDraw.Draw(img)
-    right = W - 78
-    # عنوان لاتيني زي Cyborg مالوش حروف في خط الكوفي، فبيتكتب بخط لاتيني عريض.
-    title_font = F_KUFI if any("\u0600" <= ch <= "\u06ff" for ch in title) else F_LAT_TITLE
-    ft = fit_font(title_font, title, 700, 104)
-    bb = ft.getbbox(title)
-    d.text((right, H / 2 - 92 - bb[1] / 2 + 8), title, font=ft, fill=(255, 255, 255), anchor="ra")
-    fs = fit_font(F_SANS_B, subtitle, 660, 40, 28)
-    d.text((right, H / 2 + 44), subtitle, font=fs, fill=(255, 255, 255), anchor="ra")
-    d.rounded_rectangle([right - 90, H / 2 + 44 + fs.getbbox(subtitle)[3] + 18, right,
-                         H / 2 + 44 + fs.getbbox(subtitle)[3] + 26], radius=4, fill=(255, 255, 255, 235))
-    d.text((74, H - 56), "@HamyGroupBot", font=ImageFont.truetype(F_LAT, 24), fill=(255, 255, 255, 210))
 
+    f_eye = fit(F_SANS_B, eyebrow, 520 * S, 34 * S)
+    d.text((right, h * 0.20), eyebrow, font=f_eye, fill=GOLD + (255,), anchor="ra")
+
+    if latin:
+        title_text = "\u2009".join(title)
+        title_path = F_SERIF
+        start = 132 * S
+    else:
+        title_text = title
+        title_path = F_KUFI
+        start = 120 * S
+
+    # العنوان في منتصف المساحة بين الشريط العلوي والخط السفلي — مساحة ثابتة، مفيش تراكب.
+    top_zone, bottom_zone = h * 0.26, h * 0.73
+    size = start
+    while size > 24:
+        f_title = font(title_path, size)
+        probe = d.textbbox((right, 0), title_text, font=f_title, anchor="rm")
+        if (probe[2] - probe[0] <= 640 * S) and (probe[3] - probe[1] <= (bottom_zone - top_zone)):
+            break
+        size -= 2
+    y_mid = (top_zone + bottom_zone) / 2
+    img = gold_text(img, (right, y_mid), title_text, f_title, anchor="rm")
+    d = ImageDraw.Draw(img)
+
+    rule_y = int(h * 0.80)
+    d.line([(right, rule_y), (right - 300 * S, rule_y)], fill=GOLD_L + (235,), width=2 * S)
+    d.regular_polygon((right + 3 * S, rule_y, 7 * S), 4, rotation=45, fill=GOLD_L + (255,))
+
+    f_tag = fit(F_SANS, tagline, 620 * S, 36 * S)
+    d.text((right, int(h * 0.92)), tagline, font=f_tag, fill=CREAM + (255,), anchor="rs")
+
+    img = img.convert("RGB").resize((W, H), Image.LANCZOS)
+    os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, kind + ".png")
-    img.convert("RGB").convert("P", palette=Image.ADAPTIVE, colors=128).save(path, "PNG", optimize=True)
+    img.convert("P", palette=Image.ADAPTIVE, colors=96).save(path, "PNG", optimize=True)
     return path
 
 
 CARDS = [
-    ("main",     "Cyborg",    "حماية وألعاب وهمسة ونقط", "#22D3EE", "#2563EB"),
-    ("protect",  "الحماية",   "قفل الروابط والتوجيه والكلام", "#34D399", "#0D9488"),
-    ("settings", "الإعدادات", "كل حاجة بالزراير، من غير أوامر", "#60A5FA", "#4338CA"),
-    ("games",    "الألعاب",   "تخمين، سؤال وجواب، أسرع واحد", "#C084FC", "#7C3AED"),
-    ("points",   "النقط",     "نقط على الكلام والمشاركة", "#FBBF24", "#F97316"),
-    ("whisper",  "همسة",      "رسالة سرية لصاحبك محدش يشوفها", "#38BDF8", "#0EA5E9"),
-    ("confess",  "صارحني",    "صراحتك توصل من غير اسمك", "#F472B6", "#DB2777"),
+    ("main",     "بوت جروبات مصري", "سايبرج", "حماية، ألعاب، همسة، نقط"),
+    ("games",    "القسم", "الألعاب", "عشرة ألعاب، وكل لعبة بنقط"),
+    ("quran",    "القسم", "القرآن الكريم", "١١٤ سورة، آية اليوم، بحث"),
+    ("protect",  "القسم", "الحماية", "أقفال وعقوبات وبوابة تحقق"),
+    ("points",   "القسم", "النقط والتوب", "نقط على الكلام واللعب والشكر"),
+    ("whisper",  "القسم", "همسة", "رسالة سرية محدش يشوفها غير صاحبها"),
+    ("confess",  "القسم", "صارحني", "صراحتك توصل من غير اسمك"),
+    ("settings", "القسم", "الإعدادات", "كل حاجة بالزراير، من غير أوامر"),
+    ("zakhrafa", "القسم", "الزخرفة", "تسعة أشكال للنص العربي"),
 ]
 
-for args in CARDS:
-    p = make(*args)
-    print(p, os.path.getsize(p) // 1024, "KB")
+if __name__ == "__main__":
+    for args in CARDS:
+        print(make(*args))

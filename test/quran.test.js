@@ -49,15 +49,18 @@ test('آية اليوم ثابتة في نفس اليوم وجوّه حدود ا
   assert.equal(refForIndex(TOTAL_AYAT).surah, 114);
 });
 
-test('كيبورد السور: ١٢ في الصفحة و١٠ صفحات', () => {
+test('كيبورد السور: ١٠ في الصفحة و١٢ صفحة، وآخر صف دايماً رجوع', () => {
   const first = surahKeyboard(0).inline_keyboard;
-  const names = first.flat().filter((b) => b.callback_data.startsWith('q:') && !b.callback_data.startsWith('q:p:'));
-  assert.equal(names.length, 12);
-  assert.equal(first.at(-1).at(-1).callback_data, 'q:p:1');
-  const last = surahKeyboard(9).inline_keyboard;
+  const names = first.flat().filter((b) => /^q:\d+$/.test(b.callback_data));
+  assert.equal(names.length, 10);
+  assert.equal(first.at(-1).at(-1).callback_data, 'c:main');
+  assert.match(first.at(-1).at(-1).text, /رجوع/);
+  assert.ok(first.flat().some((b) => b.callback_data === 'q:p:1'));
+  const last = surahKeyboard(11).inline_keyboard;
   const lastButtons = last.flat().filter((b) => /^q:\d+$/.test(b.callback_data));
-  assert.equal(lastButtons.length, 6, 'الصفحة الأخيرة فيها ٦ سور');
-  assert.ok(last.flat().some((b) => b.callback_data === 'q:p:8'));
+  assert.equal(lastButtons.length, 4, 'الصفحة الأخيرة فيها ٤ سور');
+  assert.ok(last.flat().some((b) => b.callback_data === 'q:p:10'));
+  assert.equal(last.at(-1).at(-1).callback_data, 'c:main');
 });
 
 test('السورة الصغيرة تتبعت ملف صوتي، والكبيرة تتبعت لينك', async () => {

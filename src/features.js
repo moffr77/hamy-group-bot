@@ -39,6 +39,7 @@ import {
   startRps,
 } from './arena.js';
 import { CARD, PRIVATE_QUICK, addButton, backButton, editCard, groupsCard, sendCard } from './cards.js';
+import { card as themed, btn, backRow, pairs } from './theme.js';
 import {
   LOCK_LABELS,
   PENALTIES,
@@ -52,22 +53,12 @@ import { menuText, sendSurah, surahKeyboard, todayRef, fetchAyah, searchAyahs } 
 import { ZAKHRAFA_HELP, decorate, isDecorable } from './zakhrafa.js';
 
 export { LOCK_LABELS };
-export const HELP_TEXT =
-  '✨ <b>كل مميزات Cyborg</b>\n' +
-  'ده اللي بعمله، وكل أمر عربي من غير سلاش.\n' +
-  '——————————\n' +
-  '🔒 <b>الحماية</b>\n' +
-  'قفل الروابط ، التوجيه ، المعرفات ، الكلام الوسخ ، التكرار ، الصور ، الملصقات ، المتحركة\n' +
-  'ونفس الأمر بـ «فتح» بدل «قفل».\n' +
-  '⚖️ <b>العقوبات</b> : إنذار ، كتم ، طرد ، حظر ، تقييد (بالرد على الرسالة)\n' +
-  '⚙️ <b>الاعدادات</b> : كل الأقفال والعقوبات بالزراير\n' +
-  '🪶 <b>حماية جاهزه</b> : خفيفة أو متوسطة أو قوية بضغطة\n' +
-  '📣 <b>تاك للكل</b> : منشن للأعضاء، ٨ في الرسالة\n' +
-  '🎮 <b>الالعاب</b> : تخمين ، سؤال وجواب ، أسرع واحد ، صارحني\n' +
-  '🤫 <b>همسه</b> بالرد على حد : رسالة سرية\n' +
-  '🏆 <b>نقاطي</b> ، <b>توب</b> ، <b>ايدي</b> ، و<b>شكرا</b> بالرد بتدي سمعة\n' +
-  '📖 <b>القرآن</b> : سور كملفات صوتية ، آية اليوم ، وبحث بالكلمة\n' +
-  '✨ <b>الزخرفة</b> : اكتب «زخرفة» وبعدها النص';
+export const HELP_TEXT = themed({
+  title: 'كل المميزات',
+  status: 'اللي بيعمله Cyborg',
+  body: ['🛡 حماية · 🎮 ١٠ ألعاب · 🏆 نقط وتوب', '🤫 همسة · 💌 صارحني · 📖 قرآن · ✨ زخرفة'],
+  foot: 'في الخاص كل قسم بزراره — وفي الجروب اكتب اسم القسم',
+});
 
 
 export async function roleOf(env, chatId, userId) {
@@ -86,6 +77,19 @@ export function isAdminRole(role) {
 
 // ---------------- panel ----------------
 
+const GAME_BUTTONS = [
+  ['🪢 المشنقة', 'g:hangman'],
+  ['✊ حجر ورقة مقص', 'g:rps'],
+  ['🔢 خمّن الرقم', 'g:num'],
+  ['⚡ تحدي سريع', 'g:fast'],
+  ['❓ أسئلة ثقافية', 'g:quiz'],
+  ['🎲 لودو', 'g:ludo'],
+  ['🧱 دومينو', 'g:domino'],
+  ['🕵️ مافيا', 'g:mafia'],
+  ['🔑 كلمة السر', 'g:password'],
+  ['🎯 اوصف وخمن', 'g:describe'],
+];
+
 const LOCK_EMOJI = {
   links: '🔗',
   forwards: '↪️',
@@ -100,27 +104,16 @@ const LOCK_EMOJI = {
 const DIVIDER = '——————————';
 
 export function panelText(settings, chatId) {
-  const lines = [];
-  for (const key of Object.keys(LOCK_LABELS)) {
-    const on = Boolean(settings.locks?.[key]);
-    lines.push(`${on ? '🔒' : '🔓'} ${LOCK_LABELS[key]}: ${on ? 'مقفول' : 'مفتوح'}`);
-  }
-  return [
-    '🛡 <b>إعدادات Cyborg</b>',
-    '',
-    '<b>الأقفال</b>',
-    ...lines,
-    '',
-    '<b>العقوبة</b>',
-    `⚖️ العقوبة: ${PENALTY_LABELS[settings.penalty] || settings.penalty}`,
-    `⚠️ الإنذارات: ${settings.warn_limit} وبعدها ${PENALTY_LABELS[settings.warn_action] || settings.warn_action}`,
-    '',
-    '<b>المميزات</b>',
-    `👋 الترحيب: ${settings.welcome?.enabled ? 'شغال' : 'مقفول'}`,
-    `🤫 الهمسة: ${settings.whisper?.enabled ? 'شغالة' : 'مقفولة'}`,
-    '',
-    `🆔 معرف الجروب: <code>${chatId}</code>`,
-  ].join('\n');
+  const on = Object.keys(LOCK_LABELS).filter((key) => settings.locks?.[key]).length;
+  return themed({
+    title: 'إعدادات الجروب',
+    status: `الحماية: ${ar(on)} من ${ar(Object.keys(LOCK_LABELS).length)} مقفول · العقوبة: ${PENALTY_LABELS[settings.penalty] || settings.penalty}`,
+    body: [
+      `👋 الترحيب: ${settings.welcome?.enabled ? 'شغال' : 'مقفول'} · 🤫 الهمسة: ${settings.whisper?.enabled ? 'شغالة' : 'مقفولة'}`,
+      `⚠️ الإنذارات: ${ar(settings.warn_limit)} وبعدها ${PENALTY_LABELS[settings.warn_action] || settings.warn_action}`,
+    ],
+    foot: 'اضغط أي قفل يفتح أو يقفل، و«حماية جاهزة» بتظبط كله مرة واحدة',
+  });
 }
 
 export function panelKeyboard(settings) {
@@ -128,24 +121,16 @@ export function panelKeyboard(settings) {
   const keys = Object.keys(LOCK_LABELS);
   for (let i = 0; i < keys.length; i += 2) {
     rows.push(
-      keys.slice(i, i + 2).map((key) => ({
-        text: `${settings.locks?.[key] ? '🔒' : '🔓'} ${LOCK_LABELS[key]}`,
-        callback_data: `l:${key}`,
-      })),
+      keys.slice(i, i + 2).map((key) => btn(`${settings.locks?.[key] ? '🔒' : '🔓'} ${LOCK_LABELS[key]}`, `l:${key}`)),
     );
   }
-  rows.push([{ text: `⚖️ العقوبة: ${PENALTY_LABELS[settings.penalty] || settings.penalty}`, callback_data: 'p:next' }]);
-  rows.push([
-    { text: '🪶 حماية خفيفة', callback_data: 'pre:light' },
-    { text: '⚖️ متوسطة', callback_data: 'pre:medium' },
-    { text: '🛡 قوية', callback_data: 'pre:strong' },
-  ]);
-  rows.push([
-    { text: `${settings.welcome?.enabled ? '🔒' : '🔓'} 👋 الترحيب`, callback_data: 'w:toggle' },
-    { text: `${settings.whisper?.enabled ? '🔒' : '🔓'} 🤫 الهمسة`, callback_data: 'h:toggle' },
-  ]);
+  rows.push([btn('🪶 حماية خفيفة', 'pre:light'), btn('⚖️ متوسطة', 'pre:medium')]);
+  rows.push([btn('🛡 قوية', 'pre:strong'), btn(`⚖️ العقوبة: ${PENALTY_LABELS[settings.penalty] || settings.penalty}`, 'p:next')]);
+  rows.push([btn('👋 الترحيب', 'w:toggle'), btn('🤫 الهمسة', 'h:toggle')]);
+  rows.push([btn('✖️ اقفل', 'x:close')]);
   return { inline_keyboard: rows };
 }
+
 
 export async function openPanel(env, chatId, messageId = null) {
   const settings = await getSettings(env, chatId);
@@ -354,23 +339,13 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(
       env,
       chatId,
-      '🎮 <b>الألعاب</b>\n' +
-        'عشرة ألعاب، وكل واحدة بنقط. اختار من الأزرار أو اكتب اسمها.\n' +
-        '——————————\n' +
-        '🪢 المشنقة · ✊ حجر ورقة مقص · 🔢 خمّن الرقم\n' +
-        '⚡ تحدي سريع · ❓ أسئلة ثقافية · 🎲 لودو\n' +
-        '🁫 دومينو · 🕵️ مافيا · 🗝 كلمة السر · 🎯 اوصف وخمن',
-      {
-        reply_markup: {
-          inline_keyboard: [
-            [{ text: '🪢 المشنقة', callback_data: 'g:hangman' }, { text: '✊ حجر ورقة مقص', callback_data: 'g:rps' }],
-            [{ text: '🔢 خمّن الرقم', callback_data: 'g:num' }, { text: '⚡ تحدي سريع', callback_data: 'g:fast' }],
-            [{ text: '❓ أسئلة ثقافية', callback_data: 'g:quiz' }, { text: '🎲 لودو', callback_data: 'g:ludo' }],
-            [{ text: '🁫 دومينو', callback_data: 'g:domino' }, { text: '🕵️ مافيا', callback_data: 'g:mafia' }],
-            [{ text: '🗝 كلمة السر', callback_data: 'g:password' }, { text: '🎯 اوصف وخمن', callback_data: 'g:describe' }],
-          ],
-        },
-      },
+      themed({
+        title: 'الألعاب',
+        status: '١٠ ألعاب · كل لعبة بنقط',
+        body: ['اضغط اسم اللعبة وأنا أبدأ فورًا', 'أو اكتب اسمها: مشنقه · لودو · مافيا · كلمة السر'],
+        foot: 'الألعاب في الخاص كمان، من غير جروب',
+      }),
+      { reply_markup: { inline_keyboard: [...pairs(GAME_BUTTONS.map(([label, data]) => btn(label, data))), [btn('✖️ اقفل', 'x:close')]] } },
     );
   }
   if (['المشنقه', 'مشنقه', 'hangman'].includes(raw)) return startHangman(env, message, settings);
@@ -385,7 +360,7 @@ export async function handleCommand(env, message, ctx) {
   // القرآن: ملف صوتي للسورة + آية اليوم + بحث بالكلمة
   if (['قران', 'القران', 'سور', 'القران الكريم'].includes(raw)) {
     if (!settings.quran?.enabled) return sendMessage(env, chatId, 'القرآن مقفول هنا. الأدمن يفتحه من «الاعدادات» ← «المميزات».');
-    return sendMessage(env, chatId, menuText(0), { reply_markup: surahKeyboard(0) });
+    return sendMessage(env, chatId, menuText(0), { reply_markup: surahKeyboard(0, 'x:close') });
   }
   if (['ايه اليوم', 'ايه النهارده', 'اية اليوم'].includes(raw)) {
     if (!settings.quran?.enabled) return sendMessage(env, chatId, 'القرآن مقفول هنا. الأدمن يفتحه من «الاعدادات» ← «المميزات».');
@@ -708,15 +683,17 @@ export async function onJoinRequest(env, update, settings) {
 // ---------------- الخاص: القايمة والكروت ----------------
 
 export const MENU = {
-  home: '🏠 ابدأ',
+  home: '🏠 القايمة',
   groups: '⚙️ جروباتي',
-  add: '➕ ضيفني لجروبك واكسب نقط',
-  games: '🎮 الالعاب',
-  whisper: '🤫 ابعت همسه',
+  add: '➕ ضيفني لجروبك',
+  games: '🎮 الألعاب',
+  whisper: '🤫 همسة',
   confess: '💌 صارحني',
   protect: '🛡 الحماية',
   points: '🏆 النقط',
-  all: '✨ كل المميزات »',
+  quran: '📖 القرآن',
+  zakhrafa: '✨ الزخرفة',
+  all: '✨ كل المميزات',
   panel: '🛡 لوحة التحكم',
 };
 
@@ -777,6 +754,15 @@ export function menuRoutes() {
   add('ازاي اشغله', 'how');
   add('ازاي اشغله؟', 'how');
   add('عن البوت', 'about');
+  add(MENU.quran, 'quran');
+  add('القران', 'quran');
+  add('قران', 'quran');
+  add('سور', 'quran');
+  add(MENU.zakhrafa, 'zakhrafa');
+  add('زخرفه', 'zakhrafa');
+  add('زخارف', 'zakhrafa');
+  add('التوب', 'top');
+  add('توب', 'top');
   return map;
 }
 
@@ -826,6 +812,20 @@ async function openCardCallback(env, cb, kind) {
         `السمعة: <b>${ar(row?.rep || 0)}</b>\n` +
         `في ${ar(row?.n || 0)} جروب.`,
     );
+  }
+  if (kind === 'quran') {
+    await answerCallback(env, cb.id, '');
+    return sendCard(env, user.id, { banner: 'quran', caption: menuText(0), buttons: surahKeyboard(0).inline_keyboard });
+  }
+  if (kind === 'top') {
+    const rows = await all(env, 'SELECT first_name, SUM(points) AS points FROM members WHERE points > 0 GROUP BY user_id ORDER BY points DESC LIMIT 5', []);
+    await answerCallback(env, cb.id, '');
+    return sendMessage(env, user.id, themed({
+      title: 'التوب',
+      status: 'أول خمسة على البوت كله',
+      body: rows.length ? rows.map((row, i) => `${ar(i + 1)}. ${escapeHtml(row.first_name || 'عضو')} — ${ar(row.points)} نقط`) : ['لسه مفيش نقط.'],
+      foot: 'توب كل جروب لوحده بتحصل عليه لما تكتب «توب» جوه الجروب',
+    }));
   }
   let card;
   if (kind === 'groups' || kind === 'settings') {

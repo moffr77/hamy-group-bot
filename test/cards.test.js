@@ -33,11 +33,10 @@ test('كارت الترحيب في الجروب فيه الاعدادات وال
   assert.ok(callbacks.includes('c:games'));
 });
 
-test('كارت جروباتي: زرار لكل جروب + اقفل', () => {
+test('كارت جروباتي: زرار لكل جروب + ضيفني + رجوع', () => {
   const card = groupsCard([{ chat_id: -100123, title: 'احا' }]);
-  assert.equal(card.buttons.length, 2);
   assert.equal(card.buttons[0][0].callback_data, 'dg:-100123');
-  assert.equal(card.buttons.at(-1)[0].text, '❌ اقفل');
+  assert.match(card.buttons.at(-1)[0].text, /رجوع/);
   assert.match(card.buttons[0][0].text, /احا/);
 });
 

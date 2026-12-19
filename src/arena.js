@@ -294,7 +294,7 @@ export async function startDomino(env, message, settings) {
   if (settings && !settings.games?.enabled) return sendMessage(env, chatId, LIVE.off());
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
   setGame(chatId, { type: 'domino', players: [], turn: 0, left: null, right: null, started: false });
-  return sendMessage(env, chatId, '🁫 <b>دومينو</b>\nسجّلوا نفسكم (٢ لاعبين)، وبعدين ابدأ. كل واحد ٥ قطع، واللي يخلص قبل التاني يكسب.', {
+  return sendMessage(env, chatId, '🧱 <b>دومينو</b>\nسجّلوا نفسكم (٢ لاعبين)، وبعدين ابدأ. كل واحد ٥ قطع، واللي يخلص قبل التاني يكسب.', {
     reply_markup: { inline_keyboard: [[{ text: '🎯 سجّلني', callback_data: 'dm:join' }], [{ text: '🚀 ابدأ', callback_data: 'dm:go' }]] },
   });
 }
@@ -325,7 +325,7 @@ async function dominoCallback(env, cb, action, arg) {
     if (state.players.some((p) => p.id === cb.from.id)) return answerCallback(env, cb.id, 'إنت مسجّل.');
     state.players.push({ id: cb.from.id, name: displayName(cb.from), hand: [] });
     await answerCallback(env, cb.id, 'سجّلتك 🎯');
-    return editMessage(env, chatId, cb.message.message_id, '🁫 <b>دومينو</b>\nاللاعبين: ' + state.players.map((p) => escapeHtml(p.name)).join(' · '), {
+    return editMessage(env, chatId, cb.message.message_id, '🧱 <b>دومينو</b>\nاللاعبين: ' + state.players.map((p) => escapeHtml(p.name)).join(' · '), {
       reply_markup: { inline_keyboard: [[{ text: '🎯 سجّلني', callback_data: 'dm:join' }], [{ text: '🚀 ابدأ', callback_data: 'dm:go' }]] },
     });
   }
@@ -374,7 +374,7 @@ async function dominoCallback(env, cb, action, arg) {
         const winner = a.hand.length <= b.hand.length ? a : b;
         end(chatId);
         await award(env, chatId, winner.id, 4);
-        return editMessage(env, chatId, cb.message.message_id, `🁫 الاتنين وقفوا. ${escapeHtml(winner.name)} كان أقرب للفوز وكسب الدومينو.\nخد <b>٤</b> نقط.`);
+        return editMessage(env, chatId, cb.message.message_id, `🧱 الاتنين وقفوا. ${escapeHtml(winner.name)} كان أقرب للفوز وكسب الدومينو.\nخد <b>٤</b> نقط.`);
       }
       state.turn = (state.turn + 1) % 2;
     }
@@ -388,7 +388,7 @@ async function dominoCallback(env, cb, action, arg) {
 }
 
 function dominoText(state) {
-  return `🁫 <b>دومينو</b>\nالأطراف: ${ar(state.left)} ←→ ${ar(state.right)}\n` +
+  return `🧱 <b>دومينو</b>\nالأطراف: ${ar(state.left)} ←→ ${ar(state.right)}\n` +
     state.players.map((p, i) => `${i === state.turn ? '👉' : '▫️'} ${escapeHtml(p.name)}: ${ar(p.hand.length)} قطع`).join('\n');
 }
 
@@ -558,7 +558,7 @@ export async function startPassword(env, message, settings) {
   if (settings && !settings.games?.enabled) return sendMessage(env, chatId, LIVE.off());
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
   const [word] = pick(WORDS);
-  const note = await sendMessage(env, chatId, `🗝 <b>كلمة السر لـ${escapeHtml(displayName(message.from))}:</b> ${word}\n<i>هتتمسح أول ما حد يكتب.</i>`);
+  const note = await sendMessage(env, chatId, `🔑 <b>كلمة السر لـ${escapeHtml(displayName(message.from))}:</b> ${word}\n<i>هتتمسح أول ما حد يكتب.</i>`);
   setGame(chatId, {
     type: 'password',
     answer: normalise(word),

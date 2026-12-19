@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""يحوّل صور البانرات لملف JS واحد (base64) عشان تتشحن مع الـWorker."""
+"""يحوّل صور البانرات في assets/banners إلى src/banners.js (base64) — الوركر ملهوش ملفات."""
 import base64, os
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "assets", "banners")
-KINDS = ["main", "protect", "settings", "games", "points", "whisper", "confess"]
-out = ["// مولّد آليًا من tools/build_banners.py — متعدّلش بالإيد.", "export const BANNERS = {"]
-total = 0
-for k in KINDS:
-    data = open(os.path.join(SRC, k + ".png"), "rb").read()
-    total += len(data)
-    out.append(f'  {k}: "{base64.b64encode(data).decode()}",')
-out.append("};")
-out.append(f"export const BANNER_BYTES = {total};")
-open(os.path.join(ROOT, "src", "banners.js"), "w").write("\n".join(out) + "\n")
-print("banners:", len(KINDS), "total png KB:", total // 1024, "js KB:", os.path.getsize(os.path.join(ROOT, "src", "banners.js")) // 1024)
+OUT = os.path.join(ROOT, "src", "banners.js")
+ORDER = ["main", "protect", "settings", "games", "points", "whisper", "confess", "quran", "zakhrafa"]
+
+lines = ["// مولّد آليًا من tools/build_banners.py — متعدّلش بالإيد.", "export const BANNERS = {"]
+for kind in ORDER:
+    path = os.path.join(SRC, kind + ".png")
+    with open(path, "rb") as fh:
+        data = base64.b64encode(fh.read()).decode()
+    lines.append(f'  {kind}: "{data}",')
+lines.append("};")
+with open(OUT, "w", encoding="utf-8") as fh:
+    fh.write("\n".join(lines) + "\n")
+print(OUT, os.path.getsize(OUT) // 1024, "KB")

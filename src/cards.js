@@ -1,7 +1,8 @@
-// كروت Cyborg: بانر + كابشن منسّق + أزرار. نفس التنسيق في كل قسم.
+// كروت Cyborg: بانر + كابشن بهيدر وفوتر + أزرار مسمّاة، اتنين في السطر، ورجوع في كل قايمة.
 import { BANNERS } from './banners.js';
 import { sendMessage, editMessage, editCaption, sendPhoto } from './tg.js';
 import { ar, greeting } from './voice.js';
+import { BACK, card, btn, linkBtn, backRow, pairs, shortName } from './theme.js';
 
 const fileIds = new Map(); // نوع البانر -> file_id في تيليجرام، عشان مش نرفع كل مرة
 const bytesCache = new Map();
@@ -16,7 +17,7 @@ function toBytes(b64) {
 }
 
 export function bannerBytes(kind) {
-  const key = BANNERS[kind] ? kind: 'main';
+  const key = BANNERS[kind] ? kind : 'main';
   if (!bytesCache.has(key)) bytesCache.set(key, toBytes(BANNERS[key]));
   return bytesCache.get(key);
 }
@@ -44,285 +45,276 @@ export async function sendCard(env, chatId, card) {
     if (Array.isArray(sizes) && sizes.length) fileIds.set(kind, sizes[sizes.length - 1].file_id);
     return res;
   }
-  return sendMessage(env, chatId, card.caption, markup ? { reply_markup: markup }: {});
+  return sendMessage(env, chatId, card.caption, markup ? { reply_markup: markup } : {});
 }
 
 /** يعدّل كارت موجود بدل ما يبعت واحد جديد. */
 export async function editCard(env, chatId, messageId, card, isPhoto) {
   const markup = markupOf(card);
-  const extra = markup ? { reply_markup: markup }: {};
+  const extra = markup ? { reply_markup: markup } : {};
   if (isPhoto) return editCaption(env, chatId, messageId, card.caption, extra);
   return editMessage(env, chatId, messageId, card.caption, extra);
 }
 
-const LINE = '——————————';
-
-const ADD_BUTTON = { text: '➕ ضيفني لجروبك واكسب نقط', url: ADD_URL };
-const BACK_BUTTON = { text: '« رجوع', callback_data: 'c:main' };
-
 export function addButton() {
-  return { text: ADD_BUTTON.text, url: ADD_URL };
+  return linkBtn('➕ ضيفني لجروبك', ADD_URL);
 }
 
 export function backButton() {
-  return { text: BACK_BUTTON.text, callback_data: BACK_BUTTON.callback_data };
+  return backRow()[0];
 }
+
+// ---------------- الأقسام ----------------
+
+const GAMES = [
+  ['🪢 المشنقة', 'g:hangman'],
+  ['✊ حجر ورقة مقص', 'g:rps'],
+  ['🔢 خمّن الرقم', 'g:num'],
+  ['⚡ تحدي سريع', 'g:fast'],
+  ['❓ أسئلة ثقافية', 'g:quiz'],
+  ['🎲 لودو', 'g:ludo'],
+  ['🧱 دومينو', 'g:domino'],
+  ['🕵️ مافيا', 'g:mafia'],
+  ['🔑 كلمة السر', 'g:password'],
+  ['🎯 اوصف وخمن', 'g:describe'],
+];
+
+const LOCKS = [
+  '🔗 روابط',
+  '↪️ توجيه',
+  '📣 منشن',
+  '🤬 كلام',
+  '🌊 تكرار',
+  '🖼 صور',
+  '🏷 ملصقات',
+  '🎞 متحركة',
+  '🚨 درع الجروب',
+  '🎭 كشف التنكر',
+];
+
+const PENALTY_STEPS = ['مسح', 'إنذار', 'كتم', 'طرد', 'حظر'];
 
 export const CARD = {
   main: () => ({
     banner: 'main',
-    caption:
-      '🛡 <b>أنا Cyborg</b>\n' +
-      '<i>ابن بلد بيحرس جروبك: حماية، ألعاب، همسة، نقط</i>\n' +
-      LINE + '\n' +
-      '🔒 <b>حماية</b>: قفل الروابط والتوجيه والكلام الوسخ، وإنذار وكتم وطرد وحظر بالرد\n' +
-      '🎮 <b>ألعاب</b>: تخمين، سؤال وجواب، أسرع واحد\n' +
-      '🤫 <b>همسة</b> و 💌 <b>صارحني</b>: رسالة سرية محدش يشوفها غير صاحبها\n' +
-      '🏆 <b>نقط وتوب</b>: نقاط على الكلام والمشاركة\n' +
-      LINE + '\n' +
-      'ضيفني لجروبك وارفعني <b>مشرف</b> (مسح رسايل + حظر)، وبعدها اكتب <b>الاعدادات</b> في الجروب.',
+    caption: card({
+      title: 'الرئيسية',
+      status: 'بوت جروبات مصري · حماية وألعاب ونقط',
+      body: ['🎮 ألعاب · 📖 قرآن · 🏆 نقط · 🛡 حماية', '🤫 همسة · 💌 صارحني · ⚙️ إعدادات جروباتك'],
+      foot: 'كل حاجة في ضغطتين، وفي «رجوع» في كل قايمة',
+    }),
     buttons: [
-      [
-        { text: '⚙️ جروباتي', callback_data: 'c:groups' },
-        { text: '🛡 لوحة التحكم', callback_data: 'p:dash:0' },
-      ],
-      [{ text: '🎮 الالعاب', callback_data: 'c:games' }],
-      [ADD_BUTTON],
-      [{ text: '✨ كل المميزات', callback_data: 'c:all' }],
+      [btn('🎮 الألعاب', 'c:games'), btn('📖 القرآن', 'c:quran')],
+      [btn('🛡 الحماية', 'c:protect'), btn('🏆 النقط', 'c:points')],
+      [btn('🤫 همسة', 'c:whisper'), btn('💌 صارحني', 'c:confess')],
+      [btn('⚙️ جروباتي', 'c:groups'), btn('🛡 لوحة التحكم', 'p:dash:0')],
+      [addButton()],
+      [btn('✨ كل المميزات', 'c:all'), btn('ℹ️ عن البوت', 'c:about')],
+      [btn('✖️ اقفل', 'x:close')],
     ],
-  }),
-
-  add: () => ({
-    banner: 'points',
-    caption:
-      '➕ <b>ضيفني لجروبك</b>\n' +
-      'هتشوف الفرق من أول يوم.\n' +
-      '١. اضغط الزرار تحت واختار جروبك\n' +
-      '٢. ارفعني <b>مشرف</b> بصلاحية «مسح الرسايل» و«حظر الأعضاء»\n' +
-      '٣. اكتب <b>الاعدادات</b> في الجروب واختار «حماية جاهزه»\n' +
-      LINE + '\n' +
-      'كل واحد يدخل جروبك عن طريقك بياخد نقط في جروبه: والنقط للتحفيز جوه البوت، مش فلوس.',
-    buttons: [[ADD_BUTTON], [backButton()]],
   }),
 
   games: () => ({
     banner: 'games',
-    caption:
-      '🎮 <b>الألعاب</b>\n' +
-      'تعالى نلعب، وأنا هحاسب على النقط.\n' +
-      LINE + '\n' +
-      '🔎 <b>تخمين</b>: البوت بيفكر في كلمة ويوصفها، وانت تخمن\n' +
-      '❓ <b>سؤال وجواب</b>: سؤال بأربع اختيارات، والصح بياخد نقط\n' +
-      '⚡ <b>أسرع واحد</b>: حروف مبعترة، أول واحد يكتب الكلمة\n' +
-      '💌 <b>صارحني</b>: صراحتك توصل لصاحبك من غير اسم\n' +
-      LINE + '\n' +
-      'تقدر تلعب لوحدك من هنا في الخاص، أو في جروبك مع أصحابك.',
-    buttons: [
-      [
-        { text: '🔎 تخمين', callback_data: 'g:guess' },
-        { text: '❓ سؤال وجواب', callback_data: 'g:quiz' },
-      ],
-      [
-        { text: '⚡ أسرع واحد', callback_data: 'g:fast' },
-        { text: '💌 صارحني', callback_data: 'g:confess' },
-      ],
-      [ADD_BUTTON],
-      [backButton()],
-    ],
-  }),
-
-  whisper: () => ({
-    banner: 'whisper',
-    caption:
-      '🤫 <b>همسة</b>\n' +
-      'عندك كلام مش عايز حد يشوفه؟ ابعتهولي وأنا هوصّله، ومحدش في الجروب هيشوفه.\n' +
-      LINE + '\n' +
-      '<b>إزاي</b>\n' +
-      '١. في الجروب، رد على رسالة الشخص اللي عايز تهمسله\n' +
-      '٢. اكتب: <b>همسه</b>\n' +
-      '٣. زرار «افتح الهمسة» بيوصل لصاحبه بس\n' +
-      LINE + '\n' +
-      '⚠️ البوت بيقرا نص الهمسة عشان يوصّلها، والأعضاء التانيين مش شايفينها.',
-    buttons: [
-      [
-        { text: '⚙️ جروباتي', callback_data: 'c:groups' },
-        { text: '💌 صارحني', callback_data: 'c:confess' },
-      ],
-      [ADD_BUTTON],
-      [backButton()],
-    ],
-  }),
-
-  confess: () => ({
-    banner: 'confess',
-    caption:
-      '💌 <b>صارحني</b>\n' +
-      'قول اللي في نفسك، وأنا هوصّله من غير اسمك.\n' +
-      LINE + '\n' +
-      '<b>إزاي</b>\n' +
-      '١. في الجروب، رد على رسالة الشخص واكتب: <b>صارحني</b>\n' +
-      '٢. البوت هيبعتلك في الخاص: اكتب اللي عايز تقوله\n' +
-      '٣. هيوصله من غير اسمك\n' +
-      LINE + '\n' +
-      '⚠️ البوت بيقرا اللي بتكتبه عشان يوصّله، ومحدش غير صاحب الرسالة بيشوفه.',
-    buttons: [
-      [
-        { text: '🤫 همسة', callback_data: 'c:whisper' },
-        { text: '⚙️ جروباتي', callback_data: 'c:groups' },
-      ],
-      [ADD_BUTTON],
-      [backButton()],
-    ],
+    caption: card({
+      title: 'الألعاب',
+      status: '١٠ ألعاب · كل لعبة بنقط',
+      body: ['اضغط اسم اللعبة وأنا أبدأ فورًا', 'فردية، أو مع أصحابك في الجروب'],
+      foot: 'كل لعبة بنقط — والفوز بياخد ٢ أو ٣',
+    }),
+    buttons: [...pairs(GAMES.map(([label, data]) => btn(label, data))), backRow()],
   }),
 
   protect: () => ({
     banner: 'protect',
-    caption:
-      '🛡 <b>الحماية</b>\n' +
-      'شغلتي الأساسية، وهنا مفيش هزار.\n' +
-      '<b>الأقفال</b>\n' +
-      '🔒 الروابط\n' +
-      '🔒 التوجيه\n' +
-      '🔒 المنشن\n' +
-      '🔒 الكلام الوسخ\n' +
-      '🔒 التكرار\n' +
-      '🔒 الصور والفيديو\n' +
-      '🔒 الملصقات\n' +
-      '🔒 المتحركة\n' +
-      '<b>العقوبات</b>\n' +
-      '⚖️ مسح، بعدها إنذار، بعدها كتم، بعدها طرد، بعدها حظر\n' +
-      LINE + '\n' +
-      '<b>وكمان</b>\n' +
-      '👋 ترحيب بالأعضاء الجداد\n' +
-      '🚪 بوابة تحقق قبل ما يكتبوا\n' +
-      '📣 تاك للكل\n' +
-      '✏️ مسح الرسايل المعدّلة\n' +
-      '⚠️ محتاج أكون <b>مشرف</b> بصلاحية مسح الرسايل وحظر الأعضاء.',
+    caption: card({
+      title: 'الحماية',
+      status: 'أقفال وعقوبات وبوابة تحقق',
+      body: ['🔒 عشر أقفال: روابط وتوجيه ومنشن وكلام', '⚖️ عقوبة بتتصاعد: مسح ← إنذار ← كتم ← طرد', '🚪 ترحيب وبوابة تحقق قبل أول رسالة'],
+      foot: 'اختار الجزء اللي عايز تعرفه',
+    }),
     buttons: [
-      [
-        { text: '⚙️ إعدادات جروب', callback_data: 'c:groups' },
-        { text: '🎮 الالعاب', callback_data: 'c:games' },
-      ],
-      [backButton()],
+      [btn('🔒 الأقفال العشرة', 'c:locks'), btn('⚖️ العقوبات', 'c:penalties')],
+      [btn('👋 الترحيب والبوابة', 'c:welcome'), btn('⚙️ اضبطها لجروبك', 'p:dash:0')],
+      backRow(),
     ],
+  }),
+
+  locks: () => ({
+    banner: 'protect',
+    caption: card({
+      title: 'الأقفال العشرة',
+      status: 'كل قفل بيتفتح ويتقفل بضغطة',
+      body: [LOCKS.slice(0, 4).join(' · '), LOCKS.slice(4, 8).join(' · '), LOCKS.slice(8).join(' · ')],
+      foot: 'افتح لوحة التحكم واختار جروبك',
+    }),
+    buttons: [[btn('🛡 لوحة التحكم', 'p:dash:0'), btn('⚖️ العقوبات', 'c:penalties')], backRow('c:protect', 'رجوع للحماية')],
+  }),
+
+  penalties: () => ({
+    banner: 'protect',
+    caption: card({
+      title: 'العقوبات',
+      status: 'بتتصاعد لوحدها مع كل مخالفة',
+      body: [`⚖️ الترتيب: ${PENALTY_STEPS.join(' ← ')}`, '⚠️ الإنذارات من ٢ لـ٥ وبعدها العقوبة', '🛠 كل واحدة بتتظبط من لوحة التحكم'],
+      foot: 'الأدمن بس هو اللي بيغيّرها',
+    }),
+    buttons: [[btn('🛡 لوحة التحكم', 'p:dash:0'), btn('🔒 الأقفال', 'c:locks')], backRow('c:protect', 'رجوع للحماية')],
+  }),
+
+  welcome: () => ({
+    banner: 'protect',
+    caption: card({
+      title: 'الترحيب والبوابة',
+      status: 'أول رسالة في الجروب',
+      body: ['👋 ترحيب باسم العضو واسم الجروب', '🚪 بوابة تحقق قبل أول رسالة', '🚨 درع ضد هجوم الانضمام والتنكر'],
+      foot: 'تفتحهم أو تقفلهم من لوحة التحكم',
+    }),
+    buttons: [[btn('🛡 لوحة التحكم', 'p:dash:0'), btn('⚖️ العقوبات', 'c:penalties')], backRow('c:protect', 'رجوع للحماية')],
+  }),
+
+  whisper: () => ({
+    banner: 'whisper',
+    caption: card({
+      title: 'همسة',
+      status: 'رسالة سرية لشخص واحد',
+      body: ['١. في الجروب، رد على رسالة الشخص', '٢. اكتب: همسه', '٣. هيوصله زرار يفتحه لوحده'],
+      foot: 'محدش غير صاحبها يشوفها',
+    }),
+    buttons: [[btn('💌 صارحني', 'c:confess'), btn('⚙️ جروباتي', 'c:groups')], [addButton()], backRow()],
+  }),
+
+  confess: () => ({
+    banner: 'confess',
+    caption: card({
+      title: 'صارحني',
+      status: 'صراحتك توصل من غير اسمك',
+      body: ['١. رد على رسالة الشخص في الجروب', '٢. اكتب: صارحني', '٣. اكتب اللي في نفسك في الخاص وأنا أوصّله'],
+      foot: 'البوت بيقرا النص عشان يوصّله وبس',
+    }),
+    buttons: [[btn('🤫 همسة', 'c:whisper'), btn('⚙️ جروباتي', 'c:groups')], [addButton()], backRow()],
   }),
 
   points: () => ({
     banner: 'points',
-    caption:
-      '🏆 <b>النقط</b>\n' +
-      'النقط بتيجي من الكلام واللعب والشكر.\n' +
-      LINE + '\n' +
-      '↳ كل رسالة في الجروب: نقطة للعضو\n' +
-      '↳ «شكرا» بالرد على حد: +1 سمعة\n' +
-      '↳ الفوز في لعبة: من 2 لـ3 نقط\n' +
-      '↳ <b>نقاطي</b> في الجروب: رصيدك هناك\n' +
-      '↳ <b>توب</b> في الجروب: أول ١٠ أعضاء\n' +
-      LINE + '\n' +
-      'النقط للتحفيز جوه البوت، مش فلوس ولا جوائز مالية.',
-    buttons: [
-      [
-        { text: '🏆 نقاطي', callback_data: 'c:points:me' },
-        { text: '⚙️ جروباتي', callback_data: 'c:groups' },
-      ],
-      [ADD_BUTTON],
-      [backButton()],
-    ],
+    caption: card({
+      title: 'النقط والتوب',
+      status: 'نقط على الكلام واللعب والشكر',
+      body: ['• كل رسالة في الجروب: نقطة', '• الفوز في لعبة: ٢ أو ٣ نقط', '• «شكرا» بالرد على حد: سمعة زيادة'],
+      foot: 'النقط للتحفيز جوه البوت، مش فلوس',
+    }),
+    buttons: [[btn('🏆 نقاطي', 'c:points:me'), btn('🥇 التوب', 'c:top')], [btn('⚙️ جروباتي', 'c:groups'), addButton()], backRow()],
+  }),
+
+  zakhrafa: () => ({
+    banner: 'zakhrafa',
+    caption: card({
+      title: 'الزخرفة',
+      status: 'تسعة أشكال للنص العربي',
+      body: ['اكتب: زخرفه محمد', 'وبتبعتلك ٩ أشكال جاهزة للنقل', 'الأرقام مبتتلمسش، ومفيش لينكات ولا منشن'],
+      foot: 'لحد ٦٠ حرف في المرة',
+    }),
+    buttons: [[btn('📖 القرآن', 'c:quran'), btn('⚙️ جروباتي', 'c:groups')], backRow()],
+  }),
+
+  add: () => ({
+    banner: 'points',
+    caption: card({
+      title: 'ضيفني لجروبك',
+      status: 'دقيقة واحدة وأنا جاهز',
+      body: ['١. اضغط الزرار تحت واختار جروبك', '٢. ارفعني مشرف: مسح الرسايل + حظر الأعضاء', '٣. اكتب في الجروب: الاعدادات'],
+      foot: 'كل واحد يدخل منك بياخد نقط — مش فلوس',
+    }),
+    buttons: [[addButton()], backRow()],
   }),
 
   all: () => ({
     banner: 'main',
-    caption:
-      '✨ <b>كل المميزات</b>\n' +
-      'خد لفة على اللي بعمله.\n' +
-      '1️⃣ <b>حماية</b>: ٨ أقفال + ٥ عقوبات + إنذارات + بوابة تحقق\n' +
-      '2️⃣ <b>ألعاب الجروب</b>: تخمين، سؤال وجواب، أسرع واحد\n' +
-      '3️⃣ <b>يوصلك في الخاص</b>: همسة، صارحني\n' +
-      '4️⃣ <b>لصاحب الجروب</b>: إعدادات بالزراير، تاك للكل، ترحيب، حماية جاهزة\n' +
-      '5️⃣ <b>نقط</b>: نقاط، سمعة، توب\n' +
-      LINE + '\n' +
-      'اختار من الأزرار تحت.',
+    caption: card({
+      title: 'كل المميزات',
+      status: 'خد لفة على اللي بعمله',
+      body: ['🛡 حماية · 🎮 ألعاب · 🏆 نقط', '🤫 همسة · 💌 صارحني · 📖 قرآن · ✨ زخرفة'],
+      foot: 'كل قسم بزراره — وضغطتين على الأكتر',
+    }),
     buttons: [
-      [
-        { text: '🛡 الحماية', callback_data: 'c:protect' },
-        { text: '🎮 الالعاب', callback_data: 'c:games' },
-      ],
-      [
-        { text: '🤫 همسة', callback_data: 'c:whisper' },
-        { text: '💌 صارحني', callback_data: 'c:confess' },
-      ],
-      [
-        { text: '🏆 النقط', callback_data: 'c:points' },
-        { text: '⚙️ جروباتي', callback_data: 'c:groups' },
-      ],
-      [
-        { text: '📖 ازاي أشغّله؟', callback_data: 'c:how' },
-        { text: 'ℹ️ عن البوت', callback_data: 'c:about' },
-      ],
-      [backButton()],
+      [btn('🛡 الحماية', 'c:protect'), btn('🎮 الألعاب', 'c:games')],
+      [btn('📖 القرآن', 'c:quran'), btn('🏆 النقط', 'c:points')],
+      [btn('🤫 همسة', 'c:whisper'), btn('💌 صارحني', 'c:confess')],
+      [btn('✨ الزخرفة', 'c:zakhrafa'), btn('📖 ازاي أشغّله؟', 'c:how')],
+      backRow(),
     ],
   }),
 
   how: () => ({
     banner: 'settings',
-    caption:
-      '📖 <b>ازاي أشغّل Cyborg؟</b>\n' +
-      'خطوتين وشغلانة.\n' +
-      '١. ضيفني لجروبك من زرار «ضيفني لجروبك»\n' +
-      '٢. ارفعني <b>مشرف</b> بصلاحية «مسح الرسايل» و«حظر الأعضاء»\n' +
-      '٣. في الجروب اكتب <b>الاعدادات</b> واختار «حماية خفيفة» أو «متوسطة» أو «قوية»\n' +
-      '٤. افتح اللي انت عايزه بس: كل حاجة مقفولة افتراضيًا\n' +
-      LINE + '\n' +
-      'كل أمر عربي من غير سلاش: <b>قفل الروابط</b> ، <b>فتح الروابط</b> ، <b>همسه</b> ، <b>نقاطي</b> ، <b>توب</b>.',
-    buttons: [[ADD_BUTTON], [backButton()]],
+    caption: card({
+      title: 'ازاي أشغّله؟',
+      status: 'ثلاث خطوات',
+      body: ['١. ضيفني لجروبك من الزرار', '٢. ارفعني مشرف: مسح الرسايل + حظر الأعضاء', '٣. اكتب «الاعدادات» واختار حماية جاهزة'],
+      foot: 'كل حاجة مقفولة افتراضيًا، وانت اللي بتفتح',
+    }),
+    buttons: [[addButton()], backRow()],
   }),
 
   about: () => ({
     banner: 'main',
-    caption:
-      'ℹ️ <b>عن Cyborg</b>\n' +
-      'ابن بلد شغال على النت ببلاش، مفيش فلوس ومفيش اشتراكات.\n' +
-      LINE + '\n' +
-      'بيشتغل على Cloudflare بحدود الخطة المجانية: صفر تكلفة، وبيستحمل لحد ٧٥ جروب.\n' +
-      'البوت بيشوف رسايل الجروبات اللي هو مشرف فيها بس، وبيقولك قبل أي حاجة بتتخزن.',
-    buttons: [[backButton()]],
+    caption: card({
+      title: 'عن Cyborg',
+      status: 'بوت جروبات مصري',
+      body: ['مجاني بالكامل: صفر فلوس وصفر اشتراكات', 'بيشوف الجروبات اللي هو مشرف فيها بس', 'وبيقولك قبل أي حاجة بتتخزن'],
+      foot: 'لسه في البداية، وكل حاجة بتتحسّن',
+    }),
+    buttons: [[btn('✨ كل المميزات', 'c:all'), btn('📋 خطوة بخطوة', 'c:add')], [addButton()], backRow()],
   }),
 };
 
 /** كارت جروبات العضو اللي هو مشرف فيها. */
-export function groupsCard(groups, { title = 'جروباتي', note = '👇 اختار الجروب اللي عايز تظبطه' } = {}) {
+export function groupsCard(groups, { title = 'جروباتي', note = 'اختار الجروب اللي عايز تظبطه' } = {}) {
   const rows = groups.map((g) => [
-    { text: '⚙️ ' + (g.title || String(g.chat_id)), callback_data: 'dg:' + g.chat_id },
+    btn('⚙️ ' + shortName(g.title || String(g.chat_id)), 'dg:' + g.chat_id),
   ]);
-  rows.push([{ text: '❌ اقفل', callback_data: 'x:close' }]);
+  const caption = card({
+    title,
+    status: groups.length ? `شايفك مشرف في ${ar(groups.length)} جروب` : 'لسه مش في جروب',
+    body: groups.length ? [note] : ['ضيفني لجروبك وارفعني مشرف', 'وهتلاقي كل جروباتك هنا'],
+    foot: groups.length ? 'كل جروب بزراره، والرجوع تحت' : 'ضيفني من الزرار اللي تحت',
+  });
   return {
     banner: 'settings',
-    caption:
-      '⚙️ <b>' + title + '</b>\n' + note + '\n' + LINE + '\n' +
-      (groups.length ? `عندك <b>${ar(groups.length)}</b> جروب شايفني فيه مشرف.`: 'لسه مش في جروب شايفني فيه مشرف.'),
-    buttons: rows,
+    caption,
+    buttons: [...rows, [addButton()], backRow()],
   };
 }
 
 export const PRIVATE_QUICK = {
-  caption:
-    '⚡ <b>الأزرار تحت</b>\n' +
-    'أو اكتب أي حاجة من غير سلاش: <b>جروباتي</b> ، <b>الالعاب</b> ، <b>الاعدادات</b> ، <b>كل المميزات</b>',
+  caption: card({
+    title: 'الأزرار تحت',
+    status: 'أو اكتب اللي انت عايزه',
+    body: ['جروباتي · الالعاب · الاعدادات · كل المميزات'],
+    foot: 'من غير سلاش، عربي عادي',
+  }),
 };
 
 export const GROUP_WELCOME = (groupTitle) => ({
   banner: 'main',
-  caption:
-    greeting() + '\n' +
-    `هحرس <b>${groupTitle}</b>، وأشغّل الألعاب، وأوصّل الهمس.\n` +
-    LINE + '\n' +
-    '<b>عشان أشتغل صح:</b> ارفعني <b>مشرف</b> بصلاحية «مسح الرسايل» و«حظر الأعضاء».\n' +
-    'وبعدها اكتب <b>الاعدادات</b> واختار «حماية خفيفة» أو «متوسطة» أو «قوية».',
+  caption: card({
+    title: 'وصلت الجروب',
+    status: `هحرس «${groupTitle}»`,
+    body: [greeting().split('\n')[0], 'ارفعني مشرف بصلاحية مسح الرسايل وحظر الأعضاء', 'وبعدها اكتب «الاعدادات» واختار حماية جاهزة'],
+    foot: 'من غير الصلاحيات دي مش هقدر أحمي',
+  }),
   buttons: [
-    [
-      { text: '⚙️ الاعدادات', callback_data: 'g:panel' },
-      { text: '🎮 الالعاب', callback_data: 'c:games' },
-    ],
-    [{ text: '✨ كل المميزات', callback_data: 'c:all' }],
+    [btn('⚙️ الاعدادات', 'g:panel'), btn('🎮 الالعاب', 'c:games')],
+    [btn('✨ كل المميزات', 'c:all')],
   ],
 });
+
+/** كل قايمة في البوت — الحارس بيمشي عليها ويتأكد من «رجوع» واسم عربي لكل زرار. */
+export function MENUS() {
+  const list = Object.keys(CARD).map((kind) => ({ name: kind, card: CARD[kind]() }));
+  list.push({ name: 'groups', card: groupsCard([{ chat_id: -100123, title: 'جروب تجربة' }]) });
+  list.push({ name: 'groups_empty', card: groupsCard([]) });
+  return list;
+}
+
+export { BACK };

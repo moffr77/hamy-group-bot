@@ -55,10 +55,12 @@ test('اللوحة بتعرض كل جروبات صاحب البوت وحالة �
   await openDashboard(env, OWNER);
   const caption = lastCaption(calls);
   assert.match(caption, /لوحة التحكم/);
-  assert.match(caption, /جروب الصحاب/);
-  assert.match(caption, /١ من ١٠/);
-  assert.match(caption, /شغال/);
-  assert.ok(buttonsOf(calls).some((b) => b.callback_data === `p:${chat}:home`));
+  assert.match(caption, /الجروبات: <b>١<\/b>/);
+  assert.match(caption, /١ قفل شغال/);
+  const buttons = buttonsOf(calls);
+  assert.ok(buttons.some((b) => b.callback_data === `p:${chat}:home`), 'كل جروب ليه زرار');
+  assert.ok(buttons.some((b) => /جروب الصحاب/.test(b.text)), 'اسم الجروب على الزرار');
+  assert.equal(buttons.at(-1).text.includes('رجوع'), true, 'آخر زرار في اللوحة رجوع');
 });
 
 test('غير المشرف ميقدرش يغيّر إعداد بالضغط على زرار', async () => {
@@ -82,7 +84,7 @@ test('المشرف بيقفل رابط من الخاص والإعداد بيتح
   const caption = lastCaption(calls);
   assert.match(caption, /الحماية/);
   assert.match(caption, /١ من ١٠/);
-  assert.match(caption, /🔒 الروابط/);
+  assert.match(caption, /🔒 روابط/);
 });
 
 test('حماية جاهزة قوية بتقفل كل حاجة', async () => {
@@ -115,9 +117,9 @@ test('تبويب الإحصاءات بيقرا من قاعدة البيانات 
   ]);
   await openGroupPanel(env, ADMIN, chat, 'stats');
   const caption = lastCaption(calls);
-  assert.match(caption, /الأعضاء: <b>١<\/b>/);
-  assert.match(caption, /إنذارات: <b>٢<\/b>/);
-  assert.match(caption, /سارة — ١٢ نقط/);
+  assert.match(caption, /الأعضاء: ١/);
+  assert.match(caption, /إنذارات: ٢/);
+  assert.match(caption, /سارة ١٢/);
 });
 
 test('نص الترحيب بيتعدّل من الخاص بعد ما يفتح اللوحة', async () => {
@@ -159,7 +161,15 @@ test('كارت الجروب بيعرض الأقفال والمميزات وال�
   });
   assert.match(text, /١ من ١٠/);
   assert.match(text, /كتم/);
-  assert.match(text, /الترحيب: <b>شغال/);
-  assert.match(text, /الألعاب: <b>مقفول/);
-  assert.match(text, /-100/);
+  assert.match(text, /الترحيب: شغال/);
+  const locks = groupCaption({
+    title: 'جروب',
+    chatId: -100,
+    settings: { locks: { links: true }, penalty: 'mute' },
+    tab: 'locks',
+  });
+  assert.match(locks, /🔒 روابط/);
+  assert.match(locks, /الحماية: ١ من ١٠/);
+  const stats = groupCaption({ title: 'جروب', chatId: -100, settings: {}, stats: { members: 5 }, tab: 'stats' });
+  assert.match(stats, /<code>-100<\/code>/);
 });

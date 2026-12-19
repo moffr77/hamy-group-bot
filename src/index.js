@@ -8,7 +8,7 @@ import { handleConfessionDm, handleGameCallback, handleGameMessage } from './gam
 import { handleFileMessage } from './files.js';
 import { handlePanelCallback, handlePanelText } from './panel.js';
 import { runDaily } from './daily.js';
-import { openSurah } from './features.js';
+import { openSurah, sendAyahOfDay } from './features.js';
 import { surahKeyboard, menuText } from './quran.js';
 import { handleArenaCallback, handleArenaMessage } from './arena.js';
 import {
@@ -83,6 +83,14 @@ export async function handleUpdate(env, update) {
         const page = Math.max(0, Number(parts[1] || 0));
         await answerCallback(env, cb.id, '');
         return editMessage(env, chatId, cb.message.message_id, menuText(page), { reply_markup: surahKeyboard(page) });
+      }
+      if (parts[0] === 'ayah') {
+        await answerCallback(env, cb.id, '');
+        return sendAyahOfDay(env, chatId);
+      }
+      if (parts[0] === 'search') {
+        await answerCallback(env, cb.id, '');
+        return sendMessage(env, chatId, '🔎 اكتب: ابحث في القرآن <الكلمة> — مثال: ابحث في القرآن الصبر');
       }
       await answerCallback(env, cb.id, 'ثانية واحدة 📖');
       return openSurah(env, chatId, Number(parts[0]));

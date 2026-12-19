@@ -1,4 +1,5 @@
 import { ar } from './voice.js';
+import { card, btn, backRow, pairs } from './theme.js';
 
 // القرآن: السور كملف صوتي (مش بث في الكول — تيليجرام مش بيسمح لبوت يبث صوت)،
 // وآية اليوم، والبحث بالكلمة. النص والصوت من شبكة قرآن المجانية، ومفيش أي ملف صوتي في الريبو.
@@ -48,7 +49,7 @@ export const TOTAL_AYAT = 6236;
 const AUDIO = (n) => `https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/${n}.mp3`;
 const API = 'https://api.alquran.cloud/v1';
 const MAX_URL_BYTES = 20 * 1024 * 1024; // تيليجرام بيسحب الملف من اللينك لحد ٢٠ ميجا بس
-const PER_PAGE = 12;
+const PER_PAGE = 10;
 
 export function surahByNumber(n) {
   return SURAHS.find((s) => s.n === Number(n)) || null;
@@ -59,31 +60,26 @@ export function surahPage(page = 0) {
   return SURAHS.slice(start, start + PER_PAGE);
 }
 
-export function surahKeyboard(page = 0) {
-  const rows = [];
+export function surahKeyboard(page = 0, back = 'c:main') {
   const slice = surahPage(page);
-  for (let i = 0; i < slice.length; i += 3) {
-    rows.push(
-      slice.slice(i, i + 3).map((s) => ({ text: `${ar(s.n)}. ${s.name}`, callback_data: `q:${s.n}` })),
-    );
-  }
+  const rows = pairs(slice.map((s) => btn(`${ar(s.n)}. ${s.name}`, `q:${s.n}`)));
+  rows.push([btn('🌅 آية اليوم', 'q:ayah'), btn('🔎 بحث بالكلمة', 'q:search')]);
   const nav = [];
-  if (page > 0) nav.push({ text: '⬅️ اللي قبل', callback_data: `q:p:${page - 1}` });
-  if ((page + 1) * PER_PAGE < SURAHS.length) nav.push({ text: 'اللي بعد ➡️', callback_data: `q:p:${page + 1}` });
+  if (page > 0) nav.push(btn('اللي قبل', `q:p:${page - 1}`));
+  if ((page + 1) * PER_PAGE < SURAHS.length) nav.push(btn('اللي بعد', `q:p:${page + 1}`));
   if (nav.length) rows.push(nav);
+  rows.push(backRow(back));
   return { inline_keyboard: rows };
 }
 
 export function menuText(page = 0) {
   const pages = Math.ceil(SURAHS.length / PER_PAGE);
-  return (
-    '📖 <b>القرآن الكريم</b>\n' +
-    '——————————\n' +
-    'اختار السورة وأنا هبعتهالك <b>ملف صوتي</b> في الجروب.\n' +
-    `صفحة ${ar(page + 1)} من ${ar(pages)} — ١١٤ سورة\n` +
-    '——————————\n' +
-    '<i>ملحوظة: تيليجرام مش بيسمح لبوت يبث صوت في الكول، فالطريقة المتاحة هي ملف صوتي أو لينك.</i>'
-  );
+  return card({
+    title: 'القرآن الكريم',
+    status: `صفحة ${ar(page + 1)} من ${ar(pages)} · ١١٤ سورة`,
+    body: ['🎧 اضغط السورة وأنا أبعتها ملف صوتي', '🌅 آية اليوم · 🔎 أو دوّر بالكلمة'],
+    foot: 'الصوت من شبكة قرآن مجانية — صفر تكلفة',
+  });
 }
 
 /** يبعت السورة: ملف لو حجمها تحت حد تيليجرام، ولينك لو أكبر. */

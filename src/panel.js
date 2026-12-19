@@ -4,6 +4,7 @@ import { editCard, sendCard } from './cards.js';
 import { answerCallback, getChatMember, sendMessage } from './tg.js';
 import { all, first, getSettings, groupCount, saveSettings } from './store.js';
 import { escapeHtml } from './text.js';
+import { card, btn, backRow, pairs, shortName } from './theme.js';
 import { ar } from './voice.js';
 
 const LINE = '——————————';
@@ -29,6 +30,29 @@ export const PRESETS = {
   light: { links: true, forwards: false, mentions: false, words: true, flood: true, media: false, stickers: false, gifs: false },
   medium: { links: true, forwards: true, mentions: false, words: true, flood: true, media: false, stickers: false, gifs: false },
   strong: { links: true, forwards: true, mentions: true, words: true, flood: true, media: true, stickers: true, gifs: true },
+};
+
+const SHORT = {
+  links: 'روابط',
+  forwards: 'توجيه',
+  mentions: 'منشن',
+  words: 'كلام',
+  flood: 'تكرار',
+  media: 'صور',
+  stickers: 'ملصقات',
+  gifs: 'متحركة',
+  raid: 'درع الجروب',
+  fake: 'كشف التنكر',
+};
+
+const FEATURE_SHORT = {
+  welcome: '👋 ترحيب',
+  gate: '🚪 بوابة',
+  whisper: '🤫 همسة',
+  games: '🎮 ألعاب',
+  points: '🏆 نقط',
+  quran: '📖 قرآن',
+  zakhrafa: '✨ زخرفة',
 };
 
 const TAGS = ['creator', 'admin', 'all'];
@@ -119,101 +143,99 @@ function onOff(value) {
   return value ? 'شغال' : 'مقفول';
 }
 
-/** نص اللوحة العامة: الجروبات اللي بيديرها، وحالة كل واحد في سطر. */
+/** نص اللوحة العامة: عنوان وحالة، والجروبات نفسها أزرار تحت. */
 export function dashboardCaption({ groups = [], statuses = {}, page = 0, cap = 70, degraded = false } = {}) {
   const start = page * PAGE;
   const slice = groups.slice(start, start + PAGE);
-  const lines = [
-    '🛡 <b>لوحة التحكم</b>',
-    LINE,
+  const locked = slice.reduce((sum, g) => sum + (statuses[g.chat_id]?.locks || 0), 0);
+  const body = [
     `الجروبات: <b>${ar(groups.length)}</b> من ${ar(cap)} · ${degraded ? 'الوضع مخفف' : 'الوضع طبيعي'}`,
-    LINE,
-  ];
-  if (!slice.length) {
-    lines.push('مفيش جروبات لسه. ضيفني لجروبك وارفعني مشرف، وبعدها هتلاقيه هنا.');
-    return lines.join('\n');
-  }
-  slice.forEach((group, i) => {
-    const st = statuses[group.chat_id] || {};
-    lines.push(
-      `<b>${ar(start + i + 1)}.</b> ${escapeHtml(group.title || String(group.chat_id))}`,
-      `🔒 ${ar(st.locks || 0)} من ${ar(Object.keys(LOCK_LABELS).length)} · ⚖️ ${PENALTY_LABELS[st.penalty] || 'مسح بس'} · 👋 ${st.welcome ? 'شغال' : 'مقفول'}`,
-    );
+    slice.length ? `في الصفحة دي: ${ar(slice.length)} جروب · ${ar(locked)} قفل شغال` : 'مفيش جروبات لسه',
+    slice.length ? '' : 'ضيفني لجروبك وارفعني مشرف وهتلاقيه هنا',
+  ].filter(Boolean);
+  return card({
+    title: 'لوحة التحكم',
+    status: 'إعدادات كل جروب لوحده، من غير ما حد يشوف',
+    body,
+    foot: slice.length ? 'اضغط اسم الجروب عشان تظبطه' : 'ضيفني من الزرار في القايمة الرئيسية',
   });
-  if (groups.length > start + PAGE) lines.push(`وفي ${ar(groups.length - start - PAGE)} جروب كمان في الصفحة اللي بعدها.`);
-  return lines.join('\n');
 }
 
 export function dashboardKeyboard(groups = [], page = 0) {
   const start = page * PAGE;
   const slice = groups.slice(start, start + PAGE);
-  const rows = slice.map((group) => [
-    { text: '⚙️ ' + (group.title || String(group.chat_id)).slice(0, 40), callback_data: `p:${group.chat_id}:home` },
-  ]);
+  const rows = pairs(
+    slice.map((group) => btn('⚙️ ' + shortName(group.title || String(group.chat_id), 16), `p:${group.chat_id}:home`)),
+  );
   const nav = [];
-  if (page > 0) nav.push({ text: '◀️ اللي قبل', callback_data: `p:dash:${page - 1}` });
-  if (groups.length > start + PAGE) nav.push({ text: 'اللي بعد ▶️', callback_data: `p:dash:${page + 1}` });
+  if (page > 0) nav.push(btn('اللي قبل', `p:dash:${page - 1}`));
+  if (groups.length > start + PAGE) nav.push(btn('اللي بعد', `p:dash:${page + 1}`));
   if (nav.length) rows.push(nav);
-  rows.push([{ text: '🔄 تحديث', callback_data: `p:dash:${page}` }, { text: '❌ اقفل', callback_data: 'x:close' }]);
+  rows.push([btn('🔄 تحديث', `p:dash:${page}`), btn('رجوع', 'c:main')]);
   return rows;
 }
 
 /** نص كارت الجروب: تبويب واحد بس في المرة، والباقي أزرار. */
 export function groupCaption({ title = 'جروب', chatId = 0, settings = {}, stats = {}, tab = 'home' } = {}) {
-  const head = [`⚙️ <b>${escapeHtml(title)}</b>`, LINE];
+  const name = escapeHtml(title);
+  const locked = ar(lockCount(settings));
+  const total = ar(Object.keys(LOCK_LABELS).length);
   if (tab === 'locks') {
-    const lines = Object.keys(LOCK_LABELS).map((key) => `${settings.locks?.[key] ? '🔒' : '🔓'} ${LOCK_LABELS[key]}`);
-    return [...head, `<b>الحماية</b> — ${ar(lockCount(settings))} من ${ar(Object.keys(LOCK_LABELS).length)} مقفول`, ...lines, LINE, 'اضغط على أي قفل يفتح أو يقفل.'].join('\n');
+    const keys = Object.keys(LOCK_LABELS);
+    const line = (from, to) => keys.slice(from, to).map((key) => `${settings.locks?.[key] ? '🔒' : '🔓'} ${SHORT[key]}`).join(' · ');
+    return card({
+      title: name,
+      status: `الحماية: ${locked} من ${total} مقفول`,
+      body: [line(0, 4), line(4, 7), line(7, 10)],
+      foot: '«خفيفة / متوسطة / قوية» بتظبط كله مرة واحدة',
+    });
   }
   if (tab === 'punish') {
-    return [
-      ...head,
-      '<b>العقوبات</b>',
-      `⚖️ العقوبة: <b>${PENALTY_LABELS[settings.penalty] || 'مسح بس'}</b>`,
-      `⚠️ الإنذارات: <b>${ar(settings.warn_limit || 3)}</b> وبعدها <b>${PENALTY_LABELS[settings.warn_action] || 'طرد'}</b>`,
-      LINE,
-      'العقوبة بتتطبق على أول مخالفة، والإنذارات بتتجمع على العضو.',
-    ].join('\n');
+    return card({
+      title: name,
+      status: `العقوبة الحالية: ${PENALTY_LABELS[settings.penalty] || 'مسح بس'}`,
+      body: [
+        `⚠️ الإنذارات: ${ar(settings.warn_limit || 3)} وبعدها ${PENALTY_LABELS[settings.warn_action] || 'طرد'}`,
+        'العقوبة بتتطبق على أول مخالفة',
+        'والإنذارات بتتجمع على العضو لحد الحد',
+      ],
+      foot: 'اضغط على أي سطر عشان تلف بين الخيارات',
+    });
   }
   if (tab === 'features') {
-    const lines = FEATURES.map(([key, label]) => `${label}: <b>${onOff(settings[key]?.enabled)}</b>`);
-    return [
-      ...head,
-      '<b>المميزات</b>',
-      ...lines,
-      `📣 التاك: <b>${TAG_LABELS[settings.tags?.min_role] || TAG_LABELS.creator}</b>`,
-      LINE,
-      'كل مميز بيبدأ مقفول، وانت اللي بتفتحه.',
-    ].join('\n');
+    const rows = FEATURES.map(([key]) => `${FEATURE_SHORT[key]} ${settings[key]?.enabled ? '✅' : '⛔'}`);
+    return card({
+      title: name,
+      status: 'المميزات — كل واحدة بضغطة',
+      body: [rows.slice(0, 3).join(' · '), rows.slice(3, 6).join(' · '), `${rows[6]} · 📣 ${TAG_LABELS[settings.tags?.min_role] || TAG_LABELS.creator}`],
+      foot: 'كل مميز بيبدأ مقفول، وانت اللي بتفتحه',
+    });
   }
   if (tab === 'stats') {
     const top = stats.top?.length
-      ? stats.top.map((row, i) => `${ar(i + 1)}. ${escapeHtml(row.first_name || 'عضو')} — ${ar(row.points)} نقط`).join('\n')
-      : 'لسه مفيش نقط مسجلة.';
-    return [
-      ...head,
-      '<b>إحصاءات</b>',
-      `👥 الأعضاء: <b>${ar(stats.members || 0)}</b> · نشيطين آخر أسبوع: <b>${ar(stats.active_week || 0)}</b>`,
-      `⚠️ إنذارات: <b>${ar(stats.warnings || 0)}</b> · 🔇 مكتومين: <b>${ar(stats.mutes || 0)}</b>`,
-      `🛡 إجراءات حماية آخر أسبوع: <b>${ar(stats.actions || 0)}</b>`,
-      `🤫 همسات: <b>${ar(stats.whispers || 0)}</b>`,
-      LINE,
-      '<b>التوب</b>',
-      top,
-      LINE,
-      `🆔 <code>${chatId}</code>`,
-    ].join('\n');
+      ? stats.top.map((row, i) => `${ar(i + 1)}. ${escapeHtml(row.first_name || 'عضو')} ${ar(row.points)}`).join(' · ')
+      : 'لسه مفيش نقط';
+    return card({
+      title: name,
+      status: 'إحصاءات آخر أسبوع',
+      body: [
+        `👥 الأعضاء: ${ar(stats.members || 0)} · نشيطين: ${ar(stats.active_week || 0)}`,
+        `⚠️ إنذارات: ${ar(stats.warnings || 0)} · 🔇 مكتومين: ${ar(stats.mutes || 0)} · 🤫 همسات: ${ar(stats.whispers || 0)}`,
+        `🏆 التوب: ${top}`,
+      ],
+      foot: `معرف الجروب <code>${chatId}</code>`,
+    });
   }
-  return [
-    ...head,
-    `🔒 الحماية: <b>${ar(lockCount(settings))} من ${ar(Object.keys(LOCK_LABELS).length)}</b> مقفول`,
-    `⚖️ العقوبة: <b>${PENALTY_LABELS[settings.penalty] || 'مسح بس'}</b> · الإنذارات: <b>${ar(settings.warn_limit || 3)}</b> وبعدها ${PENALTY_LABELS[settings.warn_action] || 'طرد'}`,
-    ...FEATURES.map(([key, label]) => `${label}: <b>${onOff(settings[key]?.enabled)}</b>`),
-    `📣 التاك: <b>${TAG_LABELS[settings.tags?.min_role] || TAG_LABELS.creator}</b>`,
-    LINE,
-    `👥 الأعضاء: <b>${ar(stats.members || 0)}</b> · ⚠️ إنذارات: <b>${ar(stats.warnings || 0)}</b> · 🔇 مكتومين: <b>${ar(stats.mutes || 0)}</b>`,
-    `🆔 <code>${chatId}</code>`,
-  ].join('\n');
+  return card({
+    title: name,
+    status: `الحماية: ${locked} من ${total} · العقوبة: ${PENALTY_LABELS[settings.penalty] || 'مسح بس'}`,
+    body: [
+      `👋 الترحيب: ${onOff(settings.welcome?.enabled)} · 🤫 الهمسة: ${onOff(settings.whisper?.enabled)}`,
+      `📣 التاك: ${TAG_LABELS[settings.tags?.min_role] || TAG_LABELS.creator} · 👥 الأعضاء: ${ar(stats.members || 0)}`,
+      `⚠️ إنذارات: ${ar(stats.warnings || 0)} · 🔇 مكتومين: ${ar(stats.mutes || 0)}`,
+    ],
+    foot: 'اختار قسم من تحت — وكل قسم فيه رجوع',
+  });
 }
 
 export function groupKeyboard(chatId, settings = {}, tab = 'home') {
@@ -222,49 +244,37 @@ export function groupKeyboard(chatId, settings = {}, tab = 'home') {
     const keys = Object.keys(LOCK_LABELS);
     for (let i = 0; i < keys.length; i += 2) {
       rows.push(
-        keys.slice(i, i + 2).map((key) => ({
-          text: `${settings.locks?.[key] ? '🔒' : '🔓'} ${LOCK_LABELS[key]}`,
-          callback_data: `p:${chatId}:lock:${key}`,
-        })),
+        keys.slice(i, i + 2).map((key) => btn(`${settings.locks?.[key] ? '🔒' : '🔓'} ${LOCK_LABELS[key]}`, `p:${chatId}:lock:${key}`)),
       );
     }
-    rows.push([
-      { text: '🪶 خفيفة', callback_data: `p:${chatId}:preset:light` },
-      { text: '⚖️ متوسطة', callback_data: `p:${chatId}:preset:medium` },
-      { text: '🛡 قوية', callback_data: `p:${chatId}:preset:strong` },
-    ]);
-  } else if (tab === 'punish') {
-    rows.push([{ text: `⚖️ العقوبة: ${PENALTY_LABELS[settings.penalty] || 'مسح بس'}`, callback_data: `p:${chatId}:pen` }]);
-    rows.push([{ text: `⚠️ الإنذارات: ${ar(settings.warn_limit || 3)}`, callback_data: `p:${chatId}:wl` }]);
-    rows.push([{ text: `وبعدها: ${PENALTY_LABELS[settings.warn_action] || 'طرد'}`, callback_data: `p:${chatId}:wa` }]);
-  } else if (tab === 'features') {
+    rows.push([btn('🪶 حماية خفيفة', `p:${chatId}:preset:light`), btn('⚖️ متوسطة', `p:${chatId}:preset:medium`)]);
+    rows.push([btn('🛡 قوية', `p:${chatId}:preset:strong`)]);
+    rows.push([btn('🔄 تحديث', `p:${chatId}:locks`), btn('رجوع', `p:${chatId}:home`)]);
+    return rows;
+  }
+  if (tab === 'punish') {
+    rows.push([btn(`⚖️ العقوبة: ${PENALTY_LABELS[settings.penalty] || 'مسح بس'}`, `p:${chatId}:pen`)]);
+    rows.push([btn(`⚠️ الإنذارات: ${ar(settings.warn_limit || 3)}`, `p:${chatId}:wl`), btn(`وبعدها: ${PENALTY_LABELS[settings.warn_action] || 'طرد'}`, `p:${chatId}:wa`)]);
+    rows.push([btn('🔄 تحديث', `p:${chatId}:punish`), btn('رجوع', `p:${chatId}:home`)]);
+    return rows;
+  }
+  if (tab === 'features') {
     for (let i = 0; i < FEATURES.length; i += 2) {
       rows.push(
-        FEATURES.slice(i, i + 2).map(([key, label]) => ({
-          text: `${settings[key]?.enabled ? '🔒' : '🔓'} ${label}`,
-          callback_data: `p:${chatId}:f:${key}`,
-        })),
+        FEATURES.slice(i, i + 2).map(([key, label]) => btn(`${settings[key]?.enabled ? '✅' : '⛔'} ${label}`, `p:${chatId}:f:${key}`)),
       );
     }
-    rows.push([{ text: `📣 التاك: ${TAG_LABELS[settings.tags?.min_role] || TAG_LABELS.creator}`, callback_data: `p:${chatId}:tags` }]);
-    rows.push([{ text: '✏️ نص الترحيب', callback_data: `p:${chatId}:txt` }]);
+    rows.push([btn(`📣 التاك: ${TAG_LABELS[settings.tags?.min_role] || TAG_LABELS.creator}`, `p:${chatId}:tags`), btn('✏️ نص الترحيب', `p:${chatId}:txt`)]);
+    rows.push([btn('🔄 تحديث', `p:${chatId}:features`), btn('رجوع', `p:${chatId}:home`)]);
+    return rows;
   }
-  if (tab === 'home' || tab === 'stats') {
-    rows.push([
-      { text: '🛡 الحماية', callback_data: `p:${chatId}:locks` },
-      { text: '⚖️ العقوبات', callback_data: `p:${chatId}:punish` },
-    ]);
-    rows.push([
-      { text: '✨ المميزات', callback_data: `p:${chatId}:features` },
-      { text: '📊 إحصاءات', callback_data: `p:${chatId}:stats` },
-    ]);
-  } else {
-    rows.push([{ text: '⬅️ رجوع', callback_data: `p:${chatId}:home` }]);
+  if (tab === 'stats') {
+    rows.push([btn('🔄 تحديث', `p:${chatId}:stats`), btn('رجوع', `p:${chatId}:home`)]);
+    return rows;
   }
-  rows.push([
-    { text: '🔄 تحديث', callback_data: `p:${chatId}:${tab}` },
-    { text: '📋 الجروبات', callback_data: 'p:dash:0' },
-  ]);
+  rows.push([btn('🛡 الحماية', `p:${chatId}:locks`), btn('⚖️ العقوبات', `p:${chatId}:punish`)]);
+  rows.push([btn('✨ المميزات', `p:${chatId}:features`), btn('📊 إحصائيات', `p:${chatId}:stats`)]);
+  rows.push([btn('🔄 تحديث', `p:${chatId}:home`), btn('رجوع', 'p:dash:0')]);
   return rows;
 }
 

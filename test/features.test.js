@@ -299,7 +299,7 @@ test('جروباتي says plainly when there is no group yet', async () => {
   const card = sent(calls, 'sendPhoto').at(-1);
   assert.match(card.body.caption, /مش في جروب/);
   const markup = JSON.parse(card.body.reply_markup);
-  assert.equal(markup.inline_keyboard.at(-1)[0].text, '❌ اقفل');
+  assert.match(markup.inline_keyboard.at(-1)[0].text, /رجوع/);
 });
 
 test('ضيفني لجروبك gives the add link as a button, not a promise of cash', async () => {
@@ -391,7 +391,7 @@ test('جروباتي بتعرض الجروبات اللي هو مشرف فيها
   await registerGroup(env, chat, 'جروب المذاكرة', OWNER);
   await handlePrivate(env, { chat: { id: ADMIN_ID, type: 'private' }, from: { id: ADMIN_ID, first_name: 'محمد' }, text: 'جروباتي' });
   const card = sent(calls, 'sendPhoto').at(-1);
-  assert.match(card.body.caption, /عندك <b>١<\/b> جروب/, 'العدد بأرقام عربي-هندي');
+  assert.match(card.body.caption, /شايفك مشرف في ١ جروب/, 'العدد بأرقام عربي-هندي');
   const buttons = JSON.parse(card.body.reply_markup).inline_keyboard.flat();
   const mine = buttons.find((b) => b.callback_data === 'dg:' + chat);
   assert.ok(mine, 'كل جروب ليه زرار يفتح لوحته');
