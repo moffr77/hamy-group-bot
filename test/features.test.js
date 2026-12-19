@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { makeEnv, uniqueChat, sent, textOf } from './fake.js';
-import { getSettings, first, registerGroup } from '../src/store.js';
+import { getSettings, first, registerGroup, saveSettings } from '../src/store.js';
 import { handleUpdate } from '../src/index.js';
 import {
   MENU,

@@ -466,7 +466,7 @@ export async function handleCommand(env, message, ctx) {
     return tagAll(env, message, settings, admin);
   }
 
-  if (raw === 'همسه' || raw === 'اهمس') {
+  if (raw === 'همسه' || raw === 'اهمس' || raw.startsWith('همسه ') || raw.startsWith('اهمس ')) {
     return startWhisper(env, message, settings);
   }
 
