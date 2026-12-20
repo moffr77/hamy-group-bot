@@ -45,6 +45,84 @@ export const SURAHS = [
   { n: 112, name: 'الإخلاص', ayat: 4 }, { n: 113, name: 'الفلق', ayat: 5 }, { n: 114, name: 'الناس', ayat: 6 },
 ];
 
+// أول صفحة في المصحف المدني لكل سورة (604 صفحة، رواية حفص).
+export const SURAH_START_PAGE = [
+  1, 2, 50, 77, 106, 128, 151, 177, 187, 208,
+  221, 235, 249, 255, 262, 267, 282, 293, 305, 312,
+  322, 332, 342, 350, 359, 367, 377, 385, 396, 404,
+  411, 415, 418, 428, 434, 440, 446, 453, 458, 467,
+  477, 483, 489, 496, 499, 502, 507, 511, 515, 518,
+  520, 523, 526, 528, 531, 534, 537, 542, 545, 549,
+  551, 553, 554, 556, 558, 560, 562, 564, 566, 568,
+  570, 572, 574, 575, 577, 578, 580, 582, 583, 585,
+  586, 587, 587, 589, 590, 591, 591, 592, 593, 594,
+  595, 595, 596, 596, 597, 597, 598, 598, 599, 599,
+  600, 600, 601, 601, 601, 602, 602, 602, 603, 603,
+  603, 604, 604, 604
+];
+
+export const PAGE_COUNT = 604;
+
+/** أول صفحة فيها السورة. */
+export function pageForSurah(n) {
+  const i = Math.max(1, Math.min(114, Number(n) || 1)) - 1;
+  return SURAH_START_PAGE[i] || 1;
+}
+
+/** السور اللي على الصفحة دي (اللي بتبدأ فيها + اللي شغالة). */
+export function surahsOnPage(page) {
+  const p = Math.max(1, Math.min(PAGE_COUNT, Number(page) || 1));
+  const out = [];
+  for (let i = 0; i < 114; i += 1) {
+    const from = SURAH_START_PAGE[i];
+    const to = i < 113 ? SURAH_START_PAGE[i + 1] - 1 : PAGE_COUNT;
+    if (p >= from && p <= to) out.push(SURAHS[i].name);
+  }
+  return out;
+}
+
+/** أول سورة على الصفحة (للصوت والزخرفة). */
+export function surahNumberOnPage(page) {
+  const p = Math.max(1, Math.min(PAGE_COUNT, Number(page) || 1));
+  let n = 1;
+  for (let i = 0; i < 114; i += 1) if (SURAH_START_PAGE[i] <= p) n = i + 1;
+  return n;
+}
+
+/** روابط صورة الصفحة: مصحف المدينة 604 صفحة، نسخة داكنة على مقاس البوت. */
+export function pageImageUrls(page) {
+  const p = Math.max(1, Math.min(PAGE_COUNT, Number(page) || 1));
+  return [
+    `https://raw.githubusercontent.com/SakinaDevGroup/mushaf-madani-cdn/main/dark/p${p}.png`,
+    `https://cdn.jsdelivr.net/gh/SakinaDevGroup/mushaf-madani-cdn@main/dark/p${p}.png`,
+  ];
+}
+
+/** كابشن الصفحة: رقم الصفحة والجزء واسم السورة. */
+export function pageCaption(page) {
+  const p = Math.max(1, Math.min(PAGE_COUNT, Number(page) || 1));
+  const names = surahsOnPage(p);
+  const part = Math.min(30, Math.max(1, Math.ceil(p / 20.14)));
+  const head = names.length ? `سورة ${names.join(' و ')}` : 'المصحف';
+  return `${head}\nصفحة ${p} من ${PAGE_COUNT} · الجزء ${part}`;
+}
+
+/** أزرار التنقل بين صفحات المصحف. */
+export function pageKeyboard(page, back = 'c:main') {
+  const p = Math.max(1, Math.min(PAGE_COUNT, Number(page) || 1));
+  const rows = [];
+  const row = [];
+  if (p < PAGE_COUNT) row.push({ text: '⬅️ الصفحة اللي بعد', callback_data: `q:pg:${p + 1}` });
+  if (p > 1) row.push({ text: 'الصفحة اللي قبل ➡️', callback_data: `q:pg:${p - 1}` });
+  if (row.length) rows.push(row);
+  rows.push([
+    { text: '🔊 صوت السورة', callback_data: `q:snd:${p}` },
+    { text: '🔎 السورة', callback_data: 'q:p:0' },
+  ]);
+  rows.push([{ text: '🏠 رجوع', callback_data: back }]);
+  return { inline_keyboard: rows };
+}
+
 export const TOTAL_AYAT = 6236;
 const AUDIO = (n) => `https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/${n}.mp3`;
 const API = 'https://api.alquran.cloud/v1';
@@ -77,8 +155,8 @@ export function menuText(page = 0) {
   return card({
     title: 'القرآن الكريم',
     status: `صفحة ${ar(page + 1)} من ${ar(pages)} · 114 سورة`,
-    body: ['🎧 اضغط السورة وأنا أبعتها ملف صوتي', '🌅 آية اليوم · 🔎 أو دوّر بالكلمة'],
-    foot: 'الصوت من شبكة قرآن مجانية — صفر تكلفة',
+    body: ['📄 اضغط السورة تفتح صفحتها كصورة من المصحف', '🌅 آية اليوم · 🔎 أو دوّر بالكلمة'],
+    foot: '604 صفحة مصحف المدينة — صورة وصوت',
   });
 }
 
@@ -163,4 +241,26 @@ export async function searchAyahs(keyword, limit = 5) {
     surahName: m.surah?.name || '',
     ayah: m.numberInSurah || 0,
   }));
+}
+
+/** نص الصفحة من المصحف (بديل لما الصورة متوصلش). */
+export async function pageText(page, limit = 3600) {
+  const p = Math.max(1, Math.min(PAGE_COUNT, Number(page) || 1));
+  const res = await fetch(`https://api.alquran.cloud/v1/page/${p}/quran-uthmani`, {
+    signal: AbortSignal.timeout(8000),
+  }).catch(() => null);
+  if (!res || !res.ok) return null;
+  const body = await res.json().catch(() => null);
+  const ayahs = body?.data?.ayahs;
+  if (!Array.isArray(ayahs) || !ayahs.length) return null;
+  let out = '';
+  for (const a of ayahs) {
+    const line = `${a.text} (${a.numberInSurah}) `;
+    if (out.length + line.length > limit) {
+      out += '…';
+      break;
+    }
+    out += line;
+  }
+  return out.trim();
 }

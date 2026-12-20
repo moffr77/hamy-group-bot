@@ -14,9 +14,9 @@ import { expireGames, expireGameLog } from './gamestate.js';
 import { drainReminders } from './extra.js';
 import { aiProvider, cleanupAiUsage, groupQuestion, handleAiGroup } from './ai.js';
 import { addGateChannelSmart, getGate, isSubscribed, looksLikeBotUse, markChannelSeen, recheckGate, sendGate } from './subgate.js';
-import { openSurah, sendAyahOfDay, handleWhisperDm } from './features.js';
+import { openPage, openSurah, openSurahAudio, sendAyahOfDay, handleWhisperDm } from './features.js';
 import { MINI_HTML, handleAppApi } from './miniapp.js';
-import { surahKeyboard, menuText } from './quran.js';
+import { surahKeyboard, menuText, surahNumberOnPage } from './quran.js';
 import { handleArenaCallback, handleArenaMessage } from './arena.js';
 import {
   drainTagQueue,
@@ -145,6 +145,14 @@ export async function handleUpdate(env, update) {
       if (parts[0] === 'ayah') {
         await answerCallback(env, cq.id, '');
         return sendAyahOfDay(env, chatId);
+      }
+      if (parts[0] === 'pg') {
+        await answerCallback(env, cq.id, '');
+        return openPage(env, chatId, Number(parts[1]));
+      }
+      if (parts[0] === 'snd') {
+        await answerCallback(env, cq.id, 'ثانية واحدة 🔊');
+        return openSurahAudio(env, chatId, surahNumberOnPage(Number(parts[1])));
       }
       if (parts[0] === 'search') {
         await answerCallback(env, cq.id, '');
@@ -334,6 +342,55 @@ export default {
       const hook = await setWebhook(env, `${url.origin}/`, env.WEBHOOK_SECRET);
       const info = await getWebhookInfo(env);
       return Response.json({ hook, info: info.result, secret_set: true });
+    }
+
+    // مؤقت: محاكاة تحديث تيليجرام للاختبار (بمفتاح)، مع إمكانية التقاط اللي البوت هيبعته بدل ما يبعته.
+    if (url.pathname === '/sim' && request.method === 'POST') {
+      if (!env.SIM_KEY || url.searchParams.get('key') !== env.SIM_KEY) return new Response('forbidden', { status: 403 });
+      const body = await request.json().catch(() => null);
+      if (body?.photoTest) {
+        const { openPage } = await import('./features.js');
+        const res = await openPage(env, body.chat || Number(env.OWNER_ID || 0), Number(body.photoTest));
+        return Response.json({ photoTest: res });
+      }
+      if (body?.deleteMsg) {
+        const res = await deleteMessage(env, body.chat, Number(body.deleteMsg));
+        return Response.json({ deleted: res });
+      }
+      if (body?.aiProbe) {
+        const { askAi } = await import('./ai.js');
+        const out = await askAi(env, { text: String(body.aiProbe) });
+        return Response.json({ probe: out });
+      }
+      if (!body?.update) return new Response('bad', { status: 400 });
+      const captured = [];
+      const real = globalThis.fetch;
+      if (body.capture) {
+        const passthrough = real;
+        globalThis.fetch = async (u, init = {}) => {
+          const url = String(u);
+          if (!url.includes('api.telegram.org')) return passthrough(u, init);
+          const method = url.split('/').pop();
+          let payload = {};
+          try {
+            if (init.body && typeof init.body.entries === 'function') {
+              for (const [k, v] of init.body.entries()) payload[k] = typeof v === 'string' ? v : { blob: true, size: v.size, type: v.type };
+            } else {
+              payload = JSON.parse(init.body || '{}');
+            }
+          } catch { payload = {}; }
+          captured.push({ method, payload });
+          return { ok: true, json: async () => ({ ok: true, result: { message_id: 900001 } }) };
+        };
+      }
+      try {
+        await handleUpdate(env, body.update);
+      } catch (e) {
+        return Response.json({ error: String(e), captured });
+      } finally {
+        if (body.capture) globalThis.fetch = real;
+      }
+      return Response.json({ ok: true, captured });
     }
 
     if (request.method !== 'POST') return new Response('hamy');

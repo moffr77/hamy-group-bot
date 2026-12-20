@@ -71,7 +71,22 @@ import {
   openGroupPanel,
 } from './panel.js';
 import { G, V, ar, greeting, pick } from './voice.js';
-import { menuText, sendSurah, surahText, surahKeyboard, todayRef, fetchAyah, searchAyahs } from './quran.js';
+import {
+  PAGE_COUNT,
+  menuText,
+  pageCaption,
+  pageForSurah,
+  pageImageUrls,
+  pageKeyboard,
+  pageText,
+  sendSurah,
+  surahNumberOnPage,
+  surahText,
+  surahKeyboard,
+  todayRef,
+  fetchAyah,
+  searchAyahs,
+} from './quran.js';
 import { buildAyahCard } from './ayahcard.js';
 import { addReminder, buyItem, groupStats, parseMuteDuration, parseReminder, quoteCard, rankLine, shopCard, statsCard, temporaryMute, weeklyReport, zikrOf } from './extra.js';
 import { addGateChannel, clearGate, getGate, removeGateChannel } from './subgate.js';
@@ -369,7 +384,45 @@ const LOCK_WORDS = {
 
 // ---------------- القرآن والزخرفة ----------------
 
+/** صفحة المصحف كصورة كاملة + أزرار التنقل. لو الصورة متوصلش، نص الصفحة. */
+export async function openPage(env, chatId, page) {
+  const p = Math.max(1, Math.min(PAGE_COUNT, Number(page) || 1));
+  const caption = pageCaption(p);
+  const keyboard = pageKeyboard(p);
+  const urls = pageImageUrls(p);
+
+  // ١) تيليجرام يسحب الصورة من اللينك بنفسه
+  for (const url of urls) {
+    const sent = await sendPhoto(env, chatId, url, caption, keyboard);
+    if (sent?.ok) return sent;
+  }
+
+  // ٢) البايتات من عندنا
+  for (const url of urls) {
+    const res = await fetch(url, { signal: AbortSignal.timeout(12000) }).catch(() => null);
+    if (!res || !res.ok || typeof res.arrayBuffer !== 'function') continue;
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (bytes.length < 5000) continue;
+    const sent = await sendPhoto(env, chatId, bytes, caption, keyboard);
+    if (sent?.ok) return sent;
+  }
+
+  // ٣) نص الصفحة
+  const text = await pageText(p);
+  if (text) {
+    return sendMessage(env, chatId, `📖 <b>${escapeHtml(caption.split('\n')[0])}</b>\n${escapeHtml(caption.split('\n')[1] || '')}\n\n${escapeHtml(text)}`, {
+      reply_markup: keyboard,
+    });
+  }
+  return sendMessage(env, chatId, `صفحة ${p} مش راضية تنزل دلوقتي، جرّب تاني بعد شوية.`, { reply_markup: keyboard });
+}
+
+/** فتح سورة = أول صفحة فيها. */
 export async function openSurah(env, chatId, number) {
+  return openPage(env, chatId, pageForSurah(number));
+}
+
+export async function openSurahAudio(env, chatId, number) {
   const res = await sendSurah(env, chatId, number);
   if (!res.ok) return sendMessage(env, chatId, 'السورة دي مش موجودة.');
   if (res.mode === 'link') return sendMessage(env, chatId, res.message);

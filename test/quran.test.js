@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { makeEnv, uniqueChat, sent, textOf } from './fake.js';
 import { getSettings, saveSettings, addPoints, first, registerGroup, MAX_POINTS } from '../src/store.js';
 import { runDaily } from '../src/daily.js';
-import { handleCommand, openSurah, searchQuran, sendAyahOfDay } from '../src/features.js';
-import { SURAHS, TOTAL_AYAT, surahKeyboard, todayRef, refForIndex } from '../src/quran.js';
+import { handleCommand, openPage, openSurah, openSurahAudio, searchQuran, sendAyahOfDay } from '../src/features.js';
+import { SURAHS, TOTAL_AYAT, PAGE_COUNT, surahKeyboard, todayRef, refForIndex, pageForSurah, pageKeyboard, surahsOnPage, pageCaption } from '../src/quran.js';
 import { decorate, kashida, isDecorable } from '../src/zakhrafa.js';
 
 const P1 = { id: 11, first_name: 'محمد' };
@@ -63,12 +63,12 @@ test('كيبورد السور: 10 في الصفحة و12 صفحة، وآخر ص�
   assert.equal(last.at(-1).at(-1).callback_data, 'c:main');
 });
 
-test('السورة الصغيرة تتبعت ملف صوتي، والكبيرة تتبعت لينك', async () => {
+test('صوت السورة: الصغيرة ملف صوتي، والكبيرة لينك', async () => {
   const { env, calls } = makeEnv();
   const chat = uniqueChat();
 
   let restore = routeFetch(() => jsonResponse({}, { 'content-length': '900000' }));
-  await openSurah(env, chat, 112);
+  await openSurahAudio(env, chat, 112);
   restore();
   const audio = sent(calls, 'sendAudio').at(-1);
   assert.ok(audio, 'sendAudio اتنادى');
@@ -76,7 +76,7 @@ test('السورة الصغيرة تتبعت ملف صوتي، والكبيرة 
   assert.match(audio.body.caption, /الإخلاص/);
 
   restore = routeFetch(() => jsonResponse({}, { 'content-length': String(120 * 1024 * 1024) }));
-  await openSurah(env, chat, 2);
+  await openSurahAudio(env, chat, 2);
   restore();
   const link = textOf(sent(calls, 'sendMessage').at(-1));
   assert.match(link, /البقرة/);
@@ -217,4 +217,70 @@ test('آية اليوم بتتبعت مرة واحدة في اليوم للجر�
   assert.deepEqual(tomorrow, [on], 'تاني يوم بيتبعت من جديد');
   const row = await first(env, "SELECT COUNT(*) AS n FROM daily WHERE chat_id = ? AND kind = 'ayah'", [on]);
   assert.equal(row.n, 2);
+});
+
+// ---------- صفحات المصحف كصور ----------
+
+test('خريطة السور على الصفحات: 604 صفحة، وأول صفحة لكل سورة صح', () => {
+  assert.equal(PAGE_COUNT, 604);
+  assert.equal(pageForSurah(1), 1);   // الفاتحة
+  assert.equal(pageForSurah(2), 2);   // البقرة
+  assert.equal(pageForSurah(18), 293); // الكهف
+  assert.equal(pageForSurah(114), 604); // الناس
+  assert.equal(surahsOnPage(1)[0], 'الفاتحة');
+  assert.match(pageCaption(293), /الكهف/);
+  assert.match(pageCaption(293), /صفحة 293 من 604/);
+});
+
+test('أزرار الصفحة: بعد وقبل، وأول صفحة مفيهاش «قبل»', () => {
+  const first = pageKeyboard(1).inline_keyboard.flat();
+  assert.ok(first.some((b) => b.callback_data === 'q:pg:2'));
+  assert.equal(first.some((b) => b.callback_data === 'q:pg:0'), false);
+
+  const mid = pageKeyboard(300).inline_keyboard.flat();
+  assert.ok(mid.some((b) => b.callback_data === 'q:pg:301' && /بعد/.test(b.text)));
+  assert.ok(mid.some((b) => b.callback_data === 'q:pg:299' && /قبل/.test(b.text)));
+
+  const last = pageKeyboard(604).inline_keyboard.flat();
+  assert.equal(last.some((b) => b.callback_data === 'q:pg:605'), false);
+});
+
+test('فتح صفحة: بيبعت صورة الصفحة بالكابشن والأزرار', async () => {
+  const { env, calls } = makeEnv();
+  const chat = uniqueChat();
+  await openPage(env, chat, 293);
+  const photo = sent(calls, 'sendPhoto').at(-1);
+  assert.ok(photo, 'sendPhoto اتنادى');
+  assert.match(String(photo.body.photo), /mushaf-madani-cdn.*p293\.png/);
+  assert.match(String(photo.body.caption), /صفحة 293 من 604/);
+  assert.ok(String(photo.body.reply_markup).includes('q:pg:294'));
+});
+
+test('لو الصورة مش راضية تنزل: نص الصفحة مش السورة كلها', async () => {
+  const { env, calls } = makeEnv();
+  const chat = uniqueChat();
+  // تيليجرام رافض يستقبل الصورة، والـCDN كمان بيرجع خطأ
+  globalThis.__fail = { sendPhoto: 'wrong file identifier/HTTP URL specified' };
+  const restore = routeFetch((url) => {
+    if (String(url).includes('p293.png')) return new Response('no', { status: 500 });
+    if (String(url).includes('/page/293/')) {
+      return jsonResponse({ data: { ayahs: [{ text: 'نص الصفحة', numberInSurah: 1 }, { text: 'وتاني', numberInSurah: 2 }] } });
+    }
+    return jsonResponse({});
+  });
+  await openPage(env, chat, 293);
+  restore();
+  globalThis.__fail = null;
+  const out = textOf(sent(calls, 'sendMessage').at(-1));
+  assert.match(out, /نص الصفحة/);
+  assert.match(out, /صفحة 293/);
+});
+
+test('زرار السورة بيفتح أول صفحة فيها', async () => {
+  const { env, calls } = makeEnv();
+  const chat = uniqueChat();
+  await openSurah(env, chat, 18);
+  const photo = sent(calls, 'sendPhoto').at(-1);
+  assert.match(String(photo.body.photo), /p293\.png/);
+  assert.match(String(photo.body.caption), /الكهف/);
 });
