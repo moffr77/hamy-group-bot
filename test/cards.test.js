@@ -47,12 +47,13 @@ test('menuKey يشيل الإيموجي ويوحّد الحروف', () => {
   assert.equal(menuKey('/start'), 'start');
 });
 
-test('كل زرار في الكيبورد له مسار مفتوح', () => {
+test('مفيش كيبورد تحت الشات: القايمة إنلاين بس، والكيبورد القديم بيتمسح', () => {
+  // القايمة بقت إنلاين زي الأصل، فبنبعت remove_keyboard لأي حد عنده الكيبورد القديم.
+  assert.deepEqual(privateKeyboard(), { remove_keyboard: true });
   const routes = menuRoutes();
-  const labels = privateKeyboard().keyboard.flat().map((b) => b.text);
-  assert.equal(labels.length, 6);
-  assert.equal(labels[0], MENU.home);
-  for (const label of labels) assert.ok(routes.has(menuKey(label)), label + ' has a route');
+  for (const label of [MENU.home, MENU.games, MENU.points, MENU.groups, MENU.all, MENU.panel]) {
+    assert.ok(routes.has(menuKey(label)), label + ' has a route');
+  }
   assert.equal(routes.get(menuKey(MENU.home)), 'home');
   assert.equal(routes.get(menuKey(MENU.groups)), 'groups');
   assert.equal(routes.get(menuKey(MENU.all)), 'all');

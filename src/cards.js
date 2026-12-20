@@ -108,19 +108,13 @@ export const CARD = {
     }),
     buttons: [
       [{ text: '🖥 افتح الواجهة', web_app: { url: APP_URL } }],
-      [btn('🎮 الألعاب', 'c:games')],
-      [btn('🏆 نقاطي', 'c:points')],
-      [btn('📖 القرآن', 'c:quran')],
-      [btn('🛡 الحماية', 'c:protect')],
-      [btn('🤫 همسة', 'c:whisper')],
-      [btn('💌 صارحني', 'c:confess')],
-      [btn('➕ ضيفني خطوة بخطوة', 'c:add')],
-      [btn('ℹ️ عن البوت', 'c:about')],
-      [btn('⚙️ جروباتي', 'c:groups')],
-      [btn('🛡 لوحة التحكم', 'p:dash:0')],
-      [btn('✨ كل المميزات', 'c:all')],
+      [btn('🎮 الألعاب', 'c:games'), btn('📖 القرآن', 'c:quran')],
+      [btn('🛡 الحماية', 'c:protect'), btn('🏆 النقط', 'c:points')],
+      [btn('🤫 همسة', 'c:whisper'), btn('💌 صارحني', 'c:confess')],
+      [btn('⚙️ جروباتي', 'c:groups'), btn('🛡 لوحة التحكم', 'p:dash:0')],
       [addButton()],
-      [btn('❌ اقفل', 'x:close')],
+      [btn('✨ كل المميزات', 'c:all'), btn('ℹ️ عن البوت', 'c:about')],
+      [btn('✖️ اقفل', 'x:close')],
     ],
   }),
 
@@ -144,10 +138,8 @@ export const CARD = {
       foot: 'اختار الجزء اللي عايز تعرفه',
     }),
     buttons: [
-      [btn('🔒 الأقفال العشرة', 'c:locks')],
-      [btn('⚖️ العقوبات', 'c:penalties')],
-      [btn('👋 الترحيب والبوابة', 'c:welcome')],
-      [btn('⚙️ اضبطها لجروبك', 'p:dash:0')],
+      [btn('🔒 الأقفال العشرة', 'c:locks'), btn('⚖️ العقوبات', 'c:penalties')],
+      [btn('👋 الترحيب والبوابة', 'c:welcome'), btn('⚙️ اضبطها لجروبك', 'p:dash:0')],
       backRow(),
     ],
   }),
@@ -160,8 +152,7 @@ export const CARD = {
       body: [LOCKS.slice(0, 4).join(' · '), LOCKS.slice(4, 8).join(' · '), LOCKS.slice(8).join(' · ')],
       foot: 'افتح لوحة التحكم واختار جروبك',
     }),
-    buttons: [[btn('🛡 لوحة التحكم', 'p:dash:0')],
-      [btn('⚖️ العقوبات', 'c:penalties')], backRow('c:protect', 'رجوع للحماية')],
+    buttons: [[btn('🛡 لوحة التحكم', 'p:dash:0'), btn('⚖️ العقوبات', 'c:penalties')], backRow('c:protect', 'رجوع للحماية')],
   }),
 
   penalties: () => ({
@@ -172,8 +163,7 @@ export const CARD = {
       body: [`⚖️ الترتيب: ${PENALTY_STEPS.join(' ← ')}`, '⚠️ الإنذارات من ٢ لـ٥ وبعدها العقوبة', '🛠 كل واحدة بتتظبط من لوحة التحكم'],
       foot: 'الأدمن بس هو اللي بيغيّرها',
     }),
-    buttons: [[btn('🛡 لوحة التحكم', 'p:dash:0')],
-      [btn('🔒 الأقفال', 'c:locks')], backRow('c:protect', 'رجوع للحماية')],
+    buttons: [[btn('🛡 لوحة التحكم', 'p:dash:0'), btn('🔒 الأقفال', 'c:locks')], backRow('c:protect', 'رجوع للحماية')],
   }),
 
   welcome: () => ({
@@ -184,8 +174,7 @@ export const CARD = {
       body: ['👋 ترحيب باسم العضو واسم الجروب', '🚪 بوابة تحقق قبل أول رسالة', '🚨 درع ضد هجوم الانضمام والتنكر'],
       foot: 'تفتحهم أو تقفلهم من لوحة التحكم',
     }),
-    buttons: [[btn('🛡 لوحة التحكم', 'p:dash:0')],
-      [btn('⚖️ العقوبات', 'c:penalties')], backRow('c:protect', 'رجوع للحماية')],
+    buttons: [[btn('🛡 لوحة التحكم', 'p:dash:0'), btn('⚖️ العقوبات', 'c:penalties')], backRow('c:protect', 'رجوع للحماية')],
   }),
 
   whisper: () => ({
@@ -196,8 +185,7 @@ export const CARD = {
       body: ['١. في الجروب، رد على رسالة الشخص', '٢. اكتب: همسه', '٣. هيوصله زرار يفتحه لوحده'],
       foot: 'محدش غير صاحبها يشوفها',
     }),
-    buttons: [[btn('💌 صارحني', 'c:confess')],
-      [btn('⚙️ جروباتي', 'c:groups')], [addButton()], backRow()],
+    buttons: [[btn('💌 صارحني', 'c:confess'), btn('⚙️ جروباتي', 'c:groups')], [addButton()], backRow()],
   }),
 
   confess: () => ({
@@ -208,8 +196,7 @@ export const CARD = {
       body: ['١. رد على رسالة الشخص في الجروب', '٢. اكتب: صارحني', '٣. اكتب اللي في نفسك في الخاص وأنا أوصّله'],
       foot: 'البوت بيقرا النص عشان يوصّله وبس',
     }),
-    buttons: [[btn('🤫 همسة', 'c:whisper')],
-      [btn('⚙️ جروباتي', 'c:groups')], [addButton()], backRow()],
+    buttons: [[btn('🤫 همسة', 'c:whisper'), btn('⚙️ جروباتي', 'c:groups')], [addButton()], backRow()],
   }),
 
   points: () => ({
@@ -220,8 +207,7 @@ export const CARD = {
       body: ['🔹 كل رسالة في الجروب: نقطة', '🔹 الفوز في لعبة: ٢ أو ٣ نقط', '🔹 «شكرا» بالرد على حد: سمعة زيادة'],
       foot: 'النقط للتحفيز جوه البوت، مش فلوس',
     }),
-    buttons: [[btn('🏆 نقاطي', 'c:points:me')],
-      [btn('🥇 التوب', 'c:top')], [btn('⚙️ جروباتي', 'c:groups'), addButton()], backRow()],
+    buttons: [[btn('🏆 نقاطي', 'c:points:me'), btn('🥇 التوب', 'c:top')], [btn('⚙️ جروباتي', 'c:groups'), addButton()], backRow()],
   }),
 
   zakhrafa: () => ({
@@ -232,8 +218,7 @@ export const CARD = {
       body: ['اكتب: زخرفه محمد', 'وبتبعتلك ٩ أشكال جاهزة للنقل', 'الأرقام مبتتلمسش، ومفيش لينكات ولا منشن'],
       foot: 'لحد ٦٠ حرف في المرة',
     }),
-    buttons: [[btn('📖 القرآن', 'c:quran')],
-      [btn('⚙️ جروباتي', 'c:groups')], backRow()],
+    buttons: [[btn('📖 القرآن', 'c:quran'), btn('⚙️ جروباتي', 'c:groups')], backRow()],
   }),
 
   add: () => ({
@@ -256,14 +241,10 @@ export const CARD = {
       foot: 'كل قسم بزراره — وضغطتين على الأكتر',
     }),
     buttons: [
-      [btn('🛡 الحماية', 'c:protect')],
-      [btn('🎮 الألعاب', 'c:games')],
-      [btn('📖 القرآن', 'c:quran')],
-      [btn('🏆 النقط', 'c:points')],
-      [btn('🤫 همسة', 'c:whisper')],
-      [btn('💌 صارحني', 'c:confess')],
-      [btn('✨ الزخرفة', 'c:zakhrafa')],
-      [btn('📖 ازاي أشغّله؟', 'c:how')],
+      [btn('🛡 الحماية', 'c:protect'), btn('🎮 الألعاب', 'c:games')],
+      [btn('📖 القرآن', 'c:quran'), btn('🏆 النقط', 'c:points')],
+      [btn('🤫 همسة', 'c:whisper'), btn('💌 صارحني', 'c:confess')],
+      [btn('✨ الزخرفة', 'c:zakhrafa'), btn('📖 ازاي أشغّله؟', 'c:how')],
       backRow(),
     ],
   }),
@@ -287,8 +268,7 @@ export const CARD = {
       body: ['مجاني بالكامل: صفر فلوس وصفر اشتراكات', 'بيشوف الجروبات اللي هو مشرف فيها بس', 'وبيقولك قبل أي حاجة بتتخزن'],
       foot: 'لسه في البداية، وكل حاجة بتتحسّن',
     }),
-    buttons: [[btn('✨ كل المميزات', 'c:all')],
-      [btn('📋 خطوة بخطوة', 'c:add')], [addButton()], backRow()],
+    buttons: [[btn('✨ كل المميزات', 'c:all'), btn('📋 خطوة بخطوة', 'c:add')], [addButton()], backRow()],
   }),
 };
 
@@ -328,8 +308,7 @@ export const GROUP_WELCOME = (groupTitle) => ({
     foot: 'من غير الصلاحيات دي مش هقدر أحمي',
   }),
   buttons: [
-    [btn('⚙️ الاعدادات', 'g:panel')],
-      [btn('🎮 الالعاب', 'c:games')],
+    [btn('⚙️ الاعدادات', 'g:panel'), btn('🎮 الالعاب', 'c:games')],
     [btn('✨ كل المميزات', 'c:all')],
   ],
 });

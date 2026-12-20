@@ -37,9 +37,11 @@ export function backRow(data = DEFAULT_BACK, label = BACK) {
   return [btn(label, data)];
 }
 
-/** زرار واحد في السطر: أزرار أكبر وأسهل في الضغط على الموبايل. */
+/** أي عناصر زيادة: اتنين في السطر. */
 export function pairs(items) {
-  return items.map((item) => [item]);
+  const rows = [];
+  for (let i = 0; i < items.length; i += 2) rows.push(items.slice(i, i + 2));
+  return rows;
 }
 
 export function isBackButton(button) {

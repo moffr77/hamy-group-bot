@@ -136,10 +136,10 @@ export const QUIZ_MENU = {
     foot: '٣ صح ورا بعض = +٥ · ٥ ورا بعض = +١٠',
   }),
   keyboard: {
+    // اختيارين في السطر: أزرار أكبر وليبل أوضح
     inline_keyboard: [
-      ...QUIZ_CATS.map(([label, cat]) => [{ text: label, callback_data: 'g:quiz:' + cat }]),
-      [{ text: '🎲 أي حاجة', callback_data: 'g:quiz' }],
-      [{ text: '✖️ اقفل', callback_data: 'x:close' }],
+      ...pairs(QUIZ_CATS.map(([label, cat]) => btn(label, 'g:quiz:' + cat))),
+      [btn('🎲 أي حاجة', 'g:quiz'), btn('✖️ اقفل', 'x:close')],
     ],
   },
 };
@@ -869,36 +869,23 @@ export async function onJoinRequest(env, update, settings) {
 // ---------------- الخاص: القايمة والكروت ----------------
 
 export const MENU = {
-  home: '🏠 القائمة',
+  home: '🏠 القايمة',
   groups: '⚙️ جروباتي',
   add: '➕ ضيفني لجروبك',
   games: '🎮 الألعاب',
   whisper: '🤫 همسة',
   confess: '💌 صارحني',
   protect: '🛡 الحماية',
-  points: '🏆 نقاطي',
+  points: '🏆 النقط',
   quran: '📖 القرآن',
   zakhrafa: '✨ الزخرفة',
   all: '✨ كل المميزات',
   panel: '🛡 لوحة التحكم',
 };
 
+/** القايمة بقت إنلاين بس — بنمسح أي كيبورد تحت الشات لو كان متسجل عند حد. */
 export function privateKeyboard() {
-  return {
-    // القايمة نفسها بقت رسالة جوه الشات (كارت بأزرار inline)،
-    // والكيبورد تحت اتقلّل لتلات زراير بس.
-    keyboard: [
-      [{ text: MENU.home }],
-      [{ text: MENU.games }],
-      [{ text: MENU.points }],
-      [{ text: MENU.groups }],
-      [{ text: MENU.panel }],
-      [{ text: MENU.all }],
-    ],
-    resize_keyboard: true,
-    is_persistent: true,
-    input_field_placeholder: 'اكتب أو اختار من الأزرار',
-  };
+  return { remove_keyboard: true };
 }
 
 export const PRIVATE_INTRO = CARD.main().caption;

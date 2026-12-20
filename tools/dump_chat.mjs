@@ -70,12 +70,7 @@ out.main = {
   sub: 'بوت',
   messages: [{ side: 'bot', text: main.caption, buttons: main.buttons.filter((r) => r[0].callback_data || r[0].web_app).map((r) => r.map((b) => b.text)) }],
 };
-out.keyboard = {
-  title: 'Cyborg',
-  sub: 'بوت',
-  messages: [{ side: 'bot', text: PRIVATE_QUICK.caption }],
-  replyKeyboard: privateKeyboard().keyboard.map((r) => r.map((b) => b.text)),
-};
+// مفيش كيبورد تحت الشات خلاص (remove_keyboard)
 
 fs.writeFileSync(process.argv[2] || '/tmp/chat.json', JSON.stringify(out, null, 1));
 console.log('cancel extra:', JSON.stringify(out.cancelExtra));

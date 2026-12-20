@@ -287,9 +287,9 @@ test('the private chat answers with a banner card and a menu that stays under th
   assert.ok(inline.some((t) => t.includes('ضيفني لجروبك')));
 
   const msg = sent(calls, 'sendMessage').at(-1);
-  const buttons = msg.body.reply_markup.keyboard.flat().map((b) => b.text);
-  assert.deepEqual(buttons, [MENU.home, MENU.games, MENU.points, MENU.groups, MENU.panel, MENU.all]);
-  assert.equal(msg.body.reply_markup.is_persistent, true);
+  // مفيش كيبورد تحت الشات خلاص: بنطلب من تيليجرام يمسحه
+  const markup = typeof msg.body.reply_markup === 'string' ? JSON.parse(msg.body.reply_markup) : msg.body.reply_markup;
+  assert.equal(markup.remove_keyboard, true);
   assert.ok(!msg.body.text.trim().startsWith('/'), 'the intro does not tell people to type a slash');
 });
 
