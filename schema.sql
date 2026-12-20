@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS members (
   reputation  INTEGER NOT NULL DEFAULT 0,
   warnings    INTEGER NOT NULL DEFAULT 0,
   streak      INTEGER NOT NULL DEFAULT 0,
+  title       TEXT,
   last_seen   TEXT,
   PRIMARY KEY (chat_id, user_id)
 );
@@ -114,4 +115,24 @@ CREATE TABLE IF NOT EXISTS sub_checks (
   ok      INTEGER NOT NULL,
   at      TEXT NOT NULL,
   PRIMARY KEY (user_id, channel)
+);
+
+-- سجل النقاط (للتوب الأسبوعي/الشهري والتقرير)
+CREATE TABLE IF NOT EXISTS points_log (
+  chat_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  first_name TEXT,
+  amount  INTEGER NOT NULL,
+  at      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS points_log_chat_at ON points_log (chat_id, at);
+
+-- تذكيرات
+CREATE TABLE IF NOT EXISTS reminders (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  chat_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  text    TEXT NOT NULL,
+  due_at  TEXT NOT NULL,
+  sent    INTEGER NOT NULL DEFAULT 0
 );

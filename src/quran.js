@@ -89,7 +89,7 @@ export async function sendSurah(env, chatId, number) {
   const url = AUDIO(surah.n);
   let size = null;
   try {
-    const head = await fetch(url, { method: 'HEAD' });
+    const head = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(4000) });
     const len = head.headers.get('content-length');
     if (len) size = Number(len);
   } catch {
@@ -104,6 +104,25 @@ export async function sendSurah(env, chatId, number) {
     };
   }
   return { ok: true, mode: 'audio', audio: url, title };
+}
+
+/** نص السورة (مختصر لو طويلة) — بيستخدم كبديل لما الصوت ميرضاش يتبعت. */
+export async function surahText(number, limit = 3400) {
+  const res = await fetch(`${API}/surah/${number}/quran-simple`, { signal: AbortSignal.timeout(8000) }).catch(() => null);
+  if (!res || !res.ok) return null;
+  const body = await res.json().catch(() => null);
+  const ayahs = body?.data?.ayahs;
+  if (!Array.isArray(ayahs) || !ayahs.length) return null;
+  let out = '';
+  for (const a of ayahs) {
+    const line = `${a.text} (${a.numberInSurah}) `;
+    if (out.length + line.length > limit) {
+      out += '\n…';
+      break;
+    }
+    out += line;
+  }
+  return out.trim();
 }
 
 /** رقم الآية اليومي: ثابت في نفس اليوم ومتوزع على المصحف كله. */

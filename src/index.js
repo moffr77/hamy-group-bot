@@ -11,6 +11,7 @@ import { handlePanelCallback, handlePanelText } from './panel.js';
 import { runDaily } from './daily.js';
 import { isChatAdmin } from './admins.js';
 import { expireGames, expireGameLog } from './gamestate.js';
+import { drainReminders } from './extra.js';
 import { addGateChannelSmart, getGate, isSubscribed, looksLikeBotUse, markChannelSeen, recheckGate, sendGate } from './subgate.js';
 import { openSurah, sendAyahOfDay, handleWhisperDm } from './features.js';
 import { MINI_HTML, handleAppApi } from './miniapp.js';
@@ -91,21 +92,25 @@ export async function handleUpdate(env, update) {
   if (update.callback_query) {
     const ownerId = Number(env.OWNER_ID || 0);
     const cq = update.callback_query;
-    if (String(cq.data || '') === 'sub:check') {
+    const data = String(cq.data || '');
+
+    // فحص الاشتراك
+    if (data === 'sub:check') {
       const res = await recheckGate(env, cq);
-      // الباب اتفتح؟ الواجهة الرئيسية على طول، مش نص تأكيد لوحده.
       if (res?.opened) {
         await sendMessage(env, cq.from.id, 'تم ✅');
         await sendMainCard(env, cq.from.id);
       }
       return { ok: true };
     }
-    if (String(cq.data || '').startsWith('sub:add:')) {
+
+    // إضافة قناة للاشتراك الإجباري (للمالك)
+    if (data.startsWith('sub:add:')) {
       if (cq.from?.id !== ownerId) {
         await answerCallback(env, cq.id, 'ده للمالك بس');
         return { ok: true };
       }
-      const id = String(cq.data).slice(8);
+      const id = data.slice(8);
       const res = await addGateChannelSmart(env, id);
       if (!res.added) {
         await answerCallback(env, cq.id, 'مضافة خلاص');
@@ -123,30 +128,43 @@ export async function handleUpdate(env, update) {
       await sendMessage(env, ownerId, `الاشتراك الإجباري شغال على: ${res.channels.map((c) => c.title).join(' + ')}`);
       return { ok: true };
     }
-    if (String(update.callback_query.data || '').startsWith('p:')) return handlePanelCallback(env, update.callback_query);
-    const qdata = String(update.callback_query.data || '');
-    if (qdata.startsWith('q:')) {
-      const cb = update.callback_query;
-      const chatId = cb.message?.chat?.id;
-      const parts = qdata.slice(2).split(':');
+
+    // لوحة التحكم
+    if (data.startsWith('p:')) return handlePanelCallback(env, cq);
+
+    // القرآن: بيرد على طول قبل أي بوابة
+    if (data.startsWith('q:')) {
+      const chatId = cq.message?.chat?.id;
+      const parts = data.slice(2).split(':');
       if (parts[0] === 'p') {
         const page = Math.max(0, Number(parts[1] || 0));
-        await answerCallback(env, cb.id, '');
-        return editMessage(env, chatId, cb.message.message_id, menuText(page), { reply_markup: surahKeyboard(page) });
+        await answerCallback(env, cq.id, '');
+        return editMessage(env, chatId, cq.message.message_id, menuText(page), { reply_markup: surahKeyboard(page) });
       }
       if (parts[0] === 'ayah') {
-        await answerCallback(env, cb.id, '');
+        await answerCallback(env, cq.id, '');
         return sendAyahOfDay(env, chatId);
       }
       if (parts[0] === 'search') {
-        await answerCallback(env, cb.id, '');
+        await answerCallback(env, cq.id, '');
         return sendMessage(env, chatId, '🔎 اكتب: ابحث في القرآن <الكلمة> — مثال: ابحث في القرآن الصبر');
       }
-      await answerCallback(env, cb.id, 'ثانية واحدة 📖');
+      await answerCallback(env, cq.id, 'ثانية واحدة 📖');
       return openSurah(env, chatId, Number(parts[0]));
     }
-    if (await handleArenaCallback(env, update.callback_query)) return { ok: true };
-    return handleCallback(env, update.callback_query, {});
+
+    // بوابة الاشتراك لباقي الأزرار
+    if (cq.from?.id !== ownerId) {
+      const sub = await isSubscribed(env, cq.from.id);
+      if (sub.gate && !sub.ok) {
+        await answerCallback(env, cq.id, 'اشترك في القناة الأول 🚪');
+        await sendGate(env, cq.message?.chat?.id || cq.from.id, cq.from.id, sub);
+        return { ok: true };
+      }
+    }
+
+    if (await handleArenaCallback(env, cq)) return { ok: true };
+    return handleCallback(env, cq, {});
   }
 
   if (update.edited_message) {
@@ -331,6 +349,7 @@ export default {
 
   async scheduled(event, env, ctx) {
     ctx.waitUntil(drainTagQueue(env).catch(() => {}));
+    ctx.waitUntil(drainReminders(env).catch(() => {}));
     ctx.waitUntil(cleanup(env).catch(() => {}));
     ctx.waitUntil(import('./download.js').then((m) => m.cleanupDownloads(env)).catch(() => {}));
     ctx.waitUntil(runDaily(env).catch(() => {}));

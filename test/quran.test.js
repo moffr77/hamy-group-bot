@@ -215,6 +215,6 @@ test('آية اليوم بتتبعت مرة واحدة في اليوم للجر�
   assert.deepEqual(firstRun, [on], 'جروب واحد بس فاتح القرآن');
   assert.deepEqual(sameDay, [], 'نفس اليوم ما بيتبعتش تاني');
   assert.deepEqual(tomorrow, [on], 'تاني يوم بيتبعت من جديد');
-  const row = await first(env, 'SELECT COUNT(*) AS n FROM daily WHERE chat_id = ?', [on]);
+  const row = await first(env, "SELECT COUNT(*) AS n FROM daily WHERE chat_id = ? AND kind = 'ayah'", [on]);
   assert.equal(row.n, 2);
 });

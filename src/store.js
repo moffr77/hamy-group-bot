@@ -151,7 +151,12 @@ export async function touchMember(env, chatId, user) {
 
 export const MAX_POINTS = 2000000; // سقف النقط لكل عضو
 
-export async function addPoints(env, chatId, userId, amount) {
+export async function addPoints(env, chatId, userId, amount, firstName = null) {
+  if (Number(amount)) {
+    await run(env, 'INSERT INTO points_log (chat_id, user_id, first_name, amount, at) VALUES (?, ?, ?, ?, ?)', [
+      chatId, userId, firstName, Number(amount), new Date().toISOString(),
+    ]);
+  }
   await run(
     env,
     `INSERT INTO members (chat_id, user_id, points, last_seen) VALUES (?, ?, MIN(?, ?), ?)

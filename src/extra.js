@@ -1,0 +1,176 @@
+// دفعة مميزات زيادة: رتب، توب أسبوعي/شهري، تقرير أسبوعي، متجر بالنقاط،
+// اقتباس، تذكير، إعلان مثبّت، كتم مؤقت، أذكار، إحصائيات.
+import { sendMessage, call } from './tg.js';
+import { all, first, run, topMembers, addPoints } from './store.js';
+import { displayName, escapeHtml, messageText, normalise } from './text.js';
+import { ar } from './voice.js';
+import { mute } from './protect.js';
+import { card } from './theme.js';
+
+// ---------------- الرتب ----------------
+export const RANKS = [
+  { min: 0, name: 'مبتدئ', emoji: '🌱' },
+  { min: 100, name: 'نشيط', emoji: '⚡' },
+  { min: 300, name: 'محترف', emoji: '🎯' },
+  { min: 700, name: 'خبير', emoji: '🔥' },
+  { min: 1500, name: 'أسطورة', emoji: '🏆' },
+  { min: 3000, name: 'قيصر', emoji: '👑' },
+];
+
+export function rankOf(points = 0) {
+  let out = RANKS[0];
+  for (const r of RANKS) if (points >= r.min) out = r;
+  const next = RANKS.find((r) => r.min > points) || null;
+  return { ...out, next, toNext: next ? next.min - points : 0 };
+}
+
+export function rankLine(points = 0) {
+  const r = rankOf(points);
+  return r.next ? `${r.emoji} ${r.name} · فاضل ${ar(r.toNext)} نقطة على ${r.next.emoji} ${r.next.name}` : `${r.emoji} ${r.name} · أعلى رتبة`;
+}
+
+// ---------------- الأذكار ----------------
+export const AZKAR = [
+  'سبحان الله وبحمده، سبحان الله العظيم.',
+  'لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير.',
+  'اللهم صلِّ وسلم على نبينا محمد.',
+  'أستغفر الله العظيم وأتوب إليه.',
+  'حسبي الله ونعم الوكيل.',
+  'اللهم إني أسألك العفو والعافية في الدنيا والآخرة.',
+  'لا حول ولا قوة إلا بالله.',
+  'اللهم أعني على ذكرك وشكرك وحسن عبادتك.',
+];
+
+export function zikrOf(date = new Date()) {
+  const day = Math.floor(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) / 86400000);
+  return AZKAR[day % AZKAR.length];
+}
+
+// ---------------- المتجر ----------------
+export const SHOP = {
+  luck: { name: '🎲 حظ', cost: 200, desc: 'يجيبلك من ٥٠ لـ ٥٠٠ نقطة، أو ولا حاجة.' },
+  challenge: { name: '⚔️ تحدي', cost: 300, desc: 'تحدي سريع بينك وبين اللي ترد عليه.' },
+  title: { name: '🎖 لقب', cost: 500, desc: 'لقب مخصص يظهر جنب اسمك في التوب.' },
+};
+
+export function shopCard(points = 0) {
+  const body = Object.values(SHOP).map((i) => `${i.name} — ${ar(i.cost)} نقطة\n<i>${i.desc}</i>`);
+  return {
+    caption: card({ title: 'المتجر', status: `رصيدك ${ar(points)} نقطة`, body, foot: 'اضغط اللي عايزه' }),
+    buttons: [
+      [{ text: `${SHOP.luck.name} · ${ar(SHOP.luck.cost)}`, callback_data: 'shop:luck' }],
+      [{ text: `${SHOP.challenge.name} · ${ar(SHOP.challenge.cost)}`, callback_data: 'shop:challenge' }],
+      [{ text: `${SHOP.title.name} · ${ar(SHOP.title.cost)}`, callback_data: 'shop:title' }],
+    ],
+  };
+}
+
+async function spend(env, chatId, userId, cost) {
+  const row = await first(env, 'SELECT points FROM members WHERE chat_id = ? AND user_id = ?', [chatId, userId]);
+  if (!row || row.points < cost) return false;
+  await run(env, 'UPDATE members SET points = points - ? WHERE chat_id = ? AND user_id = ?', [cost, chatId, userId]);
+  return true;
+}
+
+/** شراء من المتجر. بيرجع { ok, text }. */
+export async function buyItem(env, chatId, userId, item) {
+  const goods = SHOP[item];
+  if (!goods) return { ok: false, text: 'الحاجة دي مش في المتجر.' };
+  if (!(await spend(env, chatId, userId, goods.cost))) return { ok: false, text: `محتاج ${ar(goods.cost)} نقطة الأول. العب واجمع.` };
+  if (item === 'luck') {
+    const gain = [0, 50, 100, 200, 500][Math.floor(Math.random() * 5)];
+    if (gain) await addPoints(env, chatId, userId, gain);
+    return { ok: true, text: gain ? `🎲 حظك حلو: كسبت ${ar(gain)} نقطة.` : '🎲 حظك وحش المرة دي. جرّب تاني.' };
+  }
+  if (item === 'title') {
+    return { ok: true, text: 'اكتب لقبك كده: «لقبي نجم الجروب» — وأنا أحفظه.' };
+  }
+  return { ok: true, text: '⚔️ التحدي جاهز: ردّ على رسالة اللي عايز تحديه واكتب «تحدي».' };
+}
+
+// ---------------- الاقتباس ----------------
+export function quoteCard(user, text) {
+  return `💬 <b>${escapeHtml(displayName(user))}</b>\n${escapeHtml(text)}`;
+}
+
+// ---------------- التذكير ----------------
+const UNIT = { ثانيه: 1000, ثواني: 1000, دقيقه: 60000, دقايق: 60000, دقيقتين: 120000, ساعه: 3600000, ساعات: 3600000, يوم: 86400000, يومين: 172800000 };
+
+export function parseReminder(raw) {
+  const text = String(raw || '').trim();
+  const m = text.match(/^فكرني\s+(?:بعد\s+)?(\d+)\s*(ثانيه|ثواني|دقيقه|دقايق|دقيقتين|ساعه|ساعات|يوم|يومين)?\s*(?:بـ?|على|عن)?\s*(.+)$/);
+  if (!m) return null;
+  const amount = Number(m[1]);
+  const unit = UNIT[m[2] || 'دقيقه'] || 60000;
+  const body = (m[3] || '').trim();
+  if (!body) return null;
+  const ms = Math.min(amount * unit, 7 * 86400000);
+  return { body, dueAt: new Date(Date.now() + ms).toISOString(), label: `${ar(amount)} ${m[2] || 'دقيقه'}` };
+}
+
+export async function addReminder(env, chatId, userId, rem) {
+  await run(env, 'INSERT INTO reminders (chat_id, user_id, text, due_at, sent) VALUES (?, ?, ?, ?, 0)', [chatId, userId, rem.body, rem.dueAt]);
+}
+
+/** بيبعت التذكيرات اللي وقتها جه (بيتنادى من الـcron). */
+export async function drainReminders(env) {
+  const rows = await all(env, 'SELECT * FROM reminders WHERE sent = 0 AND due_at <= ? ORDER BY due_at LIMIT 20', [new Date().toISOString()]);
+  for (const row of rows) {
+    await sendMessage(env, row.chat_id, `⏰ تذكير: ${escapeHtml(row.text)}`);
+    await run(env, 'UPDATE reminders SET sent = 1 WHERE id = ?', [row.id]);
+  }
+  return rows.length;
+}
+
+// ---------------- الإحصائيات ----------------
+export async function groupStats(env, chatId) {
+  const members = await first(env, 'SELECT COUNT(*) AS n FROM members WHERE chat_id = ?', [chatId]);
+  const games = await first(env, 'SELECT COUNT(*) AS n FROM game_log WHERE chat_id = ?', [chatId]);
+  const whispers = await first(env, 'SELECT COUNT(*) AS n FROM whispers WHERE chat_id = ?', [chatId]);
+  const top = await topMembers(env, chatId, 1);
+  return { members: members?.n || 0, games: games?.n || 0, whispers: whispers?.n || 0, top: top[0] || null };
+}
+
+export function statsCard(stats) {
+  return { banner: 'main', caption: card({
+    title: 'إحصائيات الجروب',
+    status: `${ar(stats.members)} عضو`,
+    body: [
+      `🎮 ألعاب اتلعبت: ${ar(stats.games)}`,
+      `🤫 همسات: ${ar(stats.whispers)}`,
+      stats.top ? `🏆 أعلى نقطة: ${escapeHtml(stats.top.first_name || 'لاعب')} (${ar(stats.top.points)})` : '🏆 مفيش نقاط لسه',
+    ],
+    foot: 'الأرقام من الداتابيز على طول',
+  }) };
+}
+
+// ---------------- التقرير الأسبوعي ----------------
+export async function weeklyReport(env, chatId) {
+  const since = new Date(Date.now() - 7 * 86400000).toISOString();
+  const rows = await all(
+    env,
+    'SELECT user_id, first_name, SUM(amount) AS total FROM points_log WHERE chat_id = ? AND at >= ? AND amount > 0 GROUP BY user_id ORDER BY total DESC LIMIT 5',
+    [chatId, since],
+  );
+  const games = await first(env, 'SELECT COUNT(*) AS n FROM game_log WHERE chat_id = ? AND at >= ?', [chatId, since]);
+  const lines = rows.length ? rows.map((r, i) => `${ar(i + 1)}. ${escapeHtml(r.first_name || 'لاعب')} — ${ar(r.total)} نقطة`) : ['مفيش نقاط اتجمعت الأسبوع ده.'];
+  return { banner: 'main', caption: card({
+    title: 'تقرير الأسبوع',
+    status: 'آخر ٧ أيام',
+    body: [`🎮 ${ar(games?.n || 0)} لعبة`, ...lines],
+    foot: 'يتنزل كل أسبوع لوحده',
+  }) };
+}
+
+// ---------------- كتم مؤقت ----------------
+export function parseMuteDuration(raw) {
+  const m = normalise(String(raw || '')).match(/(?:اكتم|كتم)\s+(\d+)\s*(ثانيه|ثواني|دقيقه|دقايق|ساعه|ساعات|يوم)?/);
+  if (!m) return null;
+  const amount = Number(m[1]);
+  const unit = UNIT[m[2] || 'دقيقه'] || 60000;
+  return { until: new Date(Date.now() + Math.min(amount * unit, 30 * 86400000)).toISOString(), label: `${ar(amount)} ${m[2] || 'دقيقه'}` };
+}
+
+export async function temporaryMute(env, chatId, userId, until) {
+  return mute(env, chatId, userId, 'delete', until);
+}

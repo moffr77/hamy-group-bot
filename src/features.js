@@ -70,8 +70,9 @@ import {
   openGroupPanel,
 } from './panel.js';
 import { G, V, ar, greeting, pick } from './voice.js';
-import { menuText, sendSurah, surahKeyboard, todayRef, fetchAyah, searchAyahs } from './quran.js';
+import { menuText, sendSurah, surahText, surahKeyboard, todayRef, fetchAyah, searchAyahs } from './quran.js';
 import { buildAyahCard } from './ayahcard.js';
+import { addReminder, buyItem, groupStats, parseMuteDuration, parseReminder, quoteCard, rankLine, shopCard, statsCard, temporaryMute, weeklyReport, zikrOf } from './extra.js';
 import { addGateChannel, clearGate, getGate, removeGateChannel } from './subgate.js';
 import { BANK } from './bank.js';
 import { ZAKHRAFA_HELP, decorate, isDecorable } from './zakhrafa.js';
@@ -230,6 +231,17 @@ export async function handleCallback(env, cb, ctx) {
   const messageId = cb.message?.message_id;
   const user = cb.from;
 
+  if (data.startsWith('shop:')) {
+    const res = await buyItem(env, chatId, user.id, data.slice(5));
+    await answerCallback(env, cb.id, res.text.slice(0, 190), { show_alert: !res.ok });
+    if (res.ok && messageId && chatId) {
+      const row = await first(env, 'SELECT points FROM members WHERE chat_id = ? AND user_id = ?', [chatId, user.id]);
+      const shop = shopCard(row?.points || 0);
+      await editCard(env, chatId, messageId, shop);
+    }
+    return { ok: true };
+  }
+
   if (data === 'w:rules') {
     await answerCallback(env, cb.id, '');
     return sendMessage(env, cb.message.chat.id, RULES_TEXT);
@@ -352,7 +364,12 @@ export async function openSurah(env, chatId, number) {
   const res = await sendSurah(env, chatId, number);
   if (!res.ok) return sendMessage(env, chatId, 'السورة دي مش موجودة.');
   if (res.mode === 'link') return sendMessage(env, chatId, res.message);
-  return sendAudio(env, chatId, res.audio, res.title);
+  const sent = await sendAudio(env, chatId, res.audio, res.title);
+  if (sent?.ok) return sent;
+  // تيليجرام مش قادر يسحب الصوت؟ بنبعت نص السورة ولينك الصوت بدل ما الزرار يبان ميت.
+  const text = await surahText(number);
+  if (!text) return sendMessage(env, chatId, `📖 <b>${escapeHtml(res.title)}</b>\nمش قادر أجيب الصوت دلوقتي. اللينك: ${res.audio}`);
+  return sendMessage(env, chatId, `📖 <b>${escapeHtml(res.title)}</b>\n${escapeHtml(text)}\n\n🎧 الصوت: ${res.audio}`);
 }
 
 export async function sendAyahOfDay(env, chatId, date = new Date()) {
@@ -612,6 +629,81 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, V.warnGiven(displayName(target), after, settings.warn_limit));
   }
 
+  // ------- دفعة المميزات الجديدة -------
+  if (raw === 'توب الاسبوع' || raw === 'توب الأسبوع' || raw === 'توب الشهر') {
+    const days = raw.includes('شهر') ? 30 : 7;
+    const since = new Date(Date.now() - days * 86400000).toISOString();
+    const rows = await all(
+      env,
+      'SELECT user_id, first_name, SUM(amount) AS total FROM points_log WHERE chat_id = ? AND at >= ? AND amount > 0 GROUP BY user_id ORDER BY total DESC LIMIT 10',
+      [chatId, since],
+    );
+    if (!rows.length) return sendMessage(env, chatId, `مفيش نقاط اتجمعت في آخر ${ar(days)} يوم.`);
+    const body = rows.map((r, i) => `${ar(i + 1)}. ${escapeHtml(r.first_name || 'لاعب')} — ${ar(r.total)}`).join('\n');
+    return sendMessage(env, chatId, `<b>توب ${days === 30 ? 'الشهر' : 'الأسبوع'}</b>\n${body}`);
+  }
+
+  if (raw === 'متجر') {
+    const row = await first(env, 'SELECT points FROM members WHERE chat_id = ? AND user_id = ?', [chatId, user.id]);
+    const shop = shopCard(row?.points || 0);
+    return sendCard(env, chatId, shop);
+  }
+
+  if (raw === 'ذكر اليوم' || raw === 'ذكر') {
+    return sendMessage(env, chatId, `🕌 <b>ذكر اليوم</b>\n${escapeHtml(zikrOf())}`);
+  }
+
+  if (raw === 'احصاءات' || raw === 'احصائيات') {
+    return sendCard(env, chatId, statsCard(await groupStats(env, chatId)));
+  }
+
+  if (raw === 'تقرير') {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    return sendCard(env, chatId, await weeklyReport(env, chatId));
+  }
+
+  if (raw === 'اقتبس') {
+    const quoted = message.reply_to_message;
+    if (!quoted) return sendMessage(env, chatId, 'ردّ على الرسالة اللي عايز تقتبسها واكتب «اقتبس».');
+    const text = messageText(quoted).trim();
+    if (!text) return sendMessage(env, chatId, 'الرسالة دي مفيش فيها نص أقتبسه.');
+    return sendMessage(env, chatId, quoteCard(quoted.from || user, text));
+  }
+
+  const remind = parseReminder(messageText(message));
+  if (remind) {
+    await addReminder(env, chatId, user.id, remind);
+    return sendMessage(env, chatId, `⏰ تمام، هفكّرك بعد ${remind.label}.`);
+  }
+
+  const muteFor = parseMuteDuration(raw);
+  if (muteFor) {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    const target = message.reply_to_message?.from;
+    if (!target) return sendMessage(env, chatId, 'ردّ على العضو اللي عايز تكتمه مؤقتًا.');
+    const res = await temporaryMute(env, chatId, target.id, muteFor.until);
+    if (!res?.ok) return sendMessage(env, chatId, adminFail('كتم مؤقت', displayName(target), res));
+    return sendTargetCard(env, chatId, target, '🔇 <b>كتم مؤقت</b>', `⏳ لمدة ${muteFor.label}`);
+  }
+
+  const announce = raw.match(/^(?:اعلن|أعلن)\s+([\s\S]+)$/);
+  if (announce) {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    const sent = await sendMessage(env, chatId, `📢 <b>إعلان</b>\n${escapeHtml(announce[1].trim())}`);
+    const mid = sent?.result?.message_id;
+    if (mid) await pinMessage(env, chatId, mid);
+    return { ok: true };
+  }
+
+  const titleSet = raw.match(/^لقبي\s+(.+)$/);
+  if (titleSet) {
+    const wanted = titleSet[1].trim().slice(0, 24);
+    const bought = await buyItem(env, chatId, user.id, 'title');
+    if (!bought.ok) return sendMessage(env, chatId, bought.text);
+    await run(env, 'UPDATE members SET title = ? WHERE chat_id = ? AND user_id = ?', [wanted, chatId, user.id]);
+    return sendMessage(env, chatId, `🎖 لقبك بقى «${escapeHtml(wanted)}».`);
+  }
+
   // أوامر الإدارة بالمعنى: أي صيغة قريبة بتشتغل
   const adminAction = matchAdminCommand(raw);
   if (adminAction && ['mute', 'unmute', 'kick', 'ban', 'unban', 'promote', 'demote', 'pin', 'unpin'].includes(adminAction)) {
@@ -694,8 +786,10 @@ export async function handleCommand(env, message, ctx) {
   }
 
   if (raw === 'نقاطي') {
-    const row = await first(env, 'SELECT points, reputation FROM members WHERE chat_id = ? AND user_id = ?', [chatId, user.id]);
-    return sendMessage(env, chatId, `${displayName(user)}: ${ar(row?.points || 0)} نقطة ، سمعة ${ar(row?.reputation || 0)}`);
+    const row = await first(env, 'SELECT points, reputation, title FROM members WHERE chat_id = ? AND user_id = ?', [chatId, user.id]);
+    const rank = rankLine(row?.points || 0);
+    const title = row?.title ? `\n🎖 لقبك: ${escapeHtml(row.title)}` : '';
+    return sendMessage(env, chatId, `${displayName(user)}: ${ar(row?.points || 0)} نقطة · سمعة ${ar(row?.reputation || 0)}\n${rank}${title}`);
   }
 
   if (raw === 'توب') {
