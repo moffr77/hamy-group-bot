@@ -421,14 +421,62 @@ async function replyTo(env, message, text) {
   return sendMessage(env, chatId, escapeHtml(text), extra);
 }
 
-/** آخر رسايل المحادثة عشان يفتكر السياق. */
-export async function recentTurns(env, chatId, userId, limit = 6) {
+const KEEP_MESSAGES = 30;   // بنحتفظ بآخر 30 رسالة لكل عضو
+const WINDOW_MESSAGES = 10; // اللي بتتبعت للموديل كنص كامل
+const SUMMARY_EVERY = 20;   // نلخّص كل 20 رسالة
+
+/** آخر رسايل المحادثة (الأحدث في الآخر). */
+export async function recentTurns(env, chatId, userId, limit = WINDOW_MESSAGES) {
   const rows = await all(
     env,
     'SELECT role, text FROM ai_chat WHERE chat_id = ? AND user_id = ? ORDER BY id DESC LIMIT ?',
     [chatId, userId, limit],
   );
   return rows.reverse();
+}
+
+export async function memoryOf(env, chatId, userId) {
+  const row = await first(env, 'SELECT summary, summarized_upto FROM ai_memory WHERE chat_id = ? AND user_id = ?', [chatId, userId]);
+  return { summary: row?.summary || '', summarizedUpto: row?.summarized_upto || 0 };
+}
+
+/** بيلخّص أقدم الرسايل اللي لسه مش في الملخص، ويحتفظ بآخر 30 بس. */
+export async function summarizeIfNeeded(env, chatId, userId) {
+  const mem = await memoryOf(env, chatId, userId);
+  const rows = await all(
+    env,
+    'SELECT id, role, text FROM ai_chat WHERE chat_id = ? AND user_id = ? AND id > ? ORDER BY id ASC',
+    [chatId, userId, mem.summarizedUpto],
+  );
+  if (rows.length < SUMMARY_EVERY) return { summarized: false, summary: mem.summary };
+
+  // كل حاجة أقدم من آخر 10 رسايل تتلخص
+  const older = rows.slice(0, Math.max(0, rows.length - WINDOW_MESSAGES));
+  if (!older.length) return { summarized: false, summary: mem.summary };
+
+  const transcript = older.map((r) => `${r.role === 'user' ? 'المستخدم' : 'البوت'}: ${r.text}`).join('\n');
+  const ask = await askAi(env, {
+    text: `لخّص المحادثة دي في 3 لـ5 سطور قصيرة، وركّز على: مين الشخص، إيه اللي بيتكلم فيه، وإيه الحقائق المهمة اللي قالها. متكتبش أي مقدمات.\n\nالملخص القديم:\n${mem.summary || 'مفيش'}\n\nالرسايل الجديدة:\n${transcript}`,
+  });
+  if (!ask.ok) return { summarized: false, summary: mem.summary };
+
+  const upto = older[older.length - 1].id;
+  await run(
+    env,
+    'INSERT INTO ai_memory (chat_id, user_id, summary, summarized_upto, updated_at) VALUES (?, ?, ?, ?, ?) ' +
+      'ON CONFLICT(chat_id, user_id) DO UPDATE SET summary = excluded.summary, summarized_upto = excluded.summarized_upto, updated_at = excluded.updated_at',
+    [chatId, userId, ask.text.slice(0, 900), upto, new Date().toISOString()],
+  );
+  return { summarized: true, summary: ask.text };
+}
+
+/** بنحتفظ بآخر 30 رسالة بس لكل محادثة. */
+export async function trimChat(env, chatId, userId) {
+  await run(
+    env,
+    'DELETE FROM ai_chat WHERE chat_id = ? AND user_id = ? AND id NOT IN (SELECT id FROM ai_chat WHERE chat_id = ? AND user_id = ? ORDER BY id DESC LIMIT ?)',
+    [chatId, userId, chatId, userId, KEEP_MESSAGES],
+  );
 }
 
 async function remember(env, chatId, userId, role, text) {
@@ -453,10 +501,12 @@ export async function answerQuestion(env, message, question, { context = '' } = 
 
   await call(env, 'sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => {});
 
-  // سياق: آخر رسايل + معلومة من ويكيبيديا لو السؤال واقعي
-  const history = await recentTurns(env, chatId, user.id).catch(() => []);
+  // سياق: الملخص + آخر 10 رسايل + معلومة من ويكيبيديا لو السؤال واقعي
+  const mem = await memoryOf(env, chatId, user.id).catch(() => ({ summary: '' }));
+  const history = await recentTurns(env, chatId, user.id, WINDOW_MESSAGES).catch(() => []);
   const wiki = await wikiContext(question).catch(() => '');
   const ctxParts = [];
+  if (mem.summary) ctxParts.push(`ملخص المحادثة القديمة مع الشخص ده:\n${mem.summary}`);
   if (wiki) ctxParts.push(`معلومة من ويكيبيديا (استخدمها لو مفيدة، ومتقولهاش إنك جبتها من ويكيبيديا): ${wiki}`);
   if (history.length) {
     ctxParts.push(`آخر رسايل المحادثة:\n${history.map((h) => `${h.role === 'user' ? 'المستخدم' : 'انت'}: ${h.text}`).join('\n')}`);
@@ -481,6 +531,8 @@ export async function answerQuestion(env, message, question, { context = '' } = 
     return res;
   }
   await remember(env, chatId, user.id, 'assistant', res.text).catch(() => {});
+  await summarizeIfNeeded(env, chatId, user.id).catch(() => {});
+  await trimChat(env, chatId, user.id).catch(() => {});
   await replyTo(env, message, res.text);
   return res;
 }
@@ -556,5 +608,6 @@ export async function cleanupAiUsage(env) {
   await run(env, 'DELETE FROM ai_usage WHERE ts < ?', [iso]);
   const old = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
   await run(env, 'DELETE FROM ai_chat WHERE ts < ?', [old]);
+  await run(env, 'DELETE FROM ai_memory WHERE updated_at < ?', [new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()]);
   return true;
 }

@@ -142,3 +142,51 @@ test('حد المعدّل: 6 رسايل في الدقيقة وبعدها رسا�
   await handleUpdate(env, msg(chat, MEMBER, 'اسأل حاجة كمان'));
   assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /استنى شوية/);
 });
+
+// ---------- الذاكرة الطويلة ----------
+
+test('الذاكرة: 40 رسالة → ملخص متجدد + آخر 10 في السياق، والقديم بيتقص', async () => {
+  const { env, db } = await scene('تمام');
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', OWNER);
+
+  const newArr = (txt) => (txt.match(/المستخدم: ([^\n]+)/g) || []).map((l) => l.replace('المستخدم: ', '').slice(0, 40));
+
+  // موديل مزيّف: بيحفظ كل حاجة في الملخص
+  env.AI = { run: async (model, opts) => {
+    const messages = opts.messages;
+    const last = messages[messages.length - 1].content;
+    if (last.startsWith('لخّص المحادثة')) {
+      const newPart = last.split('الرسايل الجديدة:')[1] || '';
+      const facts = newArr(newPart);
+      return { response: `ملخص: ${facts.join(' / ')}` };
+    }
+    return { response: 'تمام' };
+  } };
+
+  const { run: dbRun } = await import('../src/store.js');
+  for (let i = 0; i < 40; i += 1) {
+    await dbRun(env, 'INSERT INTO ai_chat (chat_id, user_id, role, text, ts) VALUES (?, ?, ?, ?, ?)', [
+      chat, MEMBER, 'user', `رسالة رقم ${i} وفيها معلومة ${i}`, new Date().toISOString(),
+    ]);
+  }
+
+  const { summarizeIfNeeded, trimChat, recentTurns, memoryOf } = await import('../src/ai.js');
+  const res = await summarizeIfNeeded(env, chat, MEMBER);
+  assert.equal(res.summarized, true);
+  const mem = await memoryOf(env, chat, MEMBER);
+  assert.match(mem.summary, /رسالة رقم 0/);
+  assert.ok(mem.summarizedUpto > 0);
+
+  await trimChat(env, chat, MEMBER);
+  const rows = await db.prepare('SELECT COUNT(*) AS n FROM ai_chat WHERE chat_id = ? AND user_id = ?').get(chat, MEMBER);
+  assert.ok(rows.n <= 30, `العدد ${rows.n}`);
+
+  const window = await recentTurns(env, chat, MEMBER, 10);
+  assert.equal(window.length, 10);
+  assert.match(window[0].text, /رسالة رقم 30/);
+
+  // الملخص مبيتكررش: تشغيل تاني من غير رسايل جديدة مش بيلخص تاني
+  const again = await summarizeIfNeeded(env, chat, MEMBER);
+  assert.equal(again.summarized, false);
+});

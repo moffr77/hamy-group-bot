@@ -154,3 +154,13 @@ CREATE TABLE IF NOT EXISTS ai_chat (
   ts      TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ai_chat_conv ON ai_chat (chat_id, user_id, id);
+
+-- ملخص ذاكرة الـAI لكل محادثة
+CREATE TABLE IF NOT EXISTS ai_memory (
+  chat_id         INTEGER NOT NULL,
+  user_id         INTEGER NOT NULL,
+  summary         TEXT NOT NULL,
+  summarized_upto INTEGER NOT NULL DEFAULT 0,
+  updated_at      TEXT NOT NULL,
+  PRIMARY KEY (chat_id, user_id)
+);
