@@ -316,7 +316,7 @@ export async function sendZakhrafa(env, chatId, text) {
 }
 
 export async function handleCommand(env, message, ctx) {
-  const raw = normalise(messageText(message));
+  const raw = normalise(messageText(message)).replace(/^\//, ''); // الناس بتكتب /اكس او كمان
   const chatId = message.chat.id;
   const user = message.from || {};
   const settings = await getSettings(env, chatId);

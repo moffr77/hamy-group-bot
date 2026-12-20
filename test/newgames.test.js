@@ -73,3 +73,16 @@ test('اللعبتين ظاهرين في قايمة الألعاب', async () =>
   assert.ok(callbacks.includes('g:xo'), 'إكس أو في القايمة');
   assert.ok(callbacks.includes('g:chain'), 'سلسلة الكلمات في القايمة');
 });
+
+test('الأمر بيشتغل بالسلاش وبدونه', async () => {
+  for (const text of ['اكس او', '/اكس او', 'xo', '/xo']) {
+    const { env, chat } = await fresh();
+    await handleUpdate(env, msg(chat, HOST, text));
+    assert.equal(arena.get(chat)?.type, 'xo', 'اشتغلت بـ ' + text);
+  }
+  for (const text of ['سلسلة', '/سلسلة', 'سلسله']) {
+    const { env, chat } = await fresh();
+    await handleUpdate(env, msg(chat, HOST, text));
+    assert.equal(arena.get(chat)?.type, 'chain', 'اشتغلت بـ ' + text);
+  }
+});
