@@ -209,6 +209,7 @@ test('اللعبة اللي محدش لعبها بتقفل لوحدها بعد �
   const stored = JSON.parse(row.json);
   stored.expiresAt = Date.now() - 1;
   db.prepare('UPDATE game_state SET json = ? WHERE chat_id = ?').run(JSON.stringify(stored), chat);
+  A.clearGameCache();
   const handled = await A.handleArenaMessage(env, msg(chat, P2, 'كلام عادي'));
   assert.equal(handled, false, 'الرسالة العادية تكمل مسارها الطبيعي');
   assert.equal(A.arena.has(chat), false, 'اللعبة اتقفلت');

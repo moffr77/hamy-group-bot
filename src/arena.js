@@ -737,20 +737,36 @@ async function handleArenaCallbackImpl(env, cb) {
 
 // ——— التخزين: الحالة في D1، والـMap مجرد نسخة للطلب الواحد ———
 
-async function hydrate(env, chatId) {
+const FRESH_MS = 3000; // قراءة واحدة من الداتابيز كل ٣ ثواني لكل جروب بالكتير
+const fresh = new Map(); // chatId -> { env, at, version, json }
+
+export function clearGameCache() { fresh.clear(); arena.clear(); }
+
+async function hydrate(env, chatId, { force = false } = {}) {
+  const hit = fresh.get(chatId);
+  if (!force && hit && hit.env === env && Date.now() - hit.at < FRESH_MS && arena.has(chatId)) {
+    return { version: hit.version, json: hit.json };
+  }
   const row = await loadGame(env, chatId);
   if (row) arena.set(chatId, row.state);
   else arena.delete(chatId);
-  return row ? { version: row.version, json: JSON.stringify(row.state, (k, v) => (v instanceof Set ? { __set: [...v] } : v)) } : { version: 0, json: '' };
+  const json = row ? JSON.stringify(row.state, (k, v) => (v instanceof Set ? { __set: [...v] } : v)) : '';
+  fresh.set(chatId, { env, at: Date.now(), version: row ? row.version : 0, json });
+  if (!row) fresh.delete(chatId);
+  return { version: row ? row.version : 0, json };
 }
 
 async function persist(env, chatId, loaded) {
   const state = arena.get(chatId);
-  if (!state) return dropGame(env, chatId);
+  if (!state) { fresh.delete(chatId); return dropGame(env, chatId); }
   // لو الحالة ما اتغيرتش، مش بنكتب — عشان الطوابع الزمنية متتحركش من غير داعي.
   const now = JSON.stringify(state, (k, v) => (v instanceof Set ? { __set: [...v] } : v));
   if (loaded && loaded.json && loaded.json === now) return false;
-  return saveGame(env, chatId, state, loaded?.version || 0);
+  let res = await saveGame(env, chatId, state, loaded?.version || 0);
+  // لو حد تاني كتب في نفس اللحظة، بنكتب نسختنا بدل ما نضيّع التغيير.
+  if (res === false) res = await saveGame(env, chatId, state, 0);
+  fresh.delete(chatId); // القراءة الجاية من الداتابيز، مش من كاش بايت
+  return res;
 }
 
 /** يشتغل على نسخة طازة من الداتابيز ويكتبها بعدين. */
@@ -778,6 +794,7 @@ export const startDescribe = (env, message, settings) => withChat(env, message.c
 export const handleArenaMessage = (env, message) => withChat(env, message.chat?.id, () => handleArenaMessageImpl(env, message));
 export async function handleArenaCallback(env, cb) {
   const chat = cb.message?.chat;
+  fresh.delete(chat?.id);
   // أوامر الليل بتيجي من الخاص: بنلاقي اللعبة من الداتابيز ونشتغل على جروبها.
   if (chat?.type === 'private') {
     const found = await findGameWithPlayer(env, cb.from?.id);

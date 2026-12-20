@@ -9,7 +9,7 @@ import { handleFileMessage } from './files.js';
 import { handlePanelCallback, handlePanelText } from './panel.js';
 import { runDaily } from './daily.js';
 import { isChatAdmin } from './admins.js';
-import { expireGames } from './gamestate.js';
+import { expireGames, expireGameLog } from './gamestate.js';
 import { openSurah, sendAyahOfDay } from './features.js';
 import { MINI_HTML, handleAppApi } from './miniapp.js';
 import { surahKeyboard, menuText } from './quran.js';
@@ -263,5 +263,6 @@ export default {
     ctx.waitUntil(import('./download.js').then((m) => m.cleanupDownloads(env)).catch(() => {}));
     ctx.waitUntil(runDaily(env).catch(() => {}));
     ctx.waitUntil(expireGames(env).catch(() => {}));
+    ctx.waitUntil(expireGameLog(env).catch(() => {}));
   },
 };

@@ -74,6 +74,12 @@ export async function expireGames(env) {
   try { await run(env, 'DELETE FROM game_state WHERE updated_at < ?', [cutoff]); } catch {}
 }
 
+/** بينضّف سجل الألعاب القديم — ٣٠ يوم كفاية للمراجعة. */
+export async function expireGameLog(env, days = 30) {
+  const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  try { await run(env, 'DELETE FROM game_log WHERE at < ?', [cutoff]); } catch {}
+}
+
 export async function openGames(env) {
   try { return await all(env, 'SELECT chat_id, game, json FROM game_state', []); } catch { return []; }
 }
