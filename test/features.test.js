@@ -68,7 +68,10 @@ test('a whisper asks in the DM, never in the group, and never takes the replied 
   assert.equal(row.body, 'نصي أنا');
   assert.equal(row.to_id, 900);
   // والكارت نزل في الجروب بعد النص بس
-  assert.match(textOf(sent(calls, 'sendMessage').filter((m) => m.body?.chat_id === chat).at(-1)), /بقرا النص/);
+  const card = sent(calls, 'sendMessage').filter((m) => m.body?.chat_id === chat).at(-1);
+  assert.match(textOf(card), /همسة لـ/);
+  assert.doesNotMatch(textOf(card), /نصي أنا/); // نص الهمسة مش بيظهر في الكارت
+  assert.doesNotMatch(textOf(card), /بقرا النص/);
 });
 
 test('an admin locks links by typing the Arabic command', async () => {

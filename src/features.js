@@ -71,6 +71,7 @@ import {
 } from './panel.js';
 import { G, V, ar, greeting, pick } from './voice.js';
 import { menuText, sendSurah, surahKeyboard, todayRef, fetchAyah, searchAyahs } from './quran.js';
+import { buildAyahCard } from './ayahcard.js';
 import { BANK } from './bank.js';
 import { ZAKHRAFA_HELP, decorate, isDecorable } from './zakhrafa.js';
 
@@ -355,9 +356,30 @@ export async function openSurah(env, chatId, number) {
 
 export async function sendAyahOfDay(env, chatId, date = new Date()) {
   const ref = todayRef(date);
+  const caption = `سورة ${ref.name} — آية ${ref.ayah}`;
+  // صورة الآية بالخط العثماني من الـCDN، وبعدها بنركّبها على كارت المصحف.
+  const art = await ayahArtwork(ref);
+  if (art) {
+    const sent = await sendPhoto(env, chatId, art, caption);
+    if (sent?.ok) return sent;
+  }
   const text = await fetchAyah(ref);
   if (!text) return sendMessage(env, chatId, 'مش قادر أوصل لنص الآية دلوقتي، جرّب تاني بعد شوية.');
-  return sendMessage(env, chatId, `📖 <b>آية اليوم</b>\n——————————\n${escapeHtml(text)}\n——————————\n<i>سورة ${escapeHtml(ref.name)} — آية ${ar(ref.ayah)}</i>`);
+  return sendMessage(env, chatId, `📖 <b>آية اليوم</b>\n${escapeHtml(text)}\n\n<i>${caption}</i>`);
+}
+
+/** صورة الآية العثمانية + كارت المصحف. بيرجع بايتات PNG أو null. */
+async function ayahArtwork(ref) {
+  const url = `https://cdn.islamic.network/quran/images/high-resolution/${ref.surah}_${ref.ayah}.png`;
+  const res = await fetch(url).catch(() => null);
+  if (!res || !res.ok || typeof res.arrayBuffer !== 'function') return null;
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (!bytes.length) return null;
+  try {
+    return await buildAyahCard(bytes, ref.surah - 1);
+  } catch {
+    return null;
+  }
 }
 
 export async function searchQuran(env, chatId, keyword) {
@@ -763,6 +785,13 @@ export async function beginWhisper(env, message, settings) {
   if (target.id === message.from.id) return sendMessage(env, chatId, G.whisperSelf());
   const inline = inlineWhisperBody(message);
   const name = displayName(target);
+  // تيليجرام ممكن يبعت نفس التحديث مرتين — مسودة واحدة بس في النافذة دي.
+  const recent = await first(
+    env,
+    'SELECT id FROM whispers WHERE from_id = ? AND chat_id = ? AND created_at > ? ORDER BY created_at DESC LIMIT 1',
+    [message.from.id, chatId, new Date(Date.now() - 15000).toISOString()],
+  );
+  if (recent) return { ok: true, duplicate: true };
   const id = newWhisperId();
   await run(
     env,
@@ -789,7 +818,8 @@ export async function handleWhisperDm(env, message) {
     [message.from.id, new Date(Date.now() - 3600e3).toISOString()],
   );
   if (!row) return false;
-  await run(env, 'UPDATE whispers SET body = ? WHERE id = ?', [body, row.id]);
+  const updated = await run(env, "UPDATE whispers SET body = ? WHERE id = ? AND body = ''", [body, row.id]);
+  if (!updated?.meta || updated.meta.changes !== 1) return true; // اتكتبت خلاص — مفيش كارت تاني
   await sendMessage(env, message.from.id, G.whisperReady());
   await postWhisperCard(env, row.chat_id, row.id, row.to_name || 'العضو');
   return true;
@@ -817,7 +847,7 @@ export async function openWhisper(env, cb, id) {
     await answerCallback(env, cb.id, 'الهمسة دي اتفتحت خلاص.');
     return { ok: true };
   }
-  const sent = await sendMessage(env, row.to_id, `🤫 <b>همسة</b>\n${escapeHtml(row.body)}`);
+  const sent = await sendMessage(env, row.to_id, G.whisperBody(escapeHtml(row.body)));
   if (!sent.ok) {
     await answerCallback(env, cb.id, G.whisperDmFirst(), { show_alert: true });
     return { ok: true };
