@@ -83,7 +83,7 @@ export async function expireGameLog(env, days = 30) {
 }
 
 export async function openGames(env) {
-  try { return await all(env, 'SELECT chat_id, game, json FROM game_state', []); } catch { return []; }
+  try { return await all(env, 'SELECT chat_id, game, json, version FROM game_state', []); } catch { return []; }
 }
 
 /** بيدور على اللعبة اللي فيها اللاعب ده (أوامر الخاص بتيجي من غير آيدي الجروب). */
@@ -91,7 +91,7 @@ export async function findGameWithPlayer(env, userId) {
   for (const row of await openGames(env)) {
     let state;
     try { state = JSON.parse(row.json, unpack); } catch { continue; }
-    if (state?.players?.some((p) => p.id === userId)) return { chatId: row.chat_id, state, version: 0 };
+    if (state?.players?.some((p) => p.id === userId)) return { chatId: row.chat_id, state, version: Number(row.version) || 0 };
   }
   return null;
 }
