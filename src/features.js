@@ -710,7 +710,7 @@ export async function startWhisper(env, message, settings) {
     chatId,
     message.from.id,
     target.id,
-    messageText(message).replace(/^همسه|^اهمس/, '').trim() || '—',
+    messageText(message).replace(/^\s*(همسة|همسه|اهمس|اهمسه)\s*/i, '').trim() || '—',
     new Date().toISOString(),
   ]);
   return sendMessage(
@@ -729,6 +729,10 @@ export async function openWhisper(env, cb, id) {
   }
   if (cb.from.id !== row.to_id) {
     await answerCallback(env, cb.id, G.whisperNotYours());
+    return { ok: true };
+  }
+  if (row.opened_at) {
+    await answerCallback(env, cb.id, 'الهمسة دي اتفتحت خلاص.');
     return { ok: true };
   }
   const sent = await sendMessage(env, row.to_id, `🤫 <b>همسة</b>\n${escapeHtml(row.body)}`);
