@@ -43,6 +43,7 @@ export function makeEnv({ maxGroups = 70, owner = 1, admins = [], channel = null
       result = 137;
     } else if (method === 'getChat') {
       result = {
+        username: channel && String(body.chat_id) === String(channel) ? 'cyborg_source' : undefined,
         id: body.chat_id,
         type: 'supergroup',
         title: 'احا',

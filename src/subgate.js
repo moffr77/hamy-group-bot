@@ -33,9 +33,37 @@ async function saveChannels(env, channels) {
 export async function addGateChannel(env, id, title, url = '') {
   const { channels } = await getGate(env);
   const clean = String(id).trim();
+  const existing = channels.find((c) => c.id === clean);
   const next = channels.filter((c) => c.id !== clean);
-  next.push({ id: clean, title: title || clean, url: url || channelUrl(clean) });
+  next.push({ id: clean, title: title || existing?.title || clean, url: url || existing?.url || channelUrl(clean) });
   return saveChannels(env, next);
+}
+
+/** بيضيف قناة بعد ما يسأل تيليجرام عن اسمها ويوزرنيمها. */
+export async function addGateChannelSmart(env, id) {
+  const clean = String(id).trim();
+  const { channels } = await getGate(env);
+  if (channels.some((c) => c.id === clean)) return { added: false, channels };
+  const info = await call(env, 'getChat', { chat_id: clean }).catch(() => null);
+  const title = info?.ok ? info.result?.title || clean : clean;
+  const next = await addGateChannel(env, clean, title, bestUrl(info, clean));
+  return { added: true, title, channels: next };
+}
+
+/** إشعار «البوت بقى في قناة» مرة واحدة لكل قناة. */
+export async function markChannelSeen(env, id) {
+  const clean = String(id).trim();
+  const row = await first(env, "SELECT value FROM config WHERE key = 'seen_channels'", []);
+  let list = [];
+  try {
+    list = JSON.parse(row?.value || '[]');
+  } catch {
+    list = [];
+  }
+  if (list.includes(clean)) return false;
+  list.push(clean);
+  await run(env, "INSERT INTO config (key, value) VALUES ('seen_channels', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [JSON.stringify(list)]);
+  return true;
 }
 
 export async function removeGateChannel(env, id) {
@@ -48,14 +76,23 @@ export async function clearGate(env) {
 }
 
 export function channelUrl(channel) {
-  const value = String(channel);
+  const value = String(channel).trim();
   if (/^-?\d+$/.test(value)) return `https://t.me/c/${value.replace(/^-100/, '')}`;
   return `https://t.me/${value.replace(/^@/, '')}`;
 }
 
+/** لينك مضمون للقناة: يوزرنيم لو موجود، وإلا اللينك المخزّن، وإلا آخر حل. */
+function bestUrl(info, id, provided, existing) {
+  const username = info?.ok ? info.result?.username : '';
+  if (username) return `https://t.me/${username}`;
+  if (provided) return provided;
+  if (existing) return existing;
+  return channelUrl(id);
+}
+
 async function askTelegram(env, channel, userId) {
   const res = await call(env, 'getChatMember', { chat_id: channel, user_id: userId });
-  if (res.ok) return { ok: OK_STATUS.includes(res.result?.status), known: true };
+  if (res.ok) return { ok: OK_STATUS.includes(String(res.result?.status || '').toLowerCase().trim()), known: true };
   const err = String(res.error || '');
   if (/user not found|participant_id_invalid|user_not_participant/i.test(err)) return { ok: false, known: true };
   return { ok: true, known: false, error: err }; // مشكلة مؤقتة → مانقفلش الباب
@@ -63,6 +100,8 @@ async function askTelegram(env, channel, userId) {
 
 /** بيرجع { gate, ok, missing:[{id,title,url}] } — الكاش لكل قناة، وforce بيتجاهله. */
 export async function isSubscribed(env, userId, { force = false } = {}) {
+  // المالك بيعدّي دايمًا، قبل أي فحص أو كاش.
+  if (Number(userId) === Number(env.OWNER_ID || 0)) return { gate: false, ok: true, missing: [], owner: true };
   const { channels } = await getGate(env);
   if (!channels.length) return { gate: false, ok: true, missing: [] };
   const cached = await all(env, 'SELECT channel, ok, at FROM sub_checks WHERE user_id = ?', [userId]);
@@ -92,9 +131,13 @@ export async function isSubscribed(env, userId, { force = false } = {}) {
 }
 
 export function gateText(missing) {
-  if (missing.length === 1) return `🚪 عشان تستخدم البوت، اشترك في قناة «${missing[0].title}» الأول.`;
-  const names = missing.map((c) => `«${c.title}»`).join(' و');
-  return `🚪 عشان تستخدم البوت، اشترك في القنوات دي الأول: ${names}.`;
+  const head =
+    missing.length === 1
+      ? `🚪 عشان تستخدم البوت، اشترك في قناة «${missing[0].title}» الأول.`
+      : `🚪 عشان تستخدم البوت، اشترك في القنوات دي الأول: ${missing.map((c) => `«${c.title}»`).join(' و')}.`;
+  // اللينك كنص كمان، لو الزرار مفتحش عند حد.
+  const links = missing.map((c) => c.url || channelUrl(c.id)).join('\n');
+  return `${head}\n${links}`;
 }
 
 function gateKeyboard(missing) {

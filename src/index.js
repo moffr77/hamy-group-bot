@@ -10,7 +10,7 @@ import { handlePanelCallback, handlePanelText } from './panel.js';
 import { runDaily } from './daily.js';
 import { isChatAdmin } from './admins.js';
 import { expireGames, expireGameLog } from './gamestate.js';
-import { addGateChannel, getGate, isSubscribed, looksLikeBotUse, recheckGate, sendGate } from './subgate.js';
+import { addGateChannelSmart, getGate, isSubscribed, looksLikeBotUse, markChannelSeen, recheckGate, sendGate } from './subgate.js';
 import { openSurah, sendAyahOfDay, handleWhisperDm } from './features.js';
 import { MINI_HTML, handleAppApi } from './miniapp.js';
 import { surahKeyboard, menuText } from './quran.js';
@@ -72,7 +72,7 @@ export async function handleUpdate(env, update) {
     if (chat.type === 'channel') {
       const ownerId = Number(env.OWNER_ID || 0);
       const status = m.new_chat_member?.status;
-      if (ownerId && ['administrator', 'member'].includes(status)) {
+      if (ownerId && ['administrator', 'member'].includes(status) && (await markChannelSeen(env, chat.id))) {
         const title = chat.title || String(chat.id);
         await sendMessage(env, ownerId, `📣 البوت بقى في قناة: <b>${escapeHtml(title)}</b>\n<code>${chat.id}</code>`, {
           reply_markup: { inline_keyboard: [[{ text: 'ضيفها للاشتراك الإجباري', callback_data: `sub:add:${chat.id}` }]] },
@@ -97,19 +97,22 @@ export async function handleUpdate(env, update) {
         return { ok: true };
       }
       const id = String(cq.data).slice(8);
-      const info = await call(env, 'getChat', { chat_id: id });
-      const title = info.ok ? info.result?.title || id : id;
-      const list = await addGateChannel(env, id, title);
-      await answerCallback(env, cq.id, `تم ✅ (${list.length})`);
-      return { ok: true };
-    }
-    if (cq.from?.id !== ownerId) {
-      const sub = await isSubscribed(env, cq.from.id);
-      if (sub.gate && !sub.ok) {
-        await answerCallback(env, cq.id, 'اشترك في القناة الأول 🚪');
-        await sendGate(env, cq.message?.chat?.id || cq.from.id, cq.from.id, sub);
+      const res = await addGateChannelSmart(env, id);
+      if (!res.added) {
+        await answerCallback(env, cq.id, 'مضافة خلاص');
         return { ok: true };
       }
+      await answerCallback(env, cq.id, '✅ تمت إضافة القناة');
+      if (cq.message?.message_id) {
+        await call(env, 'editMessageText', {
+          chat_id: cq.message.chat.id,
+          message_id: cq.message.message_id,
+          text: `✅ تمت إضافة «${res.title}» للاشتراك الإجباري`,
+          reply_markup: { inline_keyboard: [] },
+        });
+      }
+      await sendMessage(env, ownerId, `الاشتراك الإجباري شغال على: ${res.channels.map((c) => c.title).join(' + ')}`);
+      return { ok: true };
     }
     if (String(update.callback_query.data || '').startsWith('p:')) return handlePanelCallback(env, update.callback_query);
     const qdata = String(update.callback_query.data || '');

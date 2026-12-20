@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { makeEnv, uniqueChat, sent, textOf } from './fake.js';
 import { handleUpdate } from '../src/index.js';
 import { getSettings, registerGroup, saveSettings } from '../src/store.js';
-import { addGateChannel, clearGate, getGate, isSubscribed, looksLikeBotUse } from '../src/subgate.js';
+import { addGateChannel, addGateChannelSmart, clearGate, getGate, isSubscribed, looksLikeBotUse, sendGate } from '../src/subgate.js';
 
 const OWNER = 1;
 const ADMIN = 4242;
@@ -167,4 +167,51 @@ test('قناة بترجع خطأ من تيليجرام: الباب بيفضل م
   assert.equal(sub.ok, true, 'مش هنقفل الباب بسبب عطل');
   const logged = db.prepare("SELECT * FROM admin_log WHERE action = 'gate_error'").all();
   assert.equal(logged.length, 1);
+});
+
+test('المالك بيعدّي دايمًا حتى لو الكاش سلبي', async () => {
+  const { env, db } = makeEnv({ owner: OWNER, admins: [ADMIN], channel: CHANNEL, subscribers: [] });
+  await addGateChannel(env, String(CHANNEL), 'سورس Cyborg');
+  db.prepare('INSERT INTO sub_checks (user_id, channel, ok, at) VALUES (?, ?, 0, ?)').run(OWNER, String(CHANNEL), new Date().toISOString());
+  const sub = await isSubscribed(env, OWNER);
+  assert.equal(sub.ok, true);
+  assert.equal(sub.owner, true);
+});
+
+test('لينك الزرار: يوزرنيم لو موجود، واللينك كنص في الرسالة', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER, admins: [ADMIN], channel: CHANNEL, subscribers: [] });
+  const res = await addGateChannelSmart(env, String(CHANNEL));
+  assert.equal(res.added, true);
+  const url = res.channels[0].url;
+  assert.match(url, /^https:\/\/t\.me\//);
+  assert.doesNotMatch(url, /^https:\/\/t\.me\/c\//, 'مش رابط داخلي');
+  const sub = await isSubscribed(env, 555);
+  await sendGate(env, 555, 555, sub);
+  const body = sent(calls, 'sendMessage').at(-1).body;
+  assert.ok(body.text.includes(url), 'اللينك موجود في نص الرسالة');
+});
+
+test('زرار الإضافة: تعديل الرسالة + شيل الكيبورد + سطر واحد، ومفيش تكرار', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER, admins: [ADMIN], channel: CHANNEL, subscribers: [OWNER] });
+  const cb = (id) => ({ update_id: ++n, callback_query: { id: 'cb' + id, from: { id: OWNER, first_name: 'محمد' }, data: `sub:add:${id}`, message: { message_id: 9, chat: { id: OWNER, type: 'private' } } } });
+  await handleUpdate(env, cb('-1005555555555'));
+  const edit = sent(calls, 'editMessageText').at(-1);
+  assert.match(edit.body.text, /تمت إضافة/);
+  assert.deepEqual(edit.body.reply_markup.inline_keyboard, []);
+  assert.ok(sent(calls, 'answerCallbackQuery').some((c) => /تمت إضافة/.test(c.body.text || '')));
+  assert.match(sent(calls, 'sendMessage').at(-1).body.text, /شغال على:/);
+  // تاني مرة: مضافة خلاص ومفيش تعديل جديد
+  const before = sent(calls, 'editMessageText').length;
+  await handleUpdate(env, cb('-1005555555555'));
+  assert.equal(sent(calls, 'editMessageText').length, before);
+  assert.ok(sent(calls, 'answerCallbackQuery').some((c) => /مضافة خلاص/.test(c.body.text || '')));
+});
+
+test('إشعار «البوت بقى في قناة» مرة واحدة لكل قناة', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER, admins: [ADMIN], channel: CHANNEL, subscribers: [OWNER] });
+  const upd = { update_id: ++n, my_chat_member: { chat: { id: -1008888888888, type: 'channel', title: 'قناة' }, new_chat_member: { status: 'member' } } };
+  await handleUpdate(env, upd);
+  await handleUpdate(env, { ...upd, update_id: ++n, my_chat_member: { ...upd.my_chat_member, new_chat_member: { status: 'administrator' } } });
+  const notes = sent(calls, 'sendMessage').filter((c) => /البوت بقى في قناة/.test(c.body.text || ''));
+  assert.equal(notes.length, 1);
 });
