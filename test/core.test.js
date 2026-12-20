@@ -100,11 +100,11 @@ test('re-adding a group that is already registered does not count twice', async 
   assert.equal(await groupCount(env), 1);
 });
 
-test('every feature starts off: nothing runs until an admin enables it', () => {
+test('everything starts off except whisper: nothing runs until an admin enables it', () => {
   const s = defaultSettings();
   assert.deepEqual(Object.values(s.locks).filter((v) => v === true), []);
   assert.equal(s.welcome.enabled, false);
-  assert.equal(s.whisper.enabled, false);
+  assert.equal(s.whisper.enabled, true); // محمد: همسة وصارحني مفتوحين افتراضي
   assert.equal(s.games.enabled, false);
   assert.equal(s.points.enabled, false);
   assert.equal(s.gate.enabled, false);

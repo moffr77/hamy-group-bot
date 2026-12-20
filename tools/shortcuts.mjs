@@ -30,18 +30,30 @@ async function fire(ctx, update) {
   };
 }
 
-// ١) «ه» رد على عضو والميزة شغالة → همسة
+// ١) «ه» رد على عضو والميزة شغالة → همسة، ومفيش أي رسالة في الجروب
 {
   const ctx = await scene(true);
   const r = await fire(ctx, msg(ctx.chat, A, 'ه', replyTo()));
-  const row = ctx.db.prepare('SELECT * FROM whispers').get();
-  check('«ه» كرد → بيسأل المُرسل عن النص في الخاص', /اكتب نص الهمسة/.test(r.made.filter((c) => c.method === 'sendMessage' && c.body.chat_id === A).at(-1)?.body?.text || ''), '');
-  check('«ه» كرد → الجروب بيشوف «بيجهّز همسة»', /بيجهّز همسة/.test(r.last), r.last.slice(0, 50));
+  const inGroup = r.made.filter((c) => c.method === 'sendMessage' && c.body.chat_id === ctx.chat);
+  const dm = r.made.filter((c) => c.method === 'sendMessage' && c.body.chat_id === A).at(-1);
+  check('«ه» كرد → صفر رسايل في الجروب', inGroup.length === 0, inGroup.map((c) => c.body.text).join(' | '));
+  check('«ه» كرد → البوت بيسأل المُرسل في الخاص', /اكتب نص الهمسة/.test(dm?.body?.text || ''), (dm?.body?.text || '').slice(0, 50));
+  const draft = ctx.db.prepare('SELECT * FROM whispers').get();
+  check('«ه» كرد → مسودة من غير نص لسه مستنية', draft?.body === '' && draft?.to_id === B, JSON.stringify({ body: draft?.body, to: draft?.to_id }));
   // وبعد ما يكتب النص في الخاص
-  const b2 = ctx.calls.length;
-  await handleUpdate(ctx.env, msg(A, A, 'كلامي السر', { chatType: 'private' }));
+  const r2 = await fire(ctx, msg(A, A, 'كلامي السر', { chatType: 'private' }));
   const row2 = ctx.db.prepare('SELECT * FROM whispers').get();
-  check('بعد كتابة النص في الخاص → الهمسة اتخزنت للعضو الصح', Boolean(row2) && row2.to_id === B && row2.body === 'كلامي السر', JSON.stringify({ to: row2?.to_id, body: row2?.body }));
+  check('بعد النص في الخاص → الهمسة اتخزنت للعضو الصح', row2?.to_id === B && row2?.body === 'كلامي السر', JSON.stringify({ to: row2?.to_id, body: row2?.body }));
+  const card = r2.made.filter((c) => c.method === 'sendMessage' && c.body.chat_id === ctx.chat).at(-1);
+  check('والكارت نزل في الجروب بعد النص بس', /همسة لـ/.test(card?.body?.text || ''), (card?.body?.text || '').slice(0, 45));
+}
+
+// ١.ب) نص الرسالة المردود عليها مبيستخدمش كهمسة
+{
+  const ctx = await scene(true);
+  await fire(ctx, msg(ctx.chat, A, 'همسه', { reply_to_message: { message_id: 77, from: { id: B, first_name: 'u2' }, text: 'كلام حد تاني' } }));
+  const draft = ctx.db.prepare('SELECT * FROM whispers').get();
+  check('«همسه» كرد → نص الرسالة المردود عليها مش بيتخزن', draft?.body === '', JSON.stringify({ body: draft?.body }));
 }
 
 // ٢) «ص» رد على عضو والميزة شغالة → صارحني
@@ -79,6 +91,20 @@ async function fire(ctx, update) {
   check('«همسة النص» لسه شغالة والنص نضيف', row?.body === 'كلام سري', row?.body);
   const r2 = await fire(ctx, msg(ctx.chat, A, 'صارحني', replyTo()));
   check('«صارحني» لسه شغالة', /بيجهّز كلام|اكتب اللي في نفسك/.test(r2.made.map((c) => c.body.text || '').join(' ')), '');
+}
+
+// ٦) جروب جديد من غير أي تفعيل → الهمسة شغالة على طول
+{
+  const { env, calls } = makeEnv({ owner: 1 });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'جروب جديد', 1); // مفيش أي saveSettings
+  const b = calls.length;
+  await handleUpdate(env, { update_id: 990100, message: { message_id: 1, date: 1, chat: { id: chat, type: 'supergroup', title: 'جروب جديد' }, from: { id: A, first_name: 'u1' }, text: 'همسه', reply_to_message: { message_id: 2, from: { id: B, first_name: 'u2' } } } });
+  const made = calls.slice(b).filter((c) => c.method === 'sendMessage');
+  const inGroup = made.filter((c) => c.body.chat_id === chat);
+  const dm = made.filter((c) => c.body.chat_id === A).at(-1);
+  check('جروب جديد من غير تفعيل → «همسه» شغالة فورًا', /اكتب نص الهمسة/.test(dm?.body?.text || ''), (dm?.body?.text || '').slice(0, 45));
+  check('جروب جديد من غير تفعيل → صفر رسايل في الجروب', inGroup.length === 0, inGroup.map((c) => c.body.text).join(' | '));
 }
 
 let pass = 0;

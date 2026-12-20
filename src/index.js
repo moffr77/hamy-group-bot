@@ -243,6 +243,40 @@ export default {
       return Response.json({ hook, info: info.result, secret_set: true });
     }
 
+    // مؤقت للاختبار الحقيقي في الجروب — بيتشال بعد التيست
+    if (url.pathname === '/diag' && request.method === 'POST') {
+      if (!env.DIAG_KEY || request.headers.get('x-diag') !== env.DIAG_KEY) {
+        return new Response('forbidden', { status: 403 });
+      }
+      const body = await request.json();
+      if (body.op === 'delete') {
+        const out = [];
+        for (const id of body.message_ids || []) out.push(await call(env, 'deleteMessage', { chat_id: body.chat_id, message_id: id }));
+        return Response.json({ out: out.map((r) => ({ ok: r.ok, error: r.error })) });
+      }
+      const { diagTrace } = await import('./tg.js');
+      diagTrace.length = 0;
+      globalThis.__diag = true;
+      let error = null;
+      try {
+        await handleUpdate(env, body.update);
+      } catch (e) {
+        error = String(e);
+      }
+      globalThis.__diag = false;
+      return Response.json({
+        error,
+        trace: diagTrace.map((t) => ({
+          method: t.method,
+          ok: t.ok,
+          error: t.error || null,
+          chat_id: t.payload?.chat_id,
+          message_id: t.result?.message_id,
+          text: t.payload?.text || t.payload?.caption || '',
+        })),
+      });
+    }
+
     if (request.method !== 'POST') return new Response('hamy');
 
     const got = request.headers.get('X-Telegram-Bot-Api-Secret-Token');

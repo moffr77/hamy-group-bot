@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS whispers (
   from_id     INTEGER NOT NULL,
   to_id       INTEGER NOT NULL,
   body        TEXT NOT NULL,
+  to_name     TEXT,
   created_at  TEXT NOT NULL,
   opened_at   TEXT
 );

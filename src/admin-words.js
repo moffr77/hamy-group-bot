@@ -53,6 +53,32 @@ export function matchAdminCommand(raw) {
   return null;
 }
 
+// كلمات مزدوجة المعنى: لوحدها مش أمر — بنسأل قبل أي تنفيذ.
+const AMBIGUOUS = {
+  'رفع': ['رفع ادمن', 'شيل القيد'],
+  'ارفع': ['رفع ادمن', 'شيل القيد'],
+  'شيل': ['شيل التثبيت', 'فك الكتم', 'الغاء الحظر', 'تنزيل من المشرفية'],
+  'فك': ['فك الكتم', 'الغاء الحظر', 'شيل التثبيت'],
+  'الغي': ['الغاء الحظر', 'فك الكتم', 'تنزيل من المشرفية'],
+  'نزل': ['تنزيل من المشرفية'],
+};
+const FILLER = ['يا', 'بوت', 'لو', 'سمحت', 'من', 'فضلك', 'بس'];
+
+/** بيرجع { word, options } لو الرسالة كلمة مزدوجة المعنى لوحدها، وإلا null. */
+export function ambiguousAdminWord(raw) {
+  const t = normalise(String(raw || ''))
+    .replace(/[^\p{L}\p{N} ]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!t) return null;
+  const words = t.split(' ');
+  if (words.length > 2) return null;
+  const hit = words.find((w) => AMBIGUOUS[w]);
+  if (!hit) return null;
+  if (words.some((w) => !AMBIGUOUS[w] && !FILLER.includes(w))) return null;
+  return { word: hit, options: AMBIGUOUS[hit] };
+}
+
 /** وصف الهدف: اسم + يوزرنيم + آيدي — بيتكتب في كل رد إداري. */
 export function describeTarget(user, { photo = true } = {}) {
   const name = String(user?.first_name || user?.username || 'عضو').trim();

@@ -23,7 +23,7 @@ export function defaultSettings() {
     warn_action: 'kick',
     welcome: { enabled: false, text: 'أهلًا {NAME} في {GROUP} 🌿' },
     gate: { enabled: false },
-    whisper: { enabled: false },
+    whisper: { enabled: true }, // همسة وصارحني مفتوحين افتراضي — الأدمن يقدر يقفلهم
     games: { enabled: false },
     points: { enabled: false },
     tags: { min_role: 'creator' },

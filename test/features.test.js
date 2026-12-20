@@ -8,6 +8,7 @@ import {
   MENU,
   drainTagQueue,
   handlePrivate,
+  handleWhisperDm,
   handleCallback,
   handleCommand,
   onNewMembers,
@@ -33,20 +34,41 @@ function msg(chatId, userId, text, extra = {}) {
   };
 }
 
-test('whisper is refused until an admin turns it on', async () => {
+test('whisper works in a fresh group with no setup, and an admin can still close it', async () => {
   const { env, calls } = makeEnv();
   const chat = uniqueChat();
+  // جروب جديد من غير أي تفعيل: «همسه» بترد على طول
   await startWhisper(env, msg(chat, OWNER, 'همسه', { reply_to_message: { from: { id: 900 } } }), await getSettings(env, chat));
+  assert.doesNotMatch(textOf(sent(calls, 'sendMessage').at(-1)), /مقفولة/);
+  // والأدمن لو قفلها بنفسه، الرسالة بتظهر
+  const settings = await getSettings(env, chat);
+  settings.whisper.enabled = false;
+  await startWhisper(env, msg(chat, OWNER, 'همسه', { reply_to_message: { from: { id: 900 } } }), settings);
   assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /مقفولة/);
 });
 
-test('the whisper card says the bot can read it', async () => {
+test('a whisper asks in the DM, never in the group, and never takes the replied text', async () => {
   const { env, calls } = makeEnv();
   const chat = uniqueChat();
   const settings = await getSettings(env, chat);
   settings.whisper.enabled = true;
-  await startWhisper(env, msg(chat, OWNER, 'همسه', { reply_to_message: { from: { id: 900, first_name: 'سارة' } } }), settings);
-  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /بقرا النص/);
+  await startWhisper(
+    env,
+    msg(chat, OWNER, 'همسه', { reply_to_message: { from: { id: 900, first_name: 'سارة' }, text: 'كلام مش بتاعي' } }),
+    settings,
+  );
+  // مفيش ولا رسالة في الجروب
+  assert.equal(sent(calls, 'sendMessage').filter((m) => m.body?.chat_id === chat).length, 0);
+  const dm = sent(calls, 'sendMessage').at(-1);
+  assert.equal(dm.body.chat_id, OWNER);
+  assert.match(textOf(dm), /اكتب نص الهمسة/);
+  // النص بييجي من رسالة العضو في الخاص
+  await handleWhisperDm(env, { message_id: 5, chat: { id: OWNER, type: 'private' }, from: { id: OWNER }, text: 'نصي أنا' });
+  const row = await first(env, 'SELECT * FROM whispers WHERE from_id = ? ORDER BY created_at DESC LIMIT 1', [OWNER]);
+  assert.equal(row.body, 'نصي أنا');
+  assert.equal(row.to_id, 900);
+  // والكارت نزل في الجروب بعد النص بس
+  assert.match(textOf(sent(calls, 'sendMessage').filter((m) => m.body?.chat_id === chat).at(-1)), /بقرا النص/);
 });
 
 test('an admin locks links by typing the Arabic command', async () => {

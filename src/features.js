@@ -35,7 +35,7 @@ import {
   warningsFor,
 } from './store.js';
 import { mute, unmute } from './protect.js';
-import { matchAdminCommand } from './admin-words.js';
+import { matchAdminCommand, ambiguousAdminWord } from './admin-words.js';
 import { startConfess } from './games.js';
 import { findMedia, duration } from './media.js';
 import { bannerBytes } from './cards.js';
@@ -598,6 +598,16 @@ export async function handleCommand(env, message, ctx) {
     return sendTargetCard(env, chatId, target, `✅ <b>${label}</b>`, detail);
   }
 
+  // كلمة مزدوجة المعنى لوحدها («رفع»، «شيل»، «فك»…): بنسأل، ومفيش تنفيذ.
+  const vague = ambiguousAdminWord(raw);
+  if (vague) {
+    if (!admin) return false;
+    const who = message.reply_to_message?.from;
+    const on = who ? ` على ${escapeHtml(displayName(who))}` : '';
+    const opts = vague.options.map((o) => `«${o}»`).join(' ولا ');
+    return sendMessage(env, chatId, `«${vague.word}» لوحدها مش واضحة${on} — ${opts}؟ اكتب الأمر كامل، ومفيش حاجة هتتنفّذ غير لما توضّح.`);
+  }
+
   if (raw === 'تاك للكل' || raw === 'تاج للكل' || raw === '@all' || raw === 'تاك') {
     return tagAll(env, message, settings, admin);
   }
@@ -708,66 +718,76 @@ export async function drainTagQueue(env) {
 
 // ---------------- whispers ----------------
 
-const pendingWhisper = new Map(); // userId -> { chatId, targetId, targetName }
+const DRAFT = '';
 
-/** «ه» لوحدها كرد: بنسأل المُرسل عن النص في الخاص، وبعدها بنبعت الكارت للجروب. */
-export async function whisperShortcut(env, message, settings) {
+const newWhisperId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+
+/** نص الهمسة اللي في نفس الرسالة (بعد كلمة التشغيل)، من غير أي حاجة من الرسالة المردود عليها. */
+function inlineWhisperBody(message) {
+  const raw = messageText(message).trim();
+  const norm = normalise(raw).replace(/\s+/g, ' ').trim();
+  if (['ه', 'همسه', 'همسة', 'اهمس', 'اهمسه'].includes(norm)) return '';
+  const rest = raw.match(/^(?:همسة|همسه|اهمس|اهمسه)\s+([\s\S]+)$/);
+  return rest ? rest[1].trim() : raw;
+}
+
+async function postWhisperCard(env, chatId, id, name) {
+  return sendMessage(env, chatId, G.whisperCard(escapeHtml(name)), {
+    reply_markup: { inline_keyboard: [[{ text: 'افتح الهمسة', callback_data: `wh:${id}` }]] },
+  });
+}
+
+/**
+ * بداية همسة من رسالة في الجروب: مفيش أي رسالة في الجروب خالص.
+ * المرسل إليه هو صاحب الرسالة المردود عليها بس — والنص بييجي من رسالة المُرسل نفسه،
+ * إما في نفس الرسالة بعد الكلمة، أو في الخاص لما البوت يسأله.
+ */
+export async function beginWhisper(env, message, settings) {
   const chatId = message.chat.id;
   if (!settings.whisper?.enabled) return sendMessage(env, chatId, G.whisperOff());
   const target = message.reply_to_message?.from;
   if (!target) return sendMessage(env, chatId, G.whisperNoReply());
   if (target.id === message.from.id) return sendMessage(env, chatId, G.whisperSelf());
-  pendingWhisper.set(message.from.id, { chatId, targetId: target.id, targetName: displayName(target) });
-  const dm = await sendMessage(env, message.from.id, `🤫 اكتب نص الهمسة هنا في الخاص، وهوصلها لـ ${escapeHtml(displayName(target))} من غير ما حد يشوفها.`);
+  const inline = inlineWhisperBody(message);
+  const name = displayName(target);
+  const id = newWhisperId();
+  await run(
+    env,
+    'INSERT INTO whispers (id, chat_id, from_id, to_id, body, to_name, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [id, chatId, message.from.id, target.id, inline || DRAFT, name, new Date().toISOString()],
+  );
+  if (inline) return postWhisperCard(env, chatId, id, name);
+  const dm = await sendMessage(env, message.from.id, G.whisperAsk(escapeHtml(name)));
   if (!dm.ok) {
-    pendingWhisper.delete(message.from.id);
+    await run(env, 'DELETE FROM whispers WHERE id = ?', [id]);
     return sendMessage(env, chatId, G.whisperDmFirst());
   }
-  return sendMessage(env, chatId, `🤫 ${escapeHtml(displayName(message.from))} بيجهّز همسة… استنوا شوية.`);
+  return { ok: true };
 }
 
-/** رسالة في الخاص وفيها نص الهمسة اللي مستنية. */
+/** رسالة في الخاص وفيها نص همسة مستنية من نفس العضو. */
 export async function handleWhisperDm(env, message) {
-  const entry = pendingWhisper.get(message.from.id);
-  if (!entry) return false;
+  if (message.chat?.type !== 'private') return false;
   const body = messageText(message).trim();
   if (!body) return false;
-  pendingWhisper.delete(message.from.id);
-  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-  await run(env, 'INSERT INTO whispers (id, chat_id, from_id, to_id, body, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
-    id, entry.chatId, message.from.id, entry.targetId, body, new Date().toISOString(),
-  ]);
-  await sendMessage(env, message.from.id, '✅ الهمسة جاهزة، بعتّ الكارت في الجروب — هو بس اللي يقدر يفتحها.');
-  await sendMessage(env, entry.chatId, G.whisperCard(escapeHtml(entry.targetName)), {
-    reply_markup: { inline_keyboard: [[{ text: 'افتح الهمسة', callback_data: `wh:${id}` }]] },
-  });
+  const row = await first(
+    env,
+    "SELECT * FROM whispers WHERE from_id = ? AND body = '' AND created_at > ? ORDER BY created_at DESC LIMIT 1",
+    [message.from.id, new Date(Date.now() - 3600e3).toISOString()],
+  );
+  if (!row) return false;
+  await run(env, 'UPDATE whispers SET body = ? WHERE id = ?', [body, row.id]);
+  await sendMessage(env, message.from.id, G.whisperReady());
+  await postWhisperCard(env, row.chat_id, row.id, row.to_name || 'العضو');
   return true;
 }
 
+export async function whisperShortcut(env, message, settings) {
+  return beginWhisper(env, message, settings);
+}
+
 export async function startWhisper(env, message, settings) {
-  const chatId = message.chat.id;
-  if (!settings.whisper?.enabled) return sendMessage(env, chatId, G.whisperOff());
-  const target = message.reply_to_message?.from;
-  if (!target) return sendMessage(env, chatId, G.whisperNoReply());
-  if (target.id === message.from.id) return sendMessage(env, chatId, G.whisperSelf());
-  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-  await run(env, 'INSERT INTO whispers (id, chat_id, from_id, to_id, body, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
-    id,
-    chatId,
-    message.from.id,
-    target.id,
-    (() => {
-      const body = messageText(message).replace(/^\s*(همسة|همسه|اهمس|اهمسه)\s*/i, '').trim();
-      return normalise(body) === 'ه' ? '—' : body || '—';
-    })(),
-    new Date().toISOString(),
-  ]);
-  return sendMessage(
-    env,
-    chatId,
-    G.whisperCard(escapeHtml(displayName(target))),
-    { reply_markup: { inline_keyboard: [[{ text: 'افتح الهمسة', callback_data: `wh:${id}` }]] } },
-  );
+  return beginWhisper(env, message, settings);
 }
 
 export async function openWhisper(env, cb, id) {

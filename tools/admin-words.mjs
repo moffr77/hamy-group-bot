@@ -86,6 +86,20 @@ for (const [expected, words] of Object.entries(map)) {
   check('ترحيب: فيه الاسم واليوزر والآيدي', /سارة/.test(cap) && /@sara_21/.test(cap) && /21/.test(cap), cap.replace(/\n/g, ' | ').slice(0, 100));
 }
 
+// ٥) كلمة مزدوجة المعنى لوحدها → سؤال، ومفيش تنفيذ
+{
+  const ctx = await scene();
+  const r = await fire(ctx, msg(ctx.chat, OWNER, 'رفع', { reply_to_message: { message_id: 5, from: { id: MEMBER, first_name: 'سارة' } } }));
+  check('«رفع» لوحدها → سؤال واضح', /مش واضحة/.test(r.last), r.last.slice(0, 80));
+  check('«رفع» لوحدها → مفيش أي تنفيذ', r.api.length === 0, r.api.join(','));
+  const r2 = await fire(ctx, msg(ctx.chat, OWNER, 'شيل', { reply_to_message: { message_id: 5, from: { id: MEMBER, first_name: 'سارة' } } }));
+  check('«شيل» لوحدها → سؤال ومفيش تنفيذ', /مش واضحة/.test(r2.last) && r2.api.length === 0, r2.api.join(',') + ' | ' + r2.last.slice(0, 50));
+  const r3 = await fire(ctx, msg(ctx.chat, MEMBER, 'رفع'));
+  check('«رفع» من عضو عادي → كلام عادي، مفيش رد', r3.texts.length === 0, r3.texts.join(' | ').slice(0, 60));
+  const r4 = await fire(ctx, msg(ctx.chat, OWNER, 'رفع ادمن', { reply_to_message: { message_id: 5, from: { id: MEMBER, first_name: 'سارة' } } }));
+  check('«رفع ادمن» كاملة لسه بتنفّذ', r4.api.some((m) => /promote/i.test(m)), r4.api.join(','));
+}
+
 let pass = 0;
 for (const x of out) { if (x.ok) pass += 1; console.log(`${x.ok ? '✔' : '✘'} ${x.name}${x.detail ? ' — ' + String(x.detail).slice(0, 80) : ''}`); }
 console.log(`\n== ${out.length} فحص · ${pass} نجح · ${out.length - pass} فشل`);
