@@ -5,6 +5,9 @@
 import { ar } from './voice.js';
 import { PACKS } from './bank-data.js';
 import { EXTRA_PACKS } from './bank-extra.js';
+import { MORE_PACKS } from './bank-more.js';
+import { MORE2_PACKS } from './bank-more2.js';
+import { MORE3_PACKS } from './bank-more3.js';
 
 const CAPITALS = [
   ['مصر', 'القاهرة'], ['السعودية', 'الرياض'], ['الإمارات', 'أبوظبي'], ['الكويت', 'الكويت'],
@@ -182,7 +185,7 @@ function buildBank() {
 
 function importPacks() {
   const out = [];
-  for (const pack of [...Object.values(PACKS), ...Object.values(EXTRA_PACKS)]) {
+  for (const pack of [...Object.values(PACKS), ...Object.values(EXTRA_PACKS), ...Object.values(MORE_PACKS), ...Object.values(MORE2_PACKS), ...Object.values(MORE3_PACKS)]) {
     for (const [q, correct, w1, w2, w3, level] of pack.rows) {
       const options = [correct, w1, w2, w3].sort(() => Math.random() - 0.5);
       out.push({ q, options, answer: options.indexOf(correct), cat: pack.cat, level });
@@ -194,6 +197,20 @@ function importPacks() {
 export const BANK = [...buildBank(), ...importPacks()];
 
 export const CATEGORIES = ['عام', 'دين', 'رياضة', 'جغرافيا', 'تاريخ', 'علوم', 'فن', 'ألغاز', 'مصر', 'حساب'];
+
+/** وزن كل فئة في الاختيار العشوائي — الحساب أقل من 15% بطلب المستخدم. */
+export const WEIGHTS = {
+  تاريخ: 16,
+  جغرافيا: 15,
+  عام: 15,
+  علوم: 12,
+  حساب: 12,
+  دين: 10,
+  رياضة: 9,
+  ألغاز: 7,
+  فن: 6,
+  مصر: 6,
+};
 
 /** كل فئة وعدد أسئلتها — بيتحسب من البنك نفسه. */
 export function categoryCounts() {
@@ -208,7 +225,13 @@ export async function pickQuestion(env, chatId, category = null, level = null) {
   // كده الحساب اللي بيتولّد كتير مش بياكل باقي الأنواع.
   if (!category) {
     const cats = [...new Set(BANK.map((x) => x.cat))];
-    category = cats[Math.floor(Math.random() * cats.length)];
+    const total = cats.reduce((sum, c) => sum + (WEIGHTS[c] || 5), 0);
+    let roll = Math.random() * total;
+    for (const c of cats) {
+      roll -= WEIGHTS[c] || 5;
+      if (roll <= 0) { category = c; break; }
+    }
+    if (!category) category = cats[cats.length - 1];
   }
   const pool = BANK.filter((x) => (!category || x.cat === category) && (!level || x.level === level));
   const list = pool.length ? pool : BANK;
