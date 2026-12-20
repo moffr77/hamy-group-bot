@@ -90,6 +90,25 @@ out.games = { title: 'Cyborg', sub: 'بوت', messages: [{ side: 'bot', text: ga
   out.capital = { title: 'احا', sub: 'اختبار', messages: [{ side: 'user', text: 'عواصم' }, capMsg, { side: 'user', text: g2.capital }, capDone] };
 }
 
+// 3.7) ترحيب + كتم بالرد
+{
+  const { env, calls } = makeEnv({ owner: 1, admins: [2] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', 1);
+  const st = await getSettings(env, chat);
+  st.welcome = { enabled: true }; st.games = { enabled: true };
+  await saveSettings(env, chat, st);
+  let b = calls.length;
+  await handleUpdate(env, { update_id: 9001, message: { message_id: 901, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: 21, first_name: 'سارة' }, new_chat_members: [{ id: 8222029829, first_name: 'سارة', username: 'sara_eg' }] } });
+  const wel = calls.slice(b).filter((c) => c.method === 'sendPhoto').at(-1);
+  out.welcome = { title: 'احا', sub: '4 أعضاء', messages: [{ side: 'bot', text: wel?.body?.caption || '', photo: true }] };
+
+  b = calls.length;
+  await handleUpdate(env, { update_id: 9002, message: { message_id: 902, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: 2, first_name: 'أدمن' }, text: 'اكتم', reply_to_message: { message_id: 903, from: { id: 8222029829, first_name: 'سارة', username: 'sara_eg' } } } });
+  const mut = calls.slice(b).filter((c) => c.method === 'sendPhoto').at(-1);
+  out.mute = { title: 'احا', sub: '4 أعضاء', messages: [{ side: 'user', text: 'اكتم' }, { side: 'bot', text: mut?.body?.caption || '', photo: true }] };
+}
+
 // 4) القايمة الرئيسية بالأزرار الجديدة (كارت لوحده) + كيبورد تحت (شاشة لوحده)
 const main = CARD.main();
 out.main = {

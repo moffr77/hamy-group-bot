@@ -56,6 +56,10 @@ export function makeEnv({ maxGroups = 70, owner = 1, admins = [] } = {}) {
           can_pin_messages: true,
         },
       };
+    } else if (method === 'getUserProfilePhotos') {
+      result = globalThis.__noPhoto
+        ? { total_count: 0, photos: [] }
+        : { total_count: 1, photos: [[{ file_id: 'small-' + body.user_id }, { file_id: 'big-' + body.user_id }]] };
     } else if (method === 'getMe') {
       result = { id: 42, username: 'HamyGroupBot', is_bot: true };
     } else if (method === 'sendMessage') {

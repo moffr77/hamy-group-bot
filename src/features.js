@@ -13,6 +13,8 @@ import {
   demoteMember,
   pinMessage,
   unpinMessage,
+  userPhotoFileId,
+  unbanMember,
   kickMember,
   FREE_PERMISSIONS,
   sendPhoto,
@@ -33,6 +35,7 @@ import {
   warningsFor,
 } from './store.js';
 import { mute, unmute } from './protect.js';
+import { matchAdminCommand } from './admin-words.js';
 import { startConfess } from './games.js';
 import { findMedia, duration } from './media.js';
 import { bannerBytes } from './cards.js';
@@ -95,6 +98,29 @@ export function isAdminRole(role) {
 }
 
 // ---------------- panel ----------------
+
+/** بيدوّر على العضو المقصود: الرد، أو المنشن، أو اليوزرنيم في النص. */
+async function adminTarget(env, message) {
+  if (message.reply_to_message?.from) return message.reply_to_message.from;
+  const mention = (message.entities || []).find((e) => e.type === 'text_mention' && e.user);
+  if (mention?.user) return mention.user;
+  return null;
+}
+
+/** رد إداري فيه صورة العضو واسمه ويوزره وآيديه. */
+async function sendTargetCard(env, chatId, user, headline, detail = '') {
+  const name = escapeHtml(displayName(user));
+  const uname = user.username ? '@' + escapeHtml(user.username) : 'من غير يوزر';
+  const lines = [headline, '', `👤 الاسم: <b>${name}</b>`, `🔗 اليوزر: ${uname}`, `🆔 الآيدي: <code>${user.id}</code>`];
+  if (detail) lines.push(detail);
+  const caption = lines.join('\n');
+  const fileId = await userPhotoFileId(env, user.id).catch(() => null);
+  if (fileId) {
+    const res = await sendPhoto(env, chatId, fileId, caption);
+    if (res?.ok) return res;
+  }
+  return sendMessage(env, chatId, `${caption}\n🖼 مفيش صورة`);
+}
 
 /** صلاحيات المشرف اللي البوت بيدّيها — مش صلاحيات كاملة. */
 const PROMOTE_RIGHTS = {
@@ -458,9 +484,14 @@ export async function handleCommand(env, message, ctx) {
     }
   }
 
-  if (raw === 'قفل الجروب' || raw === 'اقفل الجروب' || raw === 'فتح الجروب' || raw === 'افتح الجروب') {
+  // قفل/فتح بأي صيغة قريبة: قفل · اقفل · فتح · افتح · close · open
+  const lockWord = matchAdminCommand(raw);
+  if (
+    raw === 'قفل الجروب' || raw === 'اقفل الجروب' || raw === 'فتح الجروب' || raw === 'افتح الجروب' ||
+    ((lockWord === 'lock' || lockWord === 'unlock') && !raw.includes('الكل'))
+  ) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
-    const lock = raw.includes('قفل');
+    const lock = raw.includes('قفل') || raw.includes('close') || lockWord === 'lock';
     if (lock) {
       // بناخد صورة كاملة من صلاحيات الجروب قبل ما نلمسها، ونرجّعها بالحرف وقت الفتح.
       const snap = await chatPermissions(env, chatId);
@@ -530,59 +561,40 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, V.warnGiven(displayName(target), after, settings.warn_limit));
   }
 
-  if (['حظر', 'كتم', 'طرد', 'تقييد'].includes(raw) && message.reply_to_message) {
+  // أوامر الإدارة بالمعنى: أي صيغة قريبة بتشتغل
+  const adminAction = matchAdminCommand(raw);
+  if (adminAction && ['mute', 'unmute', 'kick', 'ban', 'unban', 'promote', 'demote', 'pin', 'unpin'].includes(adminAction)) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
-    const target = message.reply_to_message.from;
-    if (!target || target.id === message.from?.id) return sendMessage(env, chatId, 'متقدرش تعمل كده في نفسك 🙂');
+    if (adminAction === 'pin' || adminAction === 'unpin') {
+      const mid = message.reply_to_message?.message_id;
+      if (!mid) return sendMessage(env, chatId, 'ردّ على الرسالة اللي عايز تثبتها.');
+      const res = adminAction === 'pin' ? await pinMessage(env, chatId, mid) : await unpinMessage(env, chatId, mid);
+      if (!res?.ok) return sendMessage(env, chatId, adminFail(adminAction === 'pin' ? 'تثبيت' : 'شيل التثبيت', 'الرسالة', res));
+      return sendMessage(env, chatId, adminAction === 'pin' ? '📌 ثبتّها.' : '📌 شلت التثبيت.');
+    }
+    const target = await adminTarget(env, message);
+    if (!target) return sendMessage(env, chatId, 'ردّ على رسالة العضو اللي عايز تنفّذ الأمر عليه.');
+    if (target.id === message.from?.id) return sendMessage(env, chatId, 'متقدرش تعمل كده في نفسك 🙂');
     let res;
-    if (raw === 'حظر') res = await banMember(env, chatId, target.id);
-    else if (raw === 'طرد') res = await kickMember(env, chatId, target.id);
-    else res = await mute(env, chatId, target.id, raw === 'تقييد' ? 'restrict' : 'delete');
-    if (!res?.ok) return sendMessage(env, chatId, adminFail(raw, displayName(target), res));
-    return sendMessage(env, chatId, V.punishmentDone(raw, displayName(target)));
-  }
-
-  if (raw === 'الغاء كتم' && message.reply_to_message) {
-    if (!admin) return sendMessage(env, chatId, V.notAdmin());
-    const res = await unmute(env, chatId, message.reply_to_message.from.id);
-    if (!res?.ok) return sendMessage(env, chatId, adminFail('الغاء كتم', displayName(message.reply_to_message.from), res));
-    return sendMessage(env, chatId, 'فكيت الكتم، خليه يتكلم.');
-  }
-
-  // ——— رفع وتنزيل مشرف + تثبيت ———
-  if (['ارفع مشرف', 'رفع مشرف', 'خليه مشرف'].includes(raw)) {
-    if (!admin) return sendMessage(env, chatId, V.notAdmin());
-    if (!message.reply_to_message) return sendMessage(env, chatId, 'ردّ على رسالة العضو اللي عايز ترفعه مشرف.');
-    const target = message.reply_to_message.from;
-    if (target?.is_bot) return sendMessage(env, chatId, 'البوتات مش بتترفع مشرف من هنا.');
-    const res = await promoteMember(env, chatId, target.id, PROMOTE_RIGHTS);
-    if (!res?.ok) return sendMessage(env, chatId, adminFail('رفع مشرف', displayName(target), res));
-    return sendMessage(env, chatId, `✅ <b>${escapeHtml(displayName(target))}</b> بقى مشرف.\nصلاحياته: مسح الرسايل · تقييد الأعضاء · تثبيت الرسايل.`);
-  }
-
-  if (['نزل مشرف', 'تنزيل مشرف', 'شيل الاشراف'].includes(raw)) {
-    if (!admin) return sendMessage(env, chatId, V.notAdmin());
-    if (!message.reply_to_message) return sendMessage(env, chatId, 'ردّ على رسالة المشرف اللي عايز تنزّله.');
-    const target = message.reply_to_message.from;
-    const res = await demoteMember(env, chatId, target.id);
-    if (!res?.ok) return sendMessage(env, chatId, adminFail('تنزيل مشرف', displayName(target), res));
-    return sendMessage(env, chatId, `✅ <b>${escapeHtml(displayName(target))}</b> بقى عضو عادي.`);
-  }
-
-  if (['ثبت', 'ثبت الرسالة'].includes(raw)) {
-    if (!admin) return sendMessage(env, chatId, V.notAdmin());
-    if (!message.reply_to_message) return sendMessage(env, chatId, 'ردّ على الرسالة اللي عايز تثبتها.');
-    const res = await pinMessage(env, chatId, message.reply_to_message.message_id);
-    if (!res?.ok) return sendMessage(env, chatId, adminFail('تثبيت', 'الرسالة', res));
-    return sendMessage(env, chatId, '📌 ثبتّها.');
-  }
-
-  if (['شيل التثبيت', 'الغاء التثبيت', 'فك التثبيت'].includes(raw)) {
-    if (!admin) return sendMessage(env, chatId, V.notAdmin());
-    const targetId = message.reply_to_message?.message_id;
-    const res = await unpinMessage(env, chatId, targetId);
-    if (!res?.ok) return sendMessage(env, chatId, adminFail('شيل التثبيت', 'الرسالة', res));
-    return sendMessage(env, chatId, '📌 شلت التثبيت.');
+    if (adminAction === 'mute') res = await mute(env, chatId, target.id, 'delete');
+    else if (adminAction === 'unmute') res = await unmute(env, chatId, target.id);
+    else if (adminAction === 'kick') res = await kickMember(env, chatId, target.id);
+    else if (adminAction === 'ban') res = await banMember(env, chatId, target.id);
+    else if (adminAction === 'unban') res = await unbanMember(env, chatId, target.id);
+    else if (adminAction === 'promote') res = await promoteMember(env, chatId, target.id, PROMOTE_RIGHTS);
+    else res = await demoteMember(env, chatId, target.id);
+    const label = { mute: 'كتم', unmute: 'الغاء كتم', kick: 'طرد', ban: 'حظر', unban: 'الغاء حظر', promote: 'رفع مشرف', demote: 'تنزيل مشرف' }[adminAction];
+    if (!res?.ok) return sendMessage(env, chatId, adminFail(label, displayName(target), res));
+    const detail = {
+      mute: '🔇 حالته: مكتوم',
+      unmute: '🔊 حالته: يقدر يتكلم',
+      kick: '🚪 حالته: خرج من الجروب',
+      ban: '⛔ حالته: محظور',
+      unban: '✅ حالته: الحظر اتشال',
+      promote: '🛡 حالته: مشرف',
+      demote: '👤 حالته: عضو عادي',
+    }[adminAction];
+    return sendTargetCard(env, chatId, target, `✅ <b>${label}</b>`, detail);
   }
 
   if (raw === 'تاك للكل' || raw === 'تاج للكل' || raw === '@all' || raw === 'تاك') {
@@ -734,17 +746,21 @@ export async function openWhisper(env, cb, id) {
 export async function sendWelcome(env, chat, user, settings) {
   const name = escapeHtml(displayName(user));
   const group = escapeHtml(chat.title || 'الجروب');
+  const uname = user.username ? '@' + escapeHtml(user.username) : 'من غير يوزر';
+  const photoId = await userPhotoFileId(env, user.id).catch(() => null);
   const caption =
     `🌿 <b>نوّرت يا ${name}</b>\n` +
     `${group} بقى أحلى بيك والله.\n\n` +
-    'خد لفة سريعة: القوانين عشان تبقى في السليم، والألعاب عشان تتسلّى، ونقطك عشان تعرف مكانك.';
+    `👤 الاسم: <b>${name}</b>\n🔗 اليوزر: ${uname}\n🆔 الآيدي: <code>${user.id}</code>\n` +
+    (photoId ? '' : '🖼 مفيش صورة\n') +
+    '\nخد لفة سريعة: القوانين عشان تبقى في السليم، والألعاب عشان تتسلّى، ونقطك عشان تعرف مكانك.';
   const markup = {
     inline_keyboard: [
       [{ text: '📜 القوانين', callback_data: 'w:rules' }, { text: '🎮 الألعاب', callback_data: 'c:games' }],
       [{ text: '🏆 النقط', callback_data: 'c:points' }],
     ],
   };
-  const res = await sendPhoto(env, chat.id, bannerBytes('main'), caption, markup);
+  const res = await sendPhoto(env, chat.id, photoId || bannerBytes('main'), caption, markup);
   if (!res?.ok) await sendMessage(env, chat.id, caption, { reply_markup: markup });
   return res;
 }

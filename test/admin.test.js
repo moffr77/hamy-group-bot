@@ -20,7 +20,9 @@ async function setup() {
   await saveSettings(box.env, chat, s);
   return { ...box, chat };
 }
-const apiCalls = (calls, from) => calls.slice(from).filter((c) => c.method !== 'sendMessage' && c.method !== 'getChatMember').map((c) => c.method);
+// ردود الإدارة بقت كارت فيه صورة العضو، فبنستثني قراءة الصورة من قايمة استدعاءات العقاب
+const SKIP = ['sendMessage', 'getChatMember', 'getUserProfilePhotos', 'sendPhoto'];
+const apiCalls = (calls, from) => calls.slice(from).filter((c) => !SKIP.includes(c.method)).map((c) => c.method);
 
 test('الأدمن بيبعت كتم على عضو عادي → كتم ناعم متسجل', async () => {
   const { env, chat, calls, db } = await setup();

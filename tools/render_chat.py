@@ -22,7 +22,8 @@ def measure_bubble(msg, width, size=13.5, line_h=20.0):
     btn_h, btn_gap = 34, 5
     rows = msg.get("buttons") or []
     kb_h = len(rows) * (btn_h + btn_gap) + (4 if rows else 0)
-    h = pad * 2 + len(lines) * line_h + kb_h
+    photo_h = 150 if msg.get("photo") else 0
+    h = pad * 2 + len(lines) * line_h + kb_h + photo_h
     return lines, h, btn_h, btn_gap, pad
 
 
@@ -44,6 +45,14 @@ def build(screen, out_path):
         x0 = margin if bot else W - margin - width
         rounded(d, [px(x0), px(y), px(x0 + width), px(y + bh)], 12, BUBBLE if bot else USER_BG)
         ty = y + pad
+        if msg.get("photo"):
+            # مساحة صورة العضو (الصورة الحقيقية بتيجي من تيليجرام)
+            rounded(d, [px(x0 + 4), px(ty), px(x0 + width - 4), px(ty + 142)], 8, (44, 58, 74))
+            cx2, cy2 = px(x0 + width / 2), px(ty + 66)
+            d.ellipse([cx2 - px(16), cy2 - px(16), cx2 + px(16), cy2 + px(16)], fill=(70, 88, 108))
+            d.pieslice([cx2 - px(30), cy2 + px(6), cx2 + px(30), cy2 + px(70)], 180, 360, fill=(70, 88, 108))
+            d.text((cx2, px(ty + 122)), "صورة العضو", font=font(F_UI, 11), fill=MUTED, anchor="mm")
+            ty += 142
         for line in lines:
             plain = "".join(t for t, _ in line).strip()
             if plain and set(plain) <= set("━─—-_·•"):

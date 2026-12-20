@@ -121,6 +121,15 @@ export const demoteMember = (env, chat_id, user_id) =>
     can_manage_topics: false,
   });
 
+/** صور بروفايل العضو — بيرجع أكبر مقاس كـfile_id أو null. */
+export async function userPhotoFileId(env, user_id) {
+  const res = await call(env, 'getUserProfilePhotos', { user_id, limit: 1 });
+  if (!res?.ok) return null;
+  const sizes = res.result?.photos?.[0];
+  if (!Array.isArray(sizes) || !sizes.length) return null;
+  return sizes[sizes.length - 1].file_id || null;
+}
+
 export const pinMessage = (env, chat_id, message_id, notify = false) =>
   call(env, 'pinChatMessage', { chat_id, message_id, disable_notification: !notify });
 
