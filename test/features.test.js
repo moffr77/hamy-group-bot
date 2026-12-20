@@ -278,7 +278,8 @@ test('the private chat answers with a banner card and a menu that stays under th
   const dm = 555;
   await handlePrivate(env, { chat: { id: dm, type: 'private' }, from: { id: dm, first_name: 'محمد' }, text: '/start' });
   const card = sent(calls, 'sendPhoto').at(-1);
-  assert.match(card.body.caption, /Cyborg/);
+  // اسم البوت بقى صورة البانر نفسها، فالكابشن فيه عنوان القسم بس
+  assert.match(card.body.caption, /الرئيسية/);
   assert.equal(card.body.parse_mode, 'HTML');
   assert.ok(card.body.photo.blob || typeof card.body.photo === 'string', 'the banner goes out as a photo or its file_id');
   const inline = JSON.parse(card.body.reply_markup).inline_keyboard.flat().map((b) => b.text);
@@ -287,7 +288,7 @@ test('the private chat answers with a banner card and a menu that stays under th
 
   const msg = sent(calls, 'sendMessage').at(-1);
   const buttons = msg.body.reply_markup.keyboard.flat().map((b) => b.text);
-  assert.deepEqual(buttons, [MENU.home, MENU.groups, MENU.panel, MENU.all]);
+  assert.deepEqual(buttons, [MENU.home, MENU.games, MENU.points, MENU.groups, MENU.panel, MENU.all]);
   assert.equal(msg.body.reply_markup.is_persistent, true);
   assert.ok(!msg.body.text.trim().startsWith('/'), 'the intro does not tell people to type a slash');
 });

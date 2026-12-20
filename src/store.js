@@ -160,6 +160,24 @@ export async function addPoints(env, chatId, userId, amount) {
   );
 }
 
+/** بيزوّد ستريك اللاعب ويرجّع الجديد (إجابات صح على التوالي). */
+export async function bumpStreak(env, chatId, userId) {
+  const now = new Date().toISOString();
+  await run(
+    env,
+    `INSERT INTO members (chat_id, user_id, streak, last_seen) VALUES (?, ?, 1, ?)
+     ON CONFLICT(chat_id, user_id) DO UPDATE SET streak = streak + 1, last_seen = excluded.last_seen`,
+    [chatId, userId, now],
+  );
+  const row = await first(env, 'SELECT streak FROM members WHERE chat_id = ? AND user_id = ?', [chatId, userId]);
+  return Number(row?.streak) || 0;
+}
+
+/** غلط في سؤال = الستريك بيرجع صفر. */
+export async function resetStreak(env, chatId, userId) {
+  await run(env, 'UPDATE members SET streak = 0 WHERE chat_id = ? AND user_id = ?', [chatId, userId]);
+}
+
 export async function topMembers(env, chatId, limit = 10) {
   return all(
     env,

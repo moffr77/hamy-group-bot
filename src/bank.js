@@ -4,6 +4,7 @@
 
 import { ar } from './voice.js';
 import { PACKS } from './bank-data.js';
+import { EXTRA_PACKS } from './bank-extra.js';
 
 const CAPITALS = [
   ['مصر', 'القاهرة'], ['السعودية', 'الرياض'], ['الإمارات', 'أبوظبي'], ['الكويت', 'الكويت'],
@@ -155,7 +156,7 @@ function buildBank() {
 
 function importPacks() {
   const out = [];
-  for (const pack of Object.values(PACKS)) {
+  for (const pack of [...Object.values(PACKS), ...Object.values(EXTRA_PACKS)]) {
     for (const [q, correct, w1, w2, w3, level] of pack.rows) {
       const options = [correct, w1, w2, w3].sort(() => Math.random() - 0.5);
       out.push({ q, options, answer: options.indexOf(correct), cat: pack.cat, level });
@@ -166,13 +167,29 @@ function importPacks() {
 
 export const BANK = [...buildBank(), ...importPacks()];
 
-export const CATEGORIES = ['عام', 'رياضة', 'علوم', 'تاريخ', 'جغرافيا', 'دين', 'فن'];
+export const CATEGORIES = ['عام', 'دين', 'رياضة', 'جغرافيا', 'تاريخ', 'علوم', 'فن', 'ألغاز', 'مصر'];
 
-/** سؤال عشوائي من فئة (أو أي فئة)، مع تجنّب اللي اتسأل قبل كده لو الإمكان. */
-export function pickQuestion(env, chatId, category = null, level = null) {
+/** كل فئة وعدد أسئلتها — بيتحسب من البنك نفسه. */
+export function categoryCounts() {
+  const out = {};
+  for (const q of BANK) out[q.cat] = (out[q.cat] || 0) + 1;
+  return out;
+}
+
+/** سؤال عشوائي من فئة (أو أي فئة)، من غير تكرار آخر ٧ أيام في نفس الجروب لو الإمكان. */
+export async function pickQuestion(env, chatId, category = null, level = null) {
   const pool = BANK.filter((x) => (!category || x.cat === category) && (!level || x.level === level));
   const list = pool.length ? pool : BANK;
-  return list[Math.floor(Math.random() * list.length)];
+  let seen = {};
+  try {
+    const raw = await env.SETTINGS.get(`qbank:${chatId}`);
+    if (raw) seen = JSON.parse(raw);
+  } catch {
+    seen = {};
+  }
+  const fresh = list.filter((x) => !seen[questionKey(x)]);
+  const pickFrom = fresh.length ? fresh : list;
+  return pickFrom[Math.floor(Math.random() * pickFrom.length)];
 }
 
 /** بصمة السؤال: نفس النص = نفس السؤال، عشان نتتبّع اللي اتسأل. */

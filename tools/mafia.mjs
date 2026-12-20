@@ -51,7 +51,11 @@ async function night(env, chat, { saveSelf = true, victimId = null } = {}) {
   const sheriff = alive.find((p) => p.role === 'شريف');
   const victim = victimId ? state.players.find((p) => p.id === victimId) : alive.find((p) => p.role === 'مواطن') || alive.find((p) => p.role !== 'مافيا');
   for (const m of mafia) await handleUpdate(env, priv(m.id, 'mf:kill:' + victim.id));
-  if (doc) await handleUpdate(env, priv(doc.id, saveSelf ? 'mf:save:' + doc.id : 'mf:save:' + victim.id));
+  // الدكتور لو هو نفسه الضحية، بيحمي حد تاني — عشان القتل يبان
+  const saveTarget = saveSelf
+    ? (doc && doc.id !== victim.id ? doc.id : (alive.find((p) => p.id !== victim.id) || doc).id)
+    : victim.id;
+  if (doc) await handleUpdate(env, priv(doc.id, 'mf:save:' + saveTarget));
   if (sheriff && mafia[0]) await handleUpdate(env, priv(sheriff.id, 'mf:check:' + mafia[0].id));
   await handleUpdate(env, msg(chat, HOST, 'ليل خلص'));
   return { victim, mafia, doc, sheriff };
@@ -179,7 +183,8 @@ function won(text) {
   const victim = state.players.filter((p) => p.alive && p.role !== 'مافيا')[0];
   await night(env, chat, { saveSelf: true, victimId: victim.id });
   const st = dbRow(db, chat);
-  check('كوباك من الخاص في isolate بارد: الحالة اتقرت من D1 واتكتبت صح', st && st.version > before && st.state.players.find((p) => p.id === victim.id).alive === false, 'نسخة ' + before + ' → ' + (st ? st.version : '؟'));
+  const vAlive = st ? st.state.players.find((p) => p.id === victim.id)?.alive : '؟';
+  check('كوباك من الخاص في isolate بارد: الحالة اتقرت من D1 واتكتبت صح', st && st.version > before && vAlive === false, 'نسخة ' + before + ' → ' + (st ? st.version : '؟') + ' · الضحية ' + victim.id + ' حي؟ ' + vAlive + ' · مرحلة ' + (st ? st.state.phase : '؟'));
   check('الليل اتحل والنهار فتح', st?.state.phase === 'day' && st.state.players.filter((p) => p.alive).length === aliveBefore - 1);
 }
 

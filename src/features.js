@@ -60,6 +60,7 @@ import {
 } from './panel.js';
 import { G, V, ar, greeting, pick } from './voice.js';
 import { menuText, sendSurah, surahKeyboard, todayRef, fetchAyah, searchAyahs } from './quran.js';
+import { BANK } from './bank.js';
 import { ZAKHRAFA_HELP, decorate, isDecorable } from './zakhrafa.js';
 
 export { LOCK_LABELS };
@@ -86,6 +87,34 @@ export function isAdminRole(role) {
 }
 
 // ---------------- panel ----------------
+
+const QUIZ_CATS = [
+  ['❓ ثقافة عامة', 'عام'],
+  ['🕌 دين', 'دين'],
+  ['⚽ رياضة', 'رياضة'],
+  ['🌍 جغرافيا', 'جغرافيا'],
+  ['🏺 تاريخ', 'تاريخ'],
+  ['🔬 علوم', 'علوم'],
+  ['🎨 فن', 'فن'],
+  ['🧩 ألغاز', 'ألغاز'],
+  ['🇪🇬 مصر', 'مصر'],
+];
+
+export const QUIZ_MENU = {
+  caption: themed({
+    title: 'أسئلة ثقافية',
+    status: `${ar(BANK.length)} سؤال في ${ar(QUIZ_CATS.length)} فئات`,
+    body: ['اختار نوع الأسئلة اللي تحبها', 'كل إجابة صح: ٥ نقط'],
+    foot: '٣ صح ورا بعض = +٥ · ٥ ورا بعض = +١٠',
+  }),
+  keyboard: {
+    inline_keyboard: [
+      ...QUIZ_CATS.map(([label, cat]) => [{ text: label, callback_data: 'g:quiz:' + cat }]),
+      [{ text: '🎲 أي حاجة', callback_data: 'g:quiz' }],
+      [{ text: '✖️ اقفل', callback_data: 'x:close' }],
+    ],
+  },
+};
 
 const GAME_BUTTONS = [
   ['🪢 المشنقة', 'g:hangman'],
@@ -188,8 +217,12 @@ export async function handleCallback(env, cb, ctx) {
   }
 
   if (data.startsWith('g:')) {
-    const kind = data.slice(2);
+    const [kind, arg] = data.slice(2).split(':');
     const fake = { chat: { id: chatId }, from: cb.from };
+    if (kind === 'quiz' && !arg) {
+      await answerCallback(env, cb.id, 'اختار نوع الأسئلة ❓');
+      return sendMessage(env, chatId, QUIZ_MENU.caption, { reply_markup: QUIZ_MENU.keyboard });
+    }
     const arenaStarts = {
       hangman: startHangman, rps: startRps, num: startNumGuess, fast: startFast,
       quiz: startQuiz, ludo: startLudo, domino: startDomino, mafia: startMafia,
@@ -198,7 +231,7 @@ export async function handleCallback(env, cb, ctx) {
     if (arenaStarts[kind]) {
       const settings = await getSettings(env, chatId);
       await answerCallback(env, cb.id, 'يلا بينا 🎮');
-      return arenaStarts[kind](env, fake, settings);
+      return arenaStarts[kind](env, fake, settings, arg || null);
     }
     if (kind === 'panel') {
       const r = await roleOf(env, chatId, cb.from.id);
@@ -398,7 +431,9 @@ export async function handleCommand(env, message, ctx) {
   }
   if (['زخرفه', 'زخرفة', 'زخارف'].includes(raw)) return sendMessage(env, chatId, ZAKHRAFA_HELP);
   if (['تخمين', 'خمن'].includes(raw)) return startNumGuess(env, message, settings);
-  if (['سؤال', 'سؤال وجواب', 'كويز', 'اسئله', 'أسئلة'].includes(raw)) return startQuiz(env, message, settings);
+  if (['سؤال', 'سؤال وجواب', 'كويز', 'اسئله', 'أسئلة', 'اسئلة ثقافية', 'أسئلة ثقافية'].includes(raw)) {
+    return sendMessage(env, chatId, QUIZ_MENU.caption, { reply_markup: QUIZ_MENU.keyboard });
+  }
   if (['اسرع', 'اسرع واحد'].includes(raw)) return startFast(env, message, settings);
   if (['صارحني', 'صارحنى'].includes(raw)) return startConfess(env, message, settings);
 
@@ -767,14 +802,14 @@ export async function onJoinRequest(env, update, settings) {
 // ---------------- الخاص: القايمة والكروت ----------------
 
 export const MENU = {
-  home: '🏠 القايمة',
+  home: '🏠 القائمة',
   groups: '⚙️ جروباتي',
   add: '➕ ضيفني لجروبك',
   games: '🎮 الألعاب',
   whisper: '🤫 همسة',
   confess: '💌 صارحني',
   protect: '🛡 الحماية',
-  points: '🏆 النقط',
+  points: '🏆 نقاطي',
   quran: '📖 القرآن',
   zakhrafa: '✨ الزخرفة',
   all: '✨ كل المميزات',
@@ -787,7 +822,10 @@ export function privateKeyboard() {
     // والكيبورد تحت اتقلّل لتلات زراير بس.
     keyboard: [
       [{ text: MENU.home }],
-      [{ text: MENU.groups }, { text: MENU.panel }],
+      [{ text: MENU.games }],
+      [{ text: MENU.points }],
+      [{ text: MENU.groups }],
+      [{ text: MENU.panel }],
       [{ text: MENU.all }],
     ],
     resize_keyboard: true,

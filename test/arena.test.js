@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeEnv, uniqueChat, sent, textOf } from './fake.js';
 import * as A from '../src/arena.js';
-import { getSettings, saveSettings, first } from '../src/store.js';
+import { getSettings, saveSettings, first, registerGroup } from '../src/store.js';
 import { handleUpdate } from '../src/index.js';
 
 const ON = { games: { enabled: true } };
@@ -42,23 +42,33 @@ test('خمن الرقم: التخمين الصح بيقفل ويدّي نقط', 
   assert.ok((await points(env, chat, P1.id)) >= 1);
 });
 
-test('تحدي سريع: أول واحد يكتب ياخد ٣', async () => {
+test('تحدي سريع: أول واحد يكتب ياخد ٥', async () => {
   const { env } = makeEnv();
   const chat = uniqueChat();
   await A.startFast(env, msg(chat, P1, 'تحدي سريع'), ON);
   await A.handleArenaMessage(env, msg(chat, P2, A.arena.get(chat).answer));
   assert.equal(A.arena.has(chat), false);
-  assert.equal(await points(env, chat, P2.id), 3);
+  assert.equal(await points(env, chat, P2.id), 5);
 });
 
-test('أسئلة: الإجابة الصح ٢ نقط', async () => {
+test('أسئلة: الإجابة الصح ٥ نقط + ستريك', async () => {
   const { env } = makeEnv();
   const chat = uniqueChat();
   await A.startQuiz(env, msg(chat, P1, 'سؤال'), ON);
   const st = A.arena.get(chat);
   await A.handleArenaCallback(env, cb(chat, P2, `qa:${st.id}:${st.q.answer}`));
   assert.equal(A.arena.has(chat), false);
-  assert.equal(await points(env, chat, P2.id), 2);
+  assert.equal(await points(env, chat, P2.id), 5, 'الإجابة الصح ٥ نقط');
+  // تاني إجابة صح على التوالي: ستريك ٢ لسه من غير بونص
+  await A.startQuiz(env, msg(chat, P1, 'سؤال'), ON);
+  const st2 = A.arena.get(chat);
+  await A.handleArenaCallback(env, cb(chat, P2, `qa:${st2.id}:${st2.q.answer}`));
+  assert.equal(await points(env, chat, P2.id), 10, '٥ + ٥');
+  // تالت إجابة صح: ستريك ٣ = بونص ٥
+  await A.startQuiz(env, msg(chat, P1, 'سؤال'), ON);
+  const st3 = A.arena.get(chat);
+  await A.handleArenaCallback(env, cb(chat, P2, `qa:${st3.id}:${st3.q.answer}`));
+  assert.equal(await points(env, chat, P2.id), 20, '١٠ + ٥ + ٥ بونص');
 });
 
 test('لودو: تسجيل وبداية ولعب لحد الفوز', async () => {
@@ -214,4 +224,19 @@ test('اللعبة اللي محدش لعبها بتقفل لوحدها بعد �
   assert.equal(handled, false, 'الرسالة العادية تكمل مسارها الطبيعي');
   assert.equal(A.arena.has(chat), false, 'اللعبة اتقفلت');
   assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /خلص وقت اللعبة/);
+});
+
+test('الغاء في isolate تاني ما بترجّعش اللعبة للحياة (مفيش حلقة «فيه لعبة شغالة»)', async () => {
+  const { env, db } = makeEnv({ owner: 1 });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'ج', 1);
+  const st = await getSettings(env, chat); st.games = { enabled: true }; await saveSettings(env, chat, st);
+  await handleUpdate(env, { update_id: 9, message: { date: 1, ...msg(chat, { id: 1, first_name: 'محمد' }, 'المشنقة') } });
+  assert.ok(db.prepare('SELECT 1 FROM game_state WHERE chat_id = ?').get(chat), 'اللعبة اتحفظت');
+  // هاندلر متأخر شغال على نسخة قديمة، وفي نفس اللحظة حد لغى اللعبة في isolate تاني
+  await A.withChat(env, chat, async () => {
+    db.prepare('DELETE FROM game_state WHERE chat_id = ?').run(chat);
+    A.arena.get(chat).tries = 3; // تعديل محلي على النسخة القديمة
+  });
+  assert.equal(db.prepare('SELECT 1 FROM game_state WHERE chat_id = ?').get(chat), undefined, 'اللعبة ما رجعتش بعد الإلغاء');
 });

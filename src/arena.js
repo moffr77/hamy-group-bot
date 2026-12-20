@@ -3,11 +3,12 @@
 import { DESCRIBE_ITEMS } from './describe-data.js';
 import { sendMessage, editMessage, answerCallback, deleteMessage } from './tg.js';
 import { escapeHtml, displayName, normalise, messageText } from './text.js';
-import { addPoints, getSettings, saveSettings, logGame } from './store.js';
+import { addPoints, getSettings, saveSettings, logGame, bumpStreak, resetStreak } from './store.js';
 import { loadGame, saveGame, dropGame, appendPlayer, findGameWithPlayer } from './gamestate.js';
 import { isChatAdmin } from './admins.js';
 import { ar, pick } from './voice.js';
 import { BANK, pickQuestion, rememberQuestion } from './bank.js';
+import { RULE } from './theme.js';
 
 export const arena = new Map(); // chatId -> game
 const GAME_TTL_MS = 10 * 60 * 1000; // ١٠ دقايق وبعدها اللعبة بتقفل لوحدها
@@ -163,7 +164,7 @@ async function rpsPlay(env, cb, choice) {
   if (done) {
     end(chatId);
     if (state.score > state.bot) {
-      await award(env, chatId, state.player, 2);
+      await award(env, chatId, state.player, 5);
       await answerCallback(env, cb.id, 'كسبت 🏆');
       return editMessage(env, chatId, cb.message.message_id, `${body}\n\n🏆 ${escapeHtml(state.name)} كسب المباراة وخد <b>٢</b> نقطة.`);
     }
@@ -208,28 +209,57 @@ async function startFastImpl(env, message, settings) {
 
 // ---------------- ٥) أسئلة ثقافية ----------------
 
+const QUIZ_BASE = 5;
+
+/** بونص الستريك: ٣ صح ورا بعض = +٥، ٥ = +١٠، ١٠ = +٢٠. */
+function quizBonus(streak) {
+  if (streak >= 10) return 20;
+  if (streak >= 5) return 10;
+  if (streak >= 3) return 5;
+  return 0;
+}
+
 async function startQuizImpl(env, message, settings, category = null) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
-  const q = pickQuestion(env, chatId, category);
+  const q = await pickQuestion(env, chatId, category);
   const id = Date.now().toString(36);
   setGame(chatId, { type: 'quiz', id, q, asked: Date.now() });
   await rememberQuestion(env, chatId, q);
-  return sendMessage(env, chatId, `❓ <b>سؤال ${q.cat}</b>\n${q.q}`, {
-    reply_markup: { inline_keyboard: [q.options.map((opt, i) => ({ text: opt, callback_data: `qa:${id}:${i}` }))] },
-  });
+  return sendMessage(
+    env,
+    chatId,
+    `❓ <b>سؤال ${q.cat}</b>\n${RULE}\n<b>${q.q}</b>\n${RULE}\n🪙 صح = <b>${ar(QUIZ_BASE)}</b> نقط · 🔥 ٣ ورا بعض = <b>+٥</b>`,
+    { reply_markup: { inline_keyboard: [q.options.map((opt, i) => ({ text: opt, callback_data: `qa:${id}:${i}` }))] } },
+  );
 }
 
 async function quizAnswer(env, cb, id, index) {
   const chatId = cb.message.chat.id;
   const state = arena.get(chatId);
   if (!state || state.type !== 'quiz' || state.id !== id) return answerCallback(env, cb.id, 'السؤال ده خلص.');
-  if (Number(index) !== state.q.answer) return answerCallback(env, cb.id, 'غلط يا صاحبي، جرّب تاني.');
+  if (Number(index) !== state.q.answer) {
+    await resetStreak(env, chatId, cb.from.id);
+    return answerCallback(env, cb.id, 'غلط يا صاحبي، جرّب تاني.');
+  }
   end(chatId);
-  await award(env, chatId, cb.from.id, 2);
-  await answerCallback(env, cb.id, 'صح 🎉');
-  return editMessage(env, chatId, cb.message.message_id, `✅ <b>${state.q.q}</b>\nالإجابة: <b>${state.q.options[state.q.answer]}</b>\n${escapeHtml(displayName(cb.from))} خد <b>٢</b> نقطة.`);
+  const streak = await bumpStreak(env, chatId, cb.from.id);
+  const bonus = quizBonus(streak);
+  const total = QUIZ_BASE + bonus;
+  await award(env, chatId, cb.from.id, total);
+  await answerCallback(env, cb.id, `صح 🎉 +${ar(total)}`);
+  const streakLine = bonus
+    ? `\n🔥 ستريك <b>${ar(streak)}</b> · بونص <b>+${ar(bonus)}</b>`
+    : streak > 1
+      ? `\n🔥 ستريك <b>${ar(streak)}</b>`
+      : '';
+  return editMessage(
+    env,
+    chatId,
+    cb.message.message_id,
+    `✅ <b>صح</b> · ${escapeHtml(displayName(cb.from))}\n${RULE}\n${state.q.q}\n<b>الإجابة:</b> ${state.q.options[state.q.answer]}\n${RULE}\n🪙 <b>${ar(total)}</b> نقط${streakLine}`,
+  );
 }
 
 // ---------------- ٦) لودو ----------------
@@ -655,7 +685,7 @@ async function handleArenaMessageImpl(env, message) {
     if (!Number.isFinite(n) || n < 1 || n > 100) return false;
     state.tries += 1;
     if (n === state.answer) {
-      const points = state.tries <= 3 ? 3 : state.tries <= 6 ? 2 : 1;
+      const points = state.tries <= 3 ? 5 : state.tries <= 6 ? 4 : 2;
       end(chatId);
       await award(env, chatId, userId, points);
       await sendMessage(env, chatId, `🎯 ${escapeHtml(displayName(message.from))} عرفها! الرقم كان <b>${ar(state.answer)}</b> في ${ar(state.tries)} محاولة.\nخد <b>${ar(points)}</b> نقط.`);
@@ -668,8 +698,8 @@ async function handleArenaMessageImpl(env, message) {
   if (state.type === 'fast') {
     if (text === state.answer) {
       end(chatId);
-      await award(env, chatId, userId, 3);
-      await sendMessage(env, chatId, `⚡ ${escapeHtml(displayName(message.from))} سبق الكل: <b>${state.answer}</b>\nخد <b>٣</b> نقط.`);
+      await award(env, chatId, userId, 5);
+      await sendMessage(env, chatId, `⚡ ${escapeHtml(displayName(message.from))} سبق الكل: <b>${state.answer}</b>\nخد <b>٥</b> نقط.`);
       return true;
     }
     return false;
@@ -768,7 +798,9 @@ async function persist(env, chatId, loaded) {
 
   // حد تاني كتب في نفس اللحظة: بنقرا نسخته، وبنضيف عليه اللي إحنا عملناه بدل ما نضيّعه.
   const latest = await loadGame(env, chatId);
-  if (!latest) return saveGame(env, chatId, state, 0);
+  // الصف اتشال في isolate تاني (اللعبة اتلغت أو خلصت): مش بنرجّعها للحياة.
+  // من غير الشرط ده كان «الغاء» بيتغلب عليه من هاندلر متأخر، واللعبة ترجع وتقفل الجروب.
+  if (!latest) return loaded?.version > 0 ? false : saveGame(env, chatId, state, 0);
   const merged = { ...latest.state };
   const seen = new Set((merged.players || []).map((p) => p.id));
   const added = (state.players || []).filter((p) => !seen.has(p.id));

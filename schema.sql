@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS members (
   points      INTEGER NOT NULL DEFAULT 0,
   reputation  INTEGER NOT NULL DEFAULT 0,
   warnings    INTEGER NOT NULL DEFAULT 0,
+  streak      INTEGER NOT NULL DEFAULT 0,
   last_seen   TEXT,
   PRIMARY KEY (chat_id, user_id)
 );

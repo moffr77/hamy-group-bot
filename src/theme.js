@@ -6,9 +6,9 @@ export const RULE = '━━━━━━━━━━━━';
 export const BACK = 'رجوع';
 export const DEFAULT_BACK = 'c:main';
 
-/** هيدر: سطر عنوان بسطر حالة تحته. */
+/** هيدر: سطر عنوان بسطر حالة تحته. اسم البوت بقى صورة البانر نفسها، مش كلمة في النص. */
 export function header(title, status) {
-  return `🛡 <b>${BRAND}</b> · <b>${title}</b>\n<i>${status}</i>`;
+  return `🛡 <b>${title}</b>\n<i>${status}</i>`;
 }
 
 /** فوتر: خط + سطر واحد يقول للواحد يعمل إيه. */
@@ -37,11 +37,9 @@ export function backRow(data = DEFAULT_BACK, label = BACK) {
   return [btn(label, data)];
 }
 
-/** أي عناصر زيادة: اتنين في السطر. */
+/** زرار واحد في السطر: أزرار أكبر وأسهل في الضغط على الموبايل. */
 export function pairs(items) {
-  const rows = [];
-  for (let i = 0; i < items.length; i += 2) rows.push(items.slice(i, i + 2));
-  return rows;
+  return items.map((item) => [item]);
 }
 
 export function isBackButton(button) {
