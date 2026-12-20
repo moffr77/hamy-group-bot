@@ -67,14 +67,13 @@ export async function mute(env, chatId, userId, mode = 'delete', until = null) {
      ON CONFLICT(chat_id, user_id) DO UPDATE SET mode = excluded.mode, until = excluded.until`,
     [chatId, userId, mode, until],
   );
-  if (mode === 'restrict') {
-    await restrictMember(env, chatId, userId, MUTE_PERMISSIONS);
-  }
+  // الكتم بقى بيقيّد العضو في تيليجرام على طول (مش بس بيسجل في الداتابيز).
+  return restrictMember(env, chatId, userId, MUTE_PERMISSIONS);
 }
 
 export async function unmute(env, chatId, userId) {
   await run(env, 'DELETE FROM mutes WHERE chat_id = ? AND user_id = ?', [chatId, userId]);
-  await restrictMember(env, chatId, userId, { can_send_messages: true, can_send_audios: true, can_send_documents: true, can_send_photos: true, can_send_videos: true, can_send_polls: true, can_send_other_messages: true });
+  return restrictMember(env, chatId, userId, { can_send_messages: true, can_send_audios: true, can_send_documents: true, can_send_photos: true, can_send_videos: true, can_send_polls: true, can_send_other_messages: true });
 }
 
 async function logAction(env, chatId, actor, action, target) {

@@ -25,6 +25,12 @@ export function makeEnv({ maxGroups = 70, owner = 1, admins = [] } = {}) {
     }
     calls.push({ method, body });
 
+    // حقن خطأ تيليجرام: env.__fail = { method: 'description' }
+    const fail = globalThis.__fail && globalThis.__fail[method];
+    if (fail) {
+      return { ok: true, json: async () => ({ ok: false, error_code: 400, description: fail }) };
+    }
+
     let result = true;
     if (method === 'getChatMember') {
       const status = body.user_id === owner ? 'creator' : admins.includes(body.user_id) ? 'administrator' : 'member';

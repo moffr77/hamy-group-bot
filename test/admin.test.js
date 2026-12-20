@@ -28,7 +28,8 @@ test('الأدمن بيبعت كتم على عضو عادي → كتم ناعم 
   await handleUpdate(env, reply(chat, ADMIN, 'كتم', MEMBER));
   const mute = db.prepare('SELECT mode FROM mutes WHERE chat_id = ? AND user_id = ?').get(chat, MEMBER);
   assert.equal(mute?.mode, 'delete', 'الكتم الناعم متسجل');
-  assert.deepEqual(apiCalls(calls, b), [], 'مفيش استدعاء تقييد — البوت بيمسح رسايله بس');
+  // بقى بيعمل الاتنين: تقييد حقيقي في تيليجرام + مسح رسايله
+  assert.deepEqual(apiCalls(calls, b), ['restrictChatMember'], 'كتم حقيقي في تيليجرام');
 });
 
 test('الأدمن بيحظر ويطرد → استدعاءات تيليجرام الصح', async () => {

@@ -9,6 +9,10 @@ import {
   getChatMember,
   restrictMember,
   banMember,
+  promoteMember,
+  demoteMember,
+  pinMessage,
+  unpinMessage,
   kickMember,
   FREE_PERMISSIONS,
   sendPhoto,
@@ -87,6 +91,30 @@ export function isAdminRole(role) {
 }
 
 // ---------------- panel ----------------
+
+/** صلاحيات المشرف اللي البوت بيدّيها — مش صلاحيات كاملة. */
+const PROMOTE_RIGHTS = {
+  can_delete_messages: true,
+  can_restrict_members: true,
+  can_invite_users: true,
+  can_pin_messages: true,
+  can_manage_video_chats: true,
+  can_change_info: false,
+  can_promote_members: false,
+};
+
+/** يترجم خطأ تيليجرام لكلام يفهمه الأدمن. */
+function adminFail(action, name, res) {
+  const d = String(res?.error || '');
+  let why = d || 'مش عارف السبب';
+  if (/not enough rights|CHAT_ADMIN_REQUIRED|have no rights/i.test(d)) why = 'البوت نفسه مش أدمن كفاية — ارفعني مشرف بصلاحية «إضافة مشرفين».';
+  else if (/user is an administrator|USER_ADMIN_INVALID/i.test(d)) why = 'ده أدمن أو أعلى مني، مش أقدر ألمسه.';
+  else if (/participant_id_invalid|user not found|PARTICIPANT/i.test(d)) why = 'مش لاقي العضو ده في الجروب.';
+  else if (/chat owner|CHAT_OWNER/i.test(d)) why = 'ده صاحب الجروب.';
+  else if (/message to pin not found|message_id_invalid/i.test(d)) why = 'الرسالة دي مش موجودة.';
+  else if (/can't restrict self|user_id_invalid/i.test(d)) why = 'مش أقدر أنفّذ الأمر على الشخص ده.';
+  return `❌ ${action} فشل: ${name}\nالسبب: ${why}`;
+}
 
 const QUIZ_CATS = [
   ['❓ ثقافة عامة', 'عام'],
@@ -524,17 +552,56 @@ export async function handleCommand(env, message, ctx) {
   if (['حظر', 'كتم', 'طرد', 'تقييد'].includes(raw) && message.reply_to_message) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
     const target = message.reply_to_message.from;
-    if (raw === 'حظر') await banMember(env, chatId, target.id);
-    if (raw === 'طرد') await kickMember(env, chatId, target.id);
-    if (raw === 'كتم') await mute(env, chatId, target.id, 'delete');
-    if (raw === 'تقييد') await mute(env, chatId, target.id, 'restrict');
+    if (!target || target.id === message.from?.id) return sendMessage(env, chatId, 'متقدرش تعمل كده في نفسك 🙂');
+    let res;
+    if (raw === 'حظر') res = await banMember(env, chatId, target.id);
+    else if (raw === 'طرد') res = await kickMember(env, chatId, target.id);
+    else res = await mute(env, chatId, target.id, raw === 'تقييد' ? 'restrict' : 'delete');
+    if (!res?.ok) return sendMessage(env, chatId, adminFail(raw, displayName(target), res));
     return sendMessage(env, chatId, V.punishmentDone(raw, displayName(target)));
   }
 
   if (raw === 'الغاء كتم' && message.reply_to_message) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
-    await unmute(env, chatId, message.reply_to_message.from.id);
+    const res = await unmute(env, chatId, message.reply_to_message.from.id);
+    if (!res?.ok) return sendMessage(env, chatId, adminFail('الغاء كتم', displayName(message.reply_to_message.from), res));
     return sendMessage(env, chatId, 'فكيت الكتم، خليه يتكلم.');
+  }
+
+  // ——— رفع وتنزيل مشرف + تثبيت ———
+  if (['ارفع مشرف', 'رفع مشرف', 'خليه مشرف'].includes(raw)) {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    if (!message.reply_to_message) return sendMessage(env, chatId, 'ردّ على رسالة العضو اللي عايز ترفعه مشرف.');
+    const target = message.reply_to_message.from;
+    if (target?.is_bot) return sendMessage(env, chatId, 'البوتات مش بتترفع مشرف من هنا.');
+    const res = await promoteMember(env, chatId, target.id, PROMOTE_RIGHTS);
+    if (!res?.ok) return sendMessage(env, chatId, adminFail('رفع مشرف', displayName(target), res));
+    return sendMessage(env, chatId, `✅ <b>${escapeHtml(displayName(target))}</b> بقى مشرف.\nصلاحياته: مسح الرسايل · تقييد الأعضاء · تثبيت الرسايل.`);
+  }
+
+  if (['نزل مشرف', 'تنزيل مشرف', 'شيل الاشراف'].includes(raw)) {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    if (!message.reply_to_message) return sendMessage(env, chatId, 'ردّ على رسالة المشرف اللي عايز تنزّله.');
+    const target = message.reply_to_message.from;
+    const res = await demoteMember(env, chatId, target.id);
+    if (!res?.ok) return sendMessage(env, chatId, adminFail('تنزيل مشرف', displayName(target), res));
+    return sendMessage(env, chatId, `✅ <b>${escapeHtml(displayName(target))}</b> بقى عضو عادي.`);
+  }
+
+  if (['ثبت', 'ثبت الرسالة'].includes(raw)) {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    if (!message.reply_to_message) return sendMessage(env, chatId, 'ردّ على الرسالة اللي عايز تثبتها.');
+    const res = await pinMessage(env, chatId, message.reply_to_message.message_id);
+    if (!res?.ok) return sendMessage(env, chatId, adminFail('تثبيت', 'الرسالة', res));
+    return sendMessage(env, chatId, '📌 ثبتّها.');
+  }
+
+  if (['شيل التثبيت', 'الغاء التثبيت', 'فك التثبيت'].includes(raw)) {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    const targetId = message.reply_to_message?.message_id;
+    const res = await unpinMessage(env, chatId, targetId);
+    if (!res?.ok) return sendMessage(env, chatId, adminFail('شيل التثبيت', 'الرسالة', res));
+    return sendMessage(env, chatId, '📌 شلت التثبيت.');
   }
 
   if (raw === 'تاك للكل' || raw === 'تاج للكل' || raw === '@all' || raw === 'تاك') {

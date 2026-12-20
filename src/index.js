@@ -1,6 +1,6 @@
 // Cyborg — بوت جروبات مستقل: Worker منفصل، توكن منفصل، تخزين منفصل.
 import { call, setWebhook, getWebhookInfo, getMe, sendMessage, leaveChat, deleteMessage, answerCallback, editMessage } from './tg.js';
-import { budget, getSettings, registerGroup, deactivateGroup, touchMember, run } from './store.js';
+import { budget, getSettings, registerGroup, deactivateGroup, touchMember, run, all } from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
 import { displayName, escapeHtml, floodKey, messageText, normalise } from './text.js';
 import { GROUP_WELCOME, sendCard } from './cards.js';
@@ -231,6 +231,53 @@ export default {
         member = res.ok ? res.result : { error: res.error || 'failed' };
       }
       return Response.json({ bot: me.result?.username || null, id: me.result?.id || null, member });
+    }
+
+    // مؤقت: فحص حي لأوامر الإدارة (بيتشال بعد الاختبار)
+    if (url.pathname === '/diag') {
+      if (!env.DIAG_KEY || url.searchParams.get('key') !== env.DIAG_KEY) return new Response('forbidden', { status: 403 });
+      const a = url.searchParams.get('a') || 'members';
+      const chat = url.searchParams.get('chat');
+      const me = await getMe(env);
+      if (a === 'members') {
+        const rows = await all(env, 'SELECT user_id, first_name FROM members WHERE chat_id = ?', [Number(chat)]);
+        const mine = await call(env, 'getChatMember', { chat_id: chat, user_id: me.result.id });
+        const list = [];
+        for (const r of rows) {
+          const m = await call(env, 'getChatMember', { chat_id: chat, user_id: r.user_id });
+          list.push({ id: r.user_id, name: r.first_name, status: m.ok ? m.result.status : 'err:' + (m.error || '') });
+        }
+        return Response.json({ bot: me.result.id, bot_member: mine.ok ? mine.result : { error: mine.error }, members: list });
+      }
+      if (a === 'pin') {
+        const sentMsg = await call(env, 'sendMessage', { chat_id: chat, text: '📌 اختبار تثبيت — هتشيله في نفس الثانية.' });
+        const mid = sentMsg.result?.message_id;
+        const pin = await call(env, 'pinChatMessage', { chat_id: chat, message_id: mid, disable_notification: true });
+        const unpin = await call(env, 'unpinChatMessage', { chat_id: chat, message_id: mid });
+        const del = await call(env, 'deleteMessage', { chat_id: chat, message_id: mid });
+        return Response.json({ mid, pin: pin.ok, unpin: unpin.ok, del: del.ok, errors: [pin.error, unpin.error, del.error].filter(Boolean) });
+      }
+      if (a === 'mute') {
+        const u = Number(url.searchParams.get('u'));
+        const on = await call(env, 'restrictChatMember', { chat_id: chat, user_id: u, permissions: { can_send_messages: false } });
+        const off = await call(env, 'restrictChatMember', { chat_id: chat, user_id: u, permissions: { can_send_messages: true, can_send_audios: true, can_send_documents: true, can_send_photos: true, can_send_videos: true, can_send_polls: true, can_send_other_messages: true, can_add_web_page_previews: true } });
+        return Response.json({ user: u, mute: on.ok, unmute: off.ok, errors: [on.error, off.error].filter(Boolean) });
+      }
+      if (a === 'promote' || a === 'demote' || a === 'kick') {
+        const u = Number(url.searchParams.get('u'));
+        if (a === 'promote') {
+          const r = await call(env, 'promoteChatMember', { chat_id: chat, user_id: u, can_delete_messages: true, can_restrict_members: true, can_pin_messages: true, can_invite_users: true, can_promote_members: false, can_change_info: false });
+          return Response.json({ user: u, promote: r.ok, error: r.error || null });
+        }
+        if (a === 'demote') {
+          const r = await call(env, 'promoteChatMember', { chat_id: chat, user_id: u, can_manage_chat: false, can_delete_messages: false, can_manage_video_chats: false, can_restrict_members: false, can_promote_members: false, can_change_info: false, can_invite_users: false, can_pin_messages: false, can_manage_topics: false });
+          return Response.json({ user: u, demote: r.ok, error: r.error || null });
+        }
+        const ban = await call(env, 'banChatMember', { chat_id: chat, user_id: u });
+        const unban = await call(env, 'unbanChatMember', { chat_id: chat, user_id: u, only_if_banned: true });
+        return Response.json({ user: u, ban: ban.ok, unban: unban.ok, errors: [ban.error, unban.error].filter(Boolean) });
+      }
+      return Response.json({ error: 'unknown action' }, { status: 400 });
     }
 
     if (url.pathname === '/setup') {

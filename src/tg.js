@@ -92,12 +92,40 @@ export const setChatPermissions = (env, chat_id, canSend) =>
   });
 
 export const kickMember = async (env, chat_id, user_id) => {
-  await banMember(env, chat_id, user_id);
+  const ban = await banMember(env, chat_id, user_id);
+  // لو الحظر فشل، الطرد فشل — منرجّعش نجاح كدب
+  if (!ban?.ok) return ban;
   return unbanMember(env, chat_id, user_id);
 };
 
 export const getChatMember = (env, chat_id, user_id) =>
   call(env, 'getChatMember', { chat_id, user_id });
+
+/** يرفع عضو مشرف بصلاحيات محددة (مش صلاحيات كاملة). */
+export const promoteMember = (env, chat_id, user_id, rights = {}) =>
+  call(env, 'promoteChatMember', { chat_id, user_id, ...rights });
+
+/** ينزّل مشرف لعضو عادي. */
+export const demoteMember = (env, chat_id, user_id) =>
+  call(env, 'promoteChatMember', {
+    chat_id,
+    user_id,
+    can_manage_chat: false,
+    can_delete_messages: false,
+    can_manage_video_chats: false,
+    can_restrict_members: false,
+    can_promote_members: false,
+    can_change_info: false,
+    can_invite_users: false,
+    can_pin_messages: false,
+    can_manage_topics: false,
+  });
+
+export const pinMessage = (env, chat_id, message_id, notify = false) =>
+  call(env, 'pinChatMessage', { chat_id, message_id, disable_notification: !notify });
+
+export const unpinMessage = (env, chat_id, message_id) =>
+  call(env, 'unpinChatMessage', { chat_id, message_id });
 
 export const getChat = (env, chat_id) => call(env, 'getChat', { chat_id });
 
