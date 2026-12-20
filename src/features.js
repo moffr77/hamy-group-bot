@@ -575,6 +575,7 @@ export async function handleCommand(env, message, ctx) {
     const target = await adminTarget(env, message);
     if (!target) return sendMessage(env, chatId, 'ردّ على رسالة العضو اللي عايز تنفّذ الأمر عليه.');
     if (target.id === message.from?.id) return sendMessage(env, chatId, 'متقدرش تعمل كده في نفسك 🙂');
+    if (target.is_bot && adminAction === 'promote') return sendMessage(env, chatId, 'البوتات مش بتترفع مشرف من هنا.');
     let res;
     if (adminAction === 'mute') res = await mute(env, chatId, target.id, 'delete');
     else if (adminAction === 'unmute') res = await unmute(env, chatId, target.id);

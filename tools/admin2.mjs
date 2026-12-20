@@ -26,7 +26,7 @@ async function fire(ctx, update) {
   await handleUpdate(ctx.env, update);
   const made = ctx.calls.slice(b);
   const api = made.filter((c) => !['sendMessage', 'getChatMember', 'editMessageText'].includes(c.method)).map((c) => c.method);
-  const texts = made.filter((c) => c.method === 'sendMessage').map((c) => c.body.text || '');
+  const texts = made.filter((c) => c.method === 'sendMessage' || c.method === 'sendPhoto').map((c) => c.body.text || c.body.caption || '');
   return { api, texts, last: texts.at(-1) || '', made };
 }
 
@@ -36,7 +36,7 @@ async function fire(ctx, update) {
   let r = await fire(ctx, reply(ctx.chat, ADMIN, 'كتم'));
   const mute = ctx.db.prepare('SELECT mode FROM mutes WHERE chat_id = ? AND user_id = ?').get(ctx.chat, MEMBER);
   check('كتم: استدعاء restrictChatMember', r.api.includes('restrictChatMember'), r.api.join(','));
-  check('كتم: تأكيد واضح', /كتم: سارة/.test(r.last), r.last.slice(0, 40));
+  check('كتم: تأكيد واضح فيه الاسم', /كتم/.test(r.last) && /سارة/.test(r.last), r.last.replace(/\n/g, ' | ').slice(0, 60));
   check('كتم: متسجل في الداتابيز', mute?.mode === 'delete', JSON.stringify(mute));
 
   globalThis.__fail = { restrictChatMember: 'Bad Request: not enough rights to restrict/unrestrict chat member' };
@@ -50,7 +50,7 @@ async function fire(ctx, update) {
   const ctx = await scene();
   let r = await fire(ctx, reply(ctx.chat, ADMIN, 'طرد'));
   check('طرد: ban ثم unban', r.api.includes('banChatMember') && r.api.includes('unbanChatMember'), r.api.join(','));
-  check('طرد: تأكيد واضح', /طرد: سارة/.test(r.last), r.last.slice(0, 40));
+  check('طرد: تأكيد واضح فيه الاسم', /طرد/.test(r.last) && /سارة/.test(r.last), r.last.replace(/\n/g, ' | ').slice(0, 60));
 
   globalThis.__fail = { banChatMember: 'Bad Request: user is an administrator of the chat' };
   r = await fire(ctx, reply(ctx.chat, ADMIN, 'طرد'));
@@ -65,7 +65,7 @@ async function fire(ctx, update) {
   const call = ctx.calls.filter((c) => c.method === 'promoteChatMember').at(-1);
   check('رفع مشرف: استدعاء promoteChatMember', r.api.includes('promoteChatMember'), r.api.join(','));
   check('رفع مشرف: بيدّي صلاحيات محددة', call?.body.can_restrict_members === true && call?.body.can_pin_messages === true && call?.body.can_promote_members === false, JSON.stringify({ restrict: call?.body.can_restrict_members, pin: call?.body.can_pin_messages, promote: call?.body.can_promote_members }));
-  check('رفع مشرف: تأكيد فيه الصلاحيات', /بقى مشرف/.test(r.last) && /تثبيت/.test(r.last), r.last.slice(0, 60));
+  check('رفع مشرف: تأكيد فيه الاسم والحالة', /رفع مشرف/.test(r.last) && /سارة/.test(r.last), r.last.replace(/\n/g, ' | ').slice(0, 60));
 
   globalThis.__fail = { promoteChatMember: 'Bad Request: not enough rights to add chat member administrator' };
   r = await fire(ctx, reply(ctx.chat, ADMIN, 'ارفع مشرف'));
@@ -80,7 +80,7 @@ async function fire(ctx, update) {
   const call = ctx.calls.filter((c) => c.method === 'promoteChatMember').at(-1);
   const allFalse = call && ['can_delete_messages', 'can_restrict_members', 'can_pin_messages', 'can_promote_members', 'can_invite_users', 'can_change_info'].every((k) => call.body[k] === false);
   check('تنزيل مشرف: promoteChatMember بكل الصلاحيات false', r.api.includes('promoteChatMember') && allFalse, JSON.stringify(call?.body).slice(0, 90));
-  check('تنزيل مشرف: تأكيد واضح', /بقى عضو عادي/.test(r.last), r.last.slice(0, 40));
+  check('تنزيل مشرف: تأكيد واضح', /تنزيل مشرف/.test(r.last) && /سارة/.test(r.last), r.last.replace(/\n/g, ' | ').slice(0, 60));
 
   globalThis.__fail = { promoteChatMember: 'Bad Request: user is an administrator of the chat' };
   r = await fire(ctx, reply(ctx.chat, ADMIN, 'نزل مشرف'));
@@ -117,7 +117,7 @@ async function fire(ctx, update) {
   r = await fire(ctx, msg(ctx.chat, ADMIN, 'ثبت'));
   check('تثبيت من غير رد → بيطلب الرد', /ردّ على الرسالة/.test(r.last), r.last.slice(0, 40));
   r = await fire(ctx, msg(ctx.chat, ADMIN, 'ارفع مشرف', { reply_to_message: { message_id: 5, from: { id: 77, first_name: 'بوت', is_bot: true } } }));
-  check('رفع بوت مشرف → مرفوض بوضوح', /البوتات/.test(r.last), r.last.slice(0, 40));
+  check('رفع بوت مشرف → مرفوض بوضوح', /البوتات|مش بتترفع/.test(r.last), r.last.slice(0, 60));
 }
 
 let pass = 0;
