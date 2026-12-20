@@ -1,6 +1,6 @@
 // Cyborg — بوت جروبات مستقل: Worker منفصل، توكن منفصل، تخزين منفصل.
 import { call, setWebhook, getWebhookInfo, getMe, sendMessage, leaveChat, deleteMessage, answerCallback, editMessage } from './tg.js';
-import { budget, getSettings, registerGroup, deactivateGroup, touchMember, run } from './store.js';
+import { budget, getSettings, registerGroup, deactivateGroup, touchMember, run, all } from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
 import { displayName, escapeHtml, floodKey, messageText, normalise } from './text.js';
 import { GROUP_WELCOME, sendCard } from './cards.js';
@@ -231,6 +231,37 @@ export default {
         member = res.ok ? res.result : { error: res.error || 'failed' };
       }
       return Response.json({ bot: me.result?.username || null, id: me.result?.id || null, member });
+    }
+
+    // مؤقت: اختبار طرد/رجوع حي (بيتشال بعد الاختبار)
+    if (url.pathname === '/diag') {
+      if (!env.DIAG_KEY || url.searchParams.get('key') !== env.DIAG_KEY) return new Response('forbidden', { status: 403 });
+      const a = url.searchParams.get('a') || 'status';
+      const chat = url.searchParams.get('chat');
+      const u = Number(url.searchParams.get('u') || 0);
+      const st = async () => {
+        const r = await call(env, 'getChatMember', { chat_id: chat, user_id: u });
+        return r.ok ? r.result.status : 'err:' + (r.error || '');
+      };
+      if (a === 'status') return Response.json({ user: u, status: await st() });
+      if (a === 'kick') {
+        const before = await st();
+        const ban = await call(env, 'banChatMember', { chat_id: chat, user_id: u });
+        const afterBan = await st();
+        const unban = await call(env, 'unbanChatMember', { chat_id: chat, user_id: u, only_if_banned: true });
+        const afterUnban = await st();
+        return Response.json({ user: u, before, ban: ban.ok, afterBan, unban: unban.ok, afterUnban, errors: [ban.error, unban.error].filter(Boolean) });
+      }
+      if (a === 'link') {
+        const r = await call(env, 'exportChatInviteLink', { chat_id: chat });
+        return Response.json({ ok: r.ok, link: r.result || null, error: r.error || null });
+      }
+      if (a === 'say') {
+        const text = url.searchParams.get('text') || '';
+        const r = await call(env, 'sendMessage', { chat_id: chat, text, parse_mode: 'HTML' });
+        return Response.json({ ok: r.ok, message_id: r.result?.message_id || null, error: r.error || null });
+      }
+      return Response.json({ error: 'unknown action' }, { status: 400 });
     }
 
     if (url.pathname === '/setup') {
