@@ -23,6 +23,10 @@ def measure_bubble(msg, width, size=13.5, line_h=20.0):
     rows = msg.get("buttons") or []
     kb_h = len(rows) * (btn_h + btn_gap) + (4 if rows else 0)
     photo_h = 150 if msg.get("photo") else 0
+    if msg.get("photoPath"):
+        from PIL import Image as _I
+        iw, ih = _I.open(msg["photoPath"]).size
+        photo_h = int((width - 8) * ih / iw)
     h = pad * 2 + len(lines) * line_h + kb_h + photo_h
     return lines, h, btn_h, btn_gap, pad
 
@@ -45,7 +49,14 @@ def build(screen, out_path):
         x0 = margin if bot else W - margin - width
         rounded(d, [px(x0), px(y), px(x0 + width), px(y + bh)], 12, BUBBLE if bot else USER_BG)
         ty = y + pad
-        if msg.get("photo"):
+        if msg.get("photoPath"):
+            from PIL import Image as _I
+            im = _I.open(msg["photoPath"]).convert("RGB")
+            tw = px(width - 8)
+            im = im.resize((tw, int(tw * im.height / im.width)), _I.LANCZOS)
+            img.paste(im, (px(x0 + 4), px(ty)))
+            ty += im.height / SC
+        elif msg.get("photo"):
             # مساحة صورة العضو (الصورة الحقيقية بتيجي من تيليجرام)
             rounded(d, [px(x0 + 4), px(ty), px(x0 + width - 4), px(ty + 142)], 8, (44, 58, 74))
             cx2, cy2 = px(x0 + width / 2), px(ty + 66)

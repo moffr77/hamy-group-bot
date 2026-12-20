@@ -1,8 +1,6 @@
 // Telegram Bot API client — thin, no dependencies.
 const BASE = 'https://api.telegram.org';
 
-export const diagTrace = []; // مؤقت للاختبار الحقيقي — بيتشال بعد التيست
-
 export async function call(env, method, payload = {}) {
   const res = await fetch(`${BASE}/bot${env.BOT_TOKEN}/${method}`, {
     method: 'POST',
@@ -16,7 +14,6 @@ export async function call(env, method, payload = {}) {
   } catch {
     return { ok: false, error: 'bad_json' };
   }
-  if (globalThis.__diag) diagTrace.push({ method, payload, ok: body.ok, result: body.result, error: body.description });
   if (body.ok) return body;
 
   const description = body.description || 'unknown';
@@ -51,7 +48,6 @@ export async function sendPhoto(env, chat_id, photo, caption, reply_markup) {
   } catch {
     return { ok: false, error: 'bad_json' };
   }
-  if (globalThis.__diag) diagTrace.push({ method, payload, ok: body.ok, result: body.result, error: body.description });
   if (body.ok) return body;
   return { ok: false, error: body.description || 'unknown', code: body.error_code };
 }
