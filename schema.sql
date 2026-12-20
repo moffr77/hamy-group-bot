@@ -143,3 +143,14 @@ CREATE TABLE IF NOT EXISTS ai_usage (
   ts      TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ai_usage_user_ts ON ai_usage (user_id, ts);
+
+-- سياق المحادثة مع الـAI
+CREATE TABLE IF NOT EXISTS ai_chat (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  chat_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  role    TEXT NOT NULL,
+  text    TEXT NOT NULL,
+  ts      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ai_chat_conv ON ai_chat (chat_id, user_id, id);
