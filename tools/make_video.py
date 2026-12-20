@@ -47,7 +47,12 @@ def draw_mixed(d, cx, y, text, f_ar, f_lat, fill, anchor="ma"):
     fonts = {"ar": f_ar, "other": f_lat}
     widths = [d.textlength(v, font=fonts[k]) for k, v in pieces]
     total = sum(widths)
-    x = cx - total / 2 if anchor == "ma" else cx - total
+    if anchor == "ma":
+        x = cx - total / 2
+    elif anchor == "la":
+        x = cx
+    else:
+        x = cx - total
     for (kind, value), w in zip(pieces, widths):
         d.text((x, y), value, font=fonts[kind], fill=fill)
         x += w
@@ -107,16 +112,16 @@ def compose(base, shot, x, y, shadow, caption, step_no, total):
     d = ImageDraw.Draw(img)
     d.rounded_rectangle([x - 4, y - 4, x + shot.width + 4, y + shot.height + 4], radius=30, outline=(60, 55, 40), width=3)
     # كابشن
-    f = ImageFont.truetype(F_BOLD, 42)
-    f_lat = ImageFont.truetype(F_LAT, 40)
-    lines = wrap(d, caption, f, W - 120)
+    f = ImageFont.truetype(F_BOLD, 40)
+    f_lat = ImageFont.truetype(F_LAT, 38)
+    lines = wrap(d, caption, f, W - 160)
     cy = PHONE_Y + shot.height + 34
     for line in lines[:2]:
         draw_mixed(d, W // 2, cy, line, f, f_lat, CREAM)
-        cy += 56
+        cy += 54
     # رقم الخطوة + الهيدر
     d.text((W - 40, PHONE_Y - 44), f"{step_no}/{total}", font=ImageFont.truetype(F_REG, 30), fill=(150, 130, 80), anchor="ra")
-    draw_mixed(d, 40, PHONE_Y - 52, "سورس Cyborg", ImageFont.truetype(F_BOLD, 30), ImageFont.truetype(F_LAT, 28), GOLD, anchor="la")
+    draw_mixed(d, 36, PHONE_Y - 52, "سورس Cyborg", ImageFont.truetype(F_BOLD, 30), ImageFont.truetype(F_LAT, 28), GOLD, anchor="la")
     return img
 
 

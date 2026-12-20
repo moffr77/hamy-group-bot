@@ -29,6 +29,8 @@ const ARABIC = 'ابتثجحخدذرزسشصضطظعغفقكلمنهوي'.split(
 
 /** الألعاب مقفولة؟ الأدمن بيفتحها بضغطة واحدة، والعضو بياخد رسالة واضحة. */
 async function gamesAllowed(env, message, settings) {
+  // الخاص مفتوح دايمًا — القفل للجروبات بس.
+  if (message.chat?.type === 'private') return true;
   if (!settings || settings.games?.enabled) return true;
   const chatId = message.chat.id;
   if (await isChatAdmin(env, chatId, message.from?.id)) {

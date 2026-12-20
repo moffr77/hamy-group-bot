@@ -128,14 +128,19 @@ test('آية اليوم بتوصل من الشبكة، ولو فشلت بتقو�
   assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /مش قادر أوصل/);
 });
 
-test('القرآن والزخرفة مقفولين لحد ما الأدمن يفتحهم', async () => {
+test('القرآن والزخرفة شغالين افتراضي، والأدمن يقدر يقفلهم', async () => {
   const { env, calls } = makeEnv();
   const chat = uniqueChat();
+  // افتراضي: شغال
+  await handleCommand(env, msg(chat, 'قرآن'), { state: { degraded: false }, settings: await getSettings(env, chat) });
+  assert.doesNotMatch(textOf(sent(calls, 'sendMessage').at(-1)), /مقفول/);
+
+  // الأدمن قفله بنفسه → الرسالة تظهر
+  const off = await getSettings(env, chat);
+  off.quran.enabled = false;
+  await saveSettings(env, chat, off);
   await handleCommand(env, msg(chat, 'قرآن'), { state: { degraded: false }, settings: await getSettings(env, chat) });
   assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /مقفول/);
-
-  await handleCommand(env, msg(chat, 'زخرفة محمد'), { state: { degraded: false }, settings: await getSettings(env, chat) });
-  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /مقفولة/);
 
   const settings = await getSettings(env, chat);
   settings.quran.enabled = true;
@@ -196,9 +201,10 @@ test('آية اليوم بتتبعت مرة واحدة في اليوم للجر�
   const off = uniqueChat();
   await registerGroup(env, on, 'جروب فاتح', 1);
   await registerGroup(env, off, 'جروب مقفول', 1);
-  const settings = await getSettings(env, on);
-  settings.quran.enabled = true;
-  await saveSettings(env, on, settings);
+  // الجروب التاني: الأدمن قفل القرآن بنفسه
+  const offSettings = await getSettings(env, off);
+  offSettings.quran.enabled = false;
+  await saveSettings(env, off, offSettings);
 
   const restore = routeFetch(() => jsonResponse({ data: { text: 'إِنَّ مَعَ الْعُسْرِ يُسْرًا' } }));
   const firstRun = await runDaily(env, new Date('2026-12-19T06:00:00Z'));

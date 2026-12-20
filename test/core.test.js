@@ -100,13 +100,17 @@ test('re-adding a group that is already registered does not count twice', async 
   assert.equal(await groupCount(env), 1);
 });
 
-test('everything starts off except whisper: nothing runs until an admin enables it', () => {
+test('كل المميزات مفتوحة افتراضي، والأقفال لوحدها مقفولة', () => {
   const s = defaultSettings();
+  // محمد: مفيش ميزة محتاجة تفعيل — الأدمن يقفل اللي عايزه بنفسه.
+  assert.equal(s.welcome.enabled, true);
+  assert.equal(s.whisper.enabled, true);
+  assert.equal(s.games.enabled, true);
+  assert.equal(s.points.enabled, true);
+  assert.equal(s.quran.enabled, true);
+  assert.equal(s.zakhrafa.enabled, true);
+  // الأقفال (حذف لينكات/ميديا…) بتفضل مقفولة لحد ما الأدمن يفعّلها بنفسه.
   assert.deepEqual(Object.values(s.locks).filter((v) => v === true), []);
-  assert.equal(s.welcome.enabled, false);
-  assert.equal(s.whisper.enabled, true); // محمد: همسة وصارحني مفتوحين افتراضي
-  assert.equal(s.games.enabled, false);
-  assert.equal(s.points.enabled, false);
   assert.equal(s.gate.enabled, false);
   assert.equal(s.penalty, 'delete');
 });
@@ -115,7 +119,7 @@ test('mergeSettings keeps defaults for keys the patch omits', () => {
   const merged = mergeSettings(defaultSettings(), { locks: { links: true } });
   assert.equal(merged.locks.links, true);
   assert.equal(merged.locks.forwards, false);
-  assert.equal(merged.welcome.enabled, false, 'welcome is off until an admin turns it on');
+  assert.equal(merged.welcome.enabled, true, 'الترحيب شغال افتراضي');
 });
 
 test('budget reports degraded once the daily share is used', async () => {

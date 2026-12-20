@@ -21,14 +21,14 @@ export function defaultSettings() {
     penalty: 'delete', // delete | warn | mute | kick | ban
     warn_limit: 3,
     warn_action: 'kick',
-    welcome: { enabled: false, text: 'أهلًا {NAME} في {GROUP} 🌿' },
+    welcome: { enabled: true, text: 'أهلًا {NAME} في {GROUP} 🌿' },
     gate: { enabled: false },
-    whisper: { enabled: true }, // همسة وصارحني مفتوحين افتراضي — الأدمن يقدر يقفلهم
-    games: { enabled: false },
-    points: { enabled: false },
+    whisper: { enabled: true }, // كل المميزات مفتوحة افتراضي — الأدمن يقدر يقفلها
+    games: { enabled: true },
+    points: { enabled: true },
     tags: { min_role: 'creator' },
-    quran: { enabled: false },
-    zakhrafa: { enabled: false },
+    quran: { enabled: true },
+    zakhrafa: { enabled: true },
     ai: { enabled: false },
   };
 }
