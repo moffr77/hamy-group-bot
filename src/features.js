@@ -12,6 +12,7 @@ import {
   kickMember,
   FREE_PERMISSIONS,
   sendPhoto,
+  setChatPermissions,
 } from './tg.js';
 import { displayName, escapeHtml, menuKey, messageText, normalise } from './text.js';
 import {
@@ -409,6 +410,16 @@ export async function handleCommand(env, message, ctx) {
       await saveSettings(env, chatId, settings);
       return sendMessage(env, chatId, V.lockChanged(LOCK_LABELS[key], value));
     }
+  }
+
+  if (raw === 'قفل الجروب' || raw === 'اقفل الجروب' || raw === 'فتح الجروب' || raw === 'افتح الجروب') {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    const lock = raw.includes('قفل');
+    const res = await setChatPermissions(env, chatId, !lock);
+    settings.locked = lock;
+    await saveSettings(env, chatId, settings);
+    if (res && res.ok === false) return sendMessage(env, chatId, 'مش عارف أقفل الجروب — اتأكد إني مشرف وصلاحيتي «تقييد الأعضاء» شغالة.');
+    return sendMessage(env, chatId, lock ? '🔒 الجروب مقفول. الأدمن بس اللي يقدر يكتب دلوقتي.' : '🔓 الجروب مفتوح تاني. اتفضلوا اتكلموا.');
   }
 
   if (raw === 'قفل الكل' || raw === 'فتح الكل') {

@@ -73,6 +73,24 @@ export const banMember = (env, chat_id, user_id) =>
 export const unbanMember = (env, chat_id, user_id) =>
   call(env, 'unbanChatMember', { chat_id, user_id, only_if_banned: true });
 
+/** يقفل أو يفتح الكتابة للكل في الجروب (الأدمن بيفضل يكتب). */
+export const setChatPermissions = (env, chat_id, canSend) =>
+  call(env, 'setChatPermissions', {
+    chat_id,
+    permissions: canSend
+      ? {
+          can_send_messages: true,
+          can_send_audios: true,
+          can_send_documents: true,
+          can_send_photos: true,
+          can_send_videos: true,
+          can_send_polls: true,
+          can_send_other_messages: true,
+          can_add_web_page_previews: true,
+        }
+      : { can_send_messages: false },
+  });
+
 export const kickMember = async (env, chat_id, user_id) => {
   await banMember(env, chat_id, user_id);
   return unbanMember(env, chat_id, user_id);

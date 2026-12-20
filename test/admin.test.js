@@ -1,0 +1,113 @@
+// أوامر الإدارة على عضو عادي: النتيجة من الداتابيز واستدعاءات تيليجرام، مش من نص الرسالة.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeEnv, uniqueChat, sent } from './fake.js';
+import { handleUpdate } from '../src/index.js';
+import { registerGroup, getSettings, saveSettings } from '../src/store.js';
+
+const OWNER = 1, ADMIN = 2, MEMBER = 21, OTHER = 22;
+let n = 0;
+const msg = (c, u, text, extra = {}) => ({ update_id: ++n, message: { message_id: ++n, date: 1, chat: { id: c, type: 'supergroup', title: 'احا' }, from: { id: u, first_name: 'u' + u }, text, ...extra } });
+const reply = (c, u, text, target) => msg(c, u, text, { reply_to_message: { message_id: 900, from: { id: target, first_name: 'u' + target } } });
+
+async function setup() {
+  const box = makeEnv({ owner: OWNER, admins: [ADMIN] });
+  const chat = uniqueChat();
+  await registerGroup(box.env, chat, 'احا', OWNER);
+  const s = await getSettings(box.env, chat);
+  s.warn_limit = 3;
+  s.warn_action = 'kick';
+  await saveSettings(box.env, chat, s);
+  return { ...box, chat };
+}
+const apiCalls = (calls, from) => calls.slice(from).filter((c) => c.method !== 'sendMessage' && c.method !== 'getChatMember').map((c) => c.method);
+
+test('الأدمن بيبعت كتم على عضو عادي → كتم ناعم متسجل', async () => {
+  const { env, chat, calls, db } = await setup();
+  const b = calls.length;
+  await handleUpdate(env, reply(chat, ADMIN, 'كتم', MEMBER));
+  const mute = db.prepare('SELECT mode FROM mutes WHERE chat_id = ? AND user_id = ?').get(chat, MEMBER);
+  assert.equal(mute?.mode, 'delete', 'الكتم الناعم متسجل');
+  assert.deepEqual(apiCalls(calls, b), [], 'مفيش استدعاء تقييد — البوت بيمسح رسايله بس');
+});
+
+test('الأدمن بيحظر ويطرد → استدعاءات تيليجرام الصح', async () => {
+  const { env, chat, calls } = await setup();
+  let b = calls.length;
+  await handleUpdate(env, reply(chat, ADMIN, 'حظر', MEMBER));
+  assert.deepEqual(apiCalls(calls, b), ['banChatMember']);
+  b = calls.length;
+  await handleUpdate(env, reply(chat, ADMIN, 'طرد', OTHER));
+  assert.deepEqual(apiCalls(calls, b), ['banChatMember', 'unbanChatMember'], 'الطرد = حظر + فك');
+});
+
+test('الإنذارات بتزيد وبتنفّذ العقوبة عند الحد', async () => {
+  const { env, chat, db, calls } = await setup();
+  await handleUpdate(env, reply(chat, ADMIN, 'انذار', MEMBER));
+  assert.equal(db.prepare('SELECT warnings FROM members WHERE chat_id = ? AND user_id = ?').get(chat, MEMBER).warnings, 1);
+  await handleUpdate(env, reply(chat, ADMIN, 'انذار', MEMBER));
+  assert.equal(db.prepare('SELECT warnings FROM members WHERE chat_id = ? AND user_id = ?').get(chat, MEMBER).warnings, 2);
+  const b = calls.length;
+  await handleUpdate(env, reply(chat, ADMIN, 'انذار', MEMBER));
+  assert.ok(apiCalls(calls, b).includes('banChatMember'), 'وصل للحد فنفّذ الطرد');
+  assert.equal(db.prepare('SELECT warnings FROM members WHERE chat_id = ? AND user_id = ?').get(chat, MEMBER).warnings, 0, 'العدّاد رجع صفر');
+});
+
+test('عضو عادي ميقدرش يستخدم أوامر الإدارة', async () => {
+  const { env, chat, calls, db } = await setup();
+  for (const cmd of ['كتم', 'حظر', 'انذار']) {
+    const b = calls.length;
+    await handleUpdate(env, reply(chat, MEMBER, cmd, OTHER));
+    assert.ok(!apiCalls(calls, b).some((m) => /ChatMember/.test(m)), 'مفيش استدعاء إداري لـ ' + cmd);
+    assert.equal(db.prepare('SELECT mode FROM mutes WHERE chat_id = ? AND user_id = ?').get(chat, OTHER), undefined, 'مفيش كتم لـ ' + cmd);
+    assert.ok(!(db.prepare('SELECT warnings FROM members WHERE chat_id = ? AND user_id = ?').get(chat, OTHER)?.warnings > 0), 'مفيش إنذار لـ ' + cmd);
+  }
+  await handleUpdate(env, msg(chat, MEMBER, 'قفل الكل'));
+  const s = await getSettings(env, chat);
+  assert.equal(Object.values(s.locks || {}).filter(Boolean).length, 0, 'الشات فضل مفتوح');
+});
+
+test('قفل الكل وفتح الكل', async () => {
+  const { env, chat } = await setup();
+  await handleUpdate(env, msg(chat, ADMIN, 'قفل الكل'));
+  const locked = await getSettings(env, chat);
+  assert.ok(Object.values(locked.locks).filter(Boolean).length > 0, 'اتقفل');
+  await handleUpdate(env, msg(chat, ADMIN, 'فتح الكل'));
+  const opened = await getSettings(env, chat);
+  assert.equal(Object.values(opened.locks).filter(Boolean).length, 0, 'اتفتح');
+});
+
+test('قفل الجروب: العضو العادي بيتمنع والأدمن بيكتب، والحالة في الداتابيز', async () => {
+  const { env, chat, calls, db } = await setup();
+  let b = calls.length;
+  await handleUpdate(env, msg(chat, ADMIN, 'قفل الجروب'));
+  assert.ok(apiCalls(calls, b).includes('setChatPermissions'), 'نادى setChatPermissions');
+  const lockedSettings = await getSettings(env, chat);
+  assert.equal(lockedSettings.locked, true, 'الحالة في الداتابيز = مقفول');
+
+  b = calls.length;
+  await handleUpdate(env, msg(chat, MEMBER, 'السلام عليكم'));
+  assert.ok(apiCalls(calls, b).includes('deleteMessage'), 'رسالة العضو اتمسحت');
+
+  b = calls.length;
+  await handleUpdate(env, msg(chat, ADMIN, 'كلام الأدمن'));
+  assert.ok(!apiCalls(calls, b).includes('deleteMessage'), 'كلام الأدمن عدّى');
+
+  b = calls.length;
+  await handleUpdate(env, msg(chat, ADMIN, 'فتح الجروب'));
+  assert.ok(apiCalls(calls, b).includes('setChatPermissions'), 'نادى الفتح');
+  const opened = await getSettings(env, chat);
+  assert.equal(opened.locked, false, 'الحالة = مفتوح');
+
+  b = calls.length;
+  await handleUpdate(env, msg(chat, MEMBER, 'رجعنا نتكلم'));
+  assert.ok(!apiCalls(calls, b).includes('deleteMessage'), 'العضو رجع يكتب عادي');
+});
+
+test('عضو عادي ميقدرش يقفل الجروب', async () => {
+  const { env, chat, calls } = await setup();
+  const b = calls.length;
+  await handleUpdate(env, msg(chat, MEMBER, 'قفل الجروب'));
+  assert.ok(!apiCalls(calls, b).includes('setChatPermissions'), 'مفيش استدعاء قفل');
+  assert.equal((await getSettings(env, chat)).locked, undefined, 'الحالة متغيرتش');
+});

@@ -8,6 +8,7 @@ import { handleConfessionDm } from './games.js';
 import { handleFileMessage } from './files.js';
 import { handlePanelCallback, handlePanelText } from './panel.js';
 import { runDaily } from './daily.js';
+import { isChatAdmin } from './admins.js';
 import { expireGames } from './gamestate.js';
 import { openSurah, sendAyahOfDay } from './features.js';
 import { MINI_HTML, handleAppApi } from './miniapp.js';
@@ -146,6 +147,11 @@ export async function handleUpdate(env, update) {
 
   const muted = await isMuted(env, chatId, user.id);
   if (muted && message.message_id) {
+    await deleteMessage(env, chatId, message.message_id);
+    return { ok: true };
+  }
+
+  if (settings.locked && message.message_id && !(await isChatAdmin(env, chatId, user?.id))) {
     await deleteMessage(env, chatId, message.message_id);
     return { ok: true };
   }
