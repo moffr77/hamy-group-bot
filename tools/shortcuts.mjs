@@ -107,6 +107,17 @@ async function fire(ctx, update) {
   check('جروب جديد من غير تفعيل → صفر رسايل في الجروب', inGroup.length === 0, inGroup.map((c) => c.body.text).join(' | '));
 }
 
+// ٧) الميزة مقفولة: ٣ أوامر ورا بعض → رسالة واحدة بس
+{
+  const ctx = await scene(false);
+  let sends = 0;
+  for (let i = 0; i < 3; i += 1) {
+    const r = await fire(ctx, msg(ctx.chat, A, 'همسه', replyTo()));
+    sends += r.made.filter((c) => c.method === 'sendMessage' && c.body.chat_id === ctx.chat).length;
+  }
+  check('٣ «همسه» والميزة مقفولة → رد واحد بس', sends === 1, String(sends));
+}
+
 let pass = 0;
 for (const x of out) { if (x.ok) pass += 1; console.log(`${x.ok ? '✔' : '✘'} ${x.name}${x.detail ? ' — ' + String(x.detail).slice(0, 70) : ''}`); }
 console.log(`\n== ${out.length} فحص · ${pass} نجح · ${out.length - pass} فشل`);

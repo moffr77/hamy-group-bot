@@ -386,6 +386,7 @@ export async function handleCommand(env, message, ctx) {
   const raw = normalise(messageText(message)).replace(/^\//, ''); // الناس بتكتب /اكس او كمان
   const chatId = message.chat.id;
   const user = message.from || {};
+
   const settings = await getSettings(env, chatId);
   const role = await roleOf(env, chatId, user.id);
   const admin = isAdminRole(role) || user.id === Number(env.OWNER_ID || 0);
@@ -718,6 +719,18 @@ export async function drainTagQueue(env) {
 
 // ---------------- whispers ----------------
 
+// رسالة حالة مقفولة: مش بتتكرر لنفس الجروب خلال دقيقة (منع ثلاث رسايل ورا بعض).
+const onceSent = new Map();
+async function sendOnce(env, chatId, key, text) {
+  const k = `${chatId}:${key}`;
+  const now = Date.now();
+  const last = onceSent.get(k);
+  if (last && now - last < 60000) return { ok: true, skipped: true };
+  onceSent.set(k, now);
+  if (onceSent.size > 500) for (const [kk, at] of onceSent) if (now - at > 60000) onceSent.delete(kk);
+  return sendMessage(env, chatId, text);
+}
+
 const DRAFT = '';
 
 const newWhisperId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -744,7 +757,7 @@ async function postWhisperCard(env, chatId, id, name) {
  */
 export async function beginWhisper(env, message, settings) {
   const chatId = message.chat.id;
-  if (!settings.whisper?.enabled) return sendMessage(env, chatId, G.whisperOff());
+  if (!settings.whisper?.enabled) return sendOnce(env, chatId, 'whisper-off', G.whisperOff());
   const target = message.reply_to_message?.from;
   if (!target) return sendMessage(env, chatId, G.whisperNoReply());
   if (target.id === message.from.id) return sendMessage(env, chatId, G.whisperSelf());
