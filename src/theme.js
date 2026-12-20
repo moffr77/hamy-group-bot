@@ -6,9 +6,9 @@ export const RULE = '━━━━━━━━━━━━';
 export const BACK = 'رجوع';
 export const DEFAULT_BACK = 'c:main';
 
-/** هيدر: سطر عنوان بسطر حالة تحته. */
+/** هيدر: سطر عنوان بسطر حالة تحته. اسم البوت في الصورة، مش كلمة في النص. */
 export function header(title, status) {
-  return `🛡 <b>${BRAND}</b> · <b>${title}</b>\n<i>${status}</i>`;
+  return `🛡 <b>${title}</b>\n<i>${status}</i>`;
 }
 
 /** فوتر: خط + سطر واحد يقول للواحد يعمل إيه. */
