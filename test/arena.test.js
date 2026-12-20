@@ -240,3 +240,14 @@ test('الغاء في isolate تاني ما بترجّعش اللعبة للحي
   });
   assert.equal(db.prepare('SELECT 1 FROM game_state WHERE chat_id = ?').get(chat), undefined, 'اللعبة ما رجعتش بعد الإلغاء');
 });
+
+test('مفيش علامة + أو − جنب رقم في نص عربي (بتتقلب في العرض)', async () => {
+  const { env, calls } = makeEnv();
+  const chat = uniqueChat();
+  await A.startQuiz(env, msg(chat, P1, 'سؤال'), ON);
+  const st = A.arena.get(chat);
+  await A.handleArenaCallback(env, cb(chat, P2, `qa:${st.id}:${st.q.answer}`));
+  const texts = calls.filter((c) => c.method === 'sendMessage' || c.method === 'editMessageText').map((c) => c.body.text || '');
+  const bad = texts.filter((t) => /[+−]\s*[٠-٩0-9]|[٠-٩0-9]\s*[+−]/.test(t));
+  assert.deepEqual(bad, [], 'علامة رياضية جنب رقم: ' + bad.join(' | '));
+});

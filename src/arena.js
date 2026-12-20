@@ -211,7 +211,7 @@ async function startFastImpl(env, message, settings) {
 
 const QUIZ_BASE = 5;
 
-/** بونص الستريك: ٣ صح ورا بعض = +٥، ٥ = +١٠، ١٠ = +٢٠. */
+/** بونص الستريك: ٣ صح ورا بعض = ٥ نقط زيادة، ٥ = ١٠، ١٠ = ٢٠. */
 function quizBonus(streak) {
   if (streak >= 10) return 20;
   if (streak >= 5) return 10;
@@ -230,7 +230,7 @@ async function startQuizImpl(env, message, settings, category = null) {
   return sendMessage(
     env,
     chatId,
-    `❓ <b>سؤال ${q.cat}</b>\n${RULE}\n<b>${q.q}</b>\n${RULE}\n🪙 صح = <b>${ar(QUIZ_BASE)}</b> نقط · 🔥 ٣ ورا بعض = <b>+٥</b>`,
+    `❓ <b>سؤال ${q.cat}</b>\n${RULE}\n<b>${q.q}</b>\n${RULE}\n🪙 صح: <b>${ar(QUIZ_BASE)}</b> نقط · 🔥 ٣ صح ورا بعض: <b>٥</b> نقط زيادة`,
     // اختيارين في السطر: أزرار أوسع وأسهل في الضغط من أربعة مضغوطين
     {
       reply_markup: {
@@ -256,9 +256,9 @@ async function quizAnswer(env, cb, id, index) {
   const bonus = quizBonus(streak);
   const total = QUIZ_BASE + bonus;
   await award(env, chatId, cb.from.id, total);
-  await answerCallback(env, cb.id, `صح 🎉 +${ar(total)}`);
+  await answerCallback(env, cb.id, `صح 🎉 ${ar(total)} نقط`);
   const streakLine = bonus
-    ? `\n🔥 ستريك <b>${ar(streak)}</b> · بونص <b>+${ar(bonus)}</b>`
+    ? `\n🔥 ستريك <b>${ar(streak)}</b> · بونص <b>${ar(bonus)}</b> نقط زيادة`
     : streak > 1
       ? `\n🔥 ستريك <b>${ar(streak)}</b>`
       : '';
