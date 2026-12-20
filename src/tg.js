@@ -152,3 +152,28 @@ export const FREE_PERMISSIONS = {
   can_invite_users: true,
   can_pin_messages: false,
 };
+
+// الحقول اللي setChatPermissions بيفهمها (مش كل اللي getChat بيرجّعه).
+const PERM_KEYS = [
+  'can_send_messages', 'can_send_audios', 'can_send_documents', 'can_send_photos', 'can_send_videos',
+  'can_send_video_notes', 'can_send_voice_notes', 'can_send_polls', 'can_send_other_messages',
+  'can_add_web_page_previews', 'can_change_info', 'can_invite_users', 'can_pin_messages', 'can_manage_topics',
+];
+
+/** صورة كاملة من صلاحيات الجروب دلوقتي. */
+export async function chatPermissions(env, chat_id) {
+  const res = await call(env, 'getChat', { chat_id });
+  const perms = res?.result?.permissions;
+  if (!perms) return null;
+  const out = {};
+  for (const key of PERM_KEYS) if (key in perms) out[key] = Boolean(perms[key]);
+  return Object.keys(out).length ? out : null;
+}
+
+/** بيرجّع الصلاحيات زي ما كانت بالحرف. لو مفيش صورة، بيفتح الكتابة بس. */
+export async function restoreChatPermissions(env, chat_id, snapshot) {
+  if (!snapshot || !Object.keys(snapshot).length) {
+    return call(env, 'setChatPermissions', { chat_id, permissions: { can_send_messages: true } });
+  }
+  return call(env, 'setChatPermissions', { chat_id, permissions: snapshot });
+}

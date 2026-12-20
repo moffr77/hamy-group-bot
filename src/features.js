@@ -13,6 +13,8 @@ import {
   FREE_PERMISSIONS,
   sendPhoto,
   setChatPermissions,
+  chatPermissions,
+  restoreChatPermissions,
 } from './tg.js';
 import { displayName, escapeHtml, menuKey, messageText, normalise } from './text.js';
 import {
@@ -415,11 +417,25 @@ export async function handleCommand(env, message, ctx) {
   if (raw === 'قفل الجروب' || raw === 'اقفل الجروب' || raw === 'فتح الجروب' || raw === 'افتح الجروب') {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
     const lock = raw.includes('قفل');
-    const res = await setChatPermissions(env, chatId, !lock);
-    settings.locked = lock;
+    if (lock) {
+      // بناخد صورة كاملة من صلاحيات الجروب قبل ما نلمسها، ونرجّعها بالحرف وقت الفتح.
+      const snap = await chatPermissions(env, chatId);
+      settings.locked_perms = snap;
+      settings.locked_at = new Date().toISOString();
+      settings.locked = true;
+      await saveSettings(env, chatId, settings);
+      const res = await setChatPermissions(env, chatId, false);
+      if (res && res.ok === false) return sendMessage(env, chatId, 'مش عارف أقفل الجروب — اتأكد إني مشرف وصلاحيتي «تقييد الأعضاء» شغالة.');
+      return sendMessage(env, chatId, '🔒 الجروب مقفول. الأدمن بس اللي يقدر يكتب دلوقتي.');
+    }
+    const snap = settings.locked_perms || null;
+    settings.locked = false;
+    delete settings.locked_perms;
+    delete settings.locked_at;
     await saveSettings(env, chatId, settings);
-    if (res && res.ok === false) return sendMessage(env, chatId, 'مش عارف أقفل الجروب — اتأكد إني مشرف وصلاحيتي «تقييد الأعضاء» شغالة.');
-    return sendMessage(env, chatId, lock ? '🔒 الجروب مقفول. الأدمن بس اللي يقدر يكتب دلوقتي.' : '🔓 الجروب مفتوح تاني. اتفضلوا اتكلموا.');
+    const res = await restoreChatPermissions(env, chatId, snap);
+    if (res && res.ok === false) return sendMessage(env, chatId, 'فتحت الجروب في البوت، بس تيليجرام رفض رجوع الصلاحيات — اتأكد إني مشرف.');
+    return sendMessage(env, chatId, '🔓 الجروب مفتوح تاني. اتفضلوا اتكلموا.');
   }
 
   if (raw === 'قفل الكل' || raw === 'فتح الكل') {

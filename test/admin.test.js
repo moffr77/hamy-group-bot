@@ -111,3 +111,20 @@ test('عضو عادي ميقدرش يقفل الجروب', async () => {
   assert.ok(!apiCalls(calls, b).includes('setChatPermissions'), 'مفيش استدعاء قفل');
   assert.equal((await getSettings(env, chat)).locked, undefined, 'الحالة متغيرتش');
 });
+
+test('قفل الجروب بيرجّع الصلاحيات زي ما كانت بالحرف (snapshot)', async () => {
+  const { env, chat, calls } = await setup();
+  const before = (await import('../src/tg.js')).chatPermissions(env, chat);
+  await handleUpdate(env, msg(chat, ADMIN, 'قفل الجروب'));
+  const locked = await getSettings(env, chat);
+  assert.equal(locked.locked, true);
+  assert.deepEqual(locked.locked_perms, await before, 'الصورة اتخزنت قبل القفل');
+
+  const b = calls.length;
+  await handleUpdate(env, msg(chat, ADMIN, 'فتح الجروب'));
+  const restore = calls.slice(b).find((c) => c.method === 'setChatPermissions');
+  assert.ok(restore, 'نادى رجوع الصلاحيات');
+  assert.deepEqual(restore.body.permissions, await before, 'نفس القيم بالحرف، بما فيها can_invite_users');
+  assert.equal(restore.body.permissions.can_invite_users, true, 'can_invite_users رجعت true');
+  assert.equal((await getSettings(env, chat)).locked_perms, undefined, 'الصورة اتمسحت بعد الرجوع');
+});

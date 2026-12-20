@@ -31,6 +31,25 @@ export function makeEnv({ maxGroups = 70, owner = 1, admins = [] } = {}) {
       result = { status, user: { id: body.user_id, first_name: 'اسم' + body.user_id } };
     } else if (method === 'getChatMemberCount') {
       result = 137;
+    } else if (method === 'getChat') {
+      result = {
+        id: body.chat_id,
+        type: 'supergroup',
+        title: 'احا',
+        permissions: {
+          can_send_messages: true,
+          can_send_audios: true,
+          can_send_documents: true,
+          can_send_photos: true,
+          can_send_videos: true,
+          can_send_polls: true,
+          can_send_other_messages: true,
+          can_add_web_page_previews: true,
+          can_change_info: false,
+          can_invite_users: true,
+          can_pin_messages: true,
+        },
+      };
     } else if (method === 'getMe') {
       result = { id: 42, username: 'HamyGroupBot', is_bot: true };
     } else if (method === 'sendMessage') {
