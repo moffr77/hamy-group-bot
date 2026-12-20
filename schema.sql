@@ -109,7 +109,9 @@ CREATE TABLE IF NOT EXISTS config (
 
 -- كاش فحص الاشتراك في القناة (ساعة لكل عضو)
 CREATE TABLE IF NOT EXISTS sub_checks (
-  user_id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  channel TEXT NOT NULL,
   ok      INTEGER NOT NULL,
-  at      TEXT NOT NULL
+  at      TEXT NOT NULL,
+  PRIMARY KEY (user_id, channel)
 );

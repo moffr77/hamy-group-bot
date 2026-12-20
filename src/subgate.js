@@ -1,72 +1,109 @@
-// الاشتراك الإجباري في قناة «سورس Cyborg»: مفيش استخدام للبوت غير للمشتركين.
-// القناة بتتقرا من جدول config (مش متثبتة في الكود) وبتتقفل لوحدها لو مش متظبطة.
+// الاشتراك الإجباري: قنوات (أكتر من واحدة) لازم العضو يكون مشترك في كلها.
+// القنوات بتتقرا من جدول config (مش متثبتة في الكود)، والكاش لكل (عضو × قناة) لمدة ساعة.
 import { call, sendMessage } from './tg.js';
-import { first, run } from './store.js';
+import { all, first, run } from './store.js';
 import { displayName } from './text.js';
 
 const CACHE_MS = 60 * 60 * 1000; // ساعة
 const ERROR_CACHE_MS = 5 * 60 * 1000; // لو تيليجرام رخم، منقفلش الناس بره
 const OK_STATUS = ['creator', 'administrator', 'member'];
-const asked = new Map(); // gate message cooldown
+const asked = new Map(); // cooldown لرسالة الاشتراك
 
-export async function getGate(env) {
-  const channel = await first(env, "SELECT value FROM config WHERE key = 'sub_channel'", []);
-  const title = await first(env, "SELECT value FROM config WHERE key = 'sub_title'", []);
-  return {
-    channel: channel?.value || '',
-    title: title?.value || 'سورس Cyborg',
-  };
+function parseChannels(value) {
+  try {
+    const list = JSON.parse(value || '[]');
+    return Array.isArray(list) ? list.filter((c) => c && c.id).map((c) => ({ id: String(c.id), title: String(c.title || c.id), url: String(c.url || '') })) : [];
+  } catch {
+    return [];
+  }
 }
 
-export async function setGate(env, channel, title = 'سورس Cyborg') {
-  await run(env, "INSERT INTO config (key, value) VALUES ('sub_channel', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [channel || '']);
-  if (title) {
-    await run(env, "INSERT INTO config (key, value) VALUES ('sub_title', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [title]);
-  }
+export async function getGate(env) {
+  const row = await first(env, "SELECT value FROM config WHERE key = 'sub_channels'", []);
+  return { channels: parseChannels(row?.value) };
+}
+
+async function saveChannels(env, channels) {
+  const value = JSON.stringify(channels);
+  await run(env, "INSERT INTO config (key, value) VALUES ('sub_channels', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [value]);
+  return channels;
+}
+
+/** بيضيف قناة للستة (أو بيحدّث اسمها). */
+export async function addGateChannel(env, id, title, url = '') {
+  const { channels } = await getGate(env);
+  const clean = String(id).trim();
+  const next = channels.filter((c) => c.id !== clean);
+  next.push({ id: clean, title: title || clean, url: url || channelUrl(clean) });
+  return saveChannels(env, next);
+}
+
+export async function removeGateChannel(env, id) {
+  const { channels } = await getGate(env);
+  return saveChannels(env, channels.filter((c) => c.id !== String(id).trim()));
+}
+
+export async function clearGate(env) {
+  return saveChannels(env, []);
+}
+
+export function channelUrl(channel) {
+  const value = String(channel);
+  if (/^-?\d+$/.test(value)) return `https://t.me/c/${value.replace(/^-100/, '')}`;
+  return `https://t.me/${value.replace(/^@/, '')}`;
 }
 
 async function askTelegram(env, channel, userId) {
   const res = await call(env, 'getChatMember', { chat_id: channel, user_id: userId });
   if (res.ok) return { ok: OK_STATUS.includes(res.result?.status), known: true };
   const err = String(res.error || '');
-  // العضو مش موجود في القناة خالص = مش مشترك
   if (/user not found|participant_id_invalid|user_not_participant/i.test(err)) return { ok: false, known: true };
-  return { ok: true, known: false }; // مشكلة مؤقتة → مانقفلش الباب
+  return { ok: true, known: false, error: err }; // مشكلة مؤقتة → مانقفلش الباب
 }
 
-/** هل العضو مشترك؟ بيستخدم الكاش، وforce بيتجاهله (بعد ما يدوس «تحققت»). */
+/** بيرجع { gate, ok, missing:[{id,title,url}] } — الكاش لكل قناة، وforce بيتجاهله. */
 export async function isSubscribed(env, userId, { force = false } = {}) {
-  const gate = await getGate(env);
-  if (!gate.channel) return { gate: false, ok: true };
-  if (!force) {
-    const cached = await first(env, 'SELECT ok, at FROM sub_checks WHERE user_id = ?', [userId]);
-    const age = cached ? Date.now() - Date.parse(cached.at) : Infinity;
-    if (cached && age < (cached.ok ? CACHE_MS : ERROR_CACHE_MS)) return { gate: true, ok: !!cached.ok, channel: gate.channel, title: gate.title };
+  const { channels } = await getGate(env);
+  if (!channels.length) return { gate: false, ok: true, missing: [] };
+  const cached = await all(env, 'SELECT channel, ok, at FROM sub_checks WHERE user_id = ?', [userId]);
+  const byChannel = new Map(cached.map((r) => [String(r.channel), r]));
+  const missing = [];
+  for (const ch of channels) {
+    const row = byChannel.get(ch.id);
+    const age = row ? Date.now() - Date.parse(row.at) : Infinity;
+    if (!force && row && age < (row.ok ? CACHE_MS : ERROR_CACHE_MS)) {
+      if (!row.ok) missing.push(ch);
+      continue;
+    }
+    const res = await askTelegram(env, ch.id, userId);
+    await run(
+      env,
+      'INSERT INTO sub_checks (user_id, channel, ok, at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, channel) DO UPDATE SET ok = excluded.ok, at = excluded.at',
+      [userId, ch.id, res.ok ? 1 : 0, new Date().toISOString()],
+    );
+    if (res.error) {
+      await run(env, 'INSERT INTO admin_log (chat_id, actor, action, target, at) VALUES (?, ?, ?, ?, ?)', [
+        0, 0, 'gate_error', `${ch.id}: ${res.error}`.slice(0, 180), new Date().toISOString(),
+      ]);
+    }
+    if (!res.ok) missing.push(ch);
   }
-  const res = await askTelegram(env, gate.channel, userId);
-  await run(
-    env,
-    'INSERT INTO sub_checks (user_id, ok, at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET ok = excluded.ok, at = excluded.at',
-    [userId, res.ok ? 1 : 0, new Date().toISOString()],
-  );
-  return { gate: true, ok: res.ok, channel: gate.channel, title: gate.title, unknown: !res.known };
+  return { gate: true, ok: missing.length === 0, missing, channels };
 }
 
-export function gateText(title) {
-  return `🚪 عشان تستخدم البوت، اشترك في قناة «${title}» الأول.`;
+export function gateText(missing) {
+  if (missing.length === 1) return `🚪 عشان تستخدم البوت، اشترك في قناة «${missing[0].title}» الأول.`;
+  const names = missing.map((c) => `«${c.title}»`).join(' و');
+  return `🚪 عشان تستخدم البوت، اشترك في القنوات دي الأول: ${names}.`;
 }
 
-function gateKeyboard(channel, title) {
-  const url = /^-?\d+$/.test(channel) ? `https://t.me/c/${String(channel).replace(/^-100/, '')}` : `https://t.me/${channel.replace(/^@/, '')}`;
-  return {
-    inline_keyboard: [
-      [{ text: `اشترك في ${title}`, url }],
-      [{ text: 'تحققت ✅', callback_data: 'sub:check' }],
-    ],
-  };
+function gateKeyboard(missing) {
+  const rows = missing.map((c) => [{ text: `اشترك في ${c.title}`, url: c.url || channelUrl(c.id) }]);
+  rows.push([{ text: 'تحققت ✅', callback_data: 'sub:check' }]);
+  return { inline_keyboard: rows };
 }
 
-/** بيبعت رسالة الاشتراك مرة كل ١٠ دقايق لنفس العضو في نفس الشات. */
+/** رسالة الاشتراك مرة كل ١٠ دقايق لنفس العضو في نفس الشات. */
 export async function sendGate(env, chatId, userId, sub) {
   const key = `${chatId}:${userId}`;
   const now = Date.now();
@@ -74,7 +111,8 @@ export async function sendGate(env, chatId, userId, sub) {
   if (last && now - last < 10 * 60 * 1000) return { ok: true, skipped: true };
   asked.set(key, now);
   if (asked.size > 500) for (const [k, at] of asked) if (now - at > 10 * 60 * 1000) asked.delete(k);
-  return sendMessage(env, chatId, gateText(sub.title), { reply_markup: gateKeyboard(sub.channel, sub.title) });
+  const missing = sub.missing?.length ? sub.missing : [];
+  return sendMessage(env, chatId, gateText(missing), { reply_markup: gateKeyboard(missing) });
 }
 
 /** بعد ما يدوس «تحققت». */
@@ -82,23 +120,23 @@ export async function recheckGate(env, cb) {
   const sub = await isSubscribed(env, cb.from.id, { force: true });
   if (!sub.gate) return { ok: true };
   if (sub.ok) {
-    const name = displayName(cb.from);
-    await answerCallbackSafe(env, cb.id, 'تمام ✅');
+    await call(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: 'تمام ✅' });
     if (cb.message?.message_id) {
       await call(env, 'editMessageText', {
         chat_id: cb.message.chat.id,
         message_id: cb.message.message_id,
-        text: `✅ ${name}، اشتراكك ظاهر — البوت تحت أمرك.`,
+        text: `✅ ${displayName(cb.from)}، اشتراكك ظاهر — البوت تحت أمرك.`,
       });
     }
     return { ok: true };
   }
-  await answerCallbackSafe(env, cb.id, 'لسه مش شايف اشتراكك… اشترك وبعدين اضغط «تحققت».', true);
+  const names = sub.missing.map((c) => `«${c.title}»`).join(' و');
+  await call(env, 'answerCallbackQuery', {
+    callback_query_id: cb.id,
+    text: `لسه مش شايف اشتراكك في ${names}… اشترك وبعدين اضغط «تحققت».`,
+    show_alert: true,
+  });
   return { ok: true };
-}
-
-async function answerCallbackSafe(env, id, text, alert = false) {
-  await call(env, 'answerCallbackQuery', { callback_query_id: id, text, show_alert: alert });
 }
 
 /** كلمات بتعني إن العضو بيحاول يستخدم البوت (في الجروبات). */
@@ -108,7 +146,7 @@ const USE_WORDS = [
   'مافيا', 'اكس او', 'xo', 'حجره', 'حجرة', 'دومينو', 'لودو', 'تخمين', 'كلمه السر',
   'كلمة السر', 'حروف', 'رسم', 'وصف', 'سلسله', 'سلسلة', 'مثل', 'صح وغلط', 'اعلام',
   'أعلام', 'عواصم', 'ايه الفكره', 'آية اليوم', 'ايه اليوم', 'اية اليوم', 'ابحث', 'بحث',
-  'زخرف', 'زخرفه', 'زخرفة', 'الهمسه', 'الصارحني',
+  'زخرف', 'زخرفه', 'زخرفة', 'الهمسه',
 ];
 
 export function looksLikeBotUse(message) {

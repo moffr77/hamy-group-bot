@@ -10,7 +10,7 @@ import { handlePanelCallback, handlePanelText } from './panel.js';
 import { runDaily } from './daily.js';
 import { isChatAdmin } from './admins.js';
 import { expireGames, expireGameLog } from './gamestate.js';
-import { getGate, isSubscribed, looksLikeBotUse, recheckGate, sendGate } from './subgate.js';
+import { addGateChannel, getGate, isSubscribed, looksLikeBotUse, recheckGate, sendGate } from './subgate.js';
 import { openSurah, sendAyahOfDay, handleWhisperDm } from './features.js';
 import { MINI_HTML, handleAppApi } from './miniapp.js';
 import { surahKeyboard, menuText } from './quran.js';
@@ -68,6 +68,17 @@ export async function handleUpdate(env, update) {
         return { ok: true };
       }
     }
+    // قناة: بنعرف الآيدي الحقيقي وبنعرض على المالك يضيفها للاشتراك الإجباري.
+    if (chat.type === 'channel') {
+      const ownerId = Number(env.OWNER_ID || 0);
+      const status = m.new_chat_member?.status;
+      if (ownerId && ['administrator', 'member'].includes(status)) {
+        const title = chat.title || String(chat.id);
+        await sendMessage(env, ownerId, `📣 البوت بقى في قناة: <b>${escapeHtml(title)}</b>\n<code>${chat.id}</code>`, {
+          reply_markup: { inline_keyboard: [[{ text: 'ضيفها للاشتراك الإجباري', callback_data: `sub:add:${chat.id}` }]] },
+        });
+      }
+    }
     return { ok: true };
   }
 
@@ -80,6 +91,18 @@ export async function handleUpdate(env, update) {
     const ownerId = Number(env.OWNER_ID || 0);
     const cq = update.callback_query;
     if (String(cq.data || '') === 'sub:check') return recheckGate(env, cq);
+    if (String(cq.data || '').startsWith('sub:add:')) {
+      if (cq.from?.id !== ownerId) {
+        await answerCallback(env, cq.id, 'ده للمالك بس');
+        return { ok: true };
+      }
+      const id = String(cq.data).slice(8);
+      const info = await call(env, 'getChat', { chat_id: id });
+      const title = info.ok ? info.result?.title || id : id;
+      const list = await addGateChannel(env, id, title);
+      await answerCallback(env, cq.id, `تم ✅ (${list.length})`);
+      return { ok: true };
+    }
     if (cq.from?.id !== ownerId) {
       const sub = await isSubscribed(env, cq.from.id);
       if (sub.gate && !sub.ok) {
@@ -196,7 +219,7 @@ export async function handleUpdate(env, update) {
 
   // الاشتراك الإجباري: الأدمن بيكمل عادي، والباقي بيتقفل عليه استخدام البوت.
   const gate = await getGate(env);
-  if (gate.channel && user.id !== Number(env.OWNER_ID || 0)) {
+  if (gate.channels.length && user.id !== Number(env.OWNER_ID || 0)) {
     let usesBot = looksLikeBotUse(message);
     if (!usesBot) {
       const game = await first(env, 'SELECT 1 AS x FROM game_state WHERE chat_id = ?', [chatId]);

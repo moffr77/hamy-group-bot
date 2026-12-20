@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { makeEnv, uniqueChat, sent, textOf } from './fake.js';
 import { handleUpdate } from '../src/index.js';
 import { getSettings, registerGroup, saveSettings } from '../src/store.js';
-import { setGate, isSubscribed, looksLikeBotUse } from '../src/subgate.js';
+import { addGateChannel, clearGate, getGate, isSubscribed, looksLikeBotUse } from '../src/subgate.js';
 
 const OWNER = 1;
 const ADMIN = 4242;
@@ -25,7 +25,7 @@ async function scene({ subscribers = [], channel = CHANNEL } = {}) {
   st.whisper = { enabled: true };
   st.games = { enabled: true };
   await saveSettings(env, chat, st);
-  if (channel) await setGate(env, String(channel), 'سورس Cyborg');
+  if (channel) await addGateChannel(env, String(channel), 'سورس Cyborg');
   return { env, calls, db, chat };
 }
 
@@ -123,4 +123,37 @@ test('المالك بيظبط القناة من الشات وبيلغيها', as
   // غير المالك ميقدرش
   await handleUpdate(env, msg(chat, MEMBER, 'قناة الاشتراك @evil'));
   assert.equal((await isSubscribed(env, MEMBER)).gate, false);
+});
+
+test('البوت لما يتضاف في قناة: المالك بيوصله الآيدي وزرار الإضافة', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER, admins: [ADMIN], channel: CHANNEL, subscribers: [OWNER] });
+  await handleUpdate(env, {
+    update_id: ++n,
+    my_chat_member: { chat: { id: -1007777777777, type: 'channel', title: '٢٠١ كتب Pdf' }, new_chat_member: { status: 'administrator' } },
+  });
+  const dm = sent(calls, 'sendMessage').at(-1);
+  assert.equal(dm.body.chat_id, OWNER);
+  assert.match(dm.body.text, /٢٠١ كتب Pdf/);
+  assert.equal(dm.body.reply_markup.inline_keyboard[0][0].callback_data, 'sub:add:-1007777777777');
+});
+
+test('قناتين: لازم الاتنين، والرسالة بتعرض الناقص بس', async () => {
+  const M2 = 88; // عضو مختلف عشان cooldown رسالة الاشتراك
+  const { env, calls, db } = makeEnv({ owner: OWNER, admins: [ADMIN], channel: CHANNEL, subscribers: [M2] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', OWNER);
+  await addGateChannel(env, String(CHANNEL), 'سورس Cyborg');
+  await addGateChannel(env, '-1007777777777', '٢٠١ كتب Pdf');
+  // مشترك في الأولى بس
+  db.prepare('INSERT INTO sub_checks (user_id, channel, ok, at) VALUES (?, ?, 1, ?)').run(M2, String(CHANNEL), new Date().toISOString());
+  db.prepare('INSERT INTO sub_checks (user_id, channel, ok, at) VALUES (?, ?, 0, ?)').run(M2, '-1007777777777', new Date().toISOString());
+  const sub = await isSubscribed(env, M2);
+  assert.equal(sub.ok, false);
+  assert.equal(sub.missing.length, 1);
+  assert.equal(sub.missing[0].title, '٢٠١ كتب Pdf');
+  await handleUpdate(env, msg(M2, M2, 'نقاطي', { chatType: 'private' }));
+  const out = texts(calls, M2).at(-1);
+  assert.match(out, /٢٠١ كتب Pdf/);
+  assert.doesNotMatch(out, /سورس Cyborg/);
+  assert.equal(sent(calls, 'sendMessage').at(-1).body.reply_markup.inline_keyboard.length, 2); // قناة + تحققت
 });

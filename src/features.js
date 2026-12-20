@@ -72,7 +72,7 @@ import {
 import { G, V, ar, greeting, pick } from './voice.js';
 import { menuText, sendSurah, surahKeyboard, todayRef, fetchAyah, searchAyahs } from './quran.js';
 import { buildAyahCard } from './ayahcard.js';
-import { getGate, setGate } from './subgate.js';
+import { addGateChannel, clearGate, getGate, removeGateChannel } from './subgate.js';
 import { BANK } from './bank.js';
 import { ZAKHRAFA_HELP, decorate, isDecorable } from './zakhrafa.js';
 
@@ -414,21 +414,30 @@ export async function handleCommand(env, message, ctx) {
   const role = await roleOf(env, chatId, user.id);
   const admin = isAdminRole(role) || user.id === Number(env.OWNER_ID || 0);
 
-  // قناة الاشتراك الإجباري — للمالك بس.
+  // قنوات الاشتراك الإجباري — للمالك بس.
   if (user.id === Number(env.OWNER_ID || 0)) {
-    const subCmd = raw.match(/^(?:قناة الاشتراك|قناه الاشتراك)\s*(.*)$/);
+    const subCmd = raw.match(/^(?:قنوات الاشتراك|قناة الاشتراك|قناه الاشتراك)\s*(.*)$/);
     if (subCmd) {
       const value = subCmd[1].trim();
+      const gate = await getGate(env);
       if (!value) {
-        const cur = await getGate(env);
-        return sendMessage(env, chatId, cur.channel ? `قناة الاشتراك الحالية: <code>${escapeHtml(cur.channel)}</code> — «${escapeHtml(cur.title)}»` : 'مفيش قناة اشتراك متظبطة، البوت مفتوح للكل.');
+        if (!gate.channels.length) return sendMessage(env, chatId, 'مفيش قنوات اشتراك متظبطة، البوت مفتوح للكل.');
+        const list = gate.channels.map((c) => `• ${escapeHtml(c.title)} — <code>${escapeHtml(c.id)}</code>`).join('\n');
+        return sendMessage(env, chatId, `قنوات الاشتراك الإجباري (${gate.channels.length}):\n${list}`);
       }
-      if (['قفل', 'اقفل', 'شيل', 'الغاء', 'off', 'مسح'].includes(value)) {
-        await setGate(env, '', 'سورس Cyborg');
+      if (['قفل', 'اقفل', 'مسح', 'الغاء', 'off'].includes(value)) {
+        await clearGate(env);
         return sendMessage(env, chatId, 'قفلت الاشتراك الإجباري — البوت مفتوح للكل تاني.');
       }
-      await setGate(env, value, 'سورس Cyborg');
-      return sendMessage(env, chatId, `تمام، الاشتراك الإجباري بقى على <code>${escapeHtml(value)}</code>. اتأكد إن البوت مشرف في القناة عشان يقدر يشوف الأعضاء.`);
+      const remove = value.match(/^(?:شيل|امسح|احذف)\s+(.+)$/);
+      if (remove) {
+        const before = gate.channels.length;
+        const left = await removeGateChannel(env, remove[1].trim());
+        return sendMessage(env, chatId, left.length < before ? `شلت <code>${escapeHtml(remove[1].trim())}</code> من الاشتراك.` : 'القناة دي مش موجودة في الستة أصلاً.');
+      }
+      const added = await addGateChannel(env, value);
+      const last = added[added.length - 1];
+      return sendMessage(env, chatId, `تمام، «${escapeHtml(last.title)}» (<code>${escapeHtml(last.id)}</code>) بقت في الاشتراك الإجباري. اتأكد إن البوت مشرف فيها.`);
     }
   }
 
