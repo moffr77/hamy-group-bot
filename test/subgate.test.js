@@ -215,3 +215,18 @@ test('إشعار «البوت بقى في قناة» مرة واحدة لكل ق
   const notes = sent(calls, 'sendMessage').filter((c) => /البوت بقى في قناة/.test(c.body.text || ''));
   assert.equal(notes.length, 1);
 });
+
+test('«تحققت» بعد الاشتراك: الواجهة الرئيسية على طول', async () => {
+  const { env, calls, db } = makeEnv({ owner: OWNER, admins: [ADMIN], channel: CHANNEL, subscribers: [MEMBER] });
+  await addGateChannel(env, String(CHANNEL), 'سورس Cyborg');
+  db.prepare('INSERT INTO sub_checks (user_id, channel, ok, at) VALUES (?, ?, 0, ?)').run(MEMBER, String(CHANNEL), new Date().toISOString());
+  await handleUpdate(env, {
+    update_id: ++n,
+    callback_query: { id: 'cb9', from: { id: MEMBER, first_name: 'عضو' }, data: 'sub:check', message: { message_id: 5, chat: { id: MEMBER, type: 'private' } } },
+  });
+  const texts = sent(calls, 'sendMessage').map((c) => c.body.text || '');
+  assert.ok(texts.includes('تم ✅'), texts.join(' | '));
+  assert.ok(sent(calls, 'sendPhoto').length >= 1, 'كارت الواجهة اتبعت');
+  const edit = sent(calls, 'editMessageText').at(-1);
+  assert.deepEqual(edit.body.reply_markup.inline_keyboard, []);
+});

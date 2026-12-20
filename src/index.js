@@ -3,6 +3,7 @@ import { call, setWebhook, getWebhookInfo, getMe, sendMessage, leaveChat, delete
 import { budget, first, getSettings, registerGroup, deactivateGroup, touchMember, run } from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
 import { displayName, escapeHtml, floodKey, messageText, normalise } from './text.js';
+import { sendMainCard } from './features.js';
 import { GROUP_WELCOME, sendCard } from './cards.js';
 import { handleConfessionDm } from './games.js';
 import { handleFileMessage } from './files.js';
@@ -90,7 +91,15 @@ export async function handleUpdate(env, update) {
   if (update.callback_query) {
     const ownerId = Number(env.OWNER_ID || 0);
     const cq = update.callback_query;
-    if (String(cq.data || '') === 'sub:check') return recheckGate(env, cq);
+    if (String(cq.data || '') === 'sub:check') {
+      const res = await recheckGate(env, cq);
+      // الباب اتفتح؟ الواجهة الرئيسية على طول، مش نص تأكيد لوحده.
+      if (res?.opened) {
+        await sendMessage(env, cq.from.id, 'تم ✅');
+        await sendMainCard(env, cq.from.id);
+      }
+      return { ok: true };
+    }
     if (String(cq.data || '').startsWith('sub:add:')) {
       if (cq.from?.id !== ownerId) {
         await answerCallback(env, cq.id, 'ده للمالك بس');

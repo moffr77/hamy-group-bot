@@ -17,14 +17,41 @@ GOLD = (212, 175, 55)
 CREAM = (240, 222, 170)
 F_BOLD = "/usr/share/fonts/truetype/noto/NotoSansArabic-Bold.ttf"
 F_REG = "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf"
+F_LAT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+AR = __import__("re").compile(r"[\u0600-\u06FF]")
 
-PHONE_W = 760
+PHONE_W = 720
 PHONE_X = (W - PHONE_W) // 2
-PHONE_Y = 110
+PHONE_Y = 84
 
 
 def arabic(text):
     return any("\u0600" <= ch <= "\u06ff" for ch in text)
+
+
+def runs(text):
+    """تقسيم النص لقطع عربي/لاتيني عشان كل خط يرسم اللي يعرفه."""
+    out = []
+    for ch in text:
+        kind = "ar" if AR.match(ch) else "other"
+        if out and out[-1][0] == kind:
+            out[-1] = (kind, out[-1][1] + ch)
+        else:
+            out.append((kind, ch))
+    return out
+
+
+def draw_mixed(d, cx, y, text, f_ar, f_lat, fill, anchor="ma"):
+    """يرسم نص مختلط عربي/لاتيني في سطر واحد (اتجاه RTL) — بيرجع العرض."""
+    pieces = runs(text)
+    fonts = {"ar": f_ar, "other": f_lat}
+    widths = [d.textlength(v, font=fonts[k]) for k, v in pieces]
+    total = sum(widths)
+    x = cx - total / 2 if anchor == "ma" else cx - total
+    for (kind, value), w in zip(pieces, widths):
+        d.text((x, y), value, font=fonts[kind], fill=fill)
+        x += w
+    return total
 
 
 def wrap(draw, text, font, max_w):
@@ -80,25 +107,28 @@ def compose(base, shot, x, y, shadow, caption, step_no, total):
     d = ImageDraw.Draw(img)
     d.rounded_rectangle([x - 4, y - 4, x + shot.width + 4, y + shot.height + 4], radius=30, outline=(60, 55, 40), width=3)
     # كابشن
-    f = ImageFont.truetype(F_BOLD, 44)
-    lines = wrap(d, caption, f, W - 140)
-    cy = PHONE_Y + shot.height + 40
+    f = ImageFont.truetype(F_BOLD, 42)
+    f_lat = ImageFont.truetype(F_LAT, 40)
+    lines = wrap(d, caption, f, W - 120)
+    cy = PHONE_Y + shot.height + 34
     for line in lines[:2]:
-        d.text((W // 2, cy), line, font=f, fill=CREAM, anchor="ma")
-        cy += 58
-    # رقم الخطوة
-    d.text((W - 40, PHONE_Y - 46), f"{step_no}/{total}", font=ImageFont.truetype(F_REG, 30), fill=(150, 130, 80), anchor="ra")
-    d.text((40, PHONE_Y - 46), "سورس Cyborg", font=ImageFont.truetype(F_BOLD, 30), fill=GOLD, anchor="la")
+        draw_mixed(d, W // 2, cy, line, f, f_lat, CREAM)
+        cy += 56
+    # رقم الخطوة + الهيدر
+    d.text((W - 40, PHONE_Y - 44), f"{step_no}/{total}", font=ImageFont.truetype(F_REG, 30), fill=(150, 130, 80), anchor="ra")
+    draw_mixed(d, 40, PHONE_Y - 52, "سورس Cyborg", ImageFont.truetype(F_BOLD, 30), ImageFont.truetype(F_LAT, 28), GOLD, anchor="la")
     return img
 
 
 def title_card(title, sub):
     img = background()
     d = ImageDraw.Draw(img)
-    f1 = ImageFont.truetype(F_BOLD, 82)
+    f1 = ImageFont.truetype(F_BOLD, 78)
+    f1l = ImageFont.truetype(F_LAT, 70)
     f2 = ImageFont.truetype(F_REG, 40)
-    d.text((W // 2, H // 2 - 120), title, font=f1, fill=CREAM, anchor="mm")
-    d.text((W // 2, H // 2 - 20), sub, font=f2, fill=GOLD, anchor="mm")
+    f2l = ImageFont.truetype(F_LAT, 38)
+    draw_mixed(d, W // 2, H // 2 - 180, title, f1, f1l, CREAM)
+    draw_mixed(d, W // 2, H // 2 - 70, sub, f2, f2l, GOLD)
     d.line([(W // 2 - 120, H // 2 + 60), (W // 2 + 120, H // 2 + 60)], fill=GOLD, width=3)
     return img
 

@@ -168,10 +168,11 @@ export async function recheckGate(env, cb) {
       await call(env, 'editMessageText', {
         chat_id: cb.message.chat.id,
         message_id: cb.message.message_id,
-        text: `✅ ${displayName(cb.from)}، اشتراكك ظاهر — البوت تحت أمرك.`,
+        text: '✅ اشتراكك ظاهر',
+        reply_markup: { inline_keyboard: [] },
       });
     }
-    return { ok: true };
+    return { ok: true, opened: true };
   }
   const names = sub.missing.map((c) => `«${c.title}»`).join(' و');
   await call(env, 'answerCallbackQuery', {
