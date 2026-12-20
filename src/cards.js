@@ -82,6 +82,8 @@ const GAMES = [
   ['🔗 سلسلة الكلمات', 'g:chain'],
   ['✅ صح ولا غلط', 'g:tf'],
   ['📜 أكمل المثل', 'g:proverb'],
+  ['🚩 أعلام', 'g:flag'],
+  ['🌍 عواصم', 'g:capital'],
 ];
 
 const LOCKS = [

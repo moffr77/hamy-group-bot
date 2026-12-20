@@ -65,6 +65,31 @@ const out = {};
 const games = CARD.games();
 out.games = { title: 'Cyborg', sub: 'بوت', messages: [{ side: 'bot', text: games.caption, buttons: games.buttons.map((r) => r.map((b) => b.text)) }] };
 
+// 3.5) أعلام وعواصم
+{
+  const { env, calls } = makeEnv({ owner: 1 });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', 1);
+  const st = await getSettings(env, chat); st.games = { enabled: true }; await saveSettings(env, chat, st);
+  let b = calls.length;
+  await handleUpdate(env, msg(chat, 1, 'أعلام'));
+  const flagMsg = texts(calls, b).at(-1);
+  const g = arena.get(chat);
+  b = calls.length;
+  await handleUpdate(env, msg(chat, 1, g.name));
+  const flagDone = texts(calls, b).at(-1);
+  out.flag = { title: 'احا', sub: 'اختبار', messages: [{ side: 'user', text: 'أعلام' }, flagMsg, { side: 'user', text: g.name }, flagDone] };
+
+  b = calls.length;
+  await handleUpdate(env, msg(chat, 1, 'عواصم'));
+  const capMsg = texts(calls, b).at(-1);
+  const g2 = arena.get(chat);
+  b = calls.length;
+  await handleUpdate(env, msg(chat, 1, g2.capital));
+  const capDone = texts(calls, b).at(-1);
+  out.capital = { title: 'احا', sub: 'اختبار', messages: [{ side: 'user', text: 'عواصم' }, capMsg, { side: 'user', text: g2.capital }, capDone] };
+}
+
 // 4) القايمة الرئيسية بالأزرار الجديدة (كارت لوحده) + كيبورد تحت (شاشة لوحده)
 const main = CARD.main();
 out.main = {

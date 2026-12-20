@@ -43,6 +43,8 @@ import {
   startDescribe,
   startTrueFalse,
   startProverb,
+  startFlag,
+  startCapital,
   startDomino,
   startFast,
   startHangman,
@@ -133,6 +135,8 @@ const GAME_BUTTONS = [
   ['🔗 سلسلة الكلمات', 'g:chain'],
   ['✅ صح ولا غلط', 'g:tf'],
   ['📜 أكمل المثل', 'g:proverb'],
+  ['🚩 أعلام', 'g:flag'],
+  ['🌍 عواصم', 'g:capital'],
 ];
 
 const LOCK_EMOJI = {
@@ -227,7 +231,7 @@ export async function handleCallback(env, cb, ctx) {
       hangman: startHangman, rps: startRps, num: startNumGuess, fast: startFast,
       quiz: startQuiz, ludo: startLudo, domino: startDomino, mafia: startMafia,
       password: startPassword, describe: startDescribe, xo: startXo, chain: startChain,
-      tf: startTrueFalse, proverb: startProverb,
+      tf: startTrueFalse, proverb: startProverb, flag: startFlag, capital: startCapital,
     };
     if (arenaStarts[kind]) {
       const settings = await getSettings(env, chatId);
@@ -409,6 +413,8 @@ export async function handleCommand(env, message, ctx) {
   if (['كلمه السر', 'كلمة السر', 'password'].includes(raw)) return startPassword(env, message, settings);
   if (['صح ولا غلط', 'صح وغلط', 'صح غلط'].includes(raw)) return startTrueFalse(env, message, settings);
   if (['اكمل المثل', 'أكمل المثل', 'الامثال', 'الأمثال', 'مثل'].includes(raw)) return startProverb(env, message, settings);
+  if (['اعلام', 'أعلام', 'العلم', 'علم'].includes(raw)) return startFlag(env, message, settings);
+  if (['عواصم', 'العواصم', 'عاصمة'].includes(raw)) return startCapital(env, message, settings);
   if (['اوصف وخمن', 'اوصف'].includes(raw)) return startDescribe(env, message, settings);
 
   // القرآن: ملف صوتي للسورة + آية اليوم + بحث بالكلمة

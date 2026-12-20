@@ -2,13 +2,14 @@
 // الحالة في الذاكرة (اللعبة دقايق مش أيام)، والنقط في D1، وتقدّم الأسئلة في KV.
 import { DESCRIBE_ITEMS } from './describe-data.js';
 import { TRUE_FALSE, PROVERBS } from './extra-games-data.js';
+import { COUNTRIES, ALIASES, flagEmoji } from './world-data.js';
 import { sendMessage, editMessage, answerCallback, deleteMessage } from './tg.js';
 import { escapeHtml, displayName, normalise, messageText } from './text.js';
 import { addPoints, getSettings, saveSettings, logGame, bumpStreak, resetStreak } from './store.js';
 import { loadGame, saveGame, dropGame, appendPlayer, findGameWithPlayer } from './gamestate.js';
 import { isChatAdmin } from './admins.js';
 import { ar, pick } from './voice.js';
-import { BANK, pickQuestion, rememberQuestion } from './bank.js';
+import { BANK, pickQuestion, rememberQuestion, pickUnseen } from './bank.js';
 import { RULE } from './theme.js';
 
 export const arena = new Map(); // chatId -> game
@@ -678,7 +679,7 @@ async function startDescribeImpl(env, message, settings) {
 function againKeyboard(data) {
   return {
     inline_keyboard: [
-      [{ text: '🔁 العب تاني', callback_data: data }],
+      [{ text: '🎯 العب تاني', callback_data: data }],
       [{ text: '🎲 غيّر اللعبة', callback_data: 'c:games' }],
     ],
   };
@@ -743,6 +744,77 @@ async function proverbAnswer(env, message, state) {
   if (state.tries === 3) {
     end(chatId);
     await sendMessage(env, chatId, `❌ خلصت المحاولات. المثل: <b>${escapeHtml(state.first)} ${escapeHtml(state.missing)}</b>`, { reply_markup: againKeyboard('g:proverb') });
+    return true;
+  }
+  return false;
+}
+
+
+// ---------------- 15) أعلام ----------------
+
+/** بيقبل الاسم أو أي اسم بديل ليه. */
+function nameMatches(said, name) {
+  const target = normalise(name);
+  if (said === target) return true;
+  for (const [alias, canonical] of Object.entries(ALIASES)) {
+    if (normalise(canonical) === target && said === normalise(alias)) return true;
+  }
+  return false;
+}
+
+async function startFlagImpl(env, message, settings) {
+  const chatId = message.chat.id;
+  if (!(await gamesAllowed(env, message, settings))) return;
+  if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
+  const [name, capital, code] = await pickUnseen(env, chatId, COUNTRIES, `flagseen:${chatId}`, (x) => x[0]);
+  setGame(chatId, { type: 'flag', answer: normalise(name), name, capital, code, tries: 0 });
+  return sendMessage(env, chatId, `🚩 <b>أعلام</b>\n${flagEmoji(code)}\nاكتب اسم الدولة. تلميح: عاصمتها ${escapeHtml(capital)}`);
+}
+
+async function flagAnswer(env, message, state) {
+  const chatId = message.chat.id;
+  const said = normalise(messageText(message));
+  if (!said) return false;
+  if (nameMatches(said, state.name)) {
+    end(chatId);
+    await award(env, chatId, message.from.id, 5);
+    await sendMessage(env, chatId, `✅ <b>${escapeHtml(displayName(message.from))}</b> عرفها: <b>${escapeHtml(state.name)}</b> ${flagEmoji(state.code)}\n🪙 5 نقط`, { reply_markup: againKeyboard('g:flag') });
+    return true;
+  }
+  state.tries = (state.tries || 0) + 1;
+  if (state.tries === 3) {
+    end(chatId);
+    await sendMessage(env, chatId, `❌ خلصت المحاولات. العلم كان <b>${escapeHtml(state.name)}</b> ${flagEmoji(state.code)}`, { reply_markup: againKeyboard('g:flag') });
+    return true;
+  }
+  return false;
+}
+
+// ---------------- 16) عواصم ----------------
+
+async function startCapitalImpl(env, message, settings) {
+  const chatId = message.chat.id;
+  if (!(await gamesAllowed(env, message, settings))) return;
+  if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
+  const [name, capital, code] = await pickUnseen(env, chatId, COUNTRIES, `capseen:${chatId}`, (x) => x[0]);
+  setGame(chatId, { type: 'capital', answer: normalise(capital), name, capital, code, tries: 0 });
+  return sendMessage(env, chatId, `🌍 <b>عواصم</b>\nإيه عاصمة <b>${escapeHtml(name)}</b>؟ ${flagEmoji(code)}`);
+}
+
+async function capitalAnswer(env, message, state) {
+  const chatId = message.chat.id;
+  const said = normalise(messageText(message));
+  if (!said) return false;
+  if (said === normalise(state.capital)) {
+    end(chatId);
+    await award(env, chatId, message.from.id, 5);
+    await sendMessage(env, chatId, `✅ <b>${escapeHtml(displayName(message.from))}</b> صح: عاصمة ${escapeHtml(state.name)} هي <b>${escapeHtml(state.capital)}</b>\n🪙 5 نقط`, { reply_markup: againKeyboard('g:capital') });
+    return true;
+  }
+  state.tries = (state.tries || 0) + 1;
+  if (state.tries === 3) {
+    end(chatId);
+    await sendMessage(env, chatId, `❌ خلصت المحاولات. عاصمة ${escapeHtml(state.name)} هي <b>${escapeHtml(state.capital)}</b>`, { reply_markup: againKeyboard('g:capital') });
     return true;
   }
   return false;
@@ -824,6 +896,8 @@ async function handleArenaMessageImpl(env, message) {
   }
 
   if (state.type === 'proverb') return proverbAnswer(env, message, state);
+  if (state.type === 'flag') return flagAnswer(env, message, state);
+  if (state.type === 'capital') return capitalAnswer(env, message, state);
   if (state.type === 'mafia' && (text === 'ليل خلص' || text === 'خلص الليل')) {
     return mafiaResolveNight(env, chatId);
   }
@@ -932,6 +1006,8 @@ export const startXo = (env, message, settings) => withChat(env, message.chat.id
 export const startChain = (env, message, settings) => withChat(env, message.chat.id, () => startChainImpl(env, message, settings));
 export const startTrueFalse = (env, message, settings) => withChat(env, message.chat.id, () => startTrueFalseImpl(env, message, settings));
 export const startProverb = (env, message, settings) => withChat(env, message.chat.id, () => startProverbImpl(env, message, settings));
+export const startFlag = (env, message, settings) => withChat(env, message.chat.id, () => startFlagImpl(env, message, settings));
+export const startCapital = (env, message, settings) => withChat(env, message.chat.id, () => startCapitalImpl(env, message, settings));
 export const startPassword = (env, message, settings) => withChat(env, message.chat.id, () => startPasswordImpl(env, message, settings));
 export const startDescribe = (env, message, settings) => withChat(env, message.chat.id, () => startDescribeImpl(env, message, settings));
 

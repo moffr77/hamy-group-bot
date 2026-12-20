@@ -8,6 +8,7 @@ import { EXTRA_PACKS } from './bank-extra.js';
 import { MORE_PACKS } from './bank-more.js';
 import { MORE2_PACKS } from './bank-more2.js';
 import { MORE3_PACKS } from './bank-more3.js';
+import { COUNTRIES } from './world-data.js';
 
 const CAPITALS = [
   ['مصر', 'القاهرة'], ['السعودية', 'الرياض'], ['الإمارات', 'أبوظبي'], ['الكويت', 'الكويت'],
@@ -124,6 +125,12 @@ function four(q, correct, pool, cat, level = 1) {
 
 function buildBank() {
   const out = [];
+  // عواصم كل دول العالم: سؤال لكل دولة
+  const allCapitals = COUNTRIES.map((c) => c[1]);
+  for (const [name, capital] of COUNTRIES) {
+    const q = four(`إيه عاصمة ${name}؟`, capital, allCapitals, 'جغرافيا', 1);
+    if (q) out.push(q);
+  }
   const capitals = CAPITALS.map((c) => c[1]);
   for (const [country, capital] of CAPITALS) {
     const q = four(`إيه عاصمة ${country}؟`, capital, capitals, 'جغرافيا', 1);
@@ -245,6 +252,26 @@ export async function pickQuestion(env, chatId, category = null, level = null) {
   const fresh = list.filter((x) => !seen[questionKey(x)]);
   const pickFrom = fresh.length ? fresh : list;
   return pickFrom[Math.floor(Math.random() * pickFrom.length)];
+}
+
+/** اختيار من مجموعة من غير تكرار: بيفضل يختار من اللي ما اتسألش، ولما يخلصوا يبدأ من الأول. */
+export async function pickUnseen(env, chatId, pool, key, fingerprint = (x) => String(x)) {
+  let seen = {};
+  try {
+    const raw = await env.SETTINGS.get(key);
+    if (raw) seen = JSON.parse(raw);
+  } catch {
+    seen = {};
+  }
+  const fresh = pool.filter((x) => !seen[fingerprint(x)]);
+  const from = fresh.length ? fresh : pool;
+  const chosen = from[Math.floor(Math.random() * from.length)];
+  const next = fresh.length ? seen : {}; // خلصوا كلهم: نبدأ من الأول
+  next[fingerprint(chosen)] = Date.now();
+  try {
+    await env.SETTINGS.put(key, JSON.stringify(next));
+  } catch {}
+  return chosen;
 }
 
 /** بصمة السؤال: نفس النص = نفس السؤال، عشان نتتبّع اللي اتسأل. */
