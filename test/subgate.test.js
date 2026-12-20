@@ -157,3 +157,14 @@ test('قناتين: لازم الاتنين، والرسالة بتعرض الن
   assert.doesNotMatch(out, /سورس Cyborg/);
   assert.equal(sent(calls, 'sendMessage').at(-1).body.reply_markup.inline_keyboard.length, 2); // قناة + تحققت
 });
+
+test('قناة بترجع خطأ من تيليجرام: الباب بيفضل مفتوح والخطأ بيتسجل', async () => {
+  const { env, db } = makeEnv({ owner: OWNER, admins: [ADMIN], channel: CHANNEL, subscribers: [] });
+  await addGateChannel(env, String(CHANNEL), 'سورس Cyborg');
+  globalThis.__fail = { getChatMember: 'Bad Request: member list is inaccessible' };
+  const sub = await isSubscribed(env, 999, { force: true });
+  globalThis.__fail = null;
+  assert.equal(sub.ok, true, 'مش هنقفل الباب بسبب عطل');
+  const logged = db.prepare("SELECT * FROM admin_log WHERE action = 'gate_error'").all();
+  assert.equal(logged.length, 1);
+});
