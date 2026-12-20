@@ -57,7 +57,10 @@ for (const [title, data] of LIST) {
       const idx = state.answer ?? state.q?.answer;
       const btn = lastKb.find((b) => b.callback_data.endsWith(':' + idx));
       upd = btn ? cb(chat, OWNER, btn.callback_data) : null;
-    } else if (type === 'ludo') upd = cb(chat, OWNER, lastKb.some((b) => b.callback_data === 'ld:go') ? 'ld:go' : 'ld:roll');
+    } else if (type === 'ludo') {
+      if (!state.started) upd = state.players.length < 2 ? cb(chat, OTHERS[state.players.length] || OWNER, 'ld:join') : cb(chat, OWNER, 'ld:go');
+      else upd = cb(chat, state.players[state.turn]?.id || OWNER, 'ld:roll');
+    }
     else if (type === 'domino') {
       if (!state.started) {
         upd = state.players.length === 0 ? cb(chat, OTHERS[0], 'dm:join')

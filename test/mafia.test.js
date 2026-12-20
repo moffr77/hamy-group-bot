@@ -201,3 +201,20 @@ test('ضغطتين في نفس الثانية على كوباكات مختلفة
   await mafiaResolveNight(env, chat);
   assert.equal(arena.get(chat).players.find((p) => p.id === victim.id).alive, true, 'الحماية والقتل الاتنين اتسجلوا');
 });
+
+test('الكوباك بيقرا من الداتابيز: كتابة من isolate تاني بتظهر فورًا', async () => {
+  const { env, db } = makeEnv({ owner: HOST });
+  const chat = uniqueChat();
+  await startGame(env, chat, 3);
+  // رسالة عادية بتسخّن الكاش المحلي (زي isolate شغال من شوية)
+  await handleUpdate(env, msg(chat, HOST, 'السلام عليكم'));
+  // isolate تاني بيكتب لاعب جديد على طول في الداتابيز
+  const row = db.prepare('SELECT json, version FROM game_state WHERE chat_id = ?').get(chat);
+  const st = JSON.parse(row.json);
+  st.players.push({ id: 777, name: 'برّه', alive: true });
+  db.prepare('UPDATE game_state SET json = ?, version = version + 1 WHERE chat_id = ?').run(JSON.stringify(st), chat);
+  // كوباك «سجّلني» من اللاعب الجديد: لازم يشوف نفسه مسجّل، وميتكررش
+  await handleArenaCallback(env, cb(chat, 777, 'mf:join'));
+  const after = JSON.parse(db.prepare('SELECT json FROM game_state WHERE chat_id = ?').get(chat).json);
+  assert.equal(after.players.filter((p) => p.id === 777).length, 1, 'اللاعب اللي اتكتب برّه اتشاف ومااتكررش');
+});
