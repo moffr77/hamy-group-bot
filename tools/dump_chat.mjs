@@ -109,6 +109,28 @@ out.games = { title: 'Cyborg', sub: 'بوت', messages: [{ side: 'bot', text: ga
   out.mute = { title: 'احا', sub: '4 أعضاء', messages: [{ side: 'user', text: 'اكتم' }, { side: 'bot', text: mut?.body?.caption || '', photo: true }] };
 }
 
+// 3.8) اختصارات «ه» و«ص»
+{
+  const { env, calls } = makeEnv({ owner: 1 });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', 1);
+  const st = await getSettings(env, chat); st.whisper = { enabled: true }; await saveSettings(env, chat, st);
+  let b = calls.length;
+  await handleUpdate(env, { update_id: 9101, message: { message_id: 911, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: 2, first_name: 'أحمد' }, text: 'انا مش فاهم حاجة' } });
+  await handleUpdate(env, { update_id: 9102, message: { message_id: 912, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: 1, first_name: 'محمد' }, text: 'ه', reply_to_message: { message_id: 911, from: { id: 2, first_name: 'أحمد' } } } });
+  const preparing = texts(calls, b).filter((m) => /بيجهّز همسة/.test(m.text)).at(-1);
+  const askDm = texts(calls, b).filter((m) => /اكتب نص الهمسة/.test(m.text)).at(-1);
+  await handleUpdate(env, { update_id: 9102.5, message: { message_id: 9125, date: 1, chat: { id: 1, type: 'private' }, from: { id: 1, first_name: 'محمد' }, text: 'انا مش قادر أقولها قدام الناس' } });
+  const whisperCard = texts(calls, b).filter((m) => /همسة لـ/.test(m.text)).at(-1);
+  out.shortWhisper = { title: 'احا', sub: '4 أعضاء', messages: [{ side: 'user', text: 'انا مش فاهم حاجة' }, { side: 'user', text: 'ه' }, { side: 'bot', text: preparing?.text || '' }, { side: 'bot', text: whisperCard?.text || '', buttons: (whisperCard?.buttons || []) }] };
+  out.shortWhisperDm = { title: 'محمد', sub: 'خاص', messages: [{ side: 'user', text: 'ه' }, { side: 'bot', text: askDm?.text || '' }, { side: 'user', text: 'انا مش قادر أقولها قدام الناس' }, { side: 'bot', text: '✅ الهمسة جاهزة، بعتّ الكارت في الجروب — هو بس اللي يقدر يفتحها.' }] };
+
+  b = calls.length;
+  await handleUpdate(env, { update_id: 9103, message: { message_id: 913, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: 1, first_name: 'محمد' }, text: 'ص', reply_to_message: { message_id: 911, from: { id: 2, first_name: 'أحمد' } } } });
+  const confess = texts(calls, b).filter((m) => /بيجهّز كلام/.test(m.text)).at(-1);
+  out.shortConfess = { title: 'احا', sub: '4 أعضاء', messages: [{ side: 'user', text: 'انا مش فاهم حاجة' }, { side: 'user', text: 'ص' }, { side: 'bot', text: confess?.text || '' }] };
+}
+
 // 4) القايمة الرئيسية بالأزرار الجديدة (كارت لوحده) + كيبورد تحت (شاشة لوحده)
 const main = CARD.main();
 out.main = {

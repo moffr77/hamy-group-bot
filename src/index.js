@@ -10,7 +10,7 @@ import { handlePanelCallback, handlePanelText } from './panel.js';
 import { runDaily } from './daily.js';
 import { isChatAdmin } from './admins.js';
 import { expireGames, expireGameLog } from './gamestate.js';
-import { openSurah, sendAyahOfDay } from './features.js';
+import { openSurah, sendAyahOfDay, handleWhisperDm } from './features.js';
 import { MINI_HTML, handleAppApi } from './miniapp.js';
 import { surahKeyboard, menuText } from './quran.js';
 import { handleArenaCallback, handleArenaMessage } from './arena.js';
@@ -121,6 +121,7 @@ export async function handleUpdate(env, update) {
   if (message.chat.type === 'private') {
     if (!message.from?.is_bot) {
       if (await handleArenaMessage(env, message)) return { ok: true };
+      if (await handleWhisperDm(env, message)) return { ok: true };
       if (await handleConfessionDm(env, message)) return { ok: true };
       if (await handleFileMessage(env, message, { isPrivate: true })) return { ok: true };
       if (await handlePanelText(env, message)) return { ok: true };

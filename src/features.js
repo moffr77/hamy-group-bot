@@ -606,6 +606,16 @@ export async function handleCommand(env, message, ctx) {
     return startWhisper(env, message, settings);
   }
 
+  // اختصارات حرف واحد: «ه» = همسة و«ص» = صارحني — بشرط إنها رد على رسالة عضو.
+  // حرف لوحده في الكلام العادي مش أمر، وبيعدي عادي.
+  const single = normalise(messageText(message)).replace(/\s+/g, '');
+  if ((single === 'ه' || single === 'ص') && message.reply_to_message?.from) {
+    const target = message.reply_to_message.from;
+    if (target.is_bot) return false;
+    if (single === 'ه') return whisperShortcut(env, message, settings);
+    return startConfess(env, message, settings);
+  }
+
   const mediaMatch = raw.match(/^(?:اغنيه|اغنية|أغنية|فيديو|بحث|اسم)\s+(.+)$/);
   if (mediaMatch) {
     const found = await findMedia(mediaMatch[1]);
@@ -698,6 +708,42 @@ export async function drainTagQueue(env) {
 
 // ---------------- whispers ----------------
 
+const pendingWhisper = new Map(); // userId -> { chatId, targetId, targetName }
+
+/** «ه» لوحدها كرد: بنسأل المُرسل عن النص في الخاص، وبعدها بنبعت الكارت للجروب. */
+export async function whisperShortcut(env, message, settings) {
+  const chatId = message.chat.id;
+  if (!settings.whisper?.enabled) return sendMessage(env, chatId, G.whisperOff());
+  const target = message.reply_to_message?.from;
+  if (!target) return sendMessage(env, chatId, G.whisperNoReply());
+  if (target.id === message.from.id) return sendMessage(env, chatId, G.whisperSelf());
+  pendingWhisper.set(message.from.id, { chatId, targetId: target.id, targetName: displayName(target) });
+  const dm = await sendMessage(env, message.from.id, `🤫 اكتب نص الهمسة هنا في الخاص، وهوصلها لـ ${escapeHtml(displayName(target))} من غير ما حد يشوفها.`);
+  if (!dm.ok) {
+    pendingWhisper.delete(message.from.id);
+    return sendMessage(env, chatId, G.whisperDmFirst());
+  }
+  return sendMessage(env, chatId, `🤫 ${escapeHtml(displayName(message.from))} بيجهّز همسة… استنوا شوية.`);
+}
+
+/** رسالة في الخاص وفيها نص الهمسة اللي مستنية. */
+export async function handleWhisperDm(env, message) {
+  const entry = pendingWhisper.get(message.from.id);
+  if (!entry) return false;
+  const body = messageText(message).trim();
+  if (!body) return false;
+  pendingWhisper.delete(message.from.id);
+  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+  await run(env, 'INSERT INTO whispers (id, chat_id, from_id, to_id, body, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
+    id, entry.chatId, message.from.id, entry.targetId, body, new Date().toISOString(),
+  ]);
+  await sendMessage(env, message.from.id, '✅ الهمسة جاهزة، بعتّ الكارت في الجروب — هو بس اللي يقدر يفتحها.');
+  await sendMessage(env, entry.chatId, G.whisperCard(escapeHtml(entry.targetName)), {
+    reply_markup: { inline_keyboard: [[{ text: 'افتح الهمسة', callback_data: `wh:${id}` }]] },
+  });
+  return true;
+}
+
 export async function startWhisper(env, message, settings) {
   const chatId = message.chat.id;
   if (!settings.whisper?.enabled) return sendMessage(env, chatId, G.whisperOff());
@@ -710,7 +756,10 @@ export async function startWhisper(env, message, settings) {
     chatId,
     message.from.id,
     target.id,
-    messageText(message).replace(/^\s*(همسة|همسه|اهمس|اهمسه)\s*/i, '').trim() || '—',
+    (() => {
+      const body = messageText(message).replace(/^\s*(همسة|همسه|اهمس|اهمسه)\s*/i, '').trim();
+      return normalise(body) === 'ه' ? '—' : body || '—';
+    })(),
     new Date().toISOString(),
   ]);
   return sendMessage(
