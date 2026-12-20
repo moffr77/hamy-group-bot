@@ -741,21 +741,24 @@ async function hydrate(env, chatId) {
   const row = await loadGame(env, chatId);
   if (row) arena.set(chatId, row.state);
   else arena.delete(chatId);
-  return row ? row.version : 0;
+  return row ? { version: row.version, json: JSON.stringify(row.state, (k, v) => (v instanceof Set ? { __set: [...v] } : v)) } : { version: 0, json: '' };
 }
 
-async function persist(env, chatId, version) {
+async function persist(env, chatId, loaded) {
   const state = arena.get(chatId);
   if (!state) return dropGame(env, chatId);
-  return saveGame(env, chatId, state, version);
+  // لو الحالة ما اتغيرتش، مش بنكتب — عشان الطوابع الزمنية متتحركش من غير داعي.
+  const now = JSON.stringify(state, (k, v) => (v instanceof Set ? { __set: [...v] } : v));
+  if (loaded && loaded.json && loaded.json === now) return false;
+  return saveGame(env, chatId, state, loaded?.version || 0);
 }
 
 /** يشتغل على نسخة طازة من الداتابيز ويكتبها بعدين. */
 export async function withChat(env, chatId, fn) {
   if (!chatId) return fn();
-  const version = await hydrate(env, chatId);
+  const loaded = await hydrate(env, chatId);
   const out = await fn();
-  await persist(env, chatId, version);
+  await persist(env, chatId, loaded);
   return out;
 }
 
@@ -780,8 +783,9 @@ export async function handleArenaCallback(env, cb) {
     const found = await findGameWithPlayer(env, cb.from?.id);
     if (!found) return handleArenaCallbackImpl(env, cb);
     arena.set(found.chatId, found.state);
+    const before = JSON.stringify(found.state, (k, v) => (v instanceof Set ? { __set: [...v] } : v));
     const out = await handleArenaCallbackImpl(env, { ...cb, message: { ...cb.message, chat: { ...chat, id: found.chatId, type: 'supergroup' } } });
-    await persist(env, found.chatId, found.version);
+    await persist(env, found.chatId, { version: found.version, json: before });
     return out;
   }
   return withChat(env, chat?.id, () => handleArenaCallbackImpl(env, cb));

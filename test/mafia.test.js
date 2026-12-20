@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeEnv, uniqueChat, sent, textOf } from './fake.js';
+import { handleUpdate } from '../src/index.js';
 import { arena, startMafia, handleArenaCallback, mafiaResolveNight, mafiaResolveVote } from '../src/arena.js';
 
 const HOST = 1;
@@ -149,4 +150,16 @@ test('ضغطتين «سجّلني» في نفس اللحظة: الاتنين ب�
   const state = arena.get(chat);
   const ids = state.players.map((p) => p.id).sort();
   assert.deepEqual(ids, [HOST, P2, P3].sort(), 'كل اللي ضغطوا اتسجلوا');
+});
+
+test('الرسايل العادية في الجروب مش بتجدّد وقت اللعبة (مفيش زومبي أبدي)', async () => {
+  const { env, db } = makeEnv({ owner: HOST });
+  const chat = uniqueChat();
+  await startGame(env, chat, 3);
+  const before = db.prepare('SELECT version, updated_at FROM game_state WHERE chat_id = ?').get(chat);
+  // رسالة عادية مش بتخص اللعبة
+  await handleUpdate(env, { update_id: 999, message: { message_id: 1, date: 1, chat: { id: chat, type: 'supergroup' }, from: { id: P2, first_name: 'x' }, text: 'كلام عادي خالص' } });
+  const after = db.prepare('SELECT version, updated_at FROM game_state WHERE chat_id = ?').get(chat);
+  assert.equal(after.version, before.version, 'النسخة متحركتش');
+  assert.equal(after.updated_at, before.updated_at, 'وقت التحديث متحركش');
 });
