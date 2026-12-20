@@ -231,7 +231,15 @@ async function startQuizImpl(env, message, settings, category = null) {
     env,
     chatId,
     `❓ <b>سؤال ${q.cat}</b>\n${RULE}\n<b>${q.q}</b>\n${RULE}\n🪙 صح = <b>${ar(QUIZ_BASE)}</b> نقط · 🔥 ٣ ورا بعض = <b>+٥</b>`,
-    { reply_markup: { inline_keyboard: [q.options.map((opt, i) => ({ text: opt, callback_data: `qa:${id}:${i}` }))] } },
+    // اختيارين في السطر: أزرار أوسع وأسهل في الضغط من أربعة مضغوطين
+    {
+      reply_markup: {
+        inline_keyboard: [
+          q.options.slice(0, 2).map((opt, i) => ({ text: opt, callback_data: `qa:${id}:${i}` })),
+          q.options.slice(2).map((opt, i) => ({ text: opt, callback_data: `qa:${id}:${i + 2}` })),
+        ],
+      },
+    },
   );
 }
 
