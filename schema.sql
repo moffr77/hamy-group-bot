@@ -100,3 +100,16 @@ CREATE TABLE IF NOT EXISTS game_state (
   version    INTEGER NOT NULL DEFAULT 1,
   updated_at TEXT NOT NULL
 );
+
+-- إعدادات عامة للبوت (زي قناة الاشتراك الإجباري)
+CREATE TABLE IF NOT EXISTS config (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+-- كاش فحص الاشتراك في القناة (ساعة لكل عضو)
+CREATE TABLE IF NOT EXISTS sub_checks (
+  user_id INTEGER PRIMARY KEY,
+  ok      INTEGER NOT NULL,
+  at      TEXT NOT NULL
+);

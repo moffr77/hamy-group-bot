@@ -1,6 +1,6 @@
 // Cyborg — بوت جروبات مستقل: Worker منفصل، توكن منفصل، تخزين منفصل.
 import { call, setWebhook, getWebhookInfo, getMe, sendMessage, leaveChat, deleteMessage, answerCallback, editMessage } from './tg.js';
-import { budget, getSettings, registerGroup, deactivateGroup, touchMember, run } from './store.js';
+import { budget, first, getSettings, registerGroup, deactivateGroup, touchMember, run } from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
 import { displayName, escapeHtml, floodKey, messageText, normalise } from './text.js';
 import { GROUP_WELCOME, sendCard } from './cards.js';
@@ -10,6 +10,7 @@ import { handlePanelCallback, handlePanelText } from './panel.js';
 import { runDaily } from './daily.js';
 import { isChatAdmin } from './admins.js';
 import { expireGames, expireGameLog } from './gamestate.js';
+import { getGate, isSubscribed, looksLikeBotUse, recheckGate, sendGate } from './subgate.js';
 import { openSurah, sendAyahOfDay, handleWhisperDm } from './features.js';
 import { MINI_HTML, handleAppApi } from './miniapp.js';
 import { surahKeyboard, menuText } from './quran.js';
@@ -76,6 +77,17 @@ export async function handleUpdate(env, update) {
   }
 
   if (update.callback_query) {
+    const ownerId = Number(env.OWNER_ID || 0);
+    const cq = update.callback_query;
+    if (String(cq.data || '') === 'sub:check') return recheckGate(env, cq);
+    if (cq.from?.id !== ownerId) {
+      const sub = await isSubscribed(env, cq.from.id);
+      if (sub.gate && !sub.ok) {
+        await answerCallback(env, cq.id, 'اشترك في القناة الأول 🚪');
+        await sendGate(env, cq.message?.chat?.id || cq.from.id, cq.from.id, sub);
+        return { ok: true };
+      }
+    }
     if (String(update.callback_query.data || '').startsWith('p:')) return handlePanelCallback(env, update.callback_query);
     const qdata = String(update.callback_query.data || '');
     if (qdata.startsWith('q:')) {
@@ -120,6 +132,13 @@ export async function handleUpdate(env, update) {
   // الخاص: صراحة مستنية، أو قايمة الأزرار
   if (message.chat.type === 'private') {
     if (!message.from?.is_bot) {
+      if (message.from.id !== Number(env.OWNER_ID || 0)) {
+        const sub = await isSubscribed(env, message.from.id);
+        if (sub.gate && !sub.ok) {
+          await sendGate(env, message.chat.id, message.from.id, sub);
+          return { ok: true };
+        }
+      }
       if (await handleArenaMessage(env, message)) return { ok: true };
       if (await handleWhisperDm(env, message)) return { ok: true };
       if (await handleConfessionDm(env, message)) return { ok: true };
@@ -172,6 +191,23 @@ export async function handleUpdate(env, update) {
     if (['توب', 'نقاطي', 'همسه', 'اهمس', 'تاك للكل', 'تاج للكل', '@all'].includes(raw)) {
       await announce(env, chatId, 'مشغول شوية دلوقتي يا جماعة، الألعاب والنقط راجعة بعد شوية.');
       return { ok: true };
+    }
+  }
+
+  // الاشتراك الإجباري: الأدمن بيكمل عادي، والباقي بيتقفل عليه استخدام البوت.
+  const gate = await getGate(env);
+  if (gate.channel && user.id !== Number(env.OWNER_ID || 0)) {
+    let usesBot = looksLikeBotUse(message);
+    if (!usesBot) {
+      const game = await first(env, 'SELECT 1 AS x FROM game_state WHERE chat_id = ?', [chatId]);
+      usesBot = Boolean(game);
+    }
+    if (usesBot) {
+      const sub = await isSubscribed(env, user.id);
+      if (sub.gate && !sub.ok && !(await isChatAdmin(env, chatId, user.id))) {
+        await sendGate(env, chatId, user.id, sub);
+        return { ok: true };
+      }
     }
   }
 

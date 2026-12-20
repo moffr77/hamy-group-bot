@@ -1,0 +1,126 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { makeEnv, uniqueChat, sent, textOf } from './fake.js';
+import { handleUpdate } from '../src/index.js';
+import { getSettings, registerGroup, saveSettings } from '../src/store.js';
+import { setGate, isSubscribed, looksLikeBotUse } from '../src/subgate.js';
+
+const OWNER = 1;
+const ADMIN = 4242;
+const MEMBER = 77;
+const CHANNEL = -1009999999999;
+
+let n = 0;
+const msg = (chat, from, text, extra = {}) => ({
+  update_id: ++n,
+  message: { message_id: ++n, date: 1, chat: { id: chat, type: extra.chatType || 'supergroup', title: 'احا' }, from: { id: from, first_name: 'عضو' + from }, text, ...extra },
+});
+
+async function scene({ subscribers = [], channel = CHANNEL } = {}) {
+  const { env, calls, db } = makeEnv({ owner: OWNER, admins: [ADMIN], channel, subscribers });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', OWNER);
+  const st = await getSettings(env, chat);
+  st.whisper = { enabled: true };
+  st.games = { enabled: true };
+  await saveSettings(env, chat, st);
+  if (channel) await setGate(env, String(channel), 'سورس Cyborg');
+  return { env, calls, db, chat };
+}
+
+const texts = (calls, from) => sent(calls, 'sendMessage').filter((c) => !from || c.body.chat_id === from).map((c) => c.body.text || '');
+
+test('قناة مش متظبطة = الباب مفتوح ومفيش أي فحص', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER, admins: [ADMIN] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', OWNER);
+  const sub = await isSubscribed(env, MEMBER);
+  assert.equal(sub.gate, false);
+  assert.equal(sub.ok, true);
+  assert.equal(sent(calls, 'getChatMember').length, 0);
+});
+
+test('مش مشترك في الخاص: رسالة اشتراك واحدة بس ومفيش أي وظيفة', async () => {
+  const ctx = await scene();
+  await handleUpdate(ctx.env, msg(MEMBER, MEMBER, 'نقاطي', { chatType: 'private' }));
+  const out = texts(ctx.calls, MEMBER);
+  assert.equal(out.length, 1, out.join(' | '));
+  assert.match(out[0], /اشترك في قناة «سورس Cyborg»/);
+  const kb = sent(ctx.calls, 'sendMessage')[0].body.reply_markup.inline_keyboard;
+  assert.ok(kb[0][0].url.includes('t.me'));
+  assert.equal(kb[1][0].callback_data, 'sub:check');
+});
+
+test('مشترك: البوت شغال عادي', async () => {
+  const ctx = await scene({ subscribers: [MEMBER] });
+  await handleUpdate(ctx.env, msg(MEMBER, MEMBER, 'نقاطي', { chatType: 'private' }));
+  assert.doesNotMatch(texts(ctx.calls, MEMBER).join(' '), /اشترك/);
+});
+
+test('الكاش: فحص واحد بس في الساعة', async () => {
+  const ctx = await scene({ subscribers: [MEMBER] });
+  await isSubscribed(ctx.env, MEMBER);
+  await isSubscribed(ctx.env, MEMBER);
+  await isSubscribed(ctx.env, MEMBER);
+  assert.equal(sent(ctx.calls, 'getChatMember').filter((c) => String(c.body.chat_id) === String(CHANNEL)).length, 1);
+  // بعد force بيتفحص تاني
+  await isSubscribed(ctx.env, MEMBER, { force: true });
+  assert.equal(sent(ctx.calls, 'getChatMember').filter((c) => String(c.body.chat_id) === String(CHANNEL)).length, 2);
+});
+
+test('الجروب: عضو مش مشترك بيحاول يستخدم البوت → مقفول', async () => {
+  const ctx = await scene({ subscribers: [MEMBER] });
+  await handleUpdate(ctx.env, msg(ctx.chat, 555, 'همسه'));
+  assert.match(texts(ctx.calls, ctx.chat).at(-1), /اشترك في قناة/);
+});
+
+test('الجروب: الأدمن بيكمل عادي حتى لو مش مشترك', async () => {
+  const ctx = await scene({ subscribers: [] });
+  await handleUpdate(ctx.env, msg(ctx.chat, ADMIN, 'تثبيت', { reply_to_message: { message_id: 9, from: { id: MEMBER } } }));
+  assert.doesNotMatch(texts(ctx.calls, ctx.chat).join(' '), /اشترك في قناة/);
+  assert.ok(sent(ctx.calls, 'pinChatMessage').length >= 1);
+});
+
+test('الجروب: الكلام العادي مش بيتقفل على المشتركين ولا غيرهم', async () => {
+  const ctx = await scene();
+  await handleUpdate(ctx.env, msg(ctx.chat, 555, 'صباح الخير يا جماعة'));
+  assert.equal(texts(ctx.calls, ctx.chat).length, 0);
+});
+
+test('«تحققت» بتعيد الفحص وبتفتح الباب', async () => {
+  const ctx = await scene({ subscribers: [MEMBER] });
+  // الأول مش مشترك في الكاش
+  await isSubscribed(ctx.env, MEMBER, { force: true });
+  ctx.db.prepare('UPDATE sub_checks SET ok = 0 WHERE user_id = ?').run(MEMBER);
+  await handleUpdate(ctx.env, {
+    update_id: ++n,
+    callback_query: { id: 'cb1', from: { id: MEMBER, first_name: 'عضو' }, data: 'sub:check', message: { message_id: 5, chat: { id: MEMBER, type: 'private' } } },
+  });
+  const answers = sent(ctx.calls, 'answerCallbackQuery').map((c) => c.body.text);
+  assert.ok(answers.some((t) => /تمام/.test(t)), answers.join(' | '));
+});
+
+test('كلمات الاستخدام بتتعرف', () => {
+  assert.equal(looksLikeBotUse({ text: 'همسه' }), true);
+  assert.equal(looksLikeBotUse({ text: '/start' }), true);
+  assert.equal(looksLikeBotUse({ text: 'ه' }), true);
+  assert.equal(looksLikeBotUse({ text: 'ازيك يا صاحبي' }), false);
+  assert.equal(looksLikeBotUse({ text: 'سؤال', reply_to_message: { from: { is_bot: true } } }), true);
+});
+
+test('المالك بيظبط القناة من الشات وبيلغيها', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER, admins: [ADMIN], channel: CHANNEL, subscribers: [OWNER] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', OWNER);
+  await handleUpdate(env, msg(chat, OWNER, 'قناة الاشتراك @source_cyborg'));
+  assert.match(texts(calls, chat).at(-1), /source_cyborg/);
+  assert.equal((await isSubscribed(env, MEMBER)).gate, true);
+  await handleUpdate(env, msg(chat, OWNER, 'قناة الاشتراك'));
+  assert.match(texts(calls, chat).at(-1), /source_cyborg/);
+  await handleUpdate(env, msg(chat, OWNER, 'قناة الاشتراك قفل'));
+  assert.equal((await isSubscribed(env, MEMBER)).gate, false);
+  // غير المالك ميقدرش
+  await handleUpdate(env, msg(chat, MEMBER, 'قناة الاشتراك @evil'));
+  assert.equal((await isSubscribed(env, MEMBER)).gate, false);
+});

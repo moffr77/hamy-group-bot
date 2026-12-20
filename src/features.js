@@ -72,6 +72,7 @@ import {
 import { G, V, ar, greeting, pick } from './voice.js';
 import { menuText, sendSurah, surahKeyboard, todayRef, fetchAyah, searchAyahs } from './quran.js';
 import { buildAyahCard } from './ayahcard.js';
+import { getGate, setGate } from './subgate.js';
 import { BANK } from './bank.js';
 import { ZAKHRAFA_HELP, decorate, isDecorable } from './zakhrafa.js';
 
@@ -412,6 +413,24 @@ export async function handleCommand(env, message, ctx) {
   const settings = await getSettings(env, chatId);
   const role = await roleOf(env, chatId, user.id);
   const admin = isAdminRole(role) || user.id === Number(env.OWNER_ID || 0);
+
+  // قناة الاشتراك الإجباري — للمالك بس.
+  if (user.id === Number(env.OWNER_ID || 0)) {
+    const subCmd = raw.match(/^(?:قناة الاشتراك|قناه الاشتراك)\s*(.*)$/);
+    if (subCmd) {
+      const value = subCmd[1].trim();
+      if (!value) {
+        const cur = await getGate(env);
+        return sendMessage(env, chatId, cur.channel ? `قناة الاشتراك الحالية: <code>${escapeHtml(cur.channel)}</code> — «${escapeHtml(cur.title)}»` : 'مفيش قناة اشتراك متظبطة، البوت مفتوح للكل.');
+      }
+      if (['قفل', 'اقفل', 'شيل', 'الغاء', 'off', 'مسح'].includes(value)) {
+        await setGate(env, '', 'سورس Cyborg');
+        return sendMessage(env, chatId, 'قفلت الاشتراك الإجباري — البوت مفتوح للكل تاني.');
+      }
+      await setGate(env, value, 'سورس Cyborg');
+      return sendMessage(env, chatId, `تمام، الاشتراك الإجباري بقى على <code>${escapeHtml(value)}</code>. اتأكد إن البوت مشرف في القناة عشان يقدر يشوف الأعضاء.`);
+    }
+  }
 
   // أوامر السلاش للقائمة: /settings /help /top
   const slash = (messageText(message).trim().split(/\s+/)[0] || '').toLowerCase();

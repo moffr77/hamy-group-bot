@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const schema = fs.readFileSync(fileURLToPath(new URL('../schema.sql', import.meta.url)), 'utf8');
 
-export function makeEnv({ maxGroups = 70, owner = 1, admins = [] } = {}) {
+export function makeEnv({ maxGroups = 70, owner = 1, admins = [], channel = null, subscribers = [] } = {}) {
   const db = new DatabaseSync(':memory:');
   db.exec(schema);
 
@@ -33,7 +33,11 @@ export function makeEnv({ maxGroups = 70, owner = 1, admins = [] } = {}) {
 
     let result = true;
     if (method === 'getChatMember') {
-      const status = body.user_id === owner ? 'creator' : admins.includes(body.user_id) ? 'administrator' : 'member';
+      let status = body.user_id === owner ? 'creator' : admins.includes(body.user_id) ? 'administrator' : 'member';
+      // قناة الاشتراك: اللي مش في subscribers بيتعامل إنه مشتركش (left)
+      if (channel && String(body.chat_id) === String(channel)) {
+        status = subscribers.includes(body.user_id) ? 'member' : 'left';
+      }
       result = { status, user: { id: body.user_id, first_name: 'اسم' + body.user_id } };
     } else if (method === 'getChatMemberCount') {
       result = 137;
