@@ -41,14 +41,24 @@ test('المزوّد: Workers AI موجود، ومفيش مزوّد = مش شغ�
 });
 
 test('التنضيف: مفيش Markdown ولا رموز غريبة ولا أكتر من إيموجي', () => {
-  const raw = '**أهلاً** • ده *رد* فيه `كود` و [لينك](https://x.com) ورموز × ∆ € £ } { <b> وتاني 🎉🎉🎉';
+  const raw = '**أهلاً** • ده *رد* فيه `كود` و [لينك](https://x.com) ورموز × ∆ € £ وتاني 🎉🎉🎉';
   const out = cleanAiText(raw);
-  for (const bad of ['*', '•', '×', '∆', '€', '£', '}', '{', '<', '>', '`', '[', ']', 'https://']) {
+  // الأقواس والشرطة و< > بقوا مسموحين (الكود محتاجهم)، والباقي لأ
+  for (const bad of ['*', '•', '×', '∆', '€', '£', '`', 'https://']) {
     assert.equal(out.includes(bad), false, `الرمز ${bad} لسه موجود`);
   }
   const emoji = out.match(/\p{Extended_Pictographic}/gu) || [];
   assert.equal(emoji.length, 1);
   assert.match(out, /أهلاً/);
+});
+
+test('التنضيف: الكود بيفضل سليم (أقواس وشرطات و_ مكانها)', () => {
+  const code = 'def max_in_list(lst):\n    if not lst:\n        return None\n    m = lst[0]\n    for x in lst[1:]:\n        if x > m:\n            m = x';
+  const out = cleanAiText(code);
+  assert.match(out, /lst\[0\]/);
+  assert.match(out, /lst\[1:\]/);
+  assert.match(out, /max_in_list/);
+  assert.match(out, /x > m/);
 });
 
 test('التنضيف: اسم أي موديل أو مزوّد بيتشال من الرد', () => {

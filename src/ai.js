@@ -25,6 +25,7 @@ const SYSTEM_PROMPT = `انت "سايبرج": مساعد ذكي جوه بوت ت
 
 الدقة:
 - الدين: اذكر الرأي المعروف باختصار، ولو فيه خلاف بين المذاهب قول إن فيه خلاف، وانصح بسؤال شيخ متخصص. ممنوع التكفير أو الفتاوى الشاذة أو التحريض.
+- خد بالك من مصطلحين دايماً: القصر معناه إن الصلاة الرباعية (الظهر والعصر والعشاء) تبقى ركعتين للمسافر. الجمع معناه ضم صلاتين في وقت واحد. متخلطش بينهم ومتقولش إن القصر هو الركوع والسجود.
 - الطب والقانون: معلومات عامة + روح لدكتور أو محامي. متشخصش ومتوصفش علاج.
 - السياسة: متردش بآراء حزبية، حوّل بهزار خفيف أو قول إنك متكلمش في السياسة.
 - البرمجة: كود في سطور عادية بمسافات بسيطة، من غير أقواس زخرفية، وشرح سطر واحد.
@@ -94,7 +95,8 @@ export function aiReady(env) {
   return Boolean(aiProvider(env));
 }
 
-const MARKDOWN_AND_ODD = /[*~`#|•·×∆€£{}[\]<>–—]/g;
+// بنشيل Markdown والرموز الزخرفية بس. الأقواس والشرطة والـ> مهمين في الكود فبنسيبهم.
+const MARKDOWN_AND_ODD = /[*~`•·×∆€£\u2010-\u2015]/g;
 const ARABIC_DIGITS = /[\u0660-\u0669\u06F0-\u06F9]/g;
 const MODEL_NAMES = /(llama|qwen|gemini|gpt|openai|anthropic|mistral|deepseek|claude|groq|huggingface)/i;
 const EMOJI = /\p{Extended_Pictographic}/gu;
@@ -107,6 +109,7 @@ export function cleanAiText(raw) {
   t = t.replace(/\[([^\]]*)\]\(([^)]*)\)/g, '$1');
   t = t.replace(/https?:\/\/\S+/g, '');
   t = t.replace(MARKDOWN_AND_ODD, ' ');
+  t = t.replace(/^[ \t]*#{1,6}[ \t]*/gm, ''); // عناوين Markdown
   t = t.replace(/^[ \t]*[-–—][ \t]+/gm, '');
 
   // أرقام لاتينية على طول
@@ -315,19 +318,46 @@ const CALLERS = {
   workers: callWorkersAi,
 };
 
+const ARABIC_LETTER = /[\u0600-\u06FF]/;
+const LATIN_LETTER = /[A-Za-z]/;
+
+function mostly(script, str) {
+  const letters = String(str).match(/[\p{L}]/gu) || [];
+  if (!letters.length) return 0;
+  const hit = letters.filter((ch) => (script === 'ar' ? ARABIC_LETTER.test(ch) : LATIN_LETTER.test(ch))).length;
+  return hit / letters.length;
+}
+
+/** السؤال لاتيني والرد عربي؟ نعيد مرة واحدة بتعليمات صريحة. */
 export async function askAi(env, { text, context = '' } = {}) {
   const chain = providerChain(env);
   if (!chain.length) return { ok: false, error: 'off' };
   const messages = messagesFor(text, context);
   const errors = [];
 
+  const latinQuestion = mostly('latin', text) > 0.7;
+
   for (const name of chain) {
     const res = await CALLERS[name](env, messages);
     if (res.ok) {
       const clean = cleanAiText(res.text);
-      if (clean) return { ok: true, text: clean, provider: name };
-      errors.push(`${name}_empty`);
-      continue;
+      if (!clean) {
+        errors.push(`${name}_empty`);
+        continue;
+      }
+      // اتحقق من اللغة: رد عربي على سؤال لاتيني = نعيد مرة واحدة بتعليمات صريحة.
+      if (latinQuestion && mostly('ar', clean) > 0.35) {
+        const retry = await CALLERS[name](env, [
+          ...messages,
+          { role: 'assistant', content: clean },
+          { role: 'user', content: 'Reply again fully in the same language as my question. No Arabic words at all.' },
+        ]);
+        const fixed = retry.ok ? cleanAiText(retry.text) : '';
+        if (fixed && mostly('ar', fixed) < 0.2) return { ok: true, text: fixed, provider: name };
+        errors.push(`${name}_lang`);
+        continue;
+      }
+      return { ok: true, text: clean, provider: name };
     }
     errors.push(res.error);
     // حصة خلصت أو مفتاح مرفوض: منجربوش تاني لمدة ساعة.
