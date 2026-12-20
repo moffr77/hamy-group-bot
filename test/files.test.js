@@ -7,8 +7,8 @@ import { DOWNLOAD_LIMIT, fileOf, humanSize, messageLink, tooBigNote, handleFileM
 const MB = 1024 * 1024;
 
 test('humanSize speaks Arabic digits', () => {
-  assert.equal(humanSize(4.2 * MB), '٤٫٢ ميجا');
-  assert.equal(humanSize(963 * 1024), '٩٦٣ كيلو');
+  assert.equal(humanSize(4.2 * MB), '4٫2 ميجا');
+  assert.equal(humanSize(963 * 1024), '963 كيلو');
 });
 
 test('fileOf reads a document, a video and a photo', () => {
@@ -26,7 +26,7 @@ test('messageLink builds a public and a private-group link', () => {
 test('tooBigNote carries the size, the limit and the direct link', () => {
   const note = tooBigNote({ kind: 'ملف', name: 'movie.mp4', size: 300 * MB }, { chat: { type: 'supergroup', username: 'g', id: -1001 }, messageId: 3 });
   assert.match(note, /movie\.mp4/);
-  assert.match(note, /٢٠ ميجا/);
+  assert.match(note, /20 ميجا/);
   assert.match(note, /https:\/\/t\.me\/g\/3/);
 });
 
@@ -42,7 +42,7 @@ test('a 30MB file in a group is answered with the link and never downloaded', as
   };
   assert.equal(await handleFileMessage(env, message, { settings: {} }), true);
   const out = textOf(sent(calls, 'sendMessage').at(-1));
-  assert.match(out, /٣٠ ميجا/);
+  assert.match(out, /30 ميجا/);
   assert.match(out, /https:\/\/t\.me\/aha\/11/);
   assert.equal(sent(calls, 'getFile').length, 0);
 });

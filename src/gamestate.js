@@ -1,7 +1,7 @@
 // حالة الألعاب في D1 بدل ذاكرة الوركر: بتفضل بعد أي إعادة تشغيل، وبتتقرا في كل isolate.
 import { first, run, all } from './store.js';
 
-const TTL_MS = 6 * 60 * 60 * 1000; // لعبة مسيبة ٦ ساعات = زومبي
+const TTL_MS = 6 * 60 * 60 * 1000; // لعبة مسيبة 6 ساعات = زومبي
 
 // Set/Map مش بيتخزنوا في JSON — بنلفّهم ونفكّهم.
 const pack = (key, value) => (value instanceof Set ? { __set: [...value] } : value instanceof Map ? { __map: [...value] } : value);
@@ -76,7 +76,7 @@ export async function expireGames(env) {
   try { await run(env, 'DELETE FROM game_state WHERE updated_at < ?', [cutoff]); } catch {}
 }
 
-/** بينضّف سجل الألعاب القديم — ٣٠ يوم كفاية للمراجعة. */
+/** بينضّف سجل الألعاب القديم — 30 يوم كفاية للمراجعة. */
 export async function expireGameLog(env, days = 30) {
   const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
   try { await run(env, 'DELETE FROM game_log WHERE at < ?', [cutoff]); } catch {}

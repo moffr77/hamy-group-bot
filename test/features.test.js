@@ -134,7 +134,7 @@ test('tag all refuses a member and queues chunks of eight for an admin', async (
   await tagAll(env, msg(chat, OWNER, 'تاك للكل'), await getSettings(env, chat), true);
   const rows = db.prepare('SELECT * FROM tag_queue WHERE chat_id = ?').all(chat);
   assert.equal(rows.length, 3, '20 members at 8 per message is three messages');
-  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /٣ رسالة/);
+  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /3 رسالة/);
 });
 
 test('the tag queue drains and clears itself', async () => {
@@ -391,7 +391,7 @@ test('جروباتي بتعرض الجروبات اللي هو مشرف فيها
   await registerGroup(env, chat, 'جروب المذاكرة', OWNER);
   await handlePrivate(env, { chat: { id: ADMIN_ID, type: 'private' }, from: { id: ADMIN_ID, first_name: 'محمد' }, text: 'جروباتي' });
   const card = sent(calls, 'sendPhoto').at(-1);
-  assert.match(card.body.caption, /شايفك مشرف في ١ جروب/, 'العدد بأرقام عربي-هندي');
+  assert.match(card.body.caption, /شايفك مشرف في 1 جروب/, 'العدد بأرقام عربي-هندي');
   const buttons = JSON.parse(card.body.reply_markup).inline_keyboard.flat();
   const mine = buttons.find((b) => b.callback_data === 'dg:' + chat);
   assert.ok(mine, 'كل جروب ليه زرار يفتح لوحته');

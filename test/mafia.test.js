@@ -32,7 +32,7 @@ async function startGame(env, chat, extra = 0) {
   return arena.get(chat);
 }
 
-test('توزيع الأدوار: ٤ لاعبين = مافيا واحدة + دكتور + شريف + مواطن', async () => {
+test('توزيع الأدوار: 4 لاعبين = مافيا واحدة + دكتور + شريف + مواطن', async () => {
   const { env } = makeEnv({ owner: HOST });
   const chat = uniqueChat();
   const state = await startGame(env, chat, 3);
@@ -93,7 +93,7 @@ test('تصويت النهار: الأغلبية تخرج، والمافيا تك
   }
   await mafiaResolveVote(env, chat);
   assert.equal(arena.get(chat).players.find((p) => p.id === citizen.id).alive, false, 'اللي صوتوا عليه خرج');
-  // ٣ أحياء: مافيا + دكتور + شريف → المافيا مش أكتر من الباقي، فاللعبة تكمل
+  // 3 أحياء: مافيا + دكتور + شريف → المافيا مش أكتر من الباقي، فاللعبة تكمل
   assert.ok(arena.get(chat), 'اللعبة لسه مكملة');
 });
 
@@ -112,7 +112,7 @@ test('المواطنين يكسبوا لما المافيا تخرج بالتص�
   assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /المواطنين كسبوا/);
 });
 
-test('اللعبة المسيبة ٦ ساعات بتتشال لوحدها (مفيش زومبي)', async () => {
+test('اللعبة المسيبة 6 ساعات بتتشال لوحدها (مفيش زومبي)', async () => {
   const { env, db } = makeEnv({ owner: HOST });
   const chat = uniqueChat();
   await startGame(env, chat, 3);
@@ -183,7 +183,7 @@ test('كتابتين متزامنتين على نفس الحالة: مفيش ل�
   const after = await loadGame(env, chat);
   const ids = after.state.players.map((p) => p.id);
   assert.ok(ids.includes(999001), 'الجديد موجود');
-  assert.equal(ids.length, 5, '٤ لاعبين أصليين + الجديد، مفيش حد ضاع');
+  assert.equal(ids.length, 5, '4 لاعبين أصليين + الجديد، مفيش حد ضاع');
 });
 
 test('ضغطتين في نفس الثانية على كوباكات مختلفة: الاتنين بيتنفذوا', async () => {

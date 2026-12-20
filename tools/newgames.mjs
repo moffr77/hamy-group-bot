@@ -47,7 +47,7 @@ check('سلسلة: رسالة البداية', /سلسلة الكلمات/.test(
 await fire(cb(chat, HOST, 'ch:join'));
 await fire(cb(chat, P2, 'ch:join'));
 await fire(cb(chat, P3, 'ch:join'));
-check('سلسلة: ٣ لاعبين سجلوا', (arena.get(chat)?.players?.length || 0) === 3, '');
+check('سلسلة: 3 لاعبين سجلوا', (arena.get(chat)?.players?.length || 0) === 3, '');
 r = await fire(cb(chat, HOST, 'ch:go'));
 check('سلسلة: بدأت', arena.get(chat)?.started === true, txt(r.made));
 r = await fire(msg(chat, HOST, 'مدرسة'));

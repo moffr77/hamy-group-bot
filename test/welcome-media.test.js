@@ -12,7 +12,7 @@ const msg = (chat, uid, text, extra = {}) => ({
   message: { message_id: Math.floor(Math.random() * 1e6), date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: uid, first_name: 'سارة' }, text, ...extra },
 });
 
-test('عضو جديد: كارت ترحيب بصورة و٣ أزرار', async () => {
+test('عضو جديد: كارت ترحيب بصورة و3 أزرار', async () => {
   const { env, calls } = makeEnv({ owner: OWNER });
   const chat = uniqueChat();
   await registerGroup(env, chat, 'احا', OWNER);

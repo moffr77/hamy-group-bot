@@ -1,4 +1,4 @@
-// جولة الميزات: همسة، صارحني، الـ٩ أقفال، النقط.
+// جولة الميزات: همسة، صارحني، الـ9 أقفال، النقط.
 import { makeEnv, uniqueChat, sent, textOf } from '../test/fake.js';
 import { handleUpdate } from '../src/index.js';
 import { registerGroup, getSettings, saveSettings } from '../src/store.js';
@@ -26,7 +26,7 @@ const st = await getSettings(env, chat);
 st.whisper = { enabled: true };
 await saveSettings(env, chat, st);
 
-// ١) همسة
+// 1) همسة
 let r = await run('همسة: سارة تهمس لأحمد', env, mk(chat, A, { text: 'همسه إنت وحش', reply_to_message: { message_id: 5, from: { id: B, first_name: 'أحمد' } } }));
 const card = r.made.find((c) => c.body?.reply_markup?.inline_keyboard?.flat().some((b) => String(b.callback_data).startsWith('wh:')));
 out.push({ name: 'همسة: الكارت بيطلع بزرار «افتح الهمسة»', ok: !!card, detail: r.texts.join(' | ') });
@@ -36,7 +36,7 @@ out.push({ name: 'همسة: صاحبها يفتحها ويشوف النص', ok: 
 let r3 = await run('همسة: منة تحاول تفتحها', env, cb(chat, C, whId));
 out.push({ name: 'همسة: حد تاني ميقدرش يفتحها', ok: !r3.texts.join(' ').includes('إنت وحش'), detail: r3.texts.join(' | ') });
 
-// ٢) صارحني
+// 2) صارحني
 let c1 = await run('صارحني: سارة ترد على أحمد', env, mk(chat, A, { text: 'صارحني', reply_to_message: { message_id: 5, from: { id: B, first_name: 'أحمد' } } }));
 const dm = c1.made.find((c) => c.body?.chat_id === A);
 out.push({ name: 'صارحني: البوت بيفتح خاص مع الكاتب', ok: !!dm, detail: c1.texts.join(' | ') });
@@ -44,7 +44,7 @@ const c2 = await run('صارحني: سارة تكتب رسالتها في الخ
 const delivered = c2.made.find((c) => c.body?.chat_id === B);
 out.push({ name: 'صارحني: الرسالة توصل لأحمد', ok: !!delivered && String(delivered.body.text).includes('إنت شخص محترم'), detail: c2.texts.join(' | ') });
 
-// ٣) الأقفال
+// 3) الأقفال
 const CASES = [
   ['links', { text: 'شوف https://example.com' }],
   ['forwards', { text: 'رسالة محولة', forward_from: { id: 999, first_name: 'حد' } }],
@@ -64,7 +64,7 @@ for (const [key, extra] of CASES) {
   const deleted = res.made.some((c) => c.method === 'deleteMessage');
   out.push({ name: `قفل ${key}: بيمنع الرسالة`, ok: deleted, detail: res.made.map((c) => c.method).join(',') });
 }
-// التكرار: ٦ رسايل ورا بعض
+// التكرار: 6 رسايل ورا بعض
 await saveSettings(env, chat, only('flood'));
 let floodDeleted = false;
 for (let i = 0; i < 6; i += 1) {
@@ -82,7 +82,7 @@ await saveSettings(env, chat, only('links'));
 const normal = await run('كلام عادي مع قفل الروابط', env, mk(chat, A, { text: 'السلام عليكم ورحمة الله' }));
 out.push({ name: 'الكلام العادي مش بيتمنع', ok: !normal.made.some((c) => c.method === 'deleteMessage'), detail: normal.made.map((c) => c.method).join(',') });
 
-// ٤) النقط
+// 4) النقط
 await saveSettings(env, chat, st);
 const p0 = db.prepare('SELECT points, reputation FROM members WHERE chat_id=? AND user_id=?').get(chat, B)?.points || 0;
 for (let i = 0; i < 5; i += 1) await run('رسالة عادية ' + i, env, mk(chat, B, { text: 'كلام ' + i }));

@@ -60,7 +60,7 @@ async function nameFromTelegram(env, userId) {
   return name;
 }
 
-/** عدد الأعضاء من تيليجرام نفسه، متكاش ١٠ دقايق — مبيتاخدش أبدًا من جدول البوت. */
+/** عدد الأعضاء من تيليجرام نفسه، متكاش 10 دقايق — مبيتاخدش أبدًا من جدول البوت. */
 async function memberCount(env, chatId) {
   const key = 'mc:' + chatId;
   try {
@@ -288,7 +288,7 @@ const GAMES = [['🪢','المشنقة','hangman'],['✊','حجر ورقة مق�
 
 function el(html){ const t=document.createElement('template'); t.innerHTML=html.trim(); return t.content.firstElementChild; }
 function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),1400); }
-function num(n){ return String(n).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[Number(d)]); }
+function num(n){ return String(n).replace(/[0-9]/g, d => '0123456789'[Number(d)]); }
 
 async function api(action, extra){
   const initData = tg ? tg.initData : '';

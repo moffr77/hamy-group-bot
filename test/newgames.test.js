@@ -36,7 +36,7 @@ test('إكس أو: لاعبين، دور بالتناوب، فوز، ونقط ف
   }
   assert.equal(arena.get(chat), undefined, 'اللعبة اتقفلت بعد الفوز');
   const row = db.prepare('SELECT points FROM members WHERE chat_id = ? AND user_id = ?').get(chat, HOST);
-  assert.equal(row?.points, 2, 'الفايز خد ٢ نقطة');
+  assert.equal(row?.points, 2, 'الفايز خد 2 نقطة');
 });
 
 test('إكس أو: مش دورك ومتقدرش تلعب خانة مشغولة', async () => {
@@ -50,7 +50,7 @@ test('إكس أو: مش دورك ومتقدرش تلعب خانة مشغولة',
   assert.equal(arena.get(chat).turn, before, 'الدور ميتغيرش لو اللي ضغط مش صاحبه');
 });
 
-test('سلسلة الكلمات: ٣ لاعبين، رفض الغلط والتكرار، ونقط لكل كلمة', async () => {
+test('سلسلة الكلمات: 3 لاعبين، رفض الغلط والتكرار، ونقط لكل كلمة', async () => {
   const { env, chat, db } = await fresh();
   await handleUpdate(env, cb(chat, HOST, 'g:chain'));
   for (const p of [HOST, P2, P3]) await handleUpdate(env, cb(chat, p, 'ch:join'));

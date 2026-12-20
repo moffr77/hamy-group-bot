@@ -5,7 +5,6 @@ import { handleUpdate } from '../src/index.js';
 import { registerGroup, getSettings, saveSettings } from '../src/store.js';
 import { CARD, PRIVATE_QUICK } from '../src/cards.js';
 import { privateKeyboard } from '../src/features.js';
-import { QUIZ_MENU } from '../src/features.js';
 import { arena } from '../src/arena.js';
 
 let n = 0;
@@ -15,7 +14,7 @@ const texts = (calls, from) => calls.slice(from).filter((c) => c.method === 'sen
 
 const out = {};
 
-// ١) بعد «الغاء»: مفيش رسايل زيادة ومفيش «فيه لعبة شغالة»
+// 1) بعد «الغاء»: مفيش رسايل زيادة ومفيش «فيه لعبة شغالة»
 {
   const { env, calls } = makeEnv({ owner: 1 });
   const chat = uniqueChat();
@@ -41,7 +40,7 @@ const out = {};
   out.cancelExtra = { afterCancel: afterCancel.length, afterMsg: afterMsg.length, busy: [...afterCancel, ...afterMsg].filter((m) => /لعبة شغالة/.test(m.text)).length };
 }
 
-// ٢) سؤال ثقافي من فئة «ألغاز»
+// 2) سؤال ثقافي من فئة «ألغاز»
 {
   const { env, calls } = makeEnv({ owner: 1 });
   const chat = uniqueChat();
@@ -55,15 +54,18 @@ const out = {};
   const state = arena.get(chat);
   const b2 = calls.length;
   await handleUpdate(env, cb(chat, 1, `qa:${state.id}:${state.q.answer}`));
-  const edited = calls.slice(b2).filter((c) => c.method === 'editMessageText').map((c) => c.body.text).at(-1);
-  out.quizAnswer = { title: 'احا', sub: 'اختبار', messages: [{ side: 'user', text: '🧩 ألغاز' }, q, { side: 'bot', text: edited }] };
+  const editCall = calls.slice(b2).filter((c) => c.method === 'editMessageText').at(-1);
+  const edited = editCall?.body.text;
+  const editButtons = (editCall?.body.reply_markup?.inline_keyboard || []).map((r) => r.map((b) => b.text));
+  out.quizAnswer = { title: 'احا', sub: 'اختبار', messages: [{ side: 'user', text: '🧩 ألغاز' }, q, { side: 'bot', text: edited, buttons: editButtons }] };
   out.quizQ = q?.text?.slice(0, 120);
 }
 
-// ٣) قايمة أنواع الأسئلة
-out.quizMenu = { title: 'احا', sub: 'اختبار', messages: [{ side: 'user', text: 'أسئلة' }, { side: 'bot', text: QUIZ_MENU.caption, buttons: QUIZ_MENU.keyboard.inline_keyboard.map((r) => r.map((b) => b.text)) }] };
+// 3) قايمة أنواع الأسئلة
+const games = CARD.games();
+out.games = { title: 'Cyborg', sub: 'بوت', messages: [{ side: 'bot', text: games.caption, buttons: games.buttons.map((r) => r.map((b) => b.text)) }] };
 
-// ٤) القايمة الرئيسية بالأزرار الجديدة (كارت لوحده) + كيبورد تحت (شاشة لوحده)
+// 4) القايمة الرئيسية بالأزرار الجديدة (كارت لوحده) + كيبورد تحت (شاشة لوحده)
 const main = CARD.main();
 out.main = {
   title: 'Cyborg',

@@ -14,4 +14,4 @@ for (let g=0; g<12; g++){
   const row=db.prepare('SELECT points FROM members WHERE chat_id=? AND user_id=?').get(chat,OWNER);
   if (row && row.points>0){ wins++; pts+=row.points; } else losses++;
 }
-console.log('حجر ورقة مقص: ١٢ ماتش · كسبت في', wins, '· خسرت في', losses, '· مجموع النقط', pts);
+console.log('حجر ورقة مقص: 12 ماتش · كسبت في', wins, '· خسرت في', losses, '· مجموع النقط', pts);

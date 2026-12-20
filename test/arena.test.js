@@ -42,7 +42,7 @@ test('خمن الرقم: التخمين الصح بيقفل ويدّي نقط', 
   assert.ok((await points(env, chat, P1.id)) >= 1);
 });
 
-test('تحدي سريع: أول واحد يكتب ياخد ٥', async () => {
+test('تحدي سريع: أول واحد يكتب ياخد 5', async () => {
   const { env } = makeEnv();
   const chat = uniqueChat();
   await A.startFast(env, msg(chat, P1, 'تحدي سريع'), ON);
@@ -51,24 +51,24 @@ test('تحدي سريع: أول واحد يكتب ياخد ٥', async () => {
   assert.equal(await points(env, chat, P2.id), 5);
 });
 
-test('أسئلة: الإجابة الصح ٥ نقط + ستريك', async () => {
+test('أسئلة: الإجابة الصح 5 نقط + ستريك', async () => {
   const { env } = makeEnv();
   const chat = uniqueChat();
   await A.startQuiz(env, msg(chat, P1, 'سؤال'), ON);
   const st = A.arena.get(chat);
   await A.handleArenaCallback(env, cb(chat, P2, `qa:${st.id}:${st.q.answer}`));
   assert.equal(A.arena.has(chat), false);
-  assert.equal(await points(env, chat, P2.id), 5, 'الإجابة الصح ٥ نقط');
-  // تاني إجابة صح على التوالي: ستريك ٢ لسه من غير بونص
+  assert.equal(await points(env, chat, P2.id), 5, 'الإجابة الصح 5 نقط');
+  // تاني إجابة صح على التوالي: ستريك 2 لسه من غير بونص
   await A.startQuiz(env, msg(chat, P1, 'سؤال'), ON);
   const st2 = A.arena.get(chat);
   await A.handleArenaCallback(env, cb(chat, P2, `qa:${st2.id}:${st2.q.answer}`));
-  assert.equal(await points(env, chat, P2.id), 10, '٥ + ٥');
-  // تالت إجابة صح: ستريك ٣ = بونص ٥
+  assert.equal(await points(env, chat, P2.id), 10, '5 + 5');
+  // تالت إجابة صح: ستريك 3 = بونص 5
   await A.startQuiz(env, msg(chat, P1, 'سؤال'), ON);
   const st3 = A.arena.get(chat);
   await A.handleArenaCallback(env, cb(chat, P2, `qa:${st3.id}:${st3.q.answer}`));
-  assert.equal(await points(env, chat, P2.id), 20, '١٠ + ٥ + ٥ بونص');
+  assert.equal(await points(env, chat, P2.id), 20, '10 + 5 + 5 بونص');
 });
 
 test('لودو: تسجيل وبداية ولعب لحد الفوز', async () => {
@@ -102,7 +102,7 @@ test('دومينو: تسجيل وبداية ولعب لحد ما حد يخلص',
   assert.equal(A.arena.has(chat), false);
 });
 
-test('مافيا: ٤ لاعبين، أدوار، ليل ونهار', async () => {
+test('مافيا: 4 لاعبين، أدوار، ليل ونهار', async () => {
   const { env, calls } = makeEnv();
   const chat = uniqueChat();
   const players = [P1, P2, { id: 33, first_name: 'علي' }, { id: 44, first_name: 'نور' }];
@@ -120,7 +120,7 @@ test('مافيا: ٤ لاعبين، أدوار، ليل ونهار', async () =>
   assert.equal(A.arena.get(chat).phase, 'day');
 });
 
-test('كلمة السر: الواصف ما يقفلش، واللي يعرفها ياخد ٣', async () => {
+test('كلمة السر: الواصف ما يقفلش، واللي يعرفها ياخد 3', async () => {
   const { env } = makeEnv();
   const chat = uniqueChat();
   await A.startPassword(env, msg(chat, P1, 'كلمة السر'), ON);
@@ -132,7 +132,7 @@ test('كلمة السر: الواصف ما يقفلش، واللي يعرفها 
   assert.equal(await points(env, chat, P2.id), 3);
 });
 
-test('اوصف وخمن: اللي يعرفها ياخد ٣', async () => {
+test('اوصف وخمن: اللي يعرفها ياخد 3', async () => {
   const { env } = makeEnv();
   const chat = uniqueChat();
   await A.startDescribe(env, msg(chat, P1, 'اوصف وخمن'), ON);
@@ -141,7 +141,7 @@ test('اوصف وخمن: اللي يعرفها ياخد ٣', async () => {
   assert.equal(await points(env, chat, P2.id), 3);
 });
 
-test('دومينو: البداية ما بتسيبش الدور على واحد مش عنده قطعة تمشي (٢٠٠ توزيعة)', async () => {
+test('دومينو: البداية ما بتسيبش الدور على واحد مش عنده قطعة تمشي (200 توزيعة)', async () => {
   const { env } = makeEnv();
   for (let round = 0; round < 200; round += 1) {
     const chat = uniqueChat();
@@ -185,7 +185,7 @@ test('اوصف وخمن: دورة كاملة من رسايل الجروب — ت
   await say(P2, answer);
   const win = textOf(sent(calls, 'sendMessage').at(-1));
   assert.match(win, /عرفها/);
-  assert.match(win, /٢ تلميح/);
+  assert.match(win, /2 تلميح/);
   assert.equal(A.arena.has(chat), false, 'اللعبة بتقفل بعد الفوز');
   const row = await first(env, 'SELECT points FROM members WHERE chat_id = ? AND user_id = ?', [chat, P2.id]);
   assert.equal(row.points, 2, 'نقطتين لأن التلميح التاني كان نزل');
@@ -199,7 +199,7 @@ test('اوصف وخمن: الكلمة البديلة بتتحسب إجابة ص�
   assert.equal(A.arena.has(chat), false);
 });
 
-test('بنك «اوصف وخمن» كبير ومفيهوش تكرار وكل كلمة ليها ٣ تلميحات', async () => {
+test('بنك «اوصف وخمن» كبير ومفيهوش تكرار وكل كلمة ليها 3 تلميحات', async () => {
   const { DESCRIBE_ITEMS } = await import('../src/describe-data.js');
   assert.ok(DESCRIBE_ITEMS.length >= 40, 'البنك صغير: ' + DESCRIBE_ITEMS.length);
   const seen = new Set();
@@ -248,6 +248,6 @@ test('مفيش علامة + أو − جنب رقم في نص عربي (بتتق�
   const st = A.arena.get(chat);
   await A.handleArenaCallback(env, cb(chat, P2, `qa:${st.id}:${st.q.answer}`));
   const texts = calls.filter((c) => c.method === 'sendMessage' || c.method === 'editMessageText').map((c) => c.body.text || '');
-  const bad = texts.filter((t) => /[+−]\s*[٠-٩0-9]|[٠-٩0-9]\s*[+−]/.test(t));
+  const bad = texts.filter((t) => /[+−]\s*[0-90-9]|[0-90-9]\s*[+−]/.test(t));
   assert.deepEqual(bad, [], 'علامة رياضية جنب رقم: ' + bad.join(' | '));
 });

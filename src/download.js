@@ -1,5 +1,5 @@
 // تنزيل من يوتيوب عبر instances cobalt المجانية (مفتوحة المصدر)، وبعدين توصيل الملف
-// للمستخدم: ≤٢٠ ميجا تيليجرام بيجيبه بنفسه من اللينك، ٢٠–٥٠ البوت يرفعه، أكبر من كده
+// للمستخدم: ≤20 ميجا تيليجرام بيجيبه بنفسه من اللينك، 20–50 البوت يرفعه، أكبر من كده
 // يترفع على release في GitHub ويتبعت اللينك. مفيش أي مفتاح مدفوع ولا كارت.
 import { sendMessage } from './tg.js';
 import { ar } from './voice.js';
@@ -105,7 +105,7 @@ export async function sizeOf(url) {
 
 export const PER_HOUR = 3;
 
-/** ٣ تنزيلات في الساعة لكل مستخدم، عشان الـinstances المجانية ما تتقفلش. */
+/** 3 تنزيلات في الساعة لكل مستخدم، عشان الـinstances المجانية ما تتقفلش. */
 export async function takeQuota(env, userId) {
   const key = `dl:${userId}`;
   const now = Date.now();
@@ -131,7 +131,7 @@ function kindOf(filename, fallbackAudio) {
 }
 
 /**
- * توصيل الملف: تيليجرام يجيبه من اللينك لو ≤٢٠ ميجا، البوت يرفعه لو ≤٥٠،
+ * توصيل الملف: تيليجرام يجيبه من اللينك لو ≤20 ميجا، البوت يرفعه لو ≤50،
  * وأكبر من كده يروح release على GitHub وتبعت لينكه.
  */
 export async function deliver(env, chatId, resolved, { replyTo = null } = {}) {
@@ -143,7 +143,7 @@ export async function deliver(env, chatId, resolved, { replyTo = null } = {}) {
 
   const extra = replyTo ? { reply_to_message_id: replyTo } : {};
 
-  // ١) صغير: تيليجرام ينزّله بنفسه من اللينك.
+  // 1) صغير: تيليجرام ينزّله بنفسه من اللينك.
   if (size && size <= DOWNLOAD_LIMIT) {
     const method = kind === 'audio' ? 'sendAudio' : kind === 'video' ? 'sendVideo' : 'sendDocument';
     const payload = { chat_id: chatId, [kind === 'audio' ? 'audio' : kind === 'video' ? 'video' : 'document']: resolved.url, ...extra };
@@ -153,7 +153,7 @@ export async function deliver(env, chatId, resolved, { replyTo = null } = {}) {
     return { ...notes, message_id: res.result?.message_id || null, path: res.ok ? 'telegram-url' : 'telegram-url-failed', error: res.ok ? null : res.description, ms: Date.now() - started };
   }
 
-  // ٢) متوسط: البوت بيرفعه بنفسه (حد التيليجرام للرفع ٥٠ ميجا).
+  // 2) متوسط: البوت بيرفعه بنفسه (حد التيليجرام للرفع 50 ميجا).
   if (size && size <= UPLOAD_LIMIT) {
     const file = await fetch(resolved.url, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(30000) }).catch(() => null);
     if (!file || !file.ok) return { ...notes, path: 'download-failed', ms: Date.now() - started };
@@ -171,12 +171,12 @@ export async function deliver(env, chatId, resolved, { replyTo = null } = {}) {
     return { ...notes, message_id: res.result?.message_id || null, path: res.ok ? 'telegram-upload' : 'telegram-upload-failed', error: res.ok ? null : res.description, ms: Date.now() - started };
   }
 
-  // ٣) كبير: GitHub releases.
+  // 3) كبير: GitHub releases.
   const uploaded = await uploadToGithub(env, resolved, filename);
   if (!uploaded.ok) return { ...notes, path: 'github-failed', error: uploaded.error, ms: Date.now() - started };
   const body =
     `الملف جاهز يا صاحبي 📦\n${filename}\nالحجم: ${humanSize(size || uploaded.size)}\n` +
-    `تيليجرام بيديني ٥٠ ميجا بس، فرفعته على لينك مباشر:\n${uploaded.url}`;
+    `تيليجرام بيديني 50 ميجا بس، فرفعته على لينك مباشر:\n${uploaded.url}`;
   await sendMessage(env, chatId, body, extra);
   return { ...notes, path: 'github-link', link: uploaded.url, ms: Date.now() - started };
 }
@@ -191,7 +191,7 @@ async function tg(env, method, payload) {
 }
 
 /**
- * رفع على release في ريبو التحميلات (حد الملف ٢ جيجا). بيستخدم توكن GitHub
+ * رفع على release في ريبو التحميلات (حد الملف 2 جيجا). بيستخدم توكن GitHub
  * من السر GITHUB_DL_TOKEN، وميعملش أي حاجة لو السر مش موجود.
  */
 export async function uploadToGithub(env, resolved, filename) {
@@ -209,7 +209,7 @@ export async function uploadToGithub(env, resolved, filename) {
     rel = await fetch(`${api}/releases`, {
       method: 'POST',
       headers: { ...headers, 'content-type': 'application/json' },
-      body: JSON.stringify({ tag_name: tag, name: 'Cyborg downloads', body: 'ملفات نزّلها Cyborg — بتتمسح بعد ٧ أيام.', draft: false, prerelease: false }),
+      body: JSON.stringify({ tag_name: tag, name: 'Cyborg downloads', body: 'ملفات نزّلها Cyborg — بتتمسح بعد 7 أيام.', draft: false, prerelease: false }),
     }).then((r) => r.json());
     if (!rel?.id) return { ok: false, error: `release: ${rel?.message || 'failed'}` };
   }
@@ -229,7 +229,7 @@ export async function uploadToGithub(env, resolved, filename) {
 }
 
 /**
- * تنضيف التحميلات القديمة: أي أصل على release التحميلات عدّى عليه ٧ أيام بيتمسح،
+ * تنضيف التحميلات القديمة: أي أصل على release التحميلات عدّى عليه 7 أيام بيتمسح،
  * عشان الريبو ما يتقلش. بيتنادى من الـcron اليومي.
  */
 export async function cleanupDownloads(env, days = 7) {

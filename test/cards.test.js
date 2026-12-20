@@ -7,7 +7,7 @@ import { menuKey } from '../src/text.js';
 
 const KINDS = ['main', 'add', 'games', 'whisper', 'confess', 'protect', 'points', 'all', 'how', 'about'];
 
-test('كل كارت: كابشن تحت حد تيليجرام ١٠٢٤، وأزرار سليمة', () => {
+test('كل كارت: كابشن تحت حد تيليجرام 1024، وأزرار سليمة', () => {
   for (const kind of KINDS) {
     const card = CARD[kind]();
     assert.ok(card.caption.length <= 1024, kind + ' caption ' + card.caption.length);

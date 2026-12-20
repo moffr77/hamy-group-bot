@@ -20,7 +20,7 @@ test('الواجهة بتقول الحقيقة لما مفيش داتا', () => 
   assert.match(MINI_HTML, /ضيف البوت في جروبك|لسه مفيش جروب/, 'مفيش جروبات ليه كلام');
 });
 
-test('مستخدم جديد من غير أي صف: صفر نقط، ترتيب ١ من ١، توب فاضي', async () => {
+test('مستخدم جديد من غير أي صف: صفر نقط، ترتيب 1 من 1، توب فاضي', async () => {
   const { env } = makeEnv({ owner: 1, admins: [] });
   const initData = '';
   const res = await handleAppApi(env, new Request('https://x/app/api', { method: 'POST', body: JSON.stringify({ initData, action: 'me' }) }));

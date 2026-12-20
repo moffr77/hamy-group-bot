@@ -42,10 +42,12 @@ const samples = {
   'رسالة العقوبة': V.warnLimit(3, 'طرد'),
 };
 
-test('كل نص بيوصل للمستخدم فيه أرقام عربي-هندي بس', () => {
+// القاعدة اتغيّرت بطلب المستخدم: الأرقام بقت لاتينية في كل النصوص (5 مش ٥).
+test('كل نص بيوصل للمستخدم فيه أرقام لاتينية بس', () => {
   const bad = [];
   for (const [name, text] of Object.entries(samples)) {
-    if (latinDigits(text)) bad.push(name + ' → ' + (strip(text).match(/[0-9]+/g) || []).join(','));
+    const arabic = strip(text).match(/[٠-٩]+/g);
+    if (arabic) bad.push(name + ' → ' + arabic.join(','));
   }
-  assert.deepEqual(bad, [], 'نصوص فيها أرقام لاتيني: ' + bad.join(' | '));
+  assert.deepEqual(bad, [], 'نصوص فيها أرقام عربي-هندي: ' + bad.join(' | '));
 });

@@ -48,7 +48,7 @@ export const SURAHS = [
 export const TOTAL_AYAT = 6236;
 const AUDIO = (n) => `https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/${n}.mp3`;
 const API = 'https://api.alquran.cloud/v1';
-const MAX_URL_BYTES = 20 * 1024 * 1024; // تيليجرام بيسحب الملف من اللينك لحد ٢٠ ميجا بس
+const MAX_URL_BYTES = 20 * 1024 * 1024; // تيليجرام بيسحب الملف من اللينك لحد 20 ميجا بس
 const PER_PAGE = 10;
 
 export function surahByNumber(n) {
@@ -76,7 +76,7 @@ export function menuText(page = 0) {
   const pages = Math.ceil(SURAHS.length / PER_PAGE);
   return card({
     title: 'القرآن الكريم',
-    status: `صفحة ${ar(page + 1)} من ${ar(pages)} · ١١٤ سورة`,
+    status: `صفحة ${ar(page + 1)} من ${ar(pages)} · 114 سورة`,
     body: ['🎧 اضغط السورة وأنا أبعتها ملف صوتي', '🌅 آية اليوم · 🔎 أو دوّر بالكلمة'],
     foot: 'الصوت من شبكة قرآن مجانية — صفر تكلفة',
   });
@@ -100,7 +100,7 @@ export async function sendSurah(env, chatId, number) {
     return {
       ok: true,
       mode: 'link',
-      message: `📖 <b>${title}</b>\nحجم السورة ${Math.round(size / 1048576)} ميجا، وتيليجرام بيسحب من اللينك لحد ٢٠ ميجا بس — فده اللينك:\n${url}`,
+      message: `📖 <b>${title}</b>\nحجم السورة ${Math.round(size / 1048576)} ميجا، وتيليجرام بيسحب من اللينك لحد 20 ميجا بس — فده اللينك:\n${url}`,
     };
   }
   return { ok: true, mode: 'audio', audio: url, title };

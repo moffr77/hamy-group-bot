@@ -41,6 +41,8 @@ import {
   handleArenaMessage,
   startChain,
   startDescribe,
+  startTrueFalse,
+  startProverb,
   startDomino,
   startFast,
   startHangman,
@@ -71,7 +73,7 @@ export { LOCK_LABELS };
 export const HELP_TEXT = themed({
   title: 'كل المميزات',
   status: 'اللي بيعمله Cyborg',
-  body: ['🛡 حماية · 🎮 ١٠ ألعاب · 🏆 نقط وتوب', '🤫 همسة · 💌 صارحني · 📖 قرآن · ✨ زخرفة'],
+  body: ['🛡 حماية · 🎮 10 ألعاب · 🏆 نقط وتوب', '🤫 همسة · 💌 صارحني · 📖 قرآن · ✨ زخرفة'],
   foot: 'في الخاص كل قسم بزراره — وفي الجروب اكتب اسم القسم',
 });
 
@@ -116,34 +118,6 @@ function adminFail(action, name, res) {
   return `❌ ${action} فشل: ${name}\nالسبب: ${why}`;
 }
 
-const QUIZ_CATS = [
-  ['❓ ثقافة عامة', 'عام'],
-  ['🕌 دين', 'دين'],
-  ['⚽ رياضة', 'رياضة'],
-  ['🌍 جغرافيا', 'جغرافيا'],
-  ['🏺 تاريخ', 'تاريخ'],
-  ['🔬 علوم', 'علوم'],
-  ['🎨 فن', 'فن'],
-  ['🧩 ألغاز', 'ألغاز'],
-  ['🇪🇬 مصر', 'مصر'],
-];
-
-export const QUIZ_MENU = {
-  caption: themed({
-    title: 'أسئلة ثقافية',
-    status: `${ar(BANK.length)} سؤال في ${ar(QUIZ_CATS.length)} فئات`,
-    body: ['اختار نوع الأسئلة اللي تحبها', 'كل إجابة صح: ٥ نقط'],
-    foot: '٣ صح ورا بعض: ٥ نقط زيادة، و٥ ورا بعض: ١٠ نقط',
-  }),
-  keyboard: {
-    // اختيارين في السطر: أزرار أكبر وليبل أوضح
-    inline_keyboard: [
-      ...pairs(QUIZ_CATS.map(([label, cat]) => btn(label, 'g:quiz:' + cat))),
-      [btn('🎲 أي حاجة', 'g:quiz'), btn('✖️ اقفل', 'x:close')],
-    ],
-  },
-};
-
 const GAME_BUTTONS = [
   ['🪢 المشنقة', 'g:hangman'],
   ['✊ حجر ورقة مقص', 'g:rps'],
@@ -157,6 +131,8 @@ const GAME_BUTTONS = [
   ['🎯 اوصف وخمن', 'g:describe'],
   ['❌ إكس أو', 'g:xo'],
   ['🔗 سلسلة الكلمات', 'g:chain'],
+  ['✅ صح ولا غلط', 'g:tf'],
+  ['📜 أكمل المثل', 'g:proverb'],
 ];
 
 const LOCK_EMOJI = {
@@ -247,14 +223,11 @@ export async function handleCallback(env, cb, ctx) {
   if (data.startsWith('g:')) {
     const [kind, arg] = data.slice(2).split(':');
     const fake = { chat: { id: chatId }, from: cb.from };
-    if (kind === 'quiz' && !arg) {
-      await answerCallback(env, cb.id, 'اختار نوع الأسئلة ❓');
-      return sendMessage(env, chatId, QUIZ_MENU.caption, { reply_markup: QUIZ_MENU.keyboard });
-    }
     const arenaStarts = {
       hangman: startHangman, rps: startRps, num: startNumGuess, fast: startFast,
       quiz: startQuiz, ludo: startLudo, domino: startDomino, mafia: startMafia,
       password: startPassword, describe: startDescribe, xo: startXo, chain: startChain,
+      tf: startTrueFalse, proverb: startProverb,
     };
     if (arenaStarts[kind]) {
       const settings = await getSettings(env, chatId);
@@ -372,7 +345,7 @@ export async function searchQuran(env, chatId, keyword) {
 export async function sendZakhrafa(env, chatId, text) {
   const value = String(text || '').trim();
   if (!isDecorable(value)) {
-    return sendMessage(env, chatId, 'النص طويل أو فيه لينك أو منشن — الزخرفة للنص العادي بس (لحد ٦٠ حرف).');
+    return sendMessage(env, chatId, 'النص طويل أو فيه لينك أو منشن — الزخرفة للنص العادي بس (لحد 60 حرف).');
   }
   const shapes = decorate(value);
   const body = shapes.map((s, i) => `${ar(i + 1)}. ${escapeHtml(s.value)}`).join('\n');
@@ -418,7 +391,7 @@ export async function handleCommand(env, message, ctx) {
       chatId,
       themed({
         title: 'الألعاب',
-        status: '١٠ ألعاب · كل لعبة بنقط',
+        status: '10 ألعاب · كل لعبة بنقط',
         body: ['اضغط اسم اللعبة وأنا أبدأ فورًا', 'أو اكتب اسمها: مشنقه · لودو · مافيا · كلمة السر'],
         foot: 'الألعاب في الخاص كمان، من غير جروب',
       }),
@@ -434,6 +407,8 @@ export async function handleCommand(env, message, ctx) {
   if (['دومينو', 'domino'].includes(raw)) return startDomino(env, message, settings);
   if (['مافيا', 'mafia'].includes(raw)) return startMafia(env, message, settings);
   if (['كلمه السر', 'كلمة السر', 'password'].includes(raw)) return startPassword(env, message, settings);
+  if (['صح ولا غلط', 'صح وغلط', 'صح غلط'].includes(raw)) return startTrueFalse(env, message, settings);
+  if (['اكمل المثل', 'أكمل المثل', 'الامثال', 'الأمثال', 'مثل'].includes(raw)) return startProverb(env, message, settings);
   if (['اوصف وخمن', 'اوصف'].includes(raw)) return startDescribe(env, message, settings);
 
   // القرآن: ملف صوتي للسورة + آية اليوم + بحث بالكلمة
@@ -460,7 +435,7 @@ export async function handleCommand(env, message, ctx) {
   if (['زخرفه', 'زخرفة', 'زخارف'].includes(raw)) return sendMessage(env, chatId, ZAKHRAFA_HELP);
   if (['تخمين', 'خمن'].includes(raw)) return startNumGuess(env, message, settings);
   if (['سؤال', 'سؤال وجواب', 'كويز', 'اسئله', 'أسئلة', 'اسئلة ثقافية', 'أسئلة ثقافية'].includes(raw)) {
-    return sendMessage(env, chatId, QUIZ_MENU.caption, { reply_markup: QUIZ_MENU.keyboard });
+    return startQuiz(env, message, settings);
   }
   if (['اسرع', 'اسرع واحد'].includes(raw)) return startFast(env, message, settings);
   if (['صارحني', 'صارحنى'].includes(raw)) return startConfess(env, message, settings);
@@ -770,10 +745,10 @@ export async function sendWelcome(env, chat, user, settings) {
 
 export const RULES_TEXT =
   '📜 <b>قوانين الجروب في سطرين</b>\n' +
-  '١. احترام متبادل — مفيش سب ولا تنمر.\n' +
-  '٢. مفيش لينك أو إعلان من غير إذن الأدمن.\n' +
-  '٣. الهمسة والصراحة موجودين لو محتاج تقول حاجة من غير اسم.\n' +
-  '٤. اللي يخالف هيتاخد إنذار، وبعدها كتم.';
+  '1. احترام متبادل — مفيش سب ولا تنمر.\n' +
+  '2. مفيش لينك أو إعلان من غير إذن الأدمن.\n' +
+  '3. الهمسة والصراحة موجودين لو محتاج تقول حاجة من غير اسم.\n' +
+  '4. اللي يخالف هيتاخد إنذار، وبعدها كتم.';
 
 export function welcomeText(settings, chat, user) {
   const template = settings.welcome?.text || 'نوّرت يا {NAME} 🌿 {GROUP} بقى أحلى.';

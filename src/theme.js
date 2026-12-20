@@ -16,7 +16,7 @@ export function footer(text = 'اختار من الأزرار تحت') {
   return `${RULE}\n↳ ${text}`;
 }
 
-/** كارت كامل: هيدر + جسم (٣ سطور كحد أقصى) + فوتر. */
+/** كارت كامل: هيدر + جسم (3 سطور كحد أقصى) + فوتر. */
 export function card({ title, status, body = [], foot = 'اختار من الأزرار تحت' }) {
   const lines = [header(title, status), RULE];
   for (const line of body) if (line) lines.push(line);

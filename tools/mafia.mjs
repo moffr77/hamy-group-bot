@@ -72,15 +72,15 @@ function won(text) {
   return /كسبوا|كسبت/.test(text);
 }
 
-// ——— ١) ٤ لاعبين: المواطنين يكسبوا (المافيا تخرج بالتصويت) ———
+// ——— 1) 4 لاعبين: المواطنين يكسبوا (المافيا تخرج بالتصويت) ———
 {
   clearGameCache();
   const { env, calls, db } = makeEnv({ owner: HOST });
   const { chat, state, joinOk } = await newGame(env, db, 4);
-  check('٤ لاعبين: التسجيل اتم', joinOk && state?.players.length === 4);
+  check('4 لاعبين: التسجيل اتم', joinOk && state?.players.length === 4);
   const roles = state.players.map((p) => p.role);
   const counts = { مافيا: roles.filter((r) => r === 'مافيا').length, دكتور: roles.filter((r) => r === 'دكتور').length, شريف: roles.filter((r) => r === 'شريف').length, مواطن: roles.filter((r) => r === 'مواطن').length };
-  check('توزيع الأدوار لـ٤: مافيا ١ · دكتور ١ · شريف ١ · مواطن ١', counts['مافيا'] === 1 && counts['دكتور'] === 1 && counts['شريف'] === 1 && counts['مواطن'] === 1, JSON.stringify(counts));
+  check('توزيع الأدوار لـ4: مافيا 1 · دكتور 1 · شريف 1 · مواطن 1', counts['مافيا'] === 1 && counts['دكتور'] === 1 && counts['شريف'] === 1 && counts['مواطن'] === 1, JSON.stringify(counts));
   const dms = PIDS.slice(0, 4).map((p) => calls.filter((c) => c.method === 'sendMessage' && c.body.chat_id === p && /دورك في مافيا/.test(c.body.text || '')).length);
   check('كل لاعب وصله دوره في الخاص مرة واحدة', dms.every((x) => x === 1), dms.join(','));
   check('المرحلة بقت ليل والنسخة اتحفظت في D1', dbRow(db, chat)?.state.phase === 'night');
@@ -106,14 +106,14 @@ function won(text) {
   check('لعبة جديدة بعد النهاية بتشتغل', again?.type === 'mafia' && again.phase === 'night' && again.players.length === 4);
 }
 
-// ——— ٢) ٨ لاعبين: المافيا تكسب ———
+// ——— 2) 8 لاعبين: المافيا تكسب ———
 {
   clearGameCache();
   const { env, calls, db } = makeEnv({ owner: HOST });
   const { chat, state } = await newGame(env, db, 8);
   const roles = state.players.map((p) => p.role);
   const counts = { مافيا: roles.filter((r) => r === 'مافيا').length, دكتور: roles.filter((r) => r === 'دكتور').length, شريف: roles.filter((r) => r === 'شريف').length, مواطن: roles.filter((r) => r === 'مواطن').length };
-  check('توزيع الأدوار لـ٨: مافيا ٢ · دكتور ١ · شريف ١ · ٤ مواطنين', counts['مافيا'] === 2 && counts['دكتور'] === 1 && counts['شريف'] === 1 && counts['مواطن'] === 4, JSON.stringify(counts));
+  check('توزيع الأدوار لـ8: مافيا 2 · دكتور 1 · شريف 1 · 4 مواطنين', counts['مافيا'] === 2 && counts['دكتور'] === 1 && counts['شريف'] === 1 && counts['مواطن'] === 4, JSON.stringify(counts));
 
   let rounds = 0;
   let done = false;
@@ -129,11 +129,11 @@ function won(text) {
     if (won(t)) { done = /المافيا كسبت/.test(t); break; }
   }
   const allText = calls.filter((c) => c.method === 'sendMessage' && c.body.chat_id === chat).map((c) => c.body.text || '').join(' | ');
-  check('٨ لاعبين: المافيا كسبت بشرط الأغلبية', /المافيا كسبت/.test(allText), 'جولات: ' + rounds);
+  check('8 لاعبين: المافيا كسبت بشرط الأغلبية', /المافيا كسبت/.test(allText), 'جولات: ' + rounds);
   check('اللعبة اتقفلت بعد فوز المافيا', arena.get(chat) === undefined && dbRow(db, chat) === null);
 }
 
-// ——— ٣) ٦ لاعبين: الدكتور بيلحق الضحية ———
+// ——— 3) 6 لاعبين: الدكتور بيلحق الضحية ———
 {
   clearGameCache();
   const { env, calls, db } = makeEnv({ owner: HOST });
@@ -147,7 +147,7 @@ function won(text) {
   check('بعد ليل من غير ضحايا: التصويت فتح', st.phase === 'day');
 }
 
-// ——— ٤) الحمايات: التسجيل بعد البدء، البدء من غير صاحب اللعبة، أقل من ٤، تصويت الميت ———
+// ——— 4) الحمايات: التسجيل بعد البدء، البدء من غير صاحب اللعبة، أقل من 4، تصويت الميت ———
 {
   clearGameCache();
   const { env, calls, db } = makeEnv({ owner: HOST });
@@ -157,13 +157,13 @@ function won(text) {
   await handleUpdate(env, msg(chat, HOST, 'مافيا'));
   for (const p of PIDS.slice(0, 3)) await handleUpdate(env, cb(chat, p, 'mf:join'));
   await handleUpdate(env, cb(chat, HOST, 'mf:go'));
-  check('٣ لاعبين: البدء مرفوض', /٤ لاعبين/.test(answers(calls).at(-1) || ''));
+  check('3 لاعبين: البدء مرفوض', /4 لاعبين/.test(answers(calls).at(-1) || ''));
   await handleUpdate(env, cb(chat, 5004, 'mf:join'));
   await handleUpdate(env, cb(chat, 5003, 'mf:go'));
   check('البدء من غير صاحب اللعبة مرفوض', /صاحب اللعبة/.test(answers(calls).at(-1) || ''));
   await handleUpdate(env, cb(chat, HOST, 'mf:go'));
   const started = arena.get(chat);
-  check('٤ لاعبين: اللعبة بدأت', started?.phase === 'night');
+  check('4 لاعبين: اللعبة بدأت', started?.phase === 'night');
   await handleUpdate(env, cb(chat, 5008, 'mf:join'));
   check('التسجيل بعد البدء مرفوض', /بدأت/.test(answers(calls).at(-1) || ''));
   // قتل لاعب بالليل وتصويته في النهار
@@ -172,7 +172,7 @@ function won(text) {
   check('الميت مش بيصوّت', /مش من الأحياء/.test(answers(calls).at(-1) || ''));
 }
 
-// ——— ٥) كوباك من الخاص في isolate بارد (مفيش كاش ولا حالة في الذاكرة) ———
+// ——— 5) كوباك من الخاص في isolate بارد (مفيش كاش ولا حالة في الذاكرة) ———
 {
   clearGameCache();
   const { env, calls, db } = makeEnv({ owner: HOST });

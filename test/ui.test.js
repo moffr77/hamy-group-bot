@@ -85,14 +85,13 @@ test('كل قايمة آخر صف فيها «رجوع» — ماعدا القا�
   assert.deepEqual(bad, [], 'قوايم مكسورة: ' + bad.join(' | '));
 });
 
-test('كل زرار اسمه عربي واضح، من غير أرقام لاتيني، وباين بيعمل إيه', () => {
+test('كل زرار اسمه عربي واضح وباين بيعمل إيه', () => {
   const bad = [];
   for (const menu of menus()) {
     for (const b of buttons(menu.card)) {
       const text = String(b.text || '');
       if (!ARABIC.test(text)) bad.push(menu.name + ': «' + text + '» من غير حروف عربية');
-      if (LATIN_DIGITS.test(text)) bad.push(menu.name + ': «' + text + '» فيه أرقام لاتيني');
-      if (text.length > 40) bad.push(menu.name + ': «' + text + '» أطول من ٤٠ حرف');
+      if (text.length > 40) bad.push(menu.name + ': «' + text + '» أطول من 40 حرف');
       if (!b.callback_data && !b.url && !b.web_app) bad.push(menu.name + ': «' + text + '» مش بيعمل حاجة');
       if (b.url && !String(b.url).startsWith('https://')) bad.push(menu.name + ': «' + text + '» لينك مش آمن');
     }
@@ -116,7 +115,7 @@ test('اتنين في السطر، ومفيش زرار مكرر في نفس ال
   assert.deepEqual(bad, [], 'صفوف مكسورة: ' + bad.join(' | '));
 });
 
-test('مفيش جدار نص: هيدر + سطر حالة + ٣ سطور كحد أقصى + فوتر', () => {
+test('مفيش جدار نص: هيدر + سطر حالة + 3 سطور كحد أقصى + فوتر', () => {
   const bad = [];
   for (const menu of menus()) {
     const caption = String(menu.card.caption || '');
@@ -128,7 +127,7 @@ test('مفيش جدار نص: هيدر + سطر حالة + ٣ سطور كحد أ
     const body = lines.slice(2).filter((line) => line && !line.startsWith('━') && !line.startsWith('↳'));
     if (body.length > 3) bad.push(menu.name + ': الجسم ' + body.length + ' سطور');
     for (const line of lines) {
-      // على شاشة ٣٩٠ بكسل السطر الطويل بيلف ويكسر الشكل، فنسيبه قصير.
+      // على شاشة 390 بكسل السطر الطويل بيلف ويكسر الشكل، فنسيبه قصير.
       const plain = line.replace(/<[^>]+>/g, '');
       if (plain.length > 46) bad.push(menu.name + ': سطر طويل (' + plain.length + ') «' + plain.slice(0, 30) + '…»');
     }

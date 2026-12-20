@@ -48,7 +48,7 @@ export async function findMedia(query) {
   return null;
 }
 
-/** مدة بصيغة ٣:٤٥. */
+/** مدة بصيغة 3:45. */
 export function duration(ms) {
   const total = Math.round((Number(ms) || 0) / 1000);
   if (!total) return '';

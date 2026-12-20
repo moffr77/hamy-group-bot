@@ -140,7 +140,7 @@ test('عدد الأعضاء بيتقرا من تيليجرام مش من جدو�
   const { env, db } = makeEnv({ owner: OWNER, admins: [ADMIN] });
   const chat = uniqueChat();
   await registerGroup(env, chat, 'احا', OWNER);
-  // ٣ أعضاء مسجلين في الداتابيز — الرقم المعروض لازم يبقى رد تيليجرام (١٣٧) مش ٣
+  // 3 أعضاء مسجلين في الداتابيز — الرقم المعروض لازم يبقى رد تيليجرام (137) مش 3
   for (const id of [OWNER, ADMIN, MEMBER]) {
     db.prepare('INSERT INTO members (chat_id, user_id, first_name) VALUES (?, ?, ?)').run(chat, id, 'عضو');
   }

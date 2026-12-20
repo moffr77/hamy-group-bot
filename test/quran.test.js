@@ -30,7 +30,7 @@ function jsonResponse(body, headers = {}) {
   return { ok: true, headers: { get: (k) => headers[k.toLowerCase()] || null }, json: async () => body };
 }
 
-test('بنك السور: ١١٤ سورة ومجموع الآيات ٦٢٣٦', () => {
+test('بنك السور: 114 سورة ومجموع الآيات 6236', () => {
   assert.equal(SURAHS.length, 114);
   assert.equal(SURAHS.reduce((sum, s) => sum + s.ayat, 0), TOTAL_AYAT);
   assert.equal(new Set(SURAHS.map((s) => s.name)).size, 114);
@@ -49,7 +49,7 @@ test('آية اليوم ثابتة في نفس اليوم وجوّه حدود ا
   assert.equal(refForIndex(TOTAL_AYAT).surah, 114);
 });
 
-test('كيبورد السور: ١٠ في الصفحة و١٢ صفحة، وآخر صف دايماً رجوع', () => {
+test('كيبورد السور: 10 في الصفحة و12 صفحة، وآخر صف دايماً رجوع', () => {
   const first = surahKeyboard(0).inline_keyboard;
   const names = first.flat().filter((b) => /^q:\d+$/.test(b.callback_data));
   assert.equal(names.length, 10);
@@ -58,7 +58,7 @@ test('كيبورد السور: ١٠ في الصفحة و١٢ صفحة، وآخر
   assert.ok(first.flat().some((b) => b.callback_data === 'q:p:1'));
   const last = surahKeyboard(11).inline_keyboard;
   const lastButtons = last.flat().filter((b) => /^q:\d+$/.test(b.callback_data));
-  assert.equal(lastButtons.length, 4, 'الصفحة الأخيرة فيها ٤ سور');
+  assert.equal(lastButtons.length, 4, 'الصفحة الأخيرة فيها 4 سور');
   assert.ok(last.flat().some((b) => b.callback_data === 'q:p:10'));
   assert.equal(last.at(-1).at(-1).callback_data, 'c:main');
 });
@@ -81,7 +81,7 @@ test('السورة الصغيرة تتبعت ملف صوتي، والكبيرة 
   const link = textOf(sent(calls, 'sendMessage').at(-1));
   assert.match(link, /البقرة/);
   assert.match(link, /https:\/\/cdn\.islamic\.network/);
-  assert.match(link, /٢٠ ميجا|20 ميجا/);
+  assert.match(link, /20 ميجا|20 ميجا/);
 });
 
 test('البحث في القرآن بيرجّع آيات ومرجعها', async () => {
@@ -102,7 +102,7 @@ test('البحث في القرآن بيرجّع آيات ومرجعها', async 
   const out = textOf(sent(calls, 'sendMessage').at(-1));
   assert.match(out, /الصبر/);
   assert.match(out, /البقرة/);
-  assert.match(out, /١٥٣/);
+  assert.match(out, /153/);
 });
 
 test('لو الشبكة وقعت، البحث بيقول مش متاح مش بيسكت', async () => {
@@ -154,7 +154,7 @@ test('القرآن والزخرفة مقفولين لحد ما الأدمن يف
   assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /زخرفة «محمد»/);
 });
 
-test('الزخرفة: ٩ أشكال، والأرقام والعربي مالهمش بدائل شكلية', () => {
+test('الزخرفة: 9 أشكال، والأرقام والعربي مالهمش بدائل شكلية', () => {
   const shapes = decorate('محمد 2026');
   assert.ok(shapes.length >= 6);
   for (const s of shapes) {
@@ -181,7 +181,7 @@ test('الزخرفة بترفض اللينكات والنص الطويل', () =>
   assert.equal(isDecorable('ا'.repeat(61)), false);
 });
 
-test('سقف النقط ٢ مليون ومش بيتعداه', async () => {
+test('سقف النقط 2 مليون ومش بيتعداه', async () => {
   const { env } = makeEnv();
   const chat = uniqueChat();
   await addPoints(env, chat, 900, MAX_POINTS - 10);
