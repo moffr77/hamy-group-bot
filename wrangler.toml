@@ -16,6 +16,10 @@ BOT_USERNAME = "HamyGroupBot"
 GITHUB_DL_REPO = "moffr77/hamy-downloads"
 GITHUB_DL_TAG = "downloads"
 
+# الذكاء الصناعي: Workers AI مربوط بالحساب نفسه (free tier، من غير مفتاح ولا كارت).
+[ai]
+binding = "AI"
+
 [[kv_namespaces]]
 binding = "SETTINGS"
 id = "d5007fe294834983a024815ef83f7e3e"

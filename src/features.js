@@ -36,6 +36,7 @@ import {
 } from './store.js';
 import { mute, unmute } from './protect.js';
 import { matchAdminCommand, ambiguousAdminWord } from './admin-words.js';
+import { handleAiDm } from './ai.js';
 import { startConfess } from './games.js';
 import { findMedia, duration } from './media.js';
 import { bannerBytes } from './cards.js';
@@ -245,6 +246,14 @@ export async function handleCallback(env, cb, ctx) {
   if (data === 'w:rules') {
     await answerCallback(env, cb.id, '');
     return sendMessage(env, cb.message.chat.id, RULES_TEXT);
+  }
+  if (data === 'c:aiask') {
+    await answerCallback(env, cb.id, '');
+    return sendMessage(
+      env,
+      chatId,
+      'اكتب سؤالك هنا على طول وأنا أجاوبك. وفي الجروب اكتب «اسأل» وبعدها السؤال، أو ريبلي على رسالتي.',
+    );
   }
   if (data.startsWith('c:')) return openCardCallback(env, cb, data.slice(2));
   if (data === 'x:close') {
@@ -1116,6 +1125,7 @@ export const MENU = {
   quran: '📖 القرآن',
   zakhrafa: '✨ الزخرفة',
   all: '✨ كل المميزات',
+  ask: '🤖 اسأل',
   panel: '🛡 لوحة التحكم',
 };
 
@@ -1158,6 +1168,12 @@ export function menuRoutes() {
   add('حمايه جاهزه', 'protect');
   add(MENU.points, 'points');
   add('نقاطي', 'points');
+  add(MENU.ask, 'ai');
+  add('اسال', 'ai');
+  add('اسأل', 'ai');
+  add('ذكاء', 'ai');
+  add('الذكاء الاصطناعي', 'ai');
+  add('شات', 'ai');
   add(MENU.all, 'all');
   add('كل المميزات', 'all');
   add('المميزات', 'all');
@@ -1268,6 +1284,7 @@ export async function handlePrivate(env, message) {
 
   const route = menuRoutes().get(key);
   if (!route) {
+    if (await handleAiDm(env, message)) return { ok: true };
     return sendMessage(env, userId, PRIVATE_QUICK.caption, { reply_markup: privateKeyboard() });
   }
   if (route === 'home') return sendMainCard(env, userId);

@@ -12,6 +12,7 @@ import { runDaily } from './daily.js';
 import { isChatAdmin } from './admins.js';
 import { expireGames, expireGameLog } from './gamestate.js';
 import { drainReminders } from './extra.js';
+import { aiProvider, cleanupAiUsage, groupQuestion, handleAiGroup } from './ai.js';
 import { addGateChannelSmart, getGate, isSubscribed, looksLikeBotUse, markChannelSeen, recheckGate, sendGate } from './subgate.js';
 import { openSurah, sendAyahOfDay, handleWhisperDm } from './features.js';
 import { MINI_HTML, handleAppApi } from './miniapp.js';
@@ -197,7 +198,8 @@ export async function handleUpdate(env, update) {
       if (await handleConfessionDm(env, message)) return { ok: true };
       if (await handleFileMessage(env, message, { isPrivate: true })) return { ok: true };
       if (await handlePanelText(env, message)) return { ok: true };
-      return handlePrivate(env, message);
+      await handlePrivate(env, message);
+      return { ok: true };
     }
     return { ok: true };
   }
@@ -251,6 +253,7 @@ export async function handleUpdate(env, update) {
   const gate = await getGate(env);
   if (gate.channels.length && user.id !== Number(env.OWNER_ID || 0)) {
     let usesBot = looksLikeBotUse(message);
+    if (!usesBot && groupQuestion(env, message)) usesBot = true;
     if (!usesBot) {
       const game = await first(env, 'SELECT 1 AS x FROM game_state WHERE chat_id = ?', [chatId]);
       usesBot = Boolean(game);
@@ -270,6 +273,7 @@ export async function handleUpdate(env, update) {
 
   const handled = await handleCommand(env, message, { state, settings });
   if (handled) return { ok: true };
+  if (await handleAiGroup(env, message, { state })) return { ok: true };
   return { ok: true };
 }
 
@@ -304,7 +308,7 @@ export default {
         ok: Boolean(me.ok),
         bot: me.result?.username || null,
         storage: Boolean(env.DB),
-        ai: 'off',
+        ai: aiProvider(env) || 'off',
       });
     }
 
@@ -350,6 +354,7 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(drainTagQueue(env).catch(() => {}));
     ctx.waitUntil(drainReminders(env).catch(() => {}));
+    ctx.waitUntil(cleanupAiUsage(env).catch(() => {}));
     ctx.waitUntil(cleanup(env).catch(() => {}));
     ctx.waitUntil(import('./download.js').then((m) => m.cleanupDownloads(env)).catch(() => {}));
     ctx.waitUntil(runDaily(env).catch(() => {}));

@@ -58,7 +58,8 @@ test('المتجر: بيخصم النقاط وبيعطي حظ', async () => {
   const res = await buyItem(env, chat, MEMBER, 'luck');
   assert.equal(res.ok, true);
   const row = await first(env, 'SELECT points FROM members WHERE chat_id = ? AND user_id = ?', [chat, MEMBER]);
-  assert.ok(row.points <= 1000, `points=${row.points}`); // 800 بعد الخصم + مكسب الحظ
+  // 800 بعد الخصم + مكسب الحظ (من 0 لـ500) — الرينج كله مسموح، مش رقم ثابت
+  assert.ok(row.points >= 800 && row.points <= 1300, `points=${row.points}`);
   // مش معاه فلوس
   const broke = await buyItem(env, chat, 555, 'luck');
   assert.equal(broke.ok, false);

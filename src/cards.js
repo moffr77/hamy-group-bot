@@ -112,6 +112,7 @@ export const CARD = {
     }),
     buttons: [
       [{ text: '🖥 افتح الواجهة', web_app: { url: APP_URL } }],
+      [btn('🤖 اسأل', 'c:ai')],
       [btn('🎮 الألعاب', 'c:games'), btn('📖 القرآن', 'c:quran')],
       [btn('🛡 الحماية', 'c:protect'), btn('🏆 النقط', 'c:points')],
       [btn('🤫 همسة', 'c:whisper'), btn('💌 صارحني', 'c:confess')],
@@ -119,6 +120,23 @@ export const CARD = {
       [addButton()],
       [btn('✨ كل المميزات', 'c:all'), btn('ℹ️ عن البوت', 'c:about')],
       [btn('✖️ اقفل', 'x:close')],
+    ],
+  }),
+
+  ai: () => ({
+    banner: 'main',
+    caption: card({
+      title: 'اسأل',
+      status: 'أي سؤال، بأي لغة',
+      body: [
+        'اكتب سؤالك على طول وأنا أجاوبك',
+        'في الجروب: «اسأل ...» أو ريبلي على رسالتي',
+      ],
+      foot: 'عامية مصرية، وبأي لغة تكتبها',
+    }),
+    buttons: [
+      [btn('💬 اكتب سؤالي', 'c:aiask')],
+      [backButton()],
     ],
   }),
 
@@ -248,7 +266,8 @@ export const CARD = {
       [btn('🛡 الحماية', 'c:protect'), btn('🎮 الألعاب', 'c:games')],
       [btn('📖 القرآن', 'c:quran'), btn('🏆 النقط', 'c:points')],
       [btn('🤫 همسة', 'c:whisper'), btn('💌 صارحني', 'c:confess')],
-      [btn('✨ الزخرفة', 'c:zakhrafa'), btn('📖 ازاي أشغّله؟', 'c:how')],
+      [btn('🤖 اسأل', 'c:ai'), btn('✨ الزخرفة', 'c:zakhrafa')],
+      [btn('📖 ازاي أشغّله؟', 'c:how')],
       backRow(),
     ],
   }),
