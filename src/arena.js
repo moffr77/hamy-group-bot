@@ -761,12 +761,25 @@ async function persist(env, chatId, loaded) {
   if (!state) { fresh.delete(chatId); return dropGame(env, chatId); }
   // لو الحالة ما اتغيرتش، مش بنكتب — عشان الطوابع الزمنية متتحركش من غير داعي.
   const now = JSON.stringify(state, (k, v) => (v instanceof Set ? { __set: [...v] } : v));
-  if (loaded && loaded.json && loaded.json === now) return false;
-  let res = await saveGame(env, chatId, state, loaded?.version || 0);
-  // لو حد تاني كتب في نفس اللحظة، بنكتب نسختنا بدل ما نضيّع التغيير.
-  if (res === false) res = await saveGame(env, chatId, state, 0);
-  fresh.delete(chatId); // القراءة الجاية من الداتابيز، مش من كاش بايت
-  return res;
+  if (loaded && loaded.json && loaded.json === now) return 'same';
+  const res = await saveGame(env, chatId, state, loaded?.version || 0);
+  fresh.delete(chatId);
+  if (res !== false) return true;
+
+  // حد تاني كتب في نفس اللحظة: بنقرا نسخته، وبنضيف عليه اللي إحنا عملناه بدل ما نضيّعه.
+  const latest = await loadGame(env, chatId);
+  if (!latest) return saveGame(env, chatId, state, 0);
+  const merged = { ...latest.state };
+  const seen = new Set((merged.players || []).map((p) => p.id));
+  const added = (state.players || []).filter((p) => !seen.has(p.id));
+  if (added.length) merged.players = [...(merged.players || []), ...added];
+  const rest = { ...state };
+  delete rest.players;
+  Object.assign(merged, rest);
+  const out = await saveGame(env, chatId, merged, latest.version);
+  arena.set(chatId, merged);
+  fresh.delete(chatId);
+  return out;
 }
 
 /** يشتغل على نسخة طازة من الداتابيز ويكتبها بعدين. */

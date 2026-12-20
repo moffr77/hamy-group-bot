@@ -45,8 +45,10 @@ export async function saveGame(env, chatId, state, version = 0) {
     'UPDATE game_state SET game = ?, json = ?, version = version + 1, updated_at = ? WHERE chat_id = ? AND version = ?',
     [state?.type || 'game', json, now, chatId, version],
   );
+  const changes = res?.meta?.changes;
+  if (typeof changes === 'number') return changes > 0;
   const changed = await first(env, 'SELECT version FROM game_state WHERE chat_id = ?', [chatId]);
-  return Boolean(changed) && Number(changed.version) > version;
+  return Boolean(changed) && Number(changed.version) === version + 1;
 }
 
 export async function dropGame(env, chatId) {

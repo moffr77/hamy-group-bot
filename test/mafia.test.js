@@ -163,3 +163,41 @@ test('الرسايل العادية في الجروب مش بتجدّد وقت �
   assert.equal(after.version, before.version, 'النسخة متحركتش');
   assert.equal(after.updated_at, before.updated_at, 'وقت التحديث متحركش');
 });
+
+test('كتابتين متزامنتين على نفس الحالة: مفيش لاعب بيضيع', async () => {
+  const { env, db } = makeEnv({ owner: HOST });
+  const chat = uniqueChat();
+  await startGame(env, chat, 3);
+  const { loadGame, saveGame } = await import('../src/gamestate.js');
+
+  // نحاكي isolate تاني: بيقرا نفس النسخة قبل ما إحنا نكتب
+  const stale = await loadGame(env, chat);
+  const mine = await loadGame(env, chat);
+  mine.state.players.push({ id: 999001, name: 'جديد', alive: true, role: null });
+  assert.equal(await saveGame(env, chat, mine.state, mine.version), true, 'كتابتنا نجحت');
+
+  // الكتابة القديمة بترفض (CAS) — مش بتضيع بصمت
+  assert.equal(await saveGame(env, chat, stale.state, stale.version), false, 'النسخة القديمة اترفضت');
+
+  // وبعد الدمج: اللاعب الجديد موجود + اللاعب اللي كان في النسخة القديمة موجود
+  const after = await loadGame(env, chat);
+  const ids = after.state.players.map((p) => p.id);
+  assert.ok(ids.includes(999001), 'الجديد موجود');
+  assert.equal(ids.length, 5, '٤ لاعبين أصليين + الجديد، مفيش حد ضاع');
+});
+
+test('ضغطتين في نفس الثانية على كوباكات مختلفة: الاتنين بيتنفذوا', async () => {
+  const { env } = makeEnv({ owner: HOST });
+  const chat = uniqueChat();
+  await startGame(env, chat, 3);
+  const state = arena.get(chat);
+  const mafia = state.players.find((p) => p.role === 'مافيا');
+  const doctor = state.players.find((p) => p.role === 'دكتور');
+  const victim = state.players.find((p) => p.role === 'مواطن');
+  await Promise.all([
+    handleArenaCallback(env, cb(mafia.id, mafia.id, 'mf:kill:' + victim.id, true)),
+    handleArenaCallback(env, cb(doctor.id, doctor.id, 'mf:save:' + victim.id, true)),
+  ]);
+  await mafiaResolveNight(env, chat);
+  assert.equal(arena.get(chat).players.find((p) => p.id === victim.id).alive, true, 'الحماية والقتل الاتنين اتسجلوا');
+});

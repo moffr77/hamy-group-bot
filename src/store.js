@@ -98,7 +98,9 @@ export async function all(env, sql, args = []) {
 
 export async function run(env, sql, args = []) {
   try {
-    await env.DB.prepare(sql).bind(...args).run();
+    const res = await env.DB.prepare(sql).bind(...args).run();
+    // بنرجّع عدد الصفوف اللي اتغيّرت لما يكون معروف — عليه بيتحدد لو الكتابة المشروطة نجحت.
+    if (res && res.meta && typeof res.meta.changes === 'number') return { ok: true, meta: res.meta };
     return true;
   } catch {
     return false;

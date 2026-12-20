@@ -69,8 +69,8 @@ export function makeEnv({ maxGroups = 70, owner = 1, admins = [] } = {}) {
       first: async () => db.prepare(sql).get(...args) ?? null,
       all: async () => ({ results: db.prepare(sql).all(...args) }),
       run: async () => {
-        db.prepare(sql).run(...args);
-        return { success: true };
+        const info = db.prepare(sql).run(...args);
+        return { success: true, meta: { changes: Number(info.changes) || 0 } };
       },
     }),
   });
