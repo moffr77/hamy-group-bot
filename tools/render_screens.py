@@ -145,15 +145,23 @@ def input_bar(img, d):
     d.text((px(W - 16), top + px(15)), "اكتب رسالة…", font=font(F_UI, 13), fill=MUTED, anchor="ra")
 
 
+AR_RE = re.compile(r"[\u0600-\u06FF]")
+
+
 def draw_label(img, label, cx, cy, size):
     f = font(F_REG, size)
+    # النص اللاتيني لوحده محتاج خط لاتيني (خط العربي مش فيه حروف لاتينية كاملة)
+    f_lat = font(F_LAT, size)
     pieces = []
     for part in EMOJI_RE.split(label):
         if not part:
             continue
         pieces.append(("emoji", part) if EMOJI_RE.fullmatch(part) else ("text", part))
     em = size * 1.18
-    widths = [px(em) + px(2) if kind == "emoji" else f.getlength(value) for kind, value in pieces]
+    widths = [
+        px(em) + px(2) if kind == "emoji" else (f_lat if not AR_RE.search(value) else f).getlength(value)
+        for kind, value in pieces
+    ]
     total = sum(widths)
     x_right = cx + total / 2
     d = ImageDraw.Draw(img)
@@ -163,7 +171,8 @@ def draw_label(img, label, cx, cy, size):
             if im is not None:
                 img.paste(im, (int(x_right - px(em)), int(cy - px(em / 2))), im)
         else:
-            d.text((x_right, cy), value, font=f, fill=LINK, anchor="rm")
+            use = f_lat if not AR_RE.search(value) else f
+            d.text((x_right, cy), value, font=use, fill=LINK, anchor="rm")
         x_right -= w
 
 
