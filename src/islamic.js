@@ -91,4 +91,15 @@ export function athkarOfDay(part = 'morning', now = new Date()) {
   return list[dayIndex(list, now)];
 }
 
+// كروت الصور: نفس اللي في مجلد cards في الريبو (ملفات ثابتة، مش توليد وقت التشغيل)
+export const CARD_BASE = 'https://raw.githubusercontent.com/moffr77/hamy-group-bot/main/cards';
+
+export function athkarCardUrl(part = 'morning') {
+  return `${CARD_BASE}/athkar_${part === 'evening' ? 'e' : 'm'}.png`;
+}
+
+export function hadithCardUrl(now = new Date()) {
+  return `${CARD_BASE}/hadith_${Math.floor(now.getTime() / 86400000) % HADITHS.length}.png`;
+}
+
 export { CITIES };

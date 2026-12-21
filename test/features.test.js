@@ -472,10 +472,13 @@ test('أوامر الصلاة/الأذكار/الحديث بترد في الخا
   const salah = calls.filter((c) => c.method === 'sendMessage').at(-1);
   assert.match(salah.body.text, /مواقيت الصلاة/);
   assert.match(salah.body.text, /الفجر/);
+  // الأذكار والحديث بقوا كروت صور (كابشن) — النص لسه بديل لو الصورة مش رضيت تتبعت
   await handleUpdate(env, dm('اذكار الصباح'));
-  assert.match(calls.filter((c) => c.method === 'sendMessage').at(-1).body.text, /ذكر الصباح/);
+  assert.match(calls.filter((c) => c.method === 'sendPhoto').at(-1).body.caption, /أذكار الصباح/);
+  assert.match(String(calls.filter((c) => c.method === 'sendPhoto').at(-1).body.photo), /athkar_m\.png/);
   await handleUpdate(env, dm('حديث اليوم'));
-  assert.match(calls.filter((c) => c.method === 'sendMessage').at(-1).body.text, /حديث اليوم/);
+  assert.match(calls.filter((c) => c.method === 'sendPhoto').at(-1).body.caption, /حديث اليوم/);
+  assert.match(String(calls.filter((c) => c.method === 'sendPhoto').at(-1).body.photo), /hadith_\d+\.png/);
 });
 
 test('قايمة الشتيمة: بتمسك السباب الحقيقي ومبتلمسش الكلام العادي', async () => {

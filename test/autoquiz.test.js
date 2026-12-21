@@ -1,0 +1,117 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeEnv, uniqueChat, sent, textOf } from './fake.js';
+import { handleUpdate } from '../src/index.js';
+import { registerGroup, getSettings, saveSettings } from '../src/store.js';
+import { pickQuestion, questionCard } from '../src/autoquiz.js';
+
+const OWNER = 1;
+
+test('اختيار السؤال: ٤ اختيارات مختلفة والصح واحد منهم', () => {
+  for (let seed = 0; seed < 25; seed += 1) {
+    const q = pickQuestion(seed);
+    assert.ok(q, 'فيه سؤال');
+    assert.equal(q.options.length, 4, '٤ اختيارات');
+    assert.equal(new Set(q.options).size, 4, 'مفيش تكرار');
+    assert.ok(q.correct >= 0 && q.correct < 4, 'مؤشر الصح في المدى');
+  }
+});
+
+test('كارت السؤال: ٤ أزرار وكل زرار شايل الاختيار الصح', () => {
+  const q = { q: 'حاجة كده', options: ['أ', 'ب', 'ج', 'د'], correct: 2 };
+  const card = questionCard(q, { auto: true });
+  const buttons = card.reply_markup.inline_keyboard.flat();
+  assert.equal(buttons.length, 4);
+  assert.match(card.text, /سؤال الوقت/);
+  assert.deepEqual(buttons.map((b) => b.callback_data), ['aq:0:2', 'aq:1:2', 'aq:2:2', 'aq:3:2']);
+});
+
+test('أمر «سؤال» بيبعت فزورة بأزرار', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', OWNER);
+  await handleUpdate(env, {
+    update_id: 1,
+    message: { message_id: 1, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: 4242, first_name: 'سارة' }, text: 'سؤال' },
+  });
+  const m = sent(calls, 'sendMessage').at(-1);
+  assert.ok(m, 'فيه رسالة');
+  const kb = typeof m.body.reply_markup === 'string' ? JSON.parse(m.body.reply_markup) : m.body.reply_markup;
+  assert.equal(kb.inline_keyboard.flat().length, 4, '٤ أزرار');
+});
+
+test('الزرار الصح بيرد «صح» والغلط «غلط»', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', OWNER);
+  await handleUpdate(env, {
+    update_id: 2,
+    callback_query: { id: 'c1', from: { id: 4242, first_name: 'سارة' }, data: 'aq:2:2', message: { message_id: 9, chat: { id: chat, type: 'supergroup' } } },
+  });
+  assert.match(sent(calls, 'answerCallbackQuery').at(-1).body.text, /صح/);
+  await handleUpdate(env, {
+    update_id: 3,
+    callback_query: { id: 'c2', from: { id: 4242, first_name: 'سارة' }, data: 'aq:0:2', message: { message_id: 9, chat: { id: chat, type: 'supergroup' } } },
+  });
+  assert.match(sent(calls, 'answerCallbackQuery').at(-1).body.text, /غلط/);
+});
+
+test('السؤال التلقائي: بيتبعت للجروب النشط ومبيتبعتش لو مقفول', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', OWNER);
+  const { runAutoQuiz, toggleAutoQuiz } = await import('../src/autoquiz.js');
+  const before = sent(calls, 'sendMessage').length;
+  await runAutoQuiz(env);
+  assert.ok(sent(calls, 'sendMessage').length > before, 'اتبعت سؤال للجروب النشط');
+  const on = await toggleAutoQuiz(env, chat);
+  assert.equal(on, false, 'اتقفل');
+  const afterOff = sent(calls, 'sendMessage').length;
+  await runAutoQuiz(env);
+  assert.equal(sent(calls, 'sendMessage').length, afterOff, 'مفيش سؤال بعد القفل');
+});
+
+test('«اقرا لي» بيبعت صوت للنص', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', OWNER);
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('translate_tts')) {
+      return { ok: true, arrayBuffer: async () => new Uint8Array(5000).buffer };
+    }
+    return realFetch(url, init);
+  };
+  try {
+    await handleUpdate(env, {
+      update_id: 4,
+      message: { message_id: 2, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: 4242, first_name: 'سارة' }, text: 'اقرا لي الجو النهاردة حلو' },
+    });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.ok(sent(calls, 'sendVoice').length >= 1, 'اتبعت فويس');
+});
+
+test('لعبة الإيموجي: ٤ اختيارات والزرار الصح بيرد «صح»', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', OWNER);
+  const { pickEmoji } = await import('../src/emoji-game.js');
+  const p = pickEmoji(5);
+  assert.equal(p.options.length, 4);
+  assert.equal(new Set(p.options).size, 4);
+  await handleUpdate(env, {
+    update_id: 10,
+    message: { message_id: 3, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: 4242, first_name: 'سارة' }, text: 'خمن الايموجي' },
+  });
+  const m = sent(calls, 'sendMessage').at(-1);
+  const kb = typeof m.body.reply_markup === 'string' ? JSON.parse(m.body.reply_markup) : m.body.reply_markup;
+  assert.equal(kb.inline_keyboard.flat().length, 4);
+  const correct = Number(kb.inline_keyboard.flat()[0].callback_data.split(':')[2]);
+  await handleUpdate(env, {
+    update_id: 11,
+    callback_query: { id: 'e1', from: { id: 4242, first_name: 'سارة' }, data: `eg:${correct}:${correct}`, message: { message_id: 4, chat: { id: chat, type: 'supergroup' } } },
+  });
+  assert.match(sent(calls, 'answerCallbackQuery').at(-1).body.text, /صح/);
+});

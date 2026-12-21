@@ -89,6 +89,8 @@ import {
 } from './quran.js';
 import { buildAyahCard } from './ayahcard.js';
 import { addReminder, buyItem, groupStats, parseMuteDuration, parseReminder, quoteCard, rankLine, shopCard, statsCard, temporaryMute, weeklyReport, zikrOf } from './extra.js';
+import { answerQuestion, postQuestion, toggleAutoQuiz } from './autoquiz.js';
+import { answerEmoji, postEmojiGame } from './emoji-game.js';
 import { addGateChannel, clearGate, getGate, removeGateChannel } from './subgate.js';
 import { BANK } from './bank.js';
 import { ZAKHRAFA_HELP, decorate, isDecorable } from './zakhrafa.js';
@@ -305,6 +307,16 @@ export async function handleCallback(env, cb, ctx) {
     if (messageId) await deleteMessage(env, chatId, messageId);
     await answerCallback(env, cb.id, '');
     return { ok: true };
+  }
+
+  if (data.startsWith('eg:')) {
+    const [, chosen, correct] = data.split(':');
+    return answerEmoji(env, cb, chosen, correct);
+  }
+
+  if (data.startsWith('aq:')) {
+    const [, chosen, correct] = data.split(':');
+    return answerQuestion(env, cb, chosen, correct);
   }
 
   if (data.startsWith('a:')) {
@@ -757,6 +769,33 @@ export async function handleCommand(env, message, ctx) {
     const row = await first(env, 'SELECT points FROM members WHERE chat_id = ? AND user_id = ?', [chatId, target.id]);
     const detail = `⚠️ التحذيرات: ${ar(warns)} من ${ar(settings.warn_limit || 3)}\n🏆 النقط: ${ar(row?.points || 0)}`;
     return sendTargetCard(env, chatId, target, '👤 <b>كارت العضو</b>', detail);
+  }
+
+  if ([normalise('خمن الايموجي'), 'خمن الايموجي', 'خمن الإيموجي'].includes(raw) || raw === normalise('خمن الإيموجي')) {
+    return postEmojiGame(env, chatId);
+  }
+
+  if (raw === normalise('سؤال') || raw === 'فزورة') {
+    const res = await postQuestion(env, chatId);
+    if (!res) return sendMessage(env, chatId, 'مفيش فزايز جاهزة دلوقتي.');
+    return res;
+  }
+
+  if ([normalise('السؤال التلقائي'), normalise('سؤال تلقائي')].includes(raw)) {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    const on = await toggleAutoQuiz(env, chatId);
+    return sendMessage(env, chatId, on ? '🧠 السؤال التلقائي شغال — سؤال كل ١٠ دقايق.' : '🧠 قفلت السؤال التلقائي.');
+  }
+
+  const readFor = messageText(message).match(/^\s*(?:اقرا|اقرأ|اقرالي|اقرأ لي|اقرا لي)\s*(?:لي)?\s*([\s\S]*)$/);
+  if (readFor) {
+    const quoted = message.reply_to_message ? messageText(message.reply_to_message).trim() : '';
+    const body = (readFor[1] || '').trim() || quoted;
+    if (!body) return sendMessage(env, chatId, 'ابعت النص بعد الكلمة، أو ردّ على رسالة واكتب «اقرا لي».');
+    const { sendVoiceText } = await import('./tts.js');
+    const ok = await sendVoiceText(env, chatId, body.slice(0, 400)).catch(() => false);
+    if (!ok) return sendMessage(env, chatId, 'الصوت مش راضي يطلع دلوقتي — جرّب تاني بعد شوية.');
+    return { ok: true };
   }
 
   // ------- دفعة المميزات الجديدة -------
@@ -1361,9 +1400,15 @@ async function openCardCallback(env, cb, kind) {
       );
     }
     if (kind === 'athkar') {
+      const { athkarCardUrl } = await import('./islamic.js');
+      const photo = await sendPhoto(env, chatId, athkarCardUrl('morning'), '🌿 <b>أذكار الصباح</b>');
+      if (photo?.ok) return photo;
       return sendMessage(env, chatId, `🌿 <b>ذكر الصباح</b>\n${escapeHtml(athkarOfDay('morning'))}\n\n<i>اكتب «اذكار المساء» للباقي.</i>`);
     }
     const [text, src] = hadithOfDay();
+    const { hadithCardUrl } = await import('./islamic.js');
+    const photo = await sendPhoto(env, chatId, hadithCardUrl(), '📜 <b>حديث اليوم</b>');
+    if (photo?.ok) return photo;
     return sendMessage(env, chatId, `📜 <b>حديث اليوم</b>\n«${escapeHtml(text)}»\n<i>${escapeHtml(src)}</i>`);
   }
 
@@ -1437,14 +1482,18 @@ export async function islamicCommand(env, chatId, raw) {
     return true;
   }
   if (/^(اذكار|الاذكار)(\s+(الصباح|المساء))?$/.test(text)) {
-    const { athkarOfDay } = await import('./islamic.js');
+    const { athkarOfDay, athkarCardUrl } = await import('./islamic.js');
     const evening = text.includes('المساء');
+    const res = await sendPhoto(env, chatId, athkarCardUrl(evening ? 'evening' : 'morning'), `🌿 <b>أذكار ${evening ? 'المساء' : 'الصباح'}</b>`);
+    if (res?.ok) return true;
     await sendMessage(env, chatId, `🌿 <b>ذكر ${evening ? 'المساء' : 'الصباح'}</b>\n${escapeHtml(athkarOfDay(evening ? 'evening' : 'morning'))}`);
     return true;
   }
   if (/^(حديث|حديث اليوم)$/.test(text)) {
-    const { hadithOfDay } = await import('./islamic.js');
+    const { hadithOfDay, hadithCardUrl } = await import('./islamic.js');
     const [body, src] = hadithOfDay();
+    const res = await sendPhoto(env, chatId, hadithCardUrl(), '📜 <b>حديث اليوم</b>');
+    if (res?.ok) return true;
     await sendMessage(env, chatId, `📜 <b>حديث اليوم</b>\n«${escapeHtml(body)}»\n<i>${escapeHtml(src)}</i>`);
     return true;
   }
