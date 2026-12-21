@@ -10,6 +10,7 @@ import { loadGame, saveGame, dropGame, appendPlayer, findGameWithPlayer } from '
 import { isChatAdmin } from './admins.js';
 import { ar, pick } from './voice.js';
 import { BANK, pickQuestion, rememberQuestion, pickUnseen } from './bank.js';
+import { askAi } from './ai.js';
 import { RULE } from './theme.js';
 
 export const arena = new Map(); // chatId -> game
@@ -859,6 +860,14 @@ async function startPasswordImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
+  if (isPrivateChat(chatId)) {
+    setGame(chatId, { type: 'pwd_bot', phase: 'describe', tries: 0, hints: [], expiresAt: Date.now() + GAME_TTL_MS });
+    return sendMessage(
+      env,
+      chatId,
+      '🔑 <b>كلمة السر</b>\nفكّر في أي كلمة، ووصفها لي في رسالة واحدة (من غير ما تكتبها) وأنا أحاول أخمّنها.\nعندك 3 تخمينات.',
+    );
+  }
   const [word] = pick(WORDS);
   const note = await sendMessage(env, chatId, `🔑 <b>كلمة السر لـ${escapeHtml(displayName(message.from))}:</b> ${word}\n<i>هتتمسح أول ما حد يكتب.</i>`);
   setGame(chatId, {
@@ -1088,6 +1097,46 @@ async function handleArenaMessageImpl(env, message) {
       return true;
     }
     return false;
+  }
+
+  if (state.type === 'pwd_bot') {
+    if (text === 'صح' || text === 'ايوه' || text === 'أيوه') {
+      if (state.phase !== 'confirm') return false;
+      end(chatId);
+      await award(env, chatId, userId, 3);
+      await sendMessage(env, chatId, `🏆 عرفتها! خد <b>3</b> نقط.\n${pick(BOT_TAUNTS.userWin)}`);
+      return true;
+    }
+    if (text === 'غلط' || text === 'لأ' || text === 'لا') {
+      if (state.phase !== 'confirm') return false;
+      state.tries += 1;
+      if (state.tries >= 3) {
+        end(chatId);
+        await sendMessage(env, chatId, `خلاص، غلبتني 😅 خد <b>2</b> نقط على الوصف.`);
+        await award(env, chatId, userId, 2);
+        return true;
+      }
+      state.phase = 'describe';
+      state.hints.push(state.lastGuess || '');
+      await sendMessage(env, chatId, `طب وصّفها تاني بطريقة تانية، وأنا أحاول (${ar(3 - state.tries)} تخمين فاضل).`);
+      return true;
+    }
+    if (state.phase !== 'describe') return false;
+    if (text.length < 6) {
+      await sendMessage(env, chatId, 'وصفك قصير أوي 😅 قولي جملة تفهمني الحاجة.');
+      return true;
+    }
+    const asked = await askAi(env, {
+      text: `الشخص بيوصف حاجة من غير ما يقول اسمها: «${text}»${state.hints.length ? `\nتخميناتك اللي طلعت غلط: ${state.hints.join('، ')}` : ''}\nاكتب تخمينك في كلمة أو كلمتين بس، من غير أي كلام تاني.`,
+      meta: 'رد بكلمة واحدة أو كلمتين بس — تخمين الحاجة اللي بيوصفها. ممنوع أي شرح.',
+    }).catch(() => ({ ok: false }));
+    let guess = String(asked?.text || '').split(/[\n.،]/)[0].trim().slice(0, 40);
+    guess = guess.replace(/[^\u0600-\u06FF\s]/g, '').trim(); // نشيل الأقواس والرموز
+    if (!asked?.ok || !guess || /مش عارف|ماعرفش|معرفش/.test(guess)) guess = localGuess(text);
+    state.lastGuess = guess;
+    state.phase = 'confirm';
+    await sendMessage(env, chatId, `تخميني: <b>${escapeHtml(guess || 'مش عارف')}</b>\nصح؟ اكتب «صح» أو «غلط».`);
+    return true;
   }
 
   if (state.type === 'password' || state.type === 'describe') {
@@ -1418,8 +1467,23 @@ async function startChainImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
-  setGame(chatId, { type: 'chain', players: [], words: [], used: [], started: false, host: message.from.id, lastAt: Date.now() });
+  const solo = isPrivateChat(chatId);
+  setGame(chatId, {
+    type: 'chain',
+    players: solo
+      ? [
+          { id: message.from.id, name: displayName(message.from), points: 0 },
+          { id: BOT_ID, name: BOT_NAME, points: 0, bot: true },
+        ]
+      : [],
+    words: [],
+    used: [],
+    started: solo,
+    host: message.from.id,
+    lastAt: Date.now(),
+  });
   const state = arena.get(chatId);
+  if (solo) return sendMessage(env, chatId, `${chainText(state)}\n${pick(BOT_TAUNTS.start)}`);
   return sendMessage(env, chatId, chainText(state), { reply_markup: chainKeyboard(state) });
 }
 
@@ -1437,7 +1501,7 @@ async function chainCallback(env, cb, action) {
   }
   if (action === 'go') {
     if (cb.from.id !== state.host) return answerCallback(env, cb.id, 'صاحب اللعبة بس اللي يبدأ.');
-    if (state.players.length < CHAIN_MIN) return answerCallback(env, cb.id, `محتاج ${ar(CHAIN_MIN)} لاعبين على الأقل.`);
+    if (state.players.length < CHAIN_MIN) state.players.push({ id: BOT_ID, name: BOT_NAME, points: 0, bot: true });
     state.started = true;
     state.lastAt = Date.now();
     await logGame(env, chatId, 'chain', 'start', { actor: cb.from.id });
@@ -1448,6 +1512,48 @@ async function chainCallback(env, cb, action) {
 }
 
 /** كلمة في السلسلة: لازم تبدأ بآخر حرف، ومتتكررش. */
+/** قاموس بسيط لسلسلة الكلمات: أول حرف → كلمات. */
+/** تخمين محلي لما الموديل مايردش (كلمات شائعة في الوصف). */
+const PWD_HINTS = [
+  ['قهو', 'قهوة'], ['بنشرب', 'قهوة'], ['شاي', 'شاي'], ['موبايل', 'موبايل'], ['تليفون', 'موبايل'],
+  ['قلم', 'قلم'], ['كتاب', 'كتاب'], ['عربيه', 'عربية'], ['عربية', 'عربية'], ['مدرسه', 'مدرسة'],
+  ['بحر', 'بحر'], ['شمس', 'شمس'], ['قمر', 'قمر'], ['سرير', 'سرير'], ['بنام', 'سرير'],
+  ['اكل', 'أكل'], ['بطيخ', 'بطيخ'], ['مانجا', 'مانجا'], ['كوره', 'كورة'], ['ملعب', 'ملعب'],
+  ['شباك', 'شباك'], ['باب', 'باب'], ['مفتاح', 'مفتاح'], ['ساعه', 'ساعة'], ['نضاره', 'نظارة'],
+];
+
+export function localGuess(text) {
+  const t = normalise(String(text || ''));
+  for (const [needle, word] of PWD_HINTS) if (t.includes(normalise(needle))) return word;
+  return '';
+}
+
+const CHAIN_WORDS = (() => {
+  const base = [
+    ...WORDS.map((w) => w[0]),
+    'مدرسه', 'قهوه', 'نيل', 'هرم', 'شمس', 'قمر', 'بحر', 'عصفور', 'موبايل', 'امتحان', 'اجازه', 'مستشفي',
+    'كتاب', 'قلم', 'باب', 'شباك', 'كوره', 'ملعب', 'مدرسين', 'نسمه', 'هوا', 'اسد', 'ديك', 'كلب', 'بطه',
+    'تفاح', 'خيار', 'رمان', 'نار', 'رمل', 'ليمون', 'نعناع', 'عنب', 'بصل', 'لمون', 'نخله', 'هلال',
+    'لمبه', 'هاتف', 'فيل', 'لمعه', 'عين', 'نور', 'راديو', 'وساده', 'هدهد', 'دب', 'بلي', 'يد', 'دراجه',
+    'هجره', 'رقبه', 'اميره', 'هزار', 'رغيف', 'فنجان', 'نافوره', 'هروله', 'لمس', 'سحاب', 'بقره', 'هندسه',
+  ];
+  const map = new Map();
+  for (const w of base) {
+    const clean = normalise(String(w || '')).trim();
+    if (clean.length < 3 || /\s/.test(clean)) continue;
+    const ch = [...clean][0];
+    if (!map.has(ch)) map.set(ch, []);
+    if (!map.get(ch).includes(clean)) map.get(ch).push(clean);
+  }
+  return map;
+})();
+
+/** كلمة بوت تبدأ بالحرف المطلوب ومش متكررة. */
+export function chainBotWord(need, used = []) {
+  const options = (CHAIN_WORDS.get(need) || []).filter((w) => !used.includes(w));
+  return options.length ? pick(options) : null;
+}
+
 export async function chainWord(env, message, state) {
   const chatId = message.chat.id;
   const word = normalise(messageText(message)).trim();
@@ -1474,6 +1580,21 @@ export async function chainWord(env, message, state) {
   await logGame(env, chatId, 'chain', 'word', { actor: message.from.id, detail: word });
   if (state.words.length % 5 === 0) {
     await sendMessage(env, chatId, `🔗 خمس كلمات على بعض! آخر كلمة: <b>${escapeHtml(word)}</b> — كمّلوا.`);
+  }
+  // البوت بيلعب بعدك في الخاص
+  const botPlayer = state.players.find((p) => p.bot);
+  if (botPlayer) {
+    const need = [...word].at(-1);
+    const reply = chainBotWord(need, state.used);
+    if (reply) {
+      state.words.push(reply);
+      state.used.push(reply);
+      botPlayer.points = (botPlayer.points || 0) + 1;
+      await sendMessage(env, chatId, `${BOT_NAME}: <b>${escapeHtml(reply)}</b>\n${pick(BOT_TAUNTS.botMove)}`);
+    } else {
+      await sendMessage(env, chatId, `${BOT_NAME}: مش لاقي كلمة بـ«${escapeHtml(need)}» — خد النقطة 😄`);
+      await award(env, chatId, message.from.id, 1);
+    }
   }
   return true;
 }
