@@ -582,7 +582,8 @@ export async function sendZakhrafa(env, chatId, text) {
 }
 
 export async function handleCommand(env, message, ctx) {
-  const raw = normalise(messageText(message)).replace(/^\//, ''); // الناس بتكتب /اكس او كمان
+  // الناس بتكتب علامات ترقيم في الآخر («الاعدادات؟» · «سؤال!») — بنشيلها قبل مطابقة الأوامر
+  const raw = normalise(messageText(message)).replace(/^\//, '').replace(/[!؟?.,،؛;:…]+$/, '').trim(); // الناس بتكتب /اكس او كمان
   const chatId = message.chat.id;
   const user = message.from || {};
 
@@ -800,6 +801,40 @@ export async function handleCommand(env, message, ctx) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
     const on = await toggleAutoQuiz(env, chatId);
     return sendMessage(env, chatId, on ? '🧠 السؤال التلقائي شغال — سؤال كل ١٠ دقايق.' : '🧠 قفلت السؤال التلقائي.');
+  }
+
+  // اختصارات بيكتبها الناس في الجروب
+  if (['التوب', 'توب', 'توب الاسبوع', 'توب الاسبوع'].includes(raw)) {
+    const since = new Date(Date.now() - 7 * 86400000).toISOString();
+    const rows = await all(
+      env,
+      'SELECT first_name, SUM(amount) AS total FROM points_log WHERE chat_id = ? AND at >= ? AND amount > 0 GROUP BY user_id ORDER BY total DESC LIMIT 10',
+      [chatId, since],
+    );
+    if (!rows.length) return sendMessage(env, chatId, 'مفيش نقاط اتجمعت الأسبوع ده لسه — العبوا واتفاعلوا.');
+    return sendMessage(env, chatId, `<b>توب الأسبوع</b>\n${rows.map((r, i) => `${ar(i + 1)}. ${escapeHtml(r.first_name || 'لاعب')} — ${ar(r.total)}`).join('\n')}`);
+  }
+
+  if (['المتجر', 'متجر'].includes(raw)) {
+    const row = await first(env, 'SELECT points FROM members WHERE chat_id = ? AND user_id = ?', [chatId, user.id]);
+    return sendCard(env, chatId, shopCard(row?.points || 0));
+  }
+
+  if (['الحمايه', 'حمايه', 'الحماية'].map(normalise).includes(raw)) {
+    if (!admin) return sendMessage(env, chatId, '🛡 الحماية شغالة: روابط · سبام · شتيمة · تحذيرات. الأدمن بس يقدر يظبطها.');
+    return openPanel(env, chatId);
+  }
+
+  if (['قوانين', 'القوانين', 'القانون'].includes(raw)) {
+    return sendMessage(env, chatId, RULES_TEXT);
+  }
+
+  if ([normalise('السؤال التالي'), 'سؤال تالي', 'سؤال تاني', 'سؤال جديد'].includes(raw)) {
+    return postQuestion(env, chatId);
+  }
+
+  if (['اسأل', 'اسال'].includes(raw)) {
+    return sendMessage(env, chatId, 'اكتب «اسأل» وبعدها سؤالك في نفس الرسالة، أو ردّ على رسالتي واكتب سؤالك.');
   }
 
   if (await readAloud(env, message)) return true;

@@ -155,3 +155,40 @@ test('«اقرا لي» بالرد على رسالة بتقرأ الرسالة �
     assert.ok(Number(audio.body.duration) > 0, 'المدة متسجلة');
   }
 });
+
+test('علامات الترقيم في آخر الأمر مش بتكسره', async () => {
+  const cases = [
+    ['الاعدادات؟', 'الاعدادات'],
+    ['احصائيات!', 'احصائيات'],
+    ['سؤال؟', 'سؤال'],
+    ['توب الاسبوع.', 'توب الاسبوع'],
+    ['اقتبس!', 'اقتبس'],
+  ];
+  for (const [variant] of cases) {
+    const { env, calls } = makeEnv({ owner: 1, admins: [4242] });
+    const chat = uniqueChat();
+    await registerGroup(env, chat, 'احا', 1);
+    const before = calls.length;
+    await handleUpdate(env, {
+      update_id: 91,
+      message: { message_id: 1, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: 4242, first_name: 'أحمد' }, text: variant },
+    });
+    const got = calls.slice(before).filter((c) => ['sendMessage', 'sendPhoto', 'editMessageText'].includes(c.method));
+    assert.ok(got.length > 0, `«${variant}» لازم يرد`);
+  }
+});
+
+test('اختصارات الجروب: التوب · المتجر · قوانين · الحماية · اسأل', async () => {
+  for (const word of ['التوب', 'المتجر', 'قوانين', 'الحمايه', 'اسأل', 'السؤال التالي']) {
+    const { env, calls } = makeEnv({ owner: 1, admins: [4242] });
+    const chat = uniqueChat();
+    await registerGroup(env, chat, 'احا', 1);
+    const before = calls.length;
+    await handleUpdate(env, {
+      update_id: 92,
+      message: { message_id: 1, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: 4242, first_name: 'أحمد' }, text: word },
+    });
+    const got = calls.slice(before).filter((c) => ['sendMessage', 'sendPhoto', 'editMessageText'].includes(c.method));
+    assert.ok(got.length > 0, `«${word}» لازم يرد`);
+  }
+});
