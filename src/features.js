@@ -802,16 +802,7 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, on ? '🧠 السؤال التلقائي شغال — سؤال كل ١٠ دقايق.' : '🧠 قفلت السؤال التلقائي.');
   }
 
-  const readFor = messageText(message).match(/^\s*(?:اقرا|اقرأ|اقرالي|اقرا لي|اقرأ لي|قول|قولي)\s*(?:لي)?\s*[:\-–—،,]?\s*([\s\S]*)$/);
-  if (readFor) {
-    const quoted = message.reply_to_message ? messageText(message.reply_to_message).trim() : '';
-    const body = (readFor[1] || '').replace(/^[\s:\-–—،,.!?«»"']+/, '').trim() || quoted;
-    if (!body) return sendMessage(env, chatId, 'ابعت النص بعد الكلمة، أو ردّ على رسالة واكتب «اقرا لي».');
-    const { sendVoiceText } = await import('./tts.js');
-    const ok = await sendVoiceText(env, chatId, body.slice(0, 400)).catch(() => false);
-    if (!ok) return sendMessage(env, chatId, 'الصوت مش راضي يطلع دلوقتي — جرّب تاني بعد شوية.');
-    return { ok: true };
-  }
+  if (await readAloud(env, message)) return true;
 
   // ------- دفعة المميزات الجديدة -------
   if (raw === 'توب الاسبوع' || raw === 'توب الأسبوع' || raw === 'توب الشهر') {
@@ -1515,10 +1506,34 @@ export async function islamicCommand(env, chatId, raw) {
   return false;
 }
 
+/** «اقرا لي …» — نفس المعالجة في الخاص والجروب، وبكل أشكال الكتابة. */
+const READ_PREFIX = /^\s*(?:اقرا|اقرأ|اقرالي|اقرأ لي|اقرا لي|اقراهالي|اقرأهالي|سمعني|سمعنيها)\s*(?:لي|هالي)?\s*[:\-–—،,]?\s*([\s\S]*)$/;
+
+export async function readAloud(env, message) {
+  const text = messageText(message) || '';
+  const m = text.match(READ_PREFIX);
+  if (!m) return false;
+  const quoted = message.reply_to_message ? messageText(message.reply_to_message).trim() : '';
+  const body = (m[1] || '').replace(/^[\s:\-–—،,.!?«»"']+/, '').trim() || quoted;
+  const chatId = message.chat.id;
+  if (!body) {
+    await sendMessage(env, chatId, 'ابعت النص بعد الكلمة، أو ردّ على رسالة واكتب «اقرا لي».');
+    return true;
+  }
+  const { sendVoiceText } = await import('./tts.js');
+  const ok = await sendVoiceText(env, chatId, body.slice(0, 400)).catch(() => false);
+  if (!ok) {
+    await sendMessage(env, chatId, 'الصوت مش راضي يطلع دلوقتي — جرّب تاني بعد شوية.');
+    return true;
+  }
+  return true;
+}
+
 export async function handlePrivate(env, message) {
   const user = message.from;
   const userId = user.id;
   if (await islamicCommand(env, userId, normalise(messageText(message)))) return { ok: true };
+  if (await readAloud(env, message)) return { ok: true };
   const key = menuKey(messageText(message));
 
   if (!key || START_WORDS.has(key)) return sendMainCard(env, userId);

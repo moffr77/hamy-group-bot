@@ -65,6 +65,8 @@ export async function sendVoiceText(env, chatId, text, extra = {}) {
   if (!mp3) return false;
   await call(env, 'sendChatAction', { chat_id: chatId, action: 'record_voice' }).catch(() => {});
   const sent = await sendVoice(env, chatId, mp3, extra);
+  // سجل بسيط: بنعرف منه إن فويس فعلاً اتبعت (بنستخدمه في التأكد من الإنتاج)
+  if (sent?.ok) await run(env, 'INSERT INTO voice_log (chat_id, kind, at) VALUES (?, ?, ?)', [chatId, 'read', new Date().toISOString()]).catch(() => {});
   return Boolean(sent?.ok);
 }
 

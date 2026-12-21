@@ -79,3 +79,61 @@ test('كارت «كل المميزات» بيذكر المواقيت والأذ�
   assert.match(texts, /أذكار/);
   assert.match(texts, /حديث اليوم/);
 });
+
+test('«اقرا لي» في الخاص (DM) بكل الصيغ — دي اللي كانت مكسورة في الإنتاج', async () => {
+  const { makeEnv: mk, sent: s } = await import('./fake.js');
+  const variants = ['اقرا لي: النص ده', 'اقرا لي النص ده', 'اقرأ لي الجو حلو', 'اقرالي حاجة', 'سمعني الجو حلو'];
+  for (const text of variants) {
+    const { env, calls } = mk({ owner: 1 });
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+      if (String(url).includes('translate_tts')) return { ok: true, arrayBuffer: async () => new Uint8Array(5000).buffer };
+      return realFetch(url, init);
+    };
+    try {
+      await handleUpdate(env, {
+        update_id: 501,
+        message: { message_id: 1, date: 1, chat: { id: 777001, type: 'private' }, from: { id: 777001, first_name: 'محمد' }, text },
+      });
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    assert.ok(s(calls, 'sendVoice').length >= 1, `«${text}» في الخاص لازم يبعت فويس`);
+    assert.equal(s(calls, 'sendMessage').filter((c) => /قايمة|الأزرار/.test(c.body.text || '')).length, 0, 'مفيش قايمة أزرار بدل الصوت');
+  }
+});
+
+test('«اقرا لي» لوحدها في الخاص بتطلب النص مش قايمة أزرار', async () => {
+  const { env, calls } = await group();
+  await handleUpdate(env, {
+    update_id: 502,
+    message: { message_id: 1, date: 1, chat: { id: 777002, type: 'private' }, from: { id: 777002, first_name: 'محمد' }, text: 'اقرا لي' },
+  });
+  const m = sent(calls, 'sendMessage').at(-1);
+  assert.match(m.body.text, /ابعت النص/);
+});
+
+test('«اقرا لي» بالرد على رسالة بتقرأ الرسالة نفسها (خاص وجروب)', async () => {
+  for (const type of ['private', 'supergroup']) {
+    const { env, calls } = makeEnv({ owner: 1 });
+    const chat = type === 'private' ? 777003 : uniqueChat();
+    if (type === 'supergroup') await registerGroup(env, chat, 'احا', 1);
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+      if (String(url).includes('translate_tts')) return { ok: true, arrayBuffer: async () => new Uint8Array(5000).buffer };
+      return realFetch(url, init);
+    };
+    try {
+      await handleUpdate(env, {
+        update_id: 503,
+        message: {
+          message_id: 2, date: 1, chat: { id: chat, type }, from: { id: 777003, first_name: 'محمد' }, text: 'اقرا لي',
+          reply_to_message: { message_id: 1, date: 1, chat: { id: chat, type }, from: { id: 777004, first_name: 'سارة' }, text: 'الجو النهاردة حلو' },
+        },
+      });
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    assert.ok(sent(calls, 'sendVoice').length >= 1, `بالرد في ${type} لازم يبعت فويس`);
+  }
+});
