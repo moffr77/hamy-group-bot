@@ -1410,8 +1410,11 @@ export async function groupsFor(env, userId) {
 }
 
 export async function sendMainCard(env, userId) {
-  await sendCard(env, userId, CARD.main());
-  return sendMessage(env, userId, PRIVATE_QUICK.caption, { reply_markup: privateKeyboard() });
+  // رسالة واحدة بس: الكارت الرئيسي بأزراره (ومن غير كيبورد قديم تحت الشات)
+  const card = CARD.main();
+  card.buttons = card.buttons || [];
+  const res = await sendCard(env, userId, card);
+  return res;
 }
 
 export async function sendGroupsCard(env, userId, title = 'جروباتي') {
@@ -1575,19 +1578,27 @@ export async function handlePrivate(env, message) {
 
   const route = menuRoutes().get(key);
   if (!route) {
-    // أمر/اسم قسم مش متسجل في القايمة؟ نعرض الأزرار بدل ما يروح للـAI
-    const { isMenuCommand } = await import('./ai.js');
-    if (isMenuCommand(messageText(message))) {
-      return sendMessage(env, userId, PRIVATE_QUICK.caption, { reply_markup: privateKeyboard() });
-    }
+    // مش أمر معروف؟ الـAI الأول، ولو مردش بنعرض الكارت الرئيسي (اللي فيه أزرار) مش شاشة فاضية
     if (await handleAiDm(env, message)) return { ok: true };
-    return sendMessage(env, userId, PRIVATE_QUICK.caption, { reply_markup: privateKeyboard() });
+    return sendMainCard(env, userId);
   }
   if (route === 'home') return sendMainCard(env, userId);
   if (route === 'groups') return sendGroupsCard(env, userId, 'جروباتي');
   if (route === 'panel') return openDashboard(env, userId);
   if (route === 'add') return sendCard(env, userId, CARD.add());
+  if (route === 'quran') {
+    return sendCard(env, userId, { banner: 'quran', caption: menuText(0), buttons: surahKeyboard(0).inline_keyboard });
+  }
+  if (route === 'top') {
+    const rows = await all(
+      env,
+      'SELECT first_name, SUM(amount) AS total FROM points_log WHERE amount > 0 GROUP BY user_id ORDER BY total DESC LIMIT 10',
+    );
+    if (!rows.length) return sendMessage(env, userId, 'مفيش نقاط لسه — العب في الجروبات واجمع نقط.', { reply_markup: { inline_keyboard: [[{ text: '✨ كل المميزات', callback_data: 'c:all' }]] } });
+    const body = rows.map((r, i) => `${ar(i + 1)}. ${escapeHtml(r.first_name || 'لاعب')} — ${ar(r.total)}`).join('\n');
+    return sendMessage(env, userId, `<b>توب البوت كله</b>\n${body}`, { reply_markup: { inline_keyboard: [[{ text: '🏆 نقاطي', callback_data: 'c:points' }, { text: '✨ كل المميزات', callback_data: 'c:all' }]] } });
+  }
   const card = CARD[route];
   if (card) return sendCard(env, userId, card());
-  return sendMessage(env, userId, PRIVATE_QUICK.caption, { reply_markup: privateKeyboard() });
+  return sendMainCard(env, userId);
 }

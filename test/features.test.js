@@ -311,11 +311,9 @@ test('the private chat answers with a banner card and a menu that stays under th
   assert.ok(inline.includes('⚙️ جروباتي'));
   assert.ok(inline.some((t) => t.includes('ضيفني لجروبك')));
 
-  const msg = sent(calls, 'sendMessage').at(-1);
-  // مفيش كيبورد تحت الشات خلاص: بنطلب من تيليجرام يمسحه
-  const markup = typeof msg.body.reply_markup === 'string' ? JSON.parse(msg.body.reply_markup) : msg.body.reply_markup;
-  assert.equal(markup.remove_keyboard, true);
-  assert.ok(!msg.body.text.trim().startsWith('/'), 'the intro does not tell people to type a slash');
+  // رسالة واحدة بس: الكارت بأزراره — مفيش رسالة زيادة ولا شاشة من غير أزرار
+  assert.equal(sent(calls, 'sendMessage').length, 0, 'مفيش رسالة تانية مع الكارت');
+  assert.ok(inline.length >= 6, 'الكارت فيه أزرار كفاية');
 });
 
 test('جروباتي says plainly when there is no group yet', async () => {
