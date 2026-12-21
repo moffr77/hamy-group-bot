@@ -1,6 +1,6 @@
 // Cyborg — بوت جروبات مستقل: Worker منفصل، توكن منفصل، تخزين منفصل.
 import { call, setWebhook, getWebhookInfo, getMe, sendMessage, leaveChat, deleteMessage, answerCallback, editMessage } from './tg.js';
-import { budget, first, getSettings, registerGroup, deactivateGroup, touchMember, run } from './store.js';
+import { budget, first, getSettings, registerGroup, deactivateGroup, touchMember, addPoints, run } from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
 import { displayName, escapeHtml, floodKey, messageText, normalise } from './text.js';
 import { sendMainCard } from './features.js';
@@ -31,6 +31,26 @@ import {
 
 const touched = new Map(); // chat:user -> timestamp, so a chatty group is not a D1 write per message
 const TOUCH_TTL_MS = 10 * 60 * 1000;
+
+// نقط التفاعل: اللي حد بيتفاعل مع رسالته بياخد نقطتين، بحد أقصى مرة كل ٥ دقايق للعضو
+const REACT_TTL_MS = 5 * 60 * 1000;
+const reacted = new Map();
+
+async function onReaction(env, update) {
+  const r = update.message_reaction;
+  if (!r || !r.chat || r.chat.type === 'private') return { ok: true };
+  const added = (r.new_reaction || []).length > (r.old_reaction || []).length;
+  if (!added) return { ok: true };
+  const author = r.message_id && r.author;
+  if (!author || author.is_bot) return { ok: true };
+  if (r.user && r.user.id === author.id) return { ok: true };
+  const key = `${r.chat.id}:${author.id}`;
+  if (Date.now() - (reacted.get(key) || 0) < REACT_TTL_MS) return { ok: true };
+  reacted.set(key, Date.now());
+  if (reacted.size > 5000) reacted.clear();
+  await addPoints(env, r.chat.id, author.id, 2, displayName(author)).catch(() => {});
+  return { ok: true };
+}
 
 function maybeTouch(env, chatId, user) {
   if (!user || user.is_bot) return;
@@ -85,6 +105,10 @@ export async function handleUpdate(env, update) {
       }
     }
     return { ok: true };
+  }
+
+  if (update.message_reaction) {
+    return onReaction(env, update);
   }
 
   if (update.chat_join_request) {
