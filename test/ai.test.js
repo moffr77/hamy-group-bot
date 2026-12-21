@@ -32,12 +32,15 @@ async function scene(reply = 'أهلاً بيك يا غالي، تمام الح�
   return { env, calls, db, chat };
 }
 
-test('المزوّد: Workers AI موجود، ومفيش مزوّد = مش شغال', () => {
-  assert.equal(aiProvider({ AI: { run() {} } }), 'workers');
+test('المزوّد: الترتيب صح، وفيه مزوّد مجاني من غير مفتاح', () => {
+  assert.equal(aiProvider({ AI: { run() {} }, POLLINATIONS_OFF: '1' }), 'workers');
   assert.equal(aiProvider({ GROQ_API_KEY: 'x', AI: { run() {} } }), 'groq');
   assert.equal(aiProvider({ GEMINI_API_KEY: 'x' }), 'gemini');
-  assert.equal(aiProvider({}), null);
-  assert.equal(aiReady({}), false);
+  // Pollinations مجاني من غير مفتاح — فهو متاح دايمًا إلا لو اتقفل
+  assert.equal(aiProvider({}), 'pollinations');
+  assert.equal(aiProvider({ POLLINATIONS_OFF: '1' }), null);
+  assert.equal(aiReady({}), true);
+  assert.equal(aiReady({ POLLINATIONS_OFF: '1' }), false);
 });
 
 test('التنضيف: مفيش Markdown ولا رموز غريبة ولا أكتر من إيموجي', () => {
@@ -84,8 +87,9 @@ test('askAi بيرجع نص منظّف من Workers AI', async () => {
 
 test('askAi لو المزوّد وقع بيرجع فشل من غير ما يرمي', async () => {
   const { env } = await scene('');
+  env.POLLINATIONS_OFF = '1';
   env.AI = { run: async () => { throw new Error('down'); } };
-  const res = await askAi(env, { text: 'ازيك' });
+  const res = await askAi(env, { text: 'سؤال فريد مش متكرر رقم 987654' });
   assert.equal(res.ok, false);
 });
 

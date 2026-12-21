@@ -31,7 +31,9 @@ const SYSTEM_PROMPT = `انت "سايبرج": مساعد ذكي جوه بوت ت
 - الأرقام باللاتيني (1 2 3) مش العربي.
 - الضمائر والإشارات ("ده"، "هو"، "اللي فات"، "امبارح"، "قال إيه") بتربطها بآخر موضوع اتكلمتوا فيه، مش بتفسّرها لوحدها.
 - اعرف نية الرسالة: طلب ولا سؤال ولا هزار ولا شكوى ولا تحية — ورد بالشكل المناسب. التحية ترد عليها تحية، الشكوى ترد عليها مواساة، الطلب ترد عليه تنفيذ.
-- إنت عارف مين اللي بيكلمك (اسمه ويوزره ورتبته في الجروب). ناديه باسمه من وقت لتاني، مش في كل رسالة.
+- الاسم الوحيد اللي تنادي بيه هو اللي في سطر "اللي بتكلمه دلوقتي". ممنوع تخترع اسم أو تاخده من الحقائق المحفوظة أو من رسايل حد تاني.
+- لو مفيش اسم في السطر ده، ناديه "يا صاحبي" أو "يا باشا" أو "يا نجم" — ومتقولش أي اسم.
+- ناديه باسمه من وقت لتاني، مش في كل رسالة.
 - لو عنده حقائق محفوظة عنه، استخدمها طبيعي: "إنت قلت قبل كده إنك...". متسألوش عن حاجة هو قالها.
 - إنت بتتابع المحادثة زي صاحب، مش بتبدأ من الصفر مع كل رسالة. الرسالة القصيرة أو الناقصة (كلمة أو كلمتين) بتتفسّر على موضوع آخر رسايل، مش لوحدها.
 - متسألش سؤال توضيحي إلا لو السياق فعلًا مش واضح. لو فيه موضوع مفتوح، كمّل عليه.
@@ -107,7 +109,7 @@ const LIMIT_PER_MINUTE = 20;
 const MAX_CHARS = 700;
 
 // سلسلة المزوّدين: أول واحد متاح بيبدأ، ولو وقع بنكمّل على اللي بعده في نفس الرسالة.
-const PROVIDER_ORDER = ['groq', 'openrouter', 'gemini', 'mistral', 'workers'];
+const PROVIDER_ORDER = ['groq', 'openrouter', 'mistral', 'gemini', 'pollinations', 'workers'];
 
 const COOLDOWN = new Map(); // مزوّد -> وقت انتهاء التخطي
 const COOLDOWN_BUSY_MS = 3 * 60 * 1000;   // حصة خلصت: 3 دقايق ويرجع
@@ -121,6 +123,7 @@ export function providerChain(env) {
     if (name === 'openrouter' && !env.OPENROUTER_API_KEY) continue;
     if (name === 'gemini' && !env.GEMINI_API_KEY) continue;
     if (name === 'mistral' && !env.MISTRAL_API_KEY) continue;
+    if (name === 'pollinations' && env.POLLINATIONS_OFF === '1') continue;
     if (name === 'workers' && !(env.AI && typeof env.AI.run === 'function')) continue;
     if ((COOLDOWN.get(name) || 0) > Date.now()) continue;
     out.push(name);
@@ -291,6 +294,36 @@ async function callOpenRouter(env, messages) {
   return { ok: false, error: last };
 }
 
+// Pollinations: مجاني بالكامل من غير مفتاح (متوافق مع OpenAI).
+async function callPollinations(env, messages) {
+  const models = env.POLLINATIONS_MODEL ? [env.POLLINATIONS_MODEL] : ['openai', 'mistral', 'llama'];
+  let last = 'pollinations_failed';
+  for (const model of models) {
+    const t = timeoutSignal(12000);
+    try {
+      const res = await fetch('https://text.pollinations.ai/openai', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ model, messages, temperature: 0.7, max_tokens: 900 }),
+        signal: t.signal,
+      });
+      if (!res.ok) {
+        last = `pollinations_${res.status}`;
+        continue;
+      }
+      const body = await res.json().catch(() => null);
+      const text = body?.choices?.[0]?.message?.content || '';
+      if (text) return { ok: true, text };
+      last = 'pollinations_empty';
+    } catch (e) {
+      last = 'pollinations_failed';
+    } finally {
+      t.done();
+    }
+  }
+  return { ok: false, error: last };
+}
+
 async function callMistral(env, messages) {
   const t = timeoutSignal(8000);
   try {
@@ -322,7 +355,8 @@ async function callGemini(env, messages) {
   const contents = messages
     .filter((m) => m.role !== 'system')
     .map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
-  const model = env.GEMINI_MODEL || 'gemini-2.0-flash';
+  const models = env.GEMINI_MODEL ? [env.GEMINI_MODEL] : ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'];
+  for (const model of models) {
   try {
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`,
@@ -337,15 +371,20 @@ async function callGemini(env, messages) {
         signal: t.signal,
       },
     );
-    if (!res.ok) return { ok: false, error: `gemini_${res.status}` };
+    if (!res.ok) {
+      if (res.status === 404) continue;
+      return { ok: false, error: `gemini_${res.status}` };
+    }
     const body = await res.json();
     const text = body?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
-    return text ? { ok: true, text } : { ok: false, error: 'gemini_empty' };
+    if (text) return { ok: true, text };
   } catch (e) {
     return { ok: false, error: 'gemini_failed' };
   } finally {
     t.done();
   }
+  }
+  return { ok: false, error: 'gemini_no_model' };
 }
 
 async function callWorkersAi(env, messages) {
@@ -368,6 +407,7 @@ async function callWorkersAi(env, messages) {
 /** سؤال للـAI. بيرجع { ok, text, provider } — النص منظّف وجاهز للإرسال. */
 const CALLERS = {
   groq: callGroq,
+  pollinations: callPollinations,
   openrouter: callOpenRouter,
   gemini: callGemini,
   mistral: callMistral,
@@ -392,9 +432,24 @@ export function isPractical(text) {
   return PRACTICAL.test(String(text || ''));
 }
 
+const REPLY_CACHE = new Map(); // نص السؤال -> { text, at }
+const CACHE_MS = 60 * 60 * 1000;
+
+function cacheKey(text) {
+  return String(text || '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+/** ردود متكررة (تحية/نكتة/مين انت) من الكاش عشان الكوتة متتصرفش. */
 export async function askAi(env, { text, context = '', maxChars = null } = {}) {
   const chain = providerChain(env);
   if (!chain.length) return { ok: false, error: 'off' };
+
+  // كاش: أسئلة قصيرة من غير سياق — بنرد من الذاكرة لو لسه طازة
+  const key = cacheKey(text);
+  if (!context && key.length <= 40) {
+    const hit = REPLY_CACHE.get(key);
+    if (hit && Date.now() - hit.at < CACHE_MS) return { ok: true, text: hit.text, provider: 'cache' };
+  }
   const messages = messagesFor(text, context);
   const errors = [];
 
@@ -421,6 +476,10 @@ export async function askAi(env, { text, context = '', maxChars = null } = {}) {
         if (fixed && mostly('ar', fixed) < 0.2) return { ok: true, text: fixed, provider: name };
         errors.push(`${name}_lang`);
         continue;
+      }
+      if (!context && key.length <= 40) {
+        if (REPLY_CACHE.size > 400) REPLY_CACHE.clear();
+        REPLY_CACHE.set(key, { text: clean, at: Date.now() });
       }
       return { ok: true, text: clean, provider: name };
     }
@@ -614,7 +673,7 @@ export function splitReply(text, limit = 1200) {
 }
 
 const BUSY_TEXT = 'استنى شوية يا صاحبي، سألت كتير في دقيقة واحدة. جرّب تاني بعد شوية صغيرة.';
-const FAIL_TEXT = 'سيبها كام دقيقة وجرب تاني، مش قادر أفكر دلوقتي.';
+const FAIL_TEXT = 'مفيش نت دلوقتي، جرب بعد شوية.';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -649,7 +708,7 @@ export async function profileOf(env, userId) {
 
 async function updateProfile(env, userId, transcript, current) {
   const ask = await askAi(env, {
-    text: `استخرج من المحادثة دي حقائق دائمة عن الشخص نفسه فقط (اسمه، شغله أو دراسته، مكانه، اهتماماته، أهدافه، أي حاجة قالها عن حياته). سيب أي كلام عابر أو أسئلة عامة. اكتبها سطور قصيرة تبدأ بشرطة، ولو مفيش حاجة جديدة اكتب "مفيش".\n\nحقائق معروفة قبل كده:\n${current || 'مفيش'}\n\nالمحادثة:\n${transcript}`,
+    text: `استخرج من المحادثة دي حقائق دائمة عن الشخص نفسه فقط (شغله أو دراسته، مكانه، اهتماماته، أهدافه، أي حاجة قالها عن حياته). ممنوع تكتب اسمه — الاسم بييجي من تيليجرام مش من هنا. سيب أي كلام عابر أو أسئلة عامة. اكتبها سطور قصيرة تبدأ بشرطة، ولو مفيش حاجة جديدة اكتب "مفيش".\n\nحقائق معروفة قبل كده:\n${current || 'مفيش'}\n\nالمحادثة:\n${transcript}`,
   });
   if (!ask.ok) return current;
   const text = ask.text.replace(/^\s*-\s*/gm, '- ').trim();
@@ -668,6 +727,7 @@ export async function personCard(env, chatId, user) {
   const bits = [];
   const name = String(user.first_name || '').trim();
   if (name) bits.push(`الاسم: ${name}`);
+  else if (!user.username) bits.push('مفيش اسم ليه — ناديه "يا صاحبي" ومتخترعش اسم');
   if (user.username) bits.push(`اليوزر: @${user.username}`);
   bits.push(`آيدي: ${user.id}`);
 
