@@ -34,11 +34,13 @@ export function makeEnv({ maxGroups = 70, owner = 1, admins = [], channel = null
     let result = true;
     if (method === 'getChatMember') {
       let status = body.user_id === owner ? 'creator' : admins.includes(body.user_id) ? 'administrator' : 'member';
+      // البوت نفسه: أدمن افتراضيًا زي الواقع — الاختبار يقدر يغيّرها بـ globalThis.__botStatus
+      if (body.user_id === 42) status = globalThis.__botStatus || 'administrator';
       // قناة الاشتراك: اللي مش في subscribers بيتعامل إنه مشتركش (left)
       if (channel && String(body.chat_id) === String(channel)) {
         status = subscribers.includes(body.user_id) ? 'member' : 'left';
       }
-      result = { status, user: { id: body.user_id, first_name: 'اسم' + body.user_id } };
+      result = { status, can_restrict_members: status === 'creator' || status === 'administrator', can_promote_members: status === 'creator' || status === 'administrator', user: { id: body.user_id, first_name: 'اسم' + body.user_id } };
     } else if (method === 'getChatMemberCount') {
       result = 137;
     } else if (method === 'getChat') {

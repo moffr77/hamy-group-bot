@@ -24,9 +24,9 @@ export function matchAdminCommand(raw) {
   // إلغاء الكتم لازم يتشاف قبل الكتم
   if (has(t, 'كتم') && has(t, 'الغاء', 'فك', 'شيل', 'رفع', 'الغي')) return 'unmute';
 
-  const adminWord = has(t, 'ادمن', 'مشرف', 'admin', 'مشريف', 'اداره');
-  const downWord = has(t, 'نزل', 'تنزيل', 'شيل', 'الغي', 'اعزل', 'فك', 'demote');
-  const upWord = has(t, 'رفع', 'ارفع', 'خلي', 'خليه', 'اعمل', 'اعمله', 'ادمنه', 'promote', 'بقى');
+  const adminWord = has(t, 'ادمن', 'مشرف', 'admin', 'مشريف', 'اداره', 'مدير');
+  const downWord = has(t, 'نزل', 'تنزيل', 'شيل', 'الغي', 'الغاء', 'الغاء', 'اعزل', 'فك', 'demote', 'ازل');
+  const upWord = has(t, 'رفع', 'ارفع', 'خلي', 'خليه', 'اعمل', 'اعمله', 'ادمنه', 'promote', 'بقى', 'ترقيه', 'ترقية', 'رقيه');
 
   if (adminWord) {
     if (downWord) return 'demote';
@@ -39,6 +39,8 @@ export function matchAdminCommand(raw) {
   }
 
   if (has(t, 'كتم', 'اسكت', 'سكت', 'خرس', 'mute', 'منع الكلام', 'منع كلام', 'مكتوم')) return 'mute';
+  // «عزل» = تقييد العضو (نفس أثر الكتم عند تيليجرام)
+  if (has(t, 'عزل', 'اعزل', 'عزله')) return 'mute';
 
   // فك الحظر قبل الحظر
   if (has(t, 'حظر', 'ban') && has(t, 'الغاء', 'فك', 'شيل', 'رفع', 'الغي', 'unban')) return 'unban';

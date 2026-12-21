@@ -1,0 +1,247 @@
+// دفعة الإدارة: أوامر كتير بأشكال كتابة مختلفة، من أدمن ومن عضو عادي،
+// والتحقق من نتيجة كل أمر في الداتابيز واستدعاءات تيليجرام — مش من نص الرسالة بس.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeEnv, uniqueChat, sent } from './fake.js';
+import { handleUpdate } from '../src/index.js';
+import { handlePrivate } from '../src/features.js';
+import { registerGroup, getSettings, saveSettings } from '../src/store.js';
+import { runSalahReminder, toggleSalahReminder, isSalahDue, SALAH_GAP_MS } from '../src/salah-reminder.js';
+
+const OWNER = 1, ADMIN = 2, MEMBER = 21, OTHER = 22, THIRD = 23;
+let n = 0;
+const msg = (c, u, text, extra = {}) => ({ update_id: ++n, message: { message_id: ++n, date: 1, chat: { id: c, type: 'supergroup', title: 'احا' }, from: { id: u, first_name: 'u' + u }, text, ...extra } });
+const reply = (c, u, text, target) => msg(c, u, text, { reply_to_message: { message_id: 900, from: { id: target, first_name: 'u' + target } } });
+
+async function setup() {
+  const box = makeEnv({ owner: OWNER, admins: [ADMIN] });
+  const chat = uniqueChat();
+  await registerGroup(box.env, chat, 'احا', OWNER);
+  return { ...box, chat };
+}
+
+const SKIP = ['sendMessage', 'getChatMember', 'getMe', 'getUserProfilePhotos', 'sendPhoto', 'getChat', 'getChatMemberCount'];
+const apiCalls = (calls, from) => calls.slice(from).filter((c) => !SKIP.includes(c.method)).map((c) => c.method);
+const texts = (calls, from) => calls.slice(from).filter((c) => c.method === 'sendMessage').map((c) => c.body.text || '');
+const captions = (calls, from) => calls.slice(from).filter((c) => c.method === 'sendPhoto').map((c) => c.body.caption || '');
+const said = (calls, from) => [...texts(calls, from), ...captions(calls, from)].join('\n');
+
+// ---------- رد السلام ----------
+
+test('«السلام عليكم» في الجروب بيرد بوعليكم السلام', async () => {
+  const { env, chat, calls } = await setup();
+  for (const hello of ['السلام عليكم', 'سلام عليكم', 'السَّلامُ عَلَيكُم', 'سلام عليكم ورحمة الله وبركاته', 'السلام عليكم؟']) {
+    const b = calls.length;
+    await handleUpdate(env, msg(chat, MEMBER, hello));
+    assert.match(said(calls, b), /وعليكم السلام ورحمة الله وبركاته/, `«${hello}» لازم يترد عليه`);
+  }
+});
+
+test('كلام عادي مش تحية مش بياخد رد السلام', async () => {
+  const { env, chat, calls } = await setup();
+  const b = calls.length;
+  await handleUpdate(env, msg(chat, MEMBER, 'السلام عليكم ورحمة الله'));
+  assert.match(said(calls, b), /وعليكم السلام/);
+  const b2 = calls.length;
+  await handleUpdate(env, msg(chat, MEMBER, 'عليكم السلام'));
+  assert.doesNotMatch(said(calls, b2), /وعليكم السلام ورحمة الله وبركاته/, '«عليكم السلام» مش تحية تتبادل');
+});
+
+test('«السلام عليكم» في الخاص بيرد برضه', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER });
+  const U = { id: OWNER, first_name: 'محمد' };
+  await handlePrivate(env, { chat: { id: OWNER, type: 'private' }, from: U, text: 'السلام عليكم' });
+  assert.match(said(calls, 0), /وعليكم السلام ورحمة الله وبركاته/);
+});
+
+// ---------- تذكير الصلاة على النبي ----------
+
+test('تذكير الصلاة: بيتبعت لما الـ١٧ ساعة تخلص وبيسكت غير كده', async () => {
+  const { env, chat, calls } = await setup();
+  const now = Date.now();
+  const first = await runSalahReminder(env, now);
+  assert.ok(first >= 1, 'أول مرة بيتبعت');
+  assert.match(said(calls, 0), /الصلاه|الصلاة/, 'نص التذكير فيه الصلاة على النبي');
+  const again = await runSalahReminder(env, now + 60 * 60 * 1000);
+  assert.equal(again, 0, 'مش بيتبعت تاني قبل ١٧ ساعة');
+  const later = await runSalahReminder(env, now + SALAH_GAP_MS + 2 * 60 * 60 * 1000);
+  assert.ok(later >= 1, 'بيتبعت تاني بعد ١٧ ساعة');
+});
+
+test('قفل تذكير الصلاة: أدمن بس، وبيمنع الإرسال فعلًا', async () => {
+  const { env, chat, calls } = await setup();
+  // عضو عادي: مفيش تغيير
+  let b = calls.length;
+  await handleUpdate(env, msg(chat, MEMBER, 'قفل تذكير الصلاة'));
+  assert.match(said(calls, b), /أدمن|ادمن|مشرف/, 'العضو العادي بيترفض');
+  assert.notEqual((await getSettings(env, chat)).salahReminder?.enabled, false, 'إعدادات العضو العادي متغيّرتش');
+
+  // أدمن: بيقفل
+  b = calls.length;
+  await handleUpdate(env, msg(chat, ADMIN, 'قفل تذكير الصلاة'));
+  assert.equal((await getSettings(env, chat)).salahReminder?.enabled, false);
+  assert.match(said(calls, b), /قفلت/);
+  await runSalahReminder(env, Date.now());
+  assert.doesNotMatch(said(calls, b), /الصلاة على النبي نور/, 'مفيش تذكير بعد القفل');
+
+  // وتشغيله تاني
+  b = calls.length;
+  await handleUpdate(env, msg(chat, ADMIN, 'شغل تذكير الصلاة'));
+  assert.notEqual((await getSettings(env, chat)).salahReminder?.enabled, false);
+  assert.equal(await toggleSalahReminder(env, chat), false, 'الأمر بيقلب الحالة');
+});
+
+test('isSalahDue: بيحترم القفل والوقت', () => {
+  const now = Date.parse('2026-12-21T12:00:00Z');
+  assert.equal(isSalahDue({}, now), true, 'أول مرة');
+  assert.equal(isSalahDue({ salahReminder: { lastAt: new Date(now - 3600e3).toISOString() } }, now), false);
+  assert.equal(isSalahDue({ salahReminder: { lastAt: new Date(now - SALAH_GAP_MS - 3600e3).toISOString() } }, now), true);
+  assert.equal(isSalahDue({ salahReminder: { enabled: false, lastAt: new Date(0).toISOString() } }, now), false);
+});
+
+// ---------- تحديد العضو: رد · منشن · @يوزر · آيدي ----------
+
+test('الأمر بيشتغل على العضو بـ@اليوزر', async () => {
+  const { env, chat, calls, db } = await setup();
+  db.prepare('INSERT INTO members (chat_id, user_id, first_name, username, last_seen) VALUES (?, ?, ?, ?, ?)')
+    .run(chat, THIRD, 'تالت', 'Ahmed_Test', 1);
+  const b = calls.length;
+  await handleUpdate(env, msg(chat, ADMIN, 'كتم @Ahmed_Test'));
+  assert.deepEqual(apiCalls(calls, b), ['restrictChatMember']);
+  assert.equal(db.prepare('SELECT mode FROM mutes WHERE chat_id = ? AND user_id = ?').get(chat, THIRD)?.mode, 'delete');
+  assert.match(said(calls, b), /كتم/, 'رد فيه اسم العملية');
+});
+
+test('الأمر بيشتغل على العضو بالآيدي الرقمي', async () => {
+  const { env, chat, calls, db } = await setup();
+  const b = calls.length;
+  await handleUpdate(env, msg(chat, ADMIN, 'حظر 5551234'));
+  assert.deepEqual(apiCalls(calls, b), ['banChatMember']);
+  const logged = db.prepare('SELECT action FROM admin_log WHERE chat_id = ? AND target = ?').get(chat, 5551234);
+  assert.equal(logged?.action, 'ban', 'الحظر متسجل في سجل الإدارة');
+});
+
+test('الأمر بيشتغل بمنشن داخلي (text_mention)', async () => {
+  const { env, chat, calls, db } = await setup();
+  const b = calls.length;
+  await handleUpdate(env, msg(chat, ADMIN, 'طرد ده', {
+    entities: [{ type: 'text_mention', offset: 5, length: 3, user: { id: 777888, first_name: 'حد' } }],
+  }));
+  assert.deepEqual(apiCalls(calls, b), ['banChatMember', 'unbanChatMember']);
+});
+
+test('من غير تحديد عضو: بيطلب تحديد واضح ومش بينفّذ حاجة', async () => {
+  const { env, chat, calls } = await setup();
+  const b = calls.length;
+  await handleUpdate(env, msg(chat, ADMIN, 'كتم'));
+  assert.deepEqual(apiCalls(calls, b), []);
+  assert.match(said(calls, b), /@اليوزر|الآيدي/);
+});
+
+// ---------- كل الأوامر الإدارية: أدمن ينفّذ، عضو عادي يترفض ----------
+
+const CASES = [
+  ['كتم', MEMBER, ['restrictChatMember']],
+  ['اكتمه', MEMBER, ['restrictChatMember']],
+  ['عزل', MEMBER, ['restrictChatMember']],
+  ['إلغاء كتم', MEMBER, ['restrictChatMember']],
+  ['فك الكتم', MEMBER, ['restrictChatMember']],
+  ['طرد', MEMBER, ['banChatMember', 'unbanChatMember']],
+  ['حظر', MEMBER, ['banChatMember']],
+  ['إلغاء حظر', MEMBER, ['unbanChatMember']],
+  ['فك الحظر', MEMBER, ['unbanChatMember']],
+  ['رفع ادمن', MEMBER, ['promoteChatMember']],
+  ['رفع مشرف', MEMBER, ['promoteChatMember']],
+  ['ترقية مشرف', MEMBER, ['promoteChatMember']],
+  ['تنزيل مشرف', OTHER, ['promoteChatMember']],
+  ['شيل الادمن', OTHER, ['promoteChatMember']],
+  ['كتم؟', MEMBER, ['restrictChatMember']],
+  ['كِتَم', MEMBER, ['restrictChatMember']],
+];
+
+test('الأدمن بينفّذ كل أمر إداري بكل صيغة كتابة', async () => {
+  for (const [text, target, expected] of CASES) {
+    const { env, chat, calls } = await setup();
+    const b = calls.length;
+    await handleUpdate(env, reply(chat, ADMIN, text, target));
+    assert.deepEqual(apiCalls(calls, b), expected, `«${text}» المفروض ${expected.join('+')}`);
+  }
+});
+
+test('العضو العادي: كل أمر إداري بيترفض ومفيش أي تنفيذ', async () => {
+  for (const [text, target] of CASES) {
+    const { env, chat, calls } = await setup();
+    const b = calls.length;
+    await handleUpdate(env, reply(chat, MEMBER, text, OTHER));
+    assert.deepEqual(apiCalls(calls, b), [], `«${text}» من عضو عادي مينفعش ينفّذ`);
+    assert.ok(said(calls, b).trim().length > 0, `«${text}» لازم يرد برسالة رفض`);
+  }
+});
+
+test('قفل وفتح الجروب: رسالتين مختلفتين والحالة بتتغير', async () => {
+  const { env, chat, calls } = await setup();
+  for (const lockWord of ['قفل الجروب', 'اقفل الجروب', 'الجروب اتقفل']) {
+    let b = calls.length;
+    await handleUpdate(env, msg(chat, ADMIN, lockWord));
+    assert.equal((await getSettings(env, chat)).locked, true, `«${lockWord}» يقفل`);
+    assert.match(said(calls, b), /مقفول/);
+    assert.ok(apiCalls(calls, b).includes('setChatPermissions'));
+    b = calls.length;
+    await handleUpdate(env, msg(chat, ADMIN, lockWord === 'الجروب اتقفل' ? 'الجروب اتفتح' : lockWord.replace('اقفل', 'افتح').replace('قفل', 'فتح')));
+    assert.equal((await getSettings(env, chat)).locked, false, 'وبيفتح تاني');
+    assert.match(said(calls, b), /مفتوح/);
+  }
+});
+
+test('قفل نوع معيّن (روابط/صور/ملصقات) بيتسجل لوحده', async () => {
+  const { env, chat, calls } = await setup();
+  const pairs = [['قفل الروابط', 'links', true], ['فتح الروابط', 'links', false], ['قفل الصور', 'media', true], ['قفل الملصقات', 'stickers', true], ['فتح الملصقات', 'stickers', false]];
+  for (const [text, key, value] of pairs) {
+    await handleUpdate(env, msg(chat, ADMIN, text));
+    assert.equal((await getSettings(env, chat)).locks?.[key], value, `«${text}»`);
+  }
+  const b = calls.length;
+  await handleUpdate(env, msg(chat, MEMBER, 'قفل الروابط'));
+  assert.match(said(calls, b), /أدمن|ادمن|مشرف/, 'العضو العادي مش بيلف على الأقفال');
+});
+
+// ---------- البوت نفسه لازم يكون أدمن ----------
+
+test('لو البوت مش أدمن: بيقول كده ومش بيحاول ينفّذ', async () => {
+  const { env, chat, calls } = await setup();
+  globalThis.__botStatus = 'member';
+  try {
+    const b = calls.length;
+    await handleUpdate(env, reply(chat, ADMIN, 'كتم', MEMBER));
+    assert.deepEqual(apiCalls(calls, b), [], 'مفيش تنفيذ والبوت مش أدمن');
+    assert.match(said(calls, b), /مشرف/, 'بيشرح إنه لازم يكون مشرف');
+    const b2 = calls.length;
+    await handleUpdate(env, msg(chat, ADMIN, 'قفل الجروب'));
+    assert.ok(!apiCalls(calls, b2).includes('setChatPermissions'), 'ومش بيقفل الجروب كمان');
+  } finally {
+    globalThis.__botStatus = undefined;
+  }
+});
+
+test('الأدمن يفتح الكتم على عضو مكتوم فعلًا', async () => {
+  const { env, chat, calls, db } = await setup();
+  await handleUpdate(env, reply(chat, ADMIN, 'كتم', MEMBER));
+  assert.ok(db.prepare('SELECT 1 FROM mutes WHERE chat_id = ? AND user_id = ?').get(chat, MEMBER));
+  const b = calls.length;
+  await handleUpdate(env, reply(chat, ADMIN, 'الغاء كتم', MEMBER));
+  assert.deepEqual(apiCalls(calls, b), ['restrictChatMember']);
+  assert.ok(!db.prepare('SELECT 1 FROM mutes WHERE chat_id = ? AND user_id = ?').get(chat, MEMBER), 'الكتم اتشال من الداتابيز');
+});
+
+// ---------- الكرون: التذكير متوصل فعلًا في المهمة المجدولة ----------
+
+test('الكرون بينادي تذكير الصلاة على النبي', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const { env, chat, calls } = await setup();
+  const waited = [];
+  await worker.scheduled({ scheduledTime: Date.parse('2026-12-21T12:01:00Z'), cron: '*/10 * * * *' }, env, {
+    waitUntil: (p) => waited.push(p),
+  });
+  await Promise.allSettled(waited);
+  assert.ok(said(calls, 0).includes('اللهم صلّ'), 'التذكير بيتبعت من الكرون');
+});

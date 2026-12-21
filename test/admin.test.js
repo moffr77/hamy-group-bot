@@ -21,7 +21,8 @@ async function setup() {
   return { ...box, chat };
 }
 // ردود الإدارة بقت كارت فيه صورة العضو، فبنستثني قراءة الصورة من قايمة استدعاءات العقاب
-const SKIP = ['sendMessage', 'getChatMember', 'getUserProfilePhotos', 'sendPhoto'];
+// getMe: البوت بيسأل عن آيديه مرة عشان يتأكد إنه أدمن قبل أي أمر إداري — مش جزء من العقوبة
+const SKIP = ['sendMessage', 'getChatMember', 'getMe', 'getUserProfilePhotos', 'sendPhoto'];
 const apiCalls = (calls, from) => calls.slice(from).filter((c) => !SKIP.includes(c.method)).map((c) => c.method);
 
 test('الأدمن بيبعت كتم على عضو عادي → كتم ناعم متسجل', async () => {

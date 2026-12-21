@@ -7,6 +7,7 @@ import {
   answerCallback,
   deleteMessage,
   getChatMember,
+  getMe,
   restrictMember,
   banMember,
   promoteMember,
@@ -92,6 +93,7 @@ import { addReminder, buyItem, groupStats, parseMuteDuration, parseReminder, quo
 import { answerQuestion, postQuestion, toggleAutoQuiz } from './autoquiz.js';
 import { answerEmoji, postEmojiGame } from './emoji-game.js';
 import { speakableText } from './speech-text.js';
+import { setSalahReminder, toggleSalahReminder } from './salah-reminder.js';
 import { addGateChannel, clearGate, getGate, removeGateChannel } from './subgate.js';
 import { BANK } from './bank.js';
 import { ZAKHRAFA_HELP, decorate, isDecorable } from './zakhrafa.js';
@@ -121,11 +123,56 @@ export function isAdminRole(role) {
 
 // ---------------- panel ----------------
 
+const SALAM_REPLY = 'وعليكم السلام ورحمة الله وبركاته 🌿';
+const SALAM_RE = /^(?:ال)?سلام\s*عليكم(?:\s*ورحمه\s*الله(?:\s*وبركاته)?)?$/;
+
+const BOT_NOT_ADMIN = 'مش قادر أنفّذ — لازم أكون مشرف في الجروب بصلاحية «تقييد الأعضاء». ارفعني مشرف وجرّب تاني.';
+
+/** البوت لازم يكون أدمن بصلاحية تقييد الأعضاء — مش بنحاول ونسيب تيليجرام يرفض. */
+let cachedBotId = null;
+async function botCanRestrict(env, chatId, needPromote = false) {
+  if (!cachedBotId) {
+    const me = await getMe(env).catch(() => null);
+    cachedBotId = me?.result?.id || null;
+  }
+  if (!cachedBotId) return true; // مش عارفين آيدي البوت — تيليجرام هو اللي هيحكم
+  const res = await getChatMember(env, chatId, cachedBotId).catch(() => null);
+  const m = res?.result;
+  if (!m) return true;
+  if (m.status === 'creator') return true;
+  if (m.status !== 'administrator') return false;
+  if (m.can_restrict_members === false) return false;
+  if (needPromote && m.can_promote_members === false) return false;
+  return true;
+}
+
 /** بيدوّر على العضو المقصود: الرد، أو المنشن، أو اليوزرنيم في النص. */
 async function adminTarget(env, message) {
   if (message.reply_to_message?.from) return message.reply_to_message.from;
   const mention = (message.entities || []).find((e) => e.type === 'text_mention' && e.user);
   if (mention?.user) return mention.user;
+
+  const text = messageText(message) || '';
+
+  // @يوزر مكتوب في الأمر — بنجيب الآيدي من الأعضاء اللي البوت شافهم
+  const tag = (text.match(/@([A-Za-z0-9_]{4,32})/) || [])[1];
+  if (tag) {
+    const row = await first(
+      env,
+      'SELECT user_id, first_name, username FROM members WHERE chat_id = ? AND lower(username) = ?',
+      [message.chat.id, tag.toLowerCase()],
+    ).catch(() => null);
+    if (row?.user_id) return { id: row.user_id, first_name: row.first_name || null, username: row.username || null };
+  }
+
+  // آيدي رقمي مكتوب في الأمر
+  const num = (text.match(/(?:^|\s)(\d{5,15})(?:\s|$)/) || [])[1];
+  if (num) {
+    const id = Number(num);
+    const member = await getChatMember(env, message.chat.id, id).catch(() => null);
+    const u = member?.result?.user;
+    return { id, first_name: u?.first_name || `العضو ${id}`, username: u?.username || null };
+  }
   return null;
 }
 
@@ -584,7 +631,7 @@ export async function sendZakhrafa(env, chatId, text) {
 
 export async function handleCommand(env, message, ctx) {
   // الناس بتكتب علامات ترقيم في الآخر («الاعدادات؟» · «سؤال!») — بنشيلها قبل مطابقة الأوامر
-  const raw = normalise(messageText(message)).replace(/^\//, '').replace(/[!؟?.,،؛;:…]+$/, '').trim(); // الناس بتكتب /اكس او كمان
+  const raw = normalise(messageText(message)).replace(/^\//, '').replace(/^[«»"'\[\]()]+/, '').replace(/[!؟?.,،؛;:…]+$/, '').trim(); // الناس بتكتب /اكس او كمان
   const chatId = message.chat.id;
   const user = message.from || {};
 
@@ -644,6 +691,28 @@ export async function handleCommand(env, message, ctx) {
   if (['ابدا', 'ابدأ', 'يلا نبدا', 'help', 'كل المميزات', 'المميزات', 'مساعده'].includes(raw)) {
     return sendMessage(env, chatId, HELP_TEXT);
   }
+  // رد السلام: أي صيغة تحية معروفة
+  if (SALAM_RE.test(raw)) {
+    return sendMessage(env, chatId, SALAM_REPLY);
+  }
+
+  // تذكير الصلاة على النبي ﷺ (كل ١٧ ساعة تقريبًا)
+  const salahOff = ['قفل تذكير الصلاة', 'اقفل تذكير الصلاة', 'وقف تذكير الصلاة', 'اوقف تذكير الصلاة', 'الغاء تذكير الصلاة'];
+  const salahOn = ['شغل تذكير الصلاة', 'فعل تذكير الصلاة', 'رجع تذكير الصلاة', 'شغّل تذكير الصلاة'];
+  const salahBare = ['تذكير الصلاة'];
+  const salahCmd = [salahOff, salahOn, salahBare].findIndex((list) => list.map(normalise).includes(raw));
+  if (salahCmd !== -1) {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    const on = salahCmd === 2
+      ? await toggleSalahReminder(env, chatId)
+      : await setSalahReminder(env, chatId, salahCmd === 1);
+    return sendMessage(
+      env,
+      chatId,
+      on ? '🌿 تذكير الصلاة على النبي شغال — كل ١٧ ساعة تقريبًا.' : '🔕 قفلت تذكير الصلاة على النبي في الجروب ده.',
+    );
+  }
+
   if (await islamicCommand(env, chatId, raw)) return true;
 
   if (['الالعاب', 'العاب', 'ألعاب', 'اللعبه', 'فتح الالعاب'].includes(raw)) {
@@ -725,6 +794,7 @@ export async function handleCommand(env, message, ctx) {
     const lock = raw.includes('قفل') || raw.includes('close') || lockWord === 'lock';
     if (lock) {
       // بناخد صورة كاملة من صلاحيات الجروب قبل ما نلمسها، ونرجّعها بالحرف وقت الفتح.
+      if (!(await botCanRestrict(env, chatId))) return sendMessage(env, chatId, BOT_NOT_ADMIN);
       const snap = await chatPermissions(env, chatId);
       settings.locked_perms = snap;
       settings.locked_at = new Date().toISOString();
@@ -895,6 +965,7 @@ export async function handleCommand(env, message, ctx) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
     const target = message.reply_to_message?.from;
     if (!target) return sendMessage(env, chatId, 'ردّ على العضو اللي عايز تكتمه مؤقتًا.');
+    if (!(await botCanRestrict(env, chatId))) return sendMessage(env, chatId, BOT_NOT_ADMIN);
     const res = await temporaryMute(env, chatId, target.id, muteFor.until);
     if (!res?.ok) return sendMessage(env, chatId, adminFail('كتم مؤقت', displayName(target), res));
     return sendTargetCard(env, chatId, target, '🔇 <b>كتم مؤقت</b>', `⏳ لمدة ${muteFor.label}`);
@@ -930,7 +1001,10 @@ export async function handleCommand(env, message, ctx) {
       return sendMessage(env, chatId, adminAction === 'pin' ? '📌 ثبتّها.' : '📌 شلت التثبيت.');
     }
     const target = await adminTarget(env, message);
-    if (!target) return sendMessage(env, chatId, 'ردّ على رسالة العضو اللي عايز تنفّذ الأمر عليه.');
+    if (!target) return sendMessage(env, chatId, 'مين العضو؟ ردّ على رسالته، أو اكتب @اليوزر، أو الآيدي.');
+    if (!(await botCanRestrict(env, chatId, adminAction === 'promote' || adminAction === 'demote'))) {
+      return sendMessage(env, chatId, BOT_NOT_ADMIN);
+    }
     if (target.id === message.from?.id) return sendMessage(env, chatId, 'متقدرش تعمل كده في نفسك 🙂');
     if (target.is_bot && adminAction === 'promote') return sendMessage(env, chatId, 'البوتات مش بتترفع مشرف من هنا.');
     let res;
@@ -943,6 +1017,9 @@ export async function handleCommand(env, message, ctx) {
     else res = await demoteMember(env, chatId, target.id);
     const label = { mute: 'كتم', unmute: 'الغاء كتم', kick: 'طرد', ban: 'حظر', unban: 'الغاء حظر', promote: 'رفع مشرف', demote: 'تنزيل مشرف' }[adminAction];
     if (!res?.ok) return sendMessage(env, chatId, adminFail(label, displayName(target), res));
+    await run(env, 'INSERT INTO admin_log (chat_id, actor, action, target, at) VALUES (?, ?, ?, ?, ?)', [
+      chatId, user.id, adminAction, target.id, new Date().toISOString(),
+    ]).catch(() => {});
     const detail = {
       mute: '🔇 حالته: مكتوم',
       unmute: '🔊 حالته: يقدر يتكلم',
@@ -1592,6 +1669,10 @@ export async function readAloud(env, message) {
 export async function handlePrivate(env, message) {
   const user = message.from;
   const userId = user.id;
+  const dmRaw = normalise(messageText(message));
+  if (SALAM_RE.test(dmRaw)) {
+    return sendMessage(env, userId, SALAM_REPLY);
+  }
   if (await islamicCommand(env, userId, normalise(messageText(message)))) return { ok: true };
   if (await voiceSwitch(env, userId, normalise(messageText(message)))) return { ok: true };
   if (await readAloud(env, message)) return { ok: true };

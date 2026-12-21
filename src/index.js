@@ -405,6 +405,8 @@ export default {
     ctx.waitUntil(runDaily(env).catch(() => {}));
     ctx.waitUntil(expireGames(env).catch(() => {}));
     ctx.waitUntil(expireGameLog(env).catch(() => {}));
+    // تذكير الصلاة على النبي ﷺ — بيتشيك كل دورة وبيبعت لما الـ١٧ ساعة تخلص
+    ctx.waitUntil(import('./salah-reminder.js').then((m) => m.runSalahReminder(env)).catch(() => {}));
     // سؤال تلقائي كل ١٠ دقايق في الجروبات النشطة
     if (new Date(event.scheduledTime || Date.now()).getUTCMinutes() % 10 === 0) {
       ctx.waitUntil(import('./autoquiz.js').then((m) => m.runAutoQuiz(env)).catch(() => {}));
