@@ -24,6 +24,16 @@ export async function runSalahReminder(env, now = Date.now()) {
   let sent = 0;
   for (const g of groups) {
     const settings = await getSettings(env, g.chat_id);
+    // أول مرة في الجروب: بنبدأ العدّ من دلوقتي، مش بنبعت على طول
+    if (!settings?.salahReminder?.lastAt) {
+      settings.salahReminder = {
+        ...(settings.salahReminder || {}),
+        lastAt: new Date(now).toISOString(),
+        jitter: Math.floor(Math.random() * JITTER_MS),
+      };
+      await saveSettings(env, g.chat_id, settings);
+      continue;
+    }
     if (!isSalahDue(settings, now)) continue;
     const res = await sendMessage(env, g.chat_id, SALAH_TEXT).catch(() => null);
     if (!res?.ok) continue;

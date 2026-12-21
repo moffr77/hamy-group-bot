@@ -56,16 +56,17 @@ test('«السلام عليكم» في الخاص بيرد برضه', async () =
 
 // ---------- تذكير الصلاة على النبي ----------
 
-test('تذكير الصلاة: بيتبعت لما الـ١٧ ساعة تخلص وبيسكت غير كده', async () => {
+test('تذكير الصلاة: أول مرة بيبدأ العدّ، وبعدها بيتبعت كل ١٧ ساعة', async () => {
   const { env, chat, calls } = await setup();
   const now = Date.now();
   const first = await runSalahReminder(env, now);
-  assert.ok(first >= 1, 'أول مرة بيتبعت');
-  assert.match(said(calls, 0), /الصلاه|الصلاة/, 'نص التذكير فيه الصلاة على النبي');
-  const again = await runSalahReminder(env, now + 60 * 60 * 1000);
-  assert.equal(again, 0, 'مش بيتبعت تاني قبل ١٧ ساعة');
+  assert.equal(first, 0, 'أول مرة مش بيبعت — بيبدأ العدّ من دلوقتي');
+  assert.ok((await getSettings(env, chat)).salahReminder?.lastAt, 'العدّ اتظبط');
+  const early = await runSalahReminder(env, now + 60 * 60 * 1000);
+  assert.equal(early, 0, 'مش بيتبعت قبل ١٧ ساعة');
   const later = await runSalahReminder(env, now + SALAH_GAP_MS + 2 * 60 * 60 * 1000);
-  assert.ok(later >= 1, 'بيتبعت تاني بعد ١٧ ساعة');
+  assert.ok(later >= 1, 'بيتبعت بعد ١٧ ساعة');
+  assert.match(said(calls, 0), /اللهم صلّ/, 'نص التذكير فيه الصلاة على النبي');
 });
 
 test('قفل تذكير الصلاة: أدمن بس، وبيمنع الإرسال فعلًا', async () => {
@@ -243,5 +244,6 @@ test('الكرون بينادي تذكير الصلاة على النبي', asyn
     waitUntil: (p) => waited.push(p),
   });
   await Promise.allSettled(waited);
-  assert.ok(said(calls, 0).includes('اللهم صلّ'), 'التذكير بيتبعت من الكرون');
+  // أول دورة بتظبط العدّ، فبنتأكد إن الإعداد اتكتب فعلًا من الكرون
+  assert.ok((await getSettings(env, chat)).salahReminder?.lastAt, 'الكرون وصّل لتذكير الصلاة وظبط العدّ');
 });
