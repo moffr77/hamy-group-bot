@@ -356,53 +356,6 @@ export default {
       return Response.json({ hook, info: info.result, secret_set: true });
     }
 
-    if (url.pathname === '/sim' && request.method === 'POST') {
-      if (!env.SIM_KEY || url.searchParams.get('key') !== env.SIM_KEY) return new Response('forbidden', { status: 403 });
-      const body = await request.json().catch(() => null);
-      if (body?.diag) {
-        const { diagnose } = await import('./ai.js');
-        return Response.json({ diag: await diagnose(env) });
-      }
-      if (body?.models) {
-        const get = async (url, headers) => {
-          try {
-            const r = await fetch(url, { headers });
-            const j = await r.json();
-            return Array.isArray(j?.data) ? j.data.map((m) => m.id) : j;
-          } catch (e) {
-            return { error: String(e) };
-          }
-        };
-        return Response.json({
-          groq: await get('https://api.groq.com/openai/v1/models', { authorization: `Bearer ${env.GROQ_API_KEY}` }),
-          openrouter: await get('https://openrouter.ai/api/v1/models', {}),
-        });
-      }
-      if (!body?.update) return new Response('bad', { status: 400 });
-      const captured = [];
-      const real = globalThis.fetch;
-      globalThis.fetch = async (u, init = {}) => {
-        const link = String(u);
-        if (!link.includes('api.telegram.org')) return real(u, init);
-        const method = link.split('/').pop();
-        let payload = {};
-        try {
-          if (init.body && typeof init.body.entries === 'function') {
-            // sendPhoto/sendDocument بتبعت FormData — من غير كده الأزرار مش بتظهر في المحاكي
-            for (const [k, v] of init.body.entries()) payload[k] = typeof v === 'string' ? v : '[file]';
-          } else {
-            payload = JSON.parse(init.body || '{}');
-          }
-        } catch {
-          payload = {};
-        }
-        captured.push({ method, payload });
-        return { ok: true, json: async () => ({ ok: true, result: { message_id: 900001 } }) };
-      };
-      try { await handleUpdate(env, body.update); } catch (e) { return Response.json({ error: String(e), captured }); }
-      finally { globalThis.fetch = real; }
-      return Response.json({ ok: true, captured });
-    }
 
     if (request.method !== 'POST') return new Response('hamy');
 
