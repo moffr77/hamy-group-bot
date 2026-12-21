@@ -6,7 +6,7 @@ import { makeEnv, uniqueChat, sent } from './fake.js';
 import { handleUpdate } from '../src/index.js';
 import { handlePrivate } from '../src/features.js';
 import { registerGroup, getSettings, saveSettings } from '../src/store.js';
-import { runSalahReminder, toggleSalahReminder, isSalahDue, SALAH_GAP_MS } from '../src/salah-reminder.js';
+import { runSalahReminder, setSalahReminder, toggleSalahReminder, isSalahDue, SALAH_GAP_MS } from '../src/salah-reminder.js';
 
 const OWNER = 1, ADMIN = 2, MEMBER = 21, OTHER = 22, THIRD = 23;
 let n = 0;
@@ -56,9 +56,12 @@ test('«السلام عليكم» في الخاص بيرد برضه', async () =
 
 // ---------- تذكير الصلاة على النبي ----------
 
-test('تذكير الصلاة: أول مرة بيبدأ العدّ، وبعدها بيتبعت كل ١٧ ساعة', async () => {
+test('تذكير الصلاة: مقفول افتراضيًا — مفيش أي رسالة لحد ما الأدمن يشغّله', async () => {
   const { env, chat, calls } = await setup();
   const now = Date.now();
+  assert.equal(await runSalahReminder(env, now), 0, 'مفيش إرسال في جروب لسه مشغّلش');
+  assert.equal(said(calls, 0), '', 'ولا رسالة واحدة');
+  await setSalahReminder(env, chat, true);
   const first = await runSalahReminder(env, now);
   assert.equal(first, 0, 'أول مرة مش بيبعت — بيبدأ العدّ من دلوقتي');
   assert.ok((await getSettings(env, chat)).salahReminder?.lastAt, 'العدّ اتظبط');
@@ -83,7 +86,7 @@ test('قفل تذكير الصلاة: أدمن بس، وبيمنع الإرسا�
   assert.equal((await getSettings(env, chat)).salahReminder?.enabled, false);
   assert.match(said(calls, b), /قفلت/);
   await runSalahReminder(env, Date.now());
-  assert.doesNotMatch(said(calls, b), /الصلاة على النبي نور/, 'مفيش تذكير بعد القفل');
+  assert.doesNotMatch(said(calls, b), /اللهم صلّ/, 'مفيش تذكير بعد القفل');
 
   // وتشغيله تاني
   b = calls.length;
@@ -92,12 +95,13 @@ test('قفل تذكير الصلاة: أدمن بس، وبيمنع الإرسا�
   assert.equal(await toggleSalahReminder(env, chat), false, 'الأمر بيقلب الحالة');
 });
 
-test('isSalahDue: بيحترم القفل والوقت', () => {
+test('isSalahDue: مقفول افتراضيًا وبيحترم الوقت لما يتشغّل', () => {
   const now = Date.parse('2026-12-21T12:00:00Z');
-  assert.equal(isSalahDue({}, now), true, 'أول مرة');
-  assert.equal(isSalahDue({ salahReminder: { lastAt: new Date(now - 3600e3).toISOString() } }, now), false);
-  assert.equal(isSalahDue({ salahReminder: { lastAt: new Date(now - SALAH_GAP_MS - 3600e3).toISOString() } }, now), true);
-  assert.equal(isSalahDue({ salahReminder: { enabled: false, lastAt: new Date(0).toISOString() } }, now), false);
+  assert.equal(isSalahDue({}, now), false, 'مفيش تشغيل = مفيش تذكير');
+  assert.equal(isSalahDue({ salahReminder: { enabled: false } }, now), false);
+  assert.equal(isSalahDue({ salahReminder: { enabled: true } }, now), true, 'متشغّل ولسه مبعتش');
+  assert.equal(isSalahDue({ salahReminder: { enabled: true, lastAt: new Date(now - 3600e3).toISOString() } }, now), false);
+  assert.equal(isSalahDue({ salahReminder: { enabled: true, lastAt: new Date(now - SALAH_GAP_MS - 3600e3).toISOString() } }, now), true);
 });
 
 // ---------- تحديد العضو: رد · منشن · @يوزر · آيدي ----------
@@ -244,6 +248,12 @@ test('الكرون بينادي تذكير الصلاة على النبي', asyn
     waitUntil: (p) => waited.push(p),
   });
   await Promise.allSettled(waited);
-  // أول دورة بتظبط العدّ، فبنتأكد إن الإعداد اتكتب فعلًا من الكرون
-  assert.ok((await getSettings(env, chat)).salahReminder?.lastAt, 'الكرون وصّل لتذكير الصلاة وظبط العدّ');
+  assert.equal((await getSettings(env, chat)).salahReminder?.lastAt, undefined, 'الكرون مش بيبعت في جروب مشغّلش');
+  await setSalahReminder(env, chat, true);
+  const waited2 = [];
+  await worker.scheduled({ scheduledTime: Date.parse('2026-12-21T12:01:00Z'), cron: '*/10 * * * *' }, env, {
+    waitUntil: (p) => waited2.push(p),
+  });
+  await Promise.allSettled(waited2);
+  assert.ok((await getSettings(env, chat)).salahReminder?.lastAt, 'لما يتشغّل، الكرون بيبدأ العدّ');
 });

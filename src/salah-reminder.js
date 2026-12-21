@@ -11,7 +11,8 @@ export const SALAH_TEXT =
 
 /** هل الوقت جه؟ */
 export function isSalahDue(settings, now = Date.now()) {
-  if (settings?.salahReminder?.enabled === false) return false;
+  // مقفول افتراضيًا: مفيش رسالة دينية في جروب من غير ما الأدمن يشغّله بأمر
+  if (settings?.salahReminder?.enabled !== true) return false;
   const last = settings?.salahReminder?.lastAt ? Date.parse(settings.salahReminder.lastAt) : 0;
   if (!last) return true;
   const next = last + SALAH_GAP_MS + Number(settings?.salahReminder?.jitter || 0);
@@ -25,6 +26,7 @@ export async function runSalahReminder(env, now = Date.now()) {
   for (const g of groups) {
     const settings = await getSettings(env, g.chat_id);
     // أول مرة في الجروب: بنبدأ العدّ من دلوقتي، مش بنبعت على طول
+    if (settings?.salahReminder?.enabled !== true) continue;
     if (!settings?.salahReminder?.lastAt) {
       settings.salahReminder = {
         ...(settings.salahReminder || {}),
