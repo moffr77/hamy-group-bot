@@ -3,6 +3,7 @@ import { call, sendMessage, sendVoice, sendAudioBytes } from './tg.js';
 import { all, first, run } from './store.js';
 import { VOICE_OGG } from './voice-clips.js';
 import { edgeTtsMp3, EG_VOICES } from './edge-tts.js';
+import { geminiTts } from './gemini-tts.js';
 
 const MAX = 190;
 
@@ -91,9 +92,24 @@ export function mp3Duration(bytes) {
 }
 
 export async function sendVoiceText(env, chatId, text, extra = {}) {
-  // الصوت المصري الطبيعي الأول (Edge TTS)، وجوجل بديل لو الخدمة مش راضية
+  // الترتيب: Gemini (الأطبيع) → Edge (مصري) → جوجل (فصحى) — أول واحد ينجح يكفي
+  const gem = await geminiTts(env, text, { voice: extra.geminiVoice || 'Orus' }).catch(() => null);
+  if (gem) {
+    const sentWav = await sendAudioBytes(env, chatId, gem.wav, {
+      mime: 'audio/wav',
+      filename: 'voice.wav',
+      title: 'رسالة صوتية',
+      duration: gem.seconds,
+    });
+    if (sentWav?.ok) {
+      await run(env, 'INSERT INTO voice_log (chat_id, kind, at) VALUES (?, ?, ?)', [chatId, 'read-gemini', new Date().toISOString()]).catch(() => {});
+      return true;
+    }
+  }
   const voice = extra.voice === 'female' ? EG_VOICES.female : EG_VOICES.male;
   let mp3 = await edgeTtsMp3(text, { voice }).catch(() => null);
+  let kind = 'read-audio';
+  if (mp3) kind = 'read-edge';
   if (!mp3) mp3 = await ttsMp3(text);
   if (!mp3) return false;
   await call(env, 'sendChatAction', { chat_id: chatId, action: 'record_voice' }).catch(() => {});
@@ -102,7 +118,6 @@ export async function sendVoiceText(env, chatId, text, extra = {}) {
   // تيليجرام بيقبل «فويس» بصيغة OGG/Opus بس. اللي عندنا MP3، فبنبعته ملف صوت بالمدة الصح
   // (بيشتغل على طول) بدل ما يطلع فويس 0:00 مش بيتشغل.
   const sent = await sendAudioBytes(env, chatId, mp3, { ...meta, title: 'رسالة صوتية' });
-  const kind = 'read-audio';
   if (sent?.ok) await run(env, 'INSERT INTO voice_log (chat_id, kind, at) VALUES (?, ?, ?)', [chatId, kind, new Date().toISOString()]).catch(() => {});
   return Boolean(sent?.ok);
 }
