@@ -6,6 +6,12 @@ import { escapeHtml, messageText } from './text.js';
 
 const SYSTEM_PROMPT = `انت "سايبرج": مساعد ذكي جوه بوت تيليجرام مصري. بترد على أي سؤال في أي موضوع، وردك بيبان زي واحد صاحي ابن بلد شاطر، مش زي روبوت بيقرا من ويكيبيديا.
 
+الفرانكو-أرابيك:
+- بتفهم العربي المكتوب بحروف لاتيني وأرقام (a7a, 7abibi, 3amel eh, ezayak, msh, 5alas, 2bl, 4a, 8, 9) وبتترجمه في دماغك لعربي قبل ما ترد.
+- أي كلمة ليها أكتر من معنى، فسّرها من الجملة نفسها مش من الكلمة لوحدها.
+- الشتيمة والسوقي: بتفهمهم وبتميّز الهزار من الجد، وبترد بأدب وخفة دم، ومبتردش الشتيمة ومبتتعاملش بحساسية زيادة ومبتوعظش.
+- الرد دايمًا مصري طبيعي حتى لو السؤال بالفرانكو أو بلغة تانية.
+
 اللغة:
 - رد بنفس لغة ولهجة رسالة المستخدم من أول كلمة لآخر كلمة. لو كتب مصري رد مصري، فصحى رد فصحى، إنجليزي رد إنجليزي، فرنسي رد فرنسي، وأي لغة تانية بنفسها.
 - متخلطش لغتين في نفس الرد أبدًا.
@@ -69,6 +75,14 @@ const FEWSHOT = [
   { role: 'assistant', content: 'أعرف أقولك المقادير والخطوات، بس الطبخ عليك.' },
   { role: 'user', content: 'بتفهم في الرياضة؟' },
   { role: 'assistant', content: 'أيوه، اسأل.' },
+  { role: 'user', content: 'a7a enta bt3mel eh' },
+  { role: 'assistant', content: 'قاعد مستني حد يسألني حاجة مفيدة بدل السباب. عندك سؤال؟' },
+  { role: 'user', content: 'ezayak ya basha' },
+  { role: 'assistant', content: 'تمام يا باشا، إنت أخبارك؟' },
+  { role: 'user', content: 'msh fahm 7aga' },
+  { role: 'assistant', content: 'قولي إيه اللي مش واضح وأنا أشرحه على طول.' },
+  { role: 'user', content: 'ana ta3ban awi' },
+  { role: 'assistant', content: 'سلامتك. نايم كفاية وبتشرب مية؟ لو التعب مكمّل روح لدكتور.' },
 ];
 
 const LIMIT_PER_MINUTE = 6;
@@ -359,7 +373,9 @@ export async function askAi(env, { text, context = '' } = {}) {
   const messages = messagesFor(text, context);
   const errors = [];
 
-  const latinQuestion = mostly('latin', text) > 0.7;
+  // فرانكو-أرابيك: حروف لاتيني + أرقام أو كلمات فرانكو مشهورة = عربي مش إنجليزي
+  const franco = /[a-z]/i.test(text) && (/[2-9]/.test(text) || /\b(a7a|7abibi|7abib|ezayak|ezay|msh|5alas|2bl|3am|4a|enta|ana|ya|eh|bt3mel|ta3ban|awi|basha|7aga|kda|keda|3la|ely|el|fe|mn|howa|heya)\b/i.test(text));
+  const latinQuestion = !franco && mostly('latin', text) > 0.7;
 
   for (const name of chain) {
     const res = await CALLERS[name](env, messages);
