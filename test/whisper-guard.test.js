@@ -114,3 +114,56 @@ test('الحماية مقفولة: اللينك بيعدي', async () => {
   await handleUpdate(env, msg(chat, MEMBER, 'خدوا الملزمة من هنا https://example.com/file.pdf'));
   assert.equal(sent(calls.slice(before), 'deleteMessage').length, 0, 'مفيش مسح');
 });
+
+test('تقرير الأسبوع: بيجمع الألعاب والهمسات والصراحات والإجراءات وأعلى ٣', async () => {
+  const { weeklyReport } = await import('../src/extra.js');
+  const { env, chat } = await setup();
+  const at = new Date().toISOString();
+  await run(env, 'INSERT INTO points_log (chat_id, user_id, first_name, amount, at) VALUES (?, ?, ?, ?, ?)', [chat, MEMBER, 'متفوق', 400, at]);
+  await run(env, 'INSERT INTO points_log (chat_id, user_id, first_name, amount, at) VALUES (?, ?, ?, ?, ?)', [chat, OTHER, 'تاني', 120, at]);
+  await run(env, 'INSERT INTO game_log (chat_id, game, phase, at) VALUES (?, ?, ?, ?)', [chat, 'quiz', 'end', at]);
+  await run(env, 'INSERT INTO whispers (id, chat_id, from_id, to_id, body, created_at) VALUES (?, ?, ?, ?, ?, ?)', ['r1', chat, MEMBER, OTHER, 'سري', at]);
+  await run(env, 'INSERT INTO confessions (id, chat_id, from_id, to_id, body, awaiting, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)', ['r2', chat, MEMBER, OTHER, 'صراحة', at]);
+  await run(env, 'INSERT INTO admin_log (chat_id, actor, action, target, at) VALUES (?, ?, ?, ?, ?)', [chat, ADMIN, 'mute', MEMBER, at]);
+  const report = await weeklyReport(env, chat);
+  const text = report.caption;
+  assert.match(text, /لعبة/);
+  assert.match(text, /همسة/);
+  assert.match(text, /صراحة/);
+  assert.match(text, /إجراء إداري/);
+  assert.match(text, /متفوق/);
+  assert.match(text, /تاني/);
+});
+
+test('تقرير الأسبوع: أعضاء جدد + أكتر لعبة + مخالفات + أعلى ١٠', async () => {
+  const { weeklyReport } = await import('../src/extra.js');
+  const { env, chat } = await setup();
+  const at = new Date().toISOString();
+  for (let i = 0; i < 12; i += 1) {
+    await run(env, 'INSERT INTO members (chat_id, user_id, first_name, points, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?)', [chat, 500 + i, `لاعب${i}`, 100 - i, at, at]);
+    await run(env, 'INSERT INTO points_log (chat_id, user_id, first_name, amount, at) VALUES (?, ?, ?, ?, ?)', [chat, 500 + i, `لاعب${i}`, 100 - i, at]);
+  }
+  await run(env, 'INSERT INTO game_log (chat_id, game, phase, at) VALUES (?, ?, ?, ?)', [chat, 'rps', 'end', at]);
+  await run(env, 'INSERT INTO game_log (chat_id, game, phase, at) VALUES (?, ?, ?, ?)', [chat, 'rps', 'end', at]);
+  await run(env, 'INSERT INTO admin_log (chat_id, actor, action, target, at) VALUES (?, ?, ?, ?, ?)', [chat, ADMIN, 'mute', 500, at]);
+  const report = await weeklyReport(env, chat);
+  const text = report.caption;
+  assert.match(text, /أعضاء جدد: 12/, 'عدد الأعضاء الجدد');
+  assert.match(text, /أكتر لعبة: حجر ورقة مقص/, 'أكتر لعبة بالاسم العربي');
+  assert.match(text, /مخالفات: كتم 1/, 'المخالفات بنوعها');
+  assert.match(text, /لاعب9/, 'آخر واحد داخل في أعلى ١٠');
+  assert.doesNotMatch(text, /لاعب10/, 'رقم ١١ ميتعرضش');
+  assert.doesNotMatch(text, /لاعب11/, 'رقم ١٢ ميتعرضش');
+});
+
+test('first_seen بيتسجل أول مرة ويفضل زي ما هو', async () => {
+  const { touchMember } = await import('../src/store.js');
+  const { env, chat, db } = await setup();
+  await touchMember(env, chat, { id: MEMBER, first_name: 'u21' });
+  const first = db.prepare('SELECT first_seen FROM members WHERE chat_id = ? AND user_id = ?').get(chat, MEMBER).first_seen;
+  assert.ok(first, 'اتسجل');
+  await new Promise((r) => setTimeout(r, 5));
+  await touchMember(env, chat, { id: MEMBER, first_name: 'u21' });
+  const again = db.prepare('SELECT first_seen FROM members WHERE chat_id = ? AND user_id = ?').get(chat, MEMBER).first_seen;
+  assert.equal(again, first, 'مش بيتغير مع كل رسالة');
+});

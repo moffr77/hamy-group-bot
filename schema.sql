@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS members (
   streak      INTEGER NOT NULL DEFAULT 0,
   title       TEXT,
   last_seen   TEXT,
+  first_seen  TEXT,
   PRIMARY KEY (chat_id, user_id)
 );
 

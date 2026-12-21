@@ -139,13 +139,14 @@ export async function touchMember(env, chatId, user) {
   if (!user || user.is_bot) return;
   await run(
     env,
-    `INSERT INTO members (chat_id, user_id, first_name, username, last_seen)
-     VALUES (?, ?, ?, ?, ?)
+    `INSERT INTO members (chat_id, user_id, first_name, username, last_seen, first_seen)
+     VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT(chat_id, user_id) DO UPDATE SET
        first_name = excluded.first_name,
        username = excluded.username,
-       last_seen = excluded.last_seen`,
-    [chatId, user.id, user.first_name || '', user.username || '', new Date().toISOString()],
+       last_seen = excluded.last_seen,
+       first_seen = COALESCE(members.first_seen, excluded.first_seen)`,
+    [chatId, user.id, user.first_name || '', user.username || '', new Date().toISOString(), new Date().toISOString()],
   );
 }
 

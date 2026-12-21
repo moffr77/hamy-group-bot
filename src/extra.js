@@ -149,16 +149,41 @@ export async function weeklyReport(env, chatId) {
   const since = new Date(Date.now() - 7 * 86400000).toISOString();
   const rows = await all(
     env,
-    'SELECT user_id, first_name, SUM(amount) AS total FROM points_log WHERE chat_id = ? AND at >= ? AND amount > 0 GROUP BY user_id ORDER BY total DESC LIMIT 5',
+    'SELECT user_id, first_name, SUM(amount) AS total FROM points_log WHERE chat_id = ? AND at >= ? AND amount > 0 GROUP BY user_id ORDER BY total DESC LIMIT 10',
     [chatId, since],
   );
   const games = await first(env, 'SELECT COUNT(*) AS n FROM game_log WHERE chat_id = ? AND at >= ?', [chatId, since]);
-  const lines = rows.length ? rows.map((r, i) => `${ar(i + 1)}. ${escapeHtml(r.first_name || 'لاعب')} — ${ar(r.total)} نقطة`) : ['مفيش نقاط اتجمعت الأسبوع ده.'];
+  const whispers = await first(env, 'SELECT COUNT(*) AS n FROM whispers WHERE chat_id = ? AND created_at >= ?', [chatId, since]);
+  const actions = await first(env, 'SELECT COUNT(*) AS n FROM admin_log WHERE chat_id = ? AND at >= ?', [chatId, since]);
+  const confessions = await first(env, 'SELECT COUNT(*) AS n FROM confessions WHERE chat_id = ? AND created_at >= ? AND body != ?', [chatId, since, '']);
+  const fresh = await first(env, 'SELECT COUNT(*) AS n FROM members WHERE chat_id = ? AND first_seen >= ?', [chatId, since]);
+  const topGame = await first(env, 'SELECT game, COUNT(*) AS n FROM game_log WHERE chat_id = ? AND at >= ? GROUP BY game ORDER BY n DESC LIMIT 1', [chatId, since]);
+  const violations = await all(env, 'SELECT action, COUNT(*) AS n FROM admin_log WHERE chat_id = ? AND at >= ? GROUP BY action ORDER BY n DESC LIMIT 4', [chatId, since]);
+  const top = rows.length
+    ? rows.map((r, i) => {
+      const rank = rankOf(Number(r.total));
+      return `${ar(i + 1)}. ${escapeHtml(r.first_name || 'لاعب')} — ${ar(r.total)} · ${rank.emoji} ${rank.name}`;
+    })
+    : ['مفيش نقاط اتجمعت الأسبوع ده.'];
+  const activity = [
+    `🎮 ${ar(games?.n || 0)} لعبة`,
+    `🤫 ${ar(whispers?.n || 0)} همسة`,
+    `💬 ${ar(confessions?.n || 0)} صراحة`,
+    `🛡 ${ar(actions?.n || 0)} إجراء إداري`,
+  ].join(' · ');
+  const GAME_NAMES = { quiz: 'سؤال وجواب', guess: 'خمّن الرقم', fast: 'أسرع واحد', emoji: 'إيموجي', rps: 'حجر ورقة مقص', mafia: 'مافيا', arena: 'ساحة' };
+  const lines = [activity];
+  lines.push(`👥 أعضاء جدد: ${ar(fresh?.n || 0)}`);
+  if (topGame?.game) lines.push(`🔥 أكتر لعبة: ${GAME_NAMES[topGame.game] || escapeHtml(String(topGame.game))} (${ar(topGame.n)})`);
+  if (violations.length) {
+    const V_NAMES = { mute: 'كتم', unmute: 'فك كتم', kick: 'طرد', ban: 'حظر', unban: 'فك حظر', promote: 'ترقية', demote: 'تنزيل', warn: 'إنذار', confession: 'صراحة', lock: 'قفل', unlock: 'فتح' };
+    lines.push(`⚠️ مخالفات: ${violations.map((v) => `${V_NAMES[v.action] || escapeHtml(String(v.action))} ${ar(v.n)}`).join(' · ')}`);
+  }
   return { banner: 'main', caption: card({
     title: 'تقرير الأسبوع',
     status: 'آخر ٧ أيام',
-    body: [`🎮 ${ar(games?.n || 0)} لعبة`, ...lines],
-    foot: 'يتنزل كل أسبوع لوحده',
+    body: [...lines, '', '🏆 <b>أنشط ١٠</b>', ...top],
+    foot: 'بيتنزل كل أسبوع لوحده، وتقدر تطلبه بأمر «تقرير»',
   }) };
 }
 
