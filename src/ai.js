@@ -415,6 +415,25 @@ async function callWorkersAi(env, messages) {
   }
 }
 
+/** كاش ردود في D1 — الذاكرة في الـisolate بتموت، فالكاش الدائم بيقلل النداءات فعليًا. */
+const CACHE_MS = 7 * 24 * 60 * 60 * 1000;
+
+async function cacheGet(env, key) {
+  const row = await first(env, 'SELECT answer FROM ai_cache WHERE qkey = ? AND at > ?', [
+    key,
+    new Date(Date.now() - CACHE_MS).toISOString(),
+  ]).catch(() => null);
+  return row?.answer || '';
+}
+
+async function cachePut(env, key, answer) {
+  await run(
+    env,
+    'INSERT INTO ai_cache (qkey, answer, at) VALUES (?, ?, ?) ON CONFLICT(qkey) DO UPDATE SET answer = excluded.answer, at = excluded.at',
+    [key, String(answer).slice(0, 1500), new Date().toISOString()],
+  ).catch(() => {});
+}
+
 /** سؤال للـAI. بيرجع { ok, text, provider } — النص منظّف وجاهز للإرسال. */
 const CALLERS = {
   groq: callGroq,
@@ -445,23 +464,26 @@ export function isPractical(text) {
 }
 
 const REPLY_CACHE = new Map(); // نص السؤال -> { text, at }
-const CACHE_MS = 60 * 60 * 1000;
+
 
 function cacheKey(text) {
   return String(text || '').replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
 /** ردود متكررة (تحية/نكتة/مين انت) من الكاش عشان الكوتة متتصرفش. */
-export async function askAi(env, { text, context = '', maxChars = null, meta = '' } = {}) {
+export async function askAi(env, { text, context = '', maxChars = null, meta = '', cache = false } = {}) {
   const chain = providerChain(env);
   if (!chain.length) return { ok: false, error: 'off' };
 
   // كاش: أسئلة قصيرة من غير سياق — بنرد من الذاكرة لو لسه طازة
   const key = cacheKey(text);
-  const cacheable = !context && !meta && key.length <= 40;
+  // كاش: سؤال عام ومتكرر — حتى لو معاه سياق، لو المستدعي سامح بالكاش
+  const cacheable = key.length <= 80 && (cache || (!context && !meta));
   if (cacheable) {
     const hit = REPLY_CACHE.get(key);
     if (hit && Date.now() - hit.at < CACHE_MS) return { ok: true, text: hit.text, provider: 'cache' };
+    const stored = await cacheGet(env, key);
+    if (stored) return { ok: true, text: stored, provider: 'cache' };
   }
   const messages = messagesFor(text, context, meta);
   const errors = [];
@@ -494,6 +516,7 @@ export async function askAi(env, { text, context = '', maxChars = null, meta = '
       if (cacheable) {
         if (REPLY_CACHE.size > 400) REPLY_CACHE.clear();
         REPLY_CACHE.set(key, { text: clean, at: Date.now() });
+        await cachePut(env, key, clean.replace(/\[\[REF:[\s\S]*?\]\]/gi, '').trim());
       }
       return { ok: true, text: clean, provider: name };
     }
@@ -1169,7 +1192,9 @@ export async function answerQuestion(env, message, question, { context = '' } = 
     ? `${francoToArabic(question)}\n\n(الرسالة دي بتسأل عن: ${refsBlock.resolved}${refsBlock.note ? ` — ${refsBlock.note}` : ''}. رد عنه هو بالتحديد، وابتدئ باسمه، ومتسألوش مين.)`
     : francoToArabic(question);
   const deadline = new Promise((resolve) => setTimeout(() => resolve({ ok: false, error: 'deadline' }), 14000));
-  const work = Promise.race([askAi(env, { text: asked, context: fullContext, meta: REF_META }), deadline]);
+  // سؤال عام ومتكرر (مش متابعة كلام)؟ نسمح بالكاش عشان نداءات المزوّدين تقل
+  const generic = !refsBlock.resolved && String(question).trim().length >= 8;
+  const work = Promise.race([askAi(env, { text: asked, context: fullContext, meta: REF_META, cache: generic }), deadline]);
   const quick = await Promise.race([work, sleep(2500).then(() => null)]);
   let placeholder = null;
   if (quick === null) {

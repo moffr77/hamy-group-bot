@@ -201,3 +201,10 @@ CREATE TABLE IF NOT EXISTS bot_games (
   updated_at TEXT,
   PRIMARY KEY (user_id, game)
 );
+
+-- كاش ردود الـAI (بيقلل النداءات على المزوّدين)
+CREATE TABLE IF NOT EXISTS ai_cache (
+  qkey   TEXT PRIMARY KEY,
+  answer TEXT NOT NULL,
+  at     TEXT NOT NULL
+);

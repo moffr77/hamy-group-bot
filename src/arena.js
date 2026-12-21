@@ -37,10 +37,10 @@ async function gamesAllowed(env, message, settings) {
   if (await isChatAdmin(env, chatId, message.from?.id)) {
     settings.games = { ...(settings.games || {}), enabled: true };
     await saveSettings(env, chatId, settings);
-    await sendMessage(env, chatId, 'الألعاب كانت مقفولة، فتحتها لك. يلا بينا 🎮');
+    await send(env, chatId, 'الألعاب كانت مقفولة، فتحتها لك. يلا بينا 🎮');
     return true;
   }
-  await sendMessage(env, chatId, LIVE.off());
+  await send(env, chatId, LIVE.off());
   return false;
 }
 
@@ -53,6 +53,39 @@ const LIVE = {
   cancelled: () => 'قفلت اللعبة. نبدأ تاني وقت ما تحبوا.',
   unknown: () => 'اللعبة دي مش عارفها. اكتب «الالعاب» وشوف القايمة.',
 };
+
+/** أي كيبورد جوه لعبة شغالة بياخد «ابدأ من جديد» و«إلغاء» تلقائيًا. */
+function withGameButtons(chatId, extra = {}) {
+  const st = arena.get(chatId);
+  if (!st) return extra;
+  const kb = extra && extra.reply_markup;
+  if (!kb || !Array.isArray(kb.inline_keyboard)) {
+    return {
+      ...(extra || {}),
+      reply_markup: {
+        inline_keyboard: [
+          [
+            { text: '🔄 ابدأ من جديد', callback_data: `rs:${st.type}` },
+            { text: '✖️ إلغاء', callback_data: 'cn:game' },
+          ],
+        ],
+      },
+    };
+  }
+  const has = kb.inline_keyboard.some((row) => row.some((b) => String(b.callback_data || '').startsWith('rs:')));
+  if (has) return extra;
+  const rows = [
+    ...kb.inline_keyboard,
+    [
+      { text: '🔄 ابدأ من جديد', callback_data: `rs:${st.type}` },
+      { text: '✖️ إلغاء', callback_data: 'cn:game' },
+    ],
+  ];
+  return { ...extra, reply_markup: { ...kb, inline_keyboard: rows } };
+}
+
+const send = (env, chatId, text, extra = {}) => sendMessage(env, chatId, text, withGameButtons(chatId, extra));
+const edit = (env, chatId, messageId, text, extra = {}) => editMessage(env, chatId, messageId, text, withGameButtons(chatId, extra));
 
 function setGame(chatId, game) {
   // كل لعبة ليها مهلة: 5 دقايق من غير تفاعل وتقفل لوحدها
@@ -167,11 +200,11 @@ async function startHangmanImpl(env, message, settings) {
   // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
   if (arena.has(chatId)) {
     if (isPrivateChat(chatId)) end(chatId);
-    else return sendMessage(env, chatId, LIVE.busy());
+    else return send(env, chatId, LIVE.busy());
   }
   const [word, hint] = pick(WORDS);
   const state = setGame(chatId, { type: 'hangman', word: normalise(word), shown: new Set(), wrong: new Set(), tries: 6 });
-  return sendMessage(env, chatId, hangmanText(state, hint), { reply_markup: hangmanKeyboard(state) });
+  return send(env, chatId, hangmanText(state, hint), { reply_markup: hangmanKeyboard(state) });
 }
 
 function hangmanText(state, hint = '') {
@@ -210,20 +243,20 @@ async function hangmanGuess(env, cb, ch) {
       await answerCallback(env, cb.id, 'حرف صح 🎉');
       await award(env, chatId, cb.from.id, 3);
       end(chatId);
-      return editMessage(env, chatId, cb.message.message_id, `🏆 ${escapeHtml(displayName(cb.from))} فكّها: <b>${state.word}</b>\nخد <b>3</b> نقط.`);
+      return edit(env, chatId, cb.message.message_id, `🏆 ${escapeHtml(displayName(cb.from))} فكّها: <b>${state.word}</b>\nخد <b>3</b> نقط.`);
     }
     await answerCallback(env, cb.id, 'حرف صح ✅');
-    return editMessage(env, chatId, cb.message.message_id, hangmanText(state), { reply_markup: hangmanKeyboard(state) });
+    return edit(env, chatId, cb.message.message_id, hangmanText(state), { reply_markup: hangmanKeyboard(state) });
   }
   state.wrong.add(ch);
   state.tries -= 1;
   if (state.tries <= 0) {
     await answerCallback(env, cb.id, 'خلصت المحاولات 💀');
     end(chatId);
-    return editMessage(env, chatId, cb.message.message_id, `💀 خلصت المحاولات. الكلمة كانت: <b>${state.word}</b>\nاكتب «المشنقة» لو عايزين جولة تانية.`);
+    return edit(env, chatId, cb.message.message_id, `💀 خلصت المحاولات. الكلمة كانت: <b>${state.word}</b>\nاكتب «المشنقة» لو عايزين جولة تانية.`);
   }
   await answerCallback(env, cb.id, 'حرف غلط ❌');
-  return editMessage(env, chatId, cb.message.message_id, hangmanText(state), { reply_markup: hangmanKeyboard(state) });
+  return edit(env, chatId, cb.message.message_id, hangmanText(state), { reply_markup: hangmanKeyboard(state) });
 }
 
 // ---------------- 2) حجر ورقة مقص ----------------
@@ -237,10 +270,10 @@ async function startRpsImpl(env, message, settings) {
   // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
   if (arena.has(chatId)) {
     if (isPrivateChat(chatId)) end(chatId);
-    else return sendMessage(env, chatId, LIVE.busy());
+    else return send(env, chatId, LIVE.busy());
   }
   setGame(chatId, { type: 'rps', player: message.from.id, name: displayName(message.from), score: 0, bot: 0, round: 1 });
-  return sendMessage(env, chatId, `✊✋✌️ <b>حجر ورقة مقص</b>\n${escapeHtml(displayName(message.from))} قصاديّ أنا. أفضل من 3 جولات.\nاختار:`, {
+  return send(env, chatId, `✊✋✌️ <b>حجر ورقة مقص</b>\n${escapeHtml(displayName(message.from))} قصاديّ أنا. أفضل من 3 جولات.\nاختار:`, {
     reply_markup: {
       inline_keyboard: [[
         { text: RPS.rock, callback_data: 'rps:rock' },
@@ -271,13 +304,13 @@ async function rpsPlay(env, cb, choice) {
     if (state.score > state.bot) {
       await award(env, chatId, state.player, 5);
       await answerCallback(env, cb.id, 'كسبت 🏆');
-      return editMessage(env, chatId, cb.message.message_id, `${body}\n\n🏆 ${escapeHtml(state.name)} كسب المباراة وخد <b>2</b> نقطة.`);
+      return edit(env, chatId, cb.message.message_id, `${body}\n\n🏆 ${escapeHtml(state.name)} كسب المباراة وخد <b>2</b> نقطة.`);
     }
     await answerCallback(env, cb.id, 'أنا كسبت 😎');
-    return editMessage(env, chatId, cb.message.message_id, `${body}\n\nأنا كسبت المباراة 😎 جرّب تاني.`);
+    return edit(env, chatId, cb.message.message_id, `${body}\n\nأنا كسبت المباراة 😎 جرّب تاني.`);
   }
   await answerCallback(env, cb.id, line);
-  return editMessage(env, chatId, cb.message.message_id, body, {
+  return edit(env, chatId, cb.message.message_id, body, {
     reply_markup: {
       inline_keyboard: [[
         { text: RPS.rock, callback_data: 'rps:rock' },
@@ -296,10 +329,10 @@ async function startNumGuessImpl(env, message, settings) {
   // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
   if (arena.has(chatId)) {
     if (isPrivateChat(chatId)) end(chatId);
-    else return sendMessage(env, chatId, LIVE.busy());
+    else return send(env, chatId, LIVE.busy());
   }
   setGame(chatId, { type: 'num', answer: 1 + Math.floor(Math.random() * 100), tries: 0 });
-  return sendMessage(env, chatId, '🔢 <b>خمّن الرقم</b>\nفكرت في رقم من 1 لـ100. اكتبوا أرقامكم، وأنا هقول أكبر ولا أصغر.');
+  return send(env, chatId, '🔢 <b>خمّن الرقم</b>\nفكرت في رقم من 1 لـ100. اكتبوا أرقامكم، وأنا هقول أكبر ولا أصغر.');
 }
 
 // ---------------- 4) تحدي سريع ----------------
@@ -312,12 +345,12 @@ async function startFastImpl(env, message, settings) {
   // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
   if (arena.has(chatId)) {
     if (isPrivateChat(chatId)) end(chatId);
-    else return sendMessage(env, chatId, LIVE.busy());
+    else return send(env, chatId, LIVE.busy());
   }
   const word = pick(FAST);
   setGame(chatId, { type: 'fast', answer: normalise(word), started: Date.now() });
   const letters = [...word].sort(() => Math.random() - 0.5).join('');
-  return sendMessage(env, chatId, `⚡ <b>تحدي سريع</b>\nرتّب الحروف: <b>${letters}</b>\nأول واحد يكتب الكلمة الصح.`);
+  return send(env, chatId, `⚡ <b>تحدي سريع</b>\nرتّب الحروف: <b>${letters}</b>\nأول واحد يكتب الكلمة الصح.`);
 }
 
 // ---------------- 5) أسئلة ثقافية ----------------
@@ -338,13 +371,13 @@ async function startQuizImpl(env, message, settings, category = null) {
   // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
   if (arena.has(chatId)) {
     if (isPrivateChat(chatId)) end(chatId);
-    else return sendMessage(env, chatId, LIVE.busy());
+    else return send(env, chatId, LIVE.busy());
   }
   const q = await pickQuestion(env, chatId, category);
   const id = Date.now().toString(36);
   setGame(chatId, { type: 'quiz', id, q, asked: Date.now() });
   await rememberQuestion(env, chatId, q);
-  return sendMessage(
+  return send(
     env,
     chatId,
     `❓ <b>${q.cat}</b>\n<b>${q.q}</b>`,
@@ -380,7 +413,7 @@ async function quizAnswer(env, cb, id, index) {
       ? `\n🔥 ستريك ${ar(streak)}`
       : '';
   // من غير خطوط فاصلة ولا كلام زيادة — وزرارين يكمّل بيهم على طول
-  return editMessage(
+  return edit(
     env,
     chatId,
     cb.message.message_id,
@@ -404,7 +437,7 @@ async function startLudoImpl(env, message, settings) {
   // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
   if (arena.has(chatId)) {
     if (isPrivateChat(chatId)) end(chatId);
-    else return sendMessage(env, chatId, LIVE.busy());
+    else return send(env, chatId, LIVE.busy());
   }
   const solo = isPrivateChat(chatId);
   setGame(chatId, {
@@ -421,11 +454,11 @@ async function startLudoImpl(env, message, settings) {
   });
   const st = arena.get(chatId);
   if (solo) {
-    return sendMessage(env, chatId, `${ludoText(st)}\n${pick(BOT_TAUNTS.start)}`, {
+    return send(env, chatId, `${ludoText(st)}\n${pick(BOT_TAUNTS.start)}`, {
       reply_markup: { inline_keyboard: [[{ text: '🎲 ارمي', callback_data: 'ld:roll' }]] },
     });
   }
-  return sendMessage(env, chatId, ludoText(st), {
+  return send(env, chatId, ludoText(st), {
     reply_markup: { inline_keyboard: [[{ text: '🎯 سجّلني', callback_data: 'ld:join' }], [{ text: '🚀 ابدأ', callback_data: 'ld:go' }]] },
   });
 }
@@ -459,7 +492,7 @@ async function ludoEnd(env, chatId, cb, state, player, note) {
   if (player.bot && human) {
     const rec = await botResult(env, human.id, 'ludo', 'loss');
     await answerCallback(env, cb.id, 'خسرت');
-    return editMessage(
+    return edit(
       env,
       chatId,
       cb.message.message_id,
@@ -469,7 +502,7 @@ async function ludoEnd(env, chatId, cb, state, player, note) {
   await award(env, chatId, player.id, 5);
   if (human) await botResult(env, human.id, 'ludo', 'win');
   await answerCallback(env, cb.id, 'وصلت 🏆');
-  return editMessage(env, chatId, cb.message.message_id, `🏆 ${escapeHtml(player.name)} وصل 30 وكسب اللودو!\n${note}\nخد <b>5</b> نقط.`);
+  return edit(env, chatId, cb.message.message_id, `🏆 ${escapeHtml(player.name)} وصل 30 وكسب اللودو!\n${note}\nخد <b>5</b> نقط.`);
 }
 
 async function ludoCallback(env, cb, action) {
@@ -482,7 +515,7 @@ async function ludoCallback(env, cb, action) {
     if (state.players.length >= 4) return answerCallback(env, cb.id, 'الملعب كامل (4 لاعبين).');
     state.players.push({ id: cb.from.id, name: displayName(cb.from), pos: 0 });
     await answerCallback(env, cb.id, 'سجّلتك 🎯');
-    return editMessage(env, chatId, cb.message.message_id, ludoText(state), {
+    return edit(env, chatId, cb.message.message_id, ludoText(state), {
       reply_markup: { inline_keyboard: [[{ text: '🎯 سجّلني', callback_data: 'ld:join' }], [{ text: '🚀 ابدأ', callback_data: 'ld:go' }]] },
     });
   }
@@ -492,7 +525,7 @@ async function ludoCallback(env, cb, action) {
     state.started = true;
     state.turn = 0;
     await answerCallback(env, cb.id, 'يلا بينا 🚀');
-    return editMessage(env, chatId, cb.message.message_id, ludoText(state), {
+    return edit(env, chatId, cb.message.message_id, ludoText(state), {
       reply_markup: { inline_keyboard: [[{ text: '🎲 ارمي', callback_data: 'ld:roll' }]] },
     });
   }
@@ -512,7 +545,7 @@ async function ludoCallback(env, cb, action) {
       state.turn = (state.turn + 1) % state.players.length;
     }
     await answerCallback(env, cb.id, note);
-    return editMessage(env, chatId, cb.message.message_id, `${ludoText(state)}\n\n${note}`, {
+    return edit(env, chatId, cb.message.message_id, `${ludoText(state)}\n\n${note}`, {
       reply_markup: { inline_keyboard: [[{ text: '🎲 ارمي', callback_data: 'ld:roll' }]] },
     });
   }
@@ -527,7 +560,7 @@ async function startDominoImpl(env, message, settings) {
   // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
   if (arena.has(chatId)) {
     if (isPrivateChat(chatId)) end(chatId);
-    else return sendMessage(env, chatId, LIVE.busy());
+    else return send(env, chatId, LIVE.busy());
   }
   const solo = isPrivateChat(chatId);
   setGame(chatId, {
@@ -547,11 +580,11 @@ async function startDominoImpl(env, message, settings) {
   if (solo) {
     dealDomino(st);
     st.started = true;
-    return sendMessage(env, chatId, `${dominoText(st)}\n${pick(BOT_TAUNTS.start)}`, {
+    return send(env, chatId, `${dominoText(st)}\n${pick(BOT_TAUNTS.start)}`, {
       reply_markup: { inline_keyboard: [dominoHand(st.players[st.turn].hand)] },
     });
   }
-  return sendMessage(env, chatId, '🧱 <b>دومينو</b>\nسجّلوا نفسكم (2 لاعبين)، وبعدين ابدأ. كل واحد 5 قطع، واللي يخلص قبل التاني يكسب.', {
+  return send(env, chatId, '🧱 <b>دومينو</b>\nسجّلوا نفسكم (2 لاعبين)، وبعدين ابدأ. كل واحد 5 قطع، واللي يخلص قبل التاني يكسب.', {
     reply_markup: { inline_keyboard: [[{ text: '🎯 سجّلني', callback_data: 'dm:join' }], [{ text: '🚀 ابدأ', callback_data: 'dm:go' }]] },
   });
 }
@@ -620,7 +653,7 @@ async function dominoCallback(env, cb, action, arg) {
     if (state.players.some((p) => p.id === cb.from.id)) return answerCallback(env, cb.id, 'إنت مسجّل.');
     state.players.push({ id: cb.from.id, name: displayName(cb.from), hand: [] });
     await answerCallback(env, cb.id, 'سجّلتك 🎯');
-    return editMessage(env, chatId, cb.message.message_id, '🧱 <b>دومينو</b>\nاللاعبين: ' + state.players.map((p) => escapeHtml(p.name)).join(' · '), {
+    return edit(env, chatId, cb.message.message_id, '🧱 <b>دومينو</b>\nاللاعبين: ' + state.players.map((p) => escapeHtml(p.name)).join(' · '), {
       reply_markup: { inline_keyboard: [[{ text: '🎯 سجّلني', callback_data: 'dm:join' }], [{ text: '🚀 ابدأ', callback_data: 'dm:go' }]] },
     });
   }
@@ -629,7 +662,7 @@ async function dominoCallback(env, cb, action, arg) {
     dealDomino(state);
     state.started = true;
     await answerCallback(env, cb.id, 'يلا 🚀');
-    return sendMessage(env, chatId, dominoText(state), { reply_markup: { inline_keyboard: [dominoHand(state.players[state.turn].hand)] } });
+    return send(env, chatId, dominoText(state), { reply_markup: { inline_keyboard: [dominoHand(state.players[state.turn].hand)] } });
   }
   if (action === 'p') {
     const current = state.players[state.turn];
@@ -642,13 +675,13 @@ async function dominoCallback(env, cb, action, arg) {
         const human = state.players.find((p) => !p.bot);
         if (human) await botResult(env, human.id, 'domino', 'loss');
         await answerCallback(env, cb.id, 'خسرت');
-        return editMessage(env, chatId, cb.message.message_id, `💀 <b>${BOT_NAME}</b> خلّص قطعه وكسب الدومينو.\n${pick(BOT_TAUNTS.botWin)}`);
+        return edit(env, chatId, cb.message.message_id, `💀 <b>${BOT_NAME}</b> خلّص قطعه وكسب الدومينو.\n${pick(BOT_TAUNTS.botWin)}`);
       }
       await award(env, chatId, current.id, 4);
       const human = state.players.find((p) => !p.bot);
       if (human) await botResult(env, human.id, 'domino', 'win');
       await answerCallback(env, cb.id, 'خلصت 🏆');
-      return editMessage(env, chatId, cb.message.message_id, `🏆 ${escapeHtml(current.name)} خلّص قطعه وكسب الدومينو.\nخد <b>4</b> نقط.`);
+      return edit(env, chatId, cb.message.message_id, `🏆 ${escapeHtml(current.name)} خلّص قطعه وكسب الدومينو.\nخد <b>4</b> نقط.`);
     }
     // لو اللي بعده مش عنده قطعة تمشي، بنعدّيه. ولو الاتنين واقفين، اللي قطعه أقل يكسب.
     state.turn = (state.turn + 1) % 2;
@@ -658,7 +691,7 @@ async function dominoCallback(env, cb, action, arg) {
         const winner = a.hand.length <= b.hand.length ? a : b;
         end(chatId);
         await award(env, chatId, winner.id, 4);
-        return editMessage(env, chatId, cb.message.message_id, `🧱 الاتنين وقفوا. ${escapeHtml(winner.name)} كان أقرب للفوز وكسب الدومينو.\nخد <b>4</b> نقط.`);
+        return edit(env, chatId, cb.message.message_id, `🧱 الاتنين وقفوا. ${escapeHtml(winner.name)} كان أقرب للفوز وكسب الدومينو.\nخد <b>4</b> نقط.`);
       }
       state.turn = (state.turn + 1) % 2;
     }
@@ -672,7 +705,7 @@ async function dominoCallback(env, cb, action, arg) {
         const human = state.players.find((p) => !p.bot);
         if (human) await botResult(env, human.id, 'domino', 'loss');
         await answerCallback(env, cb.id, 'خسرت');
-        return editMessage(env, chatId, cb.message.message_id, `💀 <b>${BOT_NAME}</b> خلّص قطعه وكسب الدومينو.\n${pick(BOT_TAUNTS.botWin)}`);
+        return edit(env, chatId, cb.message.message_id, `💀 <b>${BOT_NAME}</b> خلّص قطعه وكسب الدومينو.\n${pick(BOT_TAUNTS.botWin)}`);
       }
       botNote = '\nالبوت لعب قطعة.';
       state.turn = (state.turn + 1) % 2;
@@ -686,7 +719,7 @@ async function dominoCallback(env, cb, action, arg) {
         if (human && winner.bot) await botResult(env, human.id, 'domino', 'loss');
         if (human && !winner.bot) await botResult(env, human.id, 'domino', 'win');
         if (!winner.bot) await award(env, chatId, winner.id, 4);
-        return editMessage(
+        return edit(
           env,
           chatId,
           cb.message.message_id,
@@ -697,7 +730,7 @@ async function dominoCallback(env, cb, action, arg) {
     }
     await answerCallback(env, cb.id, 'اتلعب ✅');
     const next = state.players[state.turn];
-    return sendMessage(env, chatId, `${dominoText(state)}\n\nدور ${escapeHtml(next.name)}${botNote}`, {
+    return send(env, chatId, `${dominoText(state)}\n\nدور ${escapeHtml(next.name)}${botNote}`, {
       reply_markup: { inline_keyboard: [dominoHand(next.hand)] },
     });
   }
@@ -717,10 +750,10 @@ async function startMafiaImpl(env, message, settings) {
   // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
   if (arena.has(chatId)) {
     if (isPrivateChat(chatId)) end(chatId);
-    else return sendMessage(env, chatId, LIVE.busy());
+    else return send(env, chatId, LIVE.busy());
   }
   setGame(chatId, { type: 'mafia', phase: 'join', players: [], host: message.from.id, round: 0 });
-  return sendMessage(env, chatId, '🕵️ <b>مافيا</b>\nسجّلوا نفسكم (4 على الأقل). كل واحد هياخد دوره في الخاص.\nمفيش كلام في الخاص مع حد — اللي يخالف بيخرج.', {
+  return send(env, chatId, '🕵️ <b>مافيا</b>\nسجّلوا نفسكم (4 على الأقل). كل واحد هياخد دوره في الخاص.\nمفيش كلام في الخاص مع حد — اللي يخالف بيخرج.', {
     reply_markup: { inline_keyboard: [[{ text: '🎯 سجّلني', callback_data: 'mf:join' }], [{ text: '🚀 ابدأ', callback_data: 'mf:go' }]] },
   });
 }
@@ -746,7 +779,7 @@ async function mafiaCallback(env, cb, action, arg) {
     state.players.push({ id: cb.from.id, name: displayName(cb.from), alive: true, role: null });
     await logGame(env, chatId, 'mafia', 'join', { actor: cb.from.id, detail: 'اللاعب رقم ' + state.players.length });
     await answerCallback(env, cb.id, 'سجّلتك 🎯');
-    return editMessage(env, chatId, cb.message.message_id, `🕵️ <b>مافيا</b>\nاللاعبين (${ar(state.players.length)}): ${state.players.map((p) => escapeHtml(p.name)).join(' · ')}`, {
+    return edit(env, chatId, cb.message.message_id, `🕵️ <b>مافيا</b>\nاللاعبين (${ar(state.players.length)}): ${state.players.map((p) => escapeHtml(p.name)).join(' · ')}`, {
       reply_markup: { inline_keyboard: [[{ text: '🎯 سجّلني', callback_data: 'mf:join' }], [{ text: '🚀 ابدأ', callback_data: 'mf:go' }]] },
     });
   }
@@ -785,7 +818,7 @@ async function mafiaCallback(env, cb, action, arg) {
         reply_markup: { inline_keyboard: mafiaAlive(state).filter((p) => p.id !== s.id).map((p) => [{ text: p.name, callback_data: `mf:check:${p.id}` }]) },
       });
     }
-    return sendMessage(env, chatId, `🌙 <b>الليل الأول</b>\nالمافيا والدكتور والشريف بيختاروا في الخاص. استنوا شوية.`);
+    return send(env, chatId, `🌙 <b>الليل الأول</b>\nالمافيا والدكتور والشريف بيختاروا في الخاص. استنوا شوية.`);
   }
   if (['kill', 'save', 'check'].includes(action)) {
     const actor = state.players.find((p) => p.id === cb.from.id);
@@ -840,14 +873,14 @@ async function mafiaResolveNightImpl(env, chatId) {
   if (mafiaLeft === 0) {
     await logGame(env, chatId, 'mafia', 'end', { detail: 'المواطنين كسبوا' });
     end(chatId);
-    return sendMessage(env, chatId, `${line}\n\n🏆 المواطنين كسبوا! المافيا خلصت.`);
+    return send(env, chatId, `${line}\n\n🏆 المواطنين كسبوا! المافيا خلصت.`);
   }
   if (mafiaLeft >= alive.length - mafiaLeft) {
     await logGame(env, chatId, 'mafia', 'end', { detail: 'المافيا كسبت' });
     end(chatId);
-    return sendMessage(env, chatId, `${line}\n\n🕵️ المافيا كسبت! عددهم بقى أكبر من الباقي.`);
+    return send(env, chatId, `${line}\n\n🕵️ المافيا كسبت! عددهم بقى أكبر من الباقي.`);
   }
-  await sendMessage(env, chatId, `${line}\n\n🗳 صوّتوا على اللي تشكوا فيه:`, {
+  await send(env, chatId, `${line}\n\n🗳 صوّتوا على اللي تشكوا فيه:`, {
     reply_markup: { inline_keyboard: alive.map((p) => [{ text: p.name, callback_data: `mf:vote:${p.id}` }]) },
   });
   return true;
@@ -861,17 +894,17 @@ async function mafiaResolveVoteImpl(env, chatId) {
   for (const id of Object.values(state.votes || {})) tally[id] = (tally[id] || 0) + 1;
   const top = Object.entries(tally).sort((a, b) => b[1] - a[1])[0];
   if (!top) {
-    await sendMessage(env, chatId, 'محدش صوّت. الليل جاي تاني.');
+    await send(env, chatId, 'محدش صوّت. الليل جاي تاني.');
   } else {
     const out = state.players.find((p) => p.id === Number(top[0]));
     out.alive = false;
     await logGame(env, chatId, 'mafia', 'vote_result', { target: out.id, detail: 'خرج وكان ' + out.role });
-    await sendMessage(env, chatId, `🗳 أكتر الأصوات على ${escapeHtml(out.name)} — خرج من اللعبة. وكان <b>${out.role}</b>.`);
+    await send(env, chatId, `🗳 أكتر الأصوات على ${escapeHtml(out.name)} — خرج من اللعبة. وكان <b>${out.role}</b>.`);
     const alive = mafiaAlive(state);
     const mafiaLeft = alive.filter((p) => p.role === 'مافيا').length;
     if (mafiaLeft === 0 || mafiaLeft >= alive.length - mafiaLeft) {
       end(chatId);
-      return sendMessage(env, chatId, mafiaLeft === 0 ? '🏆 المواطنين كسبوا!' : '🕵️ المافيا كسبت!');
+      return send(env, chatId, mafiaLeft === 0 ? '🏆 المواطنين كسبوا!' : '🕵️ المافيا كسبت!');
     }
   }
   state.phase = 'night';
@@ -884,7 +917,7 @@ async function mafiaResolveVoteImpl(env, chatId) {
       reply_markup: { inline_keyboard: mafiaAlive(state).filter((p) => p.role !== 'مافيا').map((p) => [{ text: p.name, callback_data: `mf:kill:${p.id}` }]) },
     });
   }
-  return sendMessage(env, chatId, `🌙 <b>الليل ${ar(state.round)}</b> بدأ.`);
+  return send(env, chatId, `🌙 <b>الليل ${ar(state.round)}</b> بدأ.`);
 }
 
 // ---------------- 9) كلمة السر ----------------
@@ -895,18 +928,18 @@ async function startPasswordImpl(env, message, settings) {
   // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
   if (arena.has(chatId)) {
     if (isPrivateChat(chatId)) end(chatId);
-    else return sendMessage(env, chatId, LIVE.busy());
+    else return send(env, chatId, LIVE.busy());
   }
   if (isPrivateChat(chatId)) {
     setGame(chatId, { type: 'pwd_bot', phase: 'describe', tries: 0, hints: [], expiresAt: Date.now() + GAME_TTL_MS });
-    return sendMessage(
+    return send(
       env,
       chatId,
       '🔑 <b>كلمة السر</b>\nفكّر في أي كلمة، ووصفها لي في رسالة واحدة (من غير ما تكتبها) وأنا أحاول أخمّنها.\nعندك 3 تخمينات.',
     );
   }
   const [word] = pick(WORDS);
-  const note = await sendMessage(env, chatId, `🔑 <b>كلمة السر لـ${escapeHtml(displayName(message.from))}:</b> ${word}\n<i>هتتمسح أول ما حد يكتب.</i>`);
+  const note = await send(env, chatId, `🔑 <b>كلمة السر لـ${escapeHtml(displayName(message.from))}:</b> ${word}\n<i>هتتمسح أول ما حد يكتب.</i>`);
   setGame(chatId, {
     type: 'password',
     answer: normalise(word),
@@ -927,7 +960,7 @@ async function startDescribeImpl(env, message, settings) {
   // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
   if (arena.has(chatId)) {
     if (isPrivateChat(chatId)) end(chatId);
-    else return sendMessage(env, chatId, LIVE.busy());
+    else return send(env, chatId, LIVE.busy());
   }
   const item = pick(DESCRIBE_ITEMS);
   setGame(chatId, {
@@ -939,7 +972,7 @@ async function startDescribeImpl(env, message, settings) {
     tries: 0,
     expiresAt: Date.now() + GAME_TTL_MS,
   });
-  return sendMessage(
+  return send(
     env,
     chatId,
     `🎯 <b>اوصف وخمن</b>\nهوصف حاجة، واللي يعرفها يكتبها هنا.\n——————————\nتلميح <b>${ar(1)}</b>: ${item.h[0]}\n<i>كل 4 محاولات غلط هينزل تلميح جديد.</i>`,
@@ -964,12 +997,12 @@ async function startTrueFalseImpl(env, message, settings) {
   // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
   if (arena.has(chatId)) {
     if (isPrivateChat(chatId)) end(chatId);
-    else return sendMessage(env, chatId, LIVE.busy());
+    else return send(env, chatId, LIVE.busy());
   }
   const [text, isTrue] = pick(TRUE_FALSE);
   const id = Date.now().toString(36);
   setGame(chatId, { type: 'tf', id, text, isTrue, asked: Date.now() });
-  return sendMessage(env, chatId, `✅❌ <b>صح ولا غلط</b>\n<b>${escapeHtml(text)}</b>`, {
+  return send(env, chatId, `✅❌ <b>صح ولا غلط</b>\n<b>${escapeHtml(text)}</b>`, {
     reply_markup: { inline_keyboard: [[
       { text: '✅ صح', callback_data: `tf:${id}:1` },
       { text: '❌ غلط', callback_data: `tf:${id}:0` },
@@ -986,12 +1019,12 @@ async function trueFalseAnswer(env, cb, id, value) {
   if (picked !== state.isTrue) {
     end(chatId);
     await answerCallback(env, cb.id, 'غلط ❌');
-    return editMessage(env, chatId, cb.message.message_id, `❌ <b>غلط</b> · ${escapeHtml(displayName(cb.from))}\n<b>${escapeHtml(state.text)}</b>\nالصح: <b>${truth}</b>`, { reply_markup: againKeyboard('g:tf') });
+    return edit(env, chatId, cb.message.message_id, `❌ <b>غلط</b> · ${escapeHtml(displayName(cb.from))}\n<b>${escapeHtml(state.text)}</b>\nالصح: <b>${truth}</b>`, { reply_markup: againKeyboard('g:tf') });
   }
   end(chatId);
   await award(env, chatId, cb.from.id, 5);
   await answerCallback(env, cb.id, 'صح ✅ 5 نقط');
-  return editMessage(env, chatId, cb.message.message_id, `✅ <b>صح</b> · ${escapeHtml(displayName(cb.from))}\n<b>${escapeHtml(state.text)}</b>\n🪙 5 نقط`, { reply_markup: againKeyboard('g:tf') });
+  return edit(env, chatId, cb.message.message_id, `✅ <b>صح</b> · ${escapeHtml(displayName(cb.from))}\n<b>${escapeHtml(state.text)}</b>\n🪙 5 نقط`, { reply_markup: againKeyboard('g:tf') });
 }
 
 // ---------------- 14) أكمل المثل ----------------
@@ -1002,11 +1035,11 @@ async function startProverbImpl(env, message, settings) {
   // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
   if (arena.has(chatId)) {
     if (isPrivateChat(chatId)) end(chatId);
-    else return sendMessage(env, chatId, LIVE.busy());
+    else return send(env, chatId, LIVE.busy());
   }
   const [first, missing, hint] = pick(PROVERBS);
   setGame(chatId, { type: 'proverb', answer: normalise(missing), first, missing, hint, tries: 0 });
-  return sendMessage(env, chatId, `📜 <b>أكمل المثل</b>\n<b>${escapeHtml(first)} …</b>\nتلميح: ${hint}`);
+  return send(env, chatId, `📜 <b>أكمل المثل</b>\n<b>${escapeHtml(first)} …</b>\nتلميح: ${hint}`);
 }
 
 async function proverbAnswer(env, message, state) {
@@ -1016,13 +1049,13 @@ async function proverbAnswer(env, message, state) {
   if (said === state.answer) {
     end(chatId);
     await award(env, chatId, message.from.id, 5);
-    await sendMessage(env, chatId, `✅ <b>${escapeHtml(displayName(message.from))}</b> كمّلها: <b>${escapeHtml(state.first)} ${escapeHtml(state.missing)}</b>\n🪙 5 نقط`, { reply_markup: againKeyboard('g:proverb') });
+    await send(env, chatId, `✅ <b>${escapeHtml(displayName(message.from))}</b> كمّلها: <b>${escapeHtml(state.first)} ${escapeHtml(state.missing)}</b>\n🪙 5 نقط`, { reply_markup: againKeyboard('g:proverb') });
     return true;
   }
   state.tries = (state.tries || 0) + 1;
   if (state.tries === 3) {
     end(chatId);
-    await sendMessage(env, chatId, `❌ خلصت المحاولات. المثل: <b>${escapeHtml(state.first)} ${escapeHtml(state.missing)}</b>`, { reply_markup: againKeyboard('g:proverb') });
+    await send(env, chatId, `❌ خلصت المحاولات. المثل: <b>${escapeHtml(state.first)} ${escapeHtml(state.missing)}</b>`, { reply_markup: againKeyboard('g:proverb') });
     return true;
   }
   return false;
@@ -1047,11 +1080,11 @@ async function startFlagImpl(env, message, settings) {
   // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
   if (arena.has(chatId)) {
     if (isPrivateChat(chatId)) end(chatId);
-    else return sendMessage(env, chatId, LIVE.busy());
+    else return send(env, chatId, LIVE.busy());
   }
   const [name, capital, code] = await pickUnseen(env, chatId, COUNTRIES, `flagseen:${chatId}`, (x) => x[0]);
   setGame(chatId, { type: 'flag', answer: normalise(name), name, capital, code, tries: 0 });
-  return sendMessage(env, chatId, `🚩 <b>أعلام</b>\n${flagEmoji(code)}\nاكتب اسم الدولة. تلميح: عاصمتها ${escapeHtml(capital)}`);
+  return send(env, chatId, `🚩 <b>أعلام</b>\n${flagEmoji(code)}\nاكتب اسم الدولة. تلميح: عاصمتها ${escapeHtml(capital)}`);
 }
 
 async function flagAnswer(env, message, state) {
@@ -1061,13 +1094,13 @@ async function flagAnswer(env, message, state) {
   if (nameMatches(said, state.name)) {
     end(chatId);
     await award(env, chatId, message.from.id, 5);
-    await sendMessage(env, chatId, `✅ <b>${escapeHtml(displayName(message.from))}</b> عرفها: <b>${escapeHtml(state.name)}</b> ${flagEmoji(state.code)}\n🪙 5 نقط`, { reply_markup: againKeyboard('g:flag') });
+    await send(env, chatId, `✅ <b>${escapeHtml(displayName(message.from))}</b> عرفها: <b>${escapeHtml(state.name)}</b> ${flagEmoji(state.code)}\n🪙 5 نقط`, { reply_markup: againKeyboard('g:flag') });
     return true;
   }
   state.tries = (state.tries || 0) + 1;
   if (state.tries === 3) {
     end(chatId);
-    await sendMessage(env, chatId, `❌ خلصت المحاولات. العلم كان <b>${escapeHtml(state.name)}</b> ${flagEmoji(state.code)}`, { reply_markup: againKeyboard('g:flag') });
+    await send(env, chatId, `❌ خلصت المحاولات. العلم كان <b>${escapeHtml(state.name)}</b> ${flagEmoji(state.code)}`, { reply_markup: againKeyboard('g:flag') });
     return true;
   }
   return false;
@@ -1081,11 +1114,11 @@ async function startCapitalImpl(env, message, settings) {
   // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
   if (arena.has(chatId)) {
     if (isPrivateChat(chatId)) end(chatId);
-    else return sendMessage(env, chatId, LIVE.busy());
+    else return send(env, chatId, LIVE.busy());
   }
   const [name, capital, code] = await pickUnseen(env, chatId, COUNTRIES, `capseen:${chatId}`, (x) => x[0]);
   setGame(chatId, { type: 'capital', answer: normalise(capital), name, capital, code, tries: 0 });
-  return sendMessage(env, chatId, `🌍 <b>عواصم</b>\nإيه عاصمة <b>${escapeHtml(name)}</b>؟ ${flagEmoji(code)}`);
+  return send(env, chatId, `🌍 <b>عواصم</b>\nإيه عاصمة <b>${escapeHtml(name)}</b>؟ ${flagEmoji(code)}`);
 }
 
 async function capitalAnswer(env, message, state) {
@@ -1095,13 +1128,13 @@ async function capitalAnswer(env, message, state) {
   if (said === normalise(state.capital)) {
     end(chatId);
     await award(env, chatId, message.from.id, 5);
-    await sendMessage(env, chatId, `✅ <b>${escapeHtml(displayName(message.from))}</b> صح: عاصمة ${escapeHtml(state.name)} هي <b>${escapeHtml(state.capital)}</b>\n🪙 5 نقط`, { reply_markup: againKeyboard('g:capital') });
+    await send(env, chatId, `✅ <b>${escapeHtml(displayName(message.from))}</b> صح: عاصمة ${escapeHtml(state.name)} هي <b>${escapeHtml(state.capital)}</b>\n🪙 5 نقط`, { reply_markup: againKeyboard('g:capital') });
     return true;
   }
   state.tries = (state.tries || 0) + 1;
   if (state.tries === 3) {
     end(chatId);
-    await sendMessage(env, chatId, `❌ خلصت المحاولات. عاصمة ${escapeHtml(state.name)} هي <b>${escapeHtml(state.capital)}</b>`, { reply_markup: againKeyboard('g:capital') });
+    await send(env, chatId, `❌ خلصت المحاولات. عاصمة ${escapeHtml(state.name)} هي <b>${escapeHtml(state.capital)}</b>`, { reply_markup: againKeyboard('g:capital') });
     return true;
   }
   return false;
@@ -1116,7 +1149,7 @@ async function handleArenaMessageImpl(env, message) {
   // اللعبة اللي محدش لعبها بتقفل لوحدها، مش تفضل ماسكة الجروب للأبد.
   if (state.expiresAt && Date.now() > state.expiresAt) {
     end(chatId);
-    await sendMessage(env, chatId, 'خلص وقت اللعبة دي، مفيش حد عرفها. نبدأ واحدة تانية لما تحبوا.');
+    await send(env, chatId, 'خلص وقت اللعبة دي، مفيش حد عرفها. نبدأ واحدة تانية لما تحبوا.');
     return false;
   }
   const text = normalise(messageText(message));
@@ -1125,7 +1158,7 @@ async function handleArenaMessageImpl(env, message) {
 
   if (text === 'الغاء' && state) {
     end(chatId);
-    await sendMessage(env, chatId, LIVE.cancelled());
+    await send(env, chatId, LIVE.cancelled());
     return true;
   }
 
@@ -1139,10 +1172,10 @@ async function handleArenaMessageImpl(env, message) {
       const points = state.tries <= 3 ? 5 : state.tries <= 6 ? 4 : 2;
       end(chatId);
       await award(env, chatId, userId, points);
-      await sendMessage(env, chatId, `🎯 ${escapeHtml(displayName(message.from))} عرفها! الرقم كان <b>${ar(state.answer)}</b> في ${ar(state.tries)} محاولة.\nخد <b>${ar(points)}</b> نقط.`);
+      await send(env, chatId, `🎯 ${escapeHtml(displayName(message.from))} عرفها! الرقم كان <b>${ar(state.answer)}</b> في ${ar(state.tries)} محاولة.\nخد <b>${ar(points)}</b> نقط.`);
       return true;
     }
-    await sendMessage(env, chatId, n < state.answer ? '⬆️ أكبر من كده.' : '⬇️ أصغر من كده.');
+    await send(env, chatId, n < state.answer ? '⬆️ أكبر من كده.' : '⬇️ أصغر من كده.');
     return true;
   }
 
@@ -1150,10 +1183,10 @@ async function handleArenaMessageImpl(env, message) {
     if (text === state.answer) {
       end(chatId);
       await award(env, chatId, userId, 5);
-      await sendMessage(env, chatId, `⚡ ${escapeHtml(displayName(message.from))} سبق الكل: <b>${state.answer}</b>\nخد <b>5</b> نقط.`);
+      await send(env, chatId, `⚡ ${escapeHtml(displayName(message.from))} سبق الكل: <b>${state.answer}</b>\nخد <b>5</b> نقط.`);
       return true;
     }
-    await sendMessage(env, chatId, NUDGE.wrongAnswer());
+    await send(env, chatId, NUDGE.wrongAnswer());
     return true;
   }
 
@@ -1162,7 +1195,7 @@ async function handleArenaMessageImpl(env, message) {
       if (state.phase !== 'confirm') return false;
       end(chatId);
       await award(env, chatId, userId, 3);
-      await sendMessage(env, chatId, `🏆 عرفتها! خد <b>3</b> نقط.\n${pick(BOT_TAUNTS.userWin)}`);
+      await send(env, chatId, `🏆 عرفتها! خد <b>3</b> نقط.\n${pick(BOT_TAUNTS.userWin)}`);
       return true;
     }
     if (text === 'غلط' || text === 'لأ' || text === 'لا') {
@@ -1170,18 +1203,18 @@ async function handleArenaMessageImpl(env, message) {
       state.tries += 1;
       if (state.tries >= 3) {
         end(chatId);
-        await sendMessage(env, chatId, `خلاص، غلبتني 😅 خد <b>2</b> نقط على الوصف.`);
+        await send(env, chatId, `خلاص، غلبتني 😅 خد <b>2</b> نقط على الوصف.`);
         await award(env, chatId, userId, 2);
         return true;
       }
       state.phase = 'describe';
       state.hints.push(state.lastGuess || '');
-      await sendMessage(env, chatId, `طب وصّفها تاني بطريقة تانية، وأنا أحاول (${ar(3 - state.tries)} تخمين فاضل).`);
+      await send(env, chatId, `طب وصّفها تاني بطريقة تانية، وأنا أحاول (${ar(3 - state.tries)} تخمين فاضل).`);
       return true;
     }
     if (state.phase !== 'describe') return false;
     if (text.length < 6) {
-      await sendMessage(env, chatId, 'وصفك قصير أوي 😅 قولي جملة تفهمني الحاجة.');
+      await send(env, chatId, 'وصفك قصير أوي 😅 قولي جملة تفهمني الحاجة.');
       return true;
     }
     const asked = await askAi(env, {
@@ -1193,7 +1226,7 @@ async function handleArenaMessageImpl(env, message) {
     if (!asked?.ok || !guess || /مش عارف|ماعرفش|معرفش/.test(guess)) guess = localGuess(text);
     state.lastGuess = guess;
     state.phase = 'confirm';
-    await sendMessage(env, chatId, `تخميني: <b>${escapeHtml(guess || 'مش عارف')}</b>\nصح؟ اكتب «صح» أو «غلط».`);
+    await send(env, chatId, `تخميني: <b>${escapeHtml(guess || 'مش عارف')}</b>\nصح؟ اكتب «صح» أو «غلط».`);
     return true;
   }
 
@@ -1209,14 +1242,14 @@ async function handleArenaMessageImpl(env, message) {
       end(chatId);
       await award(env, chatId, userId, points);
       const after = state.type === 'describe' ? ` بعد ${ar(state.shown)} تلميح` : '';
-      await sendMessage(env, chatId, `🏆 ${escapeHtml(displayName(message.from))} عرفها${after}: <b>${state.answer}</b>\nخد <b>${ar(points)}</b> نقط.`);
+      await send(env, chatId, `🏆 ${escapeHtml(displayName(message.from))} عرفها${after}: <b>${state.answer}</b>\nخد <b>${ar(points)}</b> نقط.`);
       return true;
     }
     if (state.type === 'describe' && state.hints[state.shown]) {
       state.tries = (state.tries || 0) + 1;
       if (state.tries % 4 === 0) {
         const last = state.shown === state.hints.length - 1;
-        await sendMessage(env, chatId, `تلميح <b>${ar(state.shown + 1)}</b>: ${state.hints[state.shown]}${last ? '\n<i>ده آخر تلميح.</i>' : ''}`);
+        await send(env, chatId, `تلميح <b>${ar(state.shown + 1)}</b>: ${state.hints[state.shown]}${last ? '\n<i>ده آخر تلميح.</i>' : ''}`);
         state.shown += 1;
       }
     }
@@ -1242,10 +1275,10 @@ async function handleArenaMessageImpl(env, message) {
   if (MENU_WORDS.has(text)) return false; // أوامر القايمة تعدي عادي وتقفل اللعبة
   const byText = ['flag', 'capital', 'tf', 'proverb', 'describe', 'fast', 'num', 'chain', 'password', 'pwd_bot'];
   if (byText.includes(state.type)) {
-    await sendMessage(env, chatId, NUDGE.wrongAnswer());
+    await send(env, chatId, NUDGE.wrongAnswer());
     return true;
   }
-  await sendMessage(env, chatId, NUDGE.useButtons());
+  await send(env, chatId, NUDGE.useButtons());
   return true;
 }
 
@@ -1260,8 +1293,48 @@ const NUDGE = {
   useButtons: () => 'اللعبة دي بالأزرار اللي فوق 👆 دوس على زرار، ولو عايز تخرج اكتب «الغاء».',
 };
 
+/** إعادة تشغيل اللعبة من نفس الشاشة. */
+const RESTART = {
+  hangman: (e, m, st) => startHangmanImpl(e, m, st),
+  rps: (e, m, st) => startRpsImpl(e, m, st),
+  num: (e, m, st) => startNumGuessImpl(e, m, st),
+  fast: (e, m, st) => startFastImpl(e, m, st),
+  quiz: (e, m, st) => startQuizImpl(e, m, st),
+  ludo: (e, m, st) => startLudoImpl(e, m, st),
+  domino: (e, m, st) => startDominoImpl(e, m, st),
+  xo: (e, m, st) => startXoImpl(e, m, st),
+  chain: (e, m, st) => startChainImpl(e, m, st),
+  password: (e, m, st) => startPasswordImpl(e, m, st),
+  pwd_bot: (e, m, st) => startPasswordImpl(e, m, st),
+  describe: (e, m, st) => startDescribeImpl(e, m, st),
+  mafia: (e, m, st) => startMafiaImpl(e, m, st),
+  tf: (e, m, st) => startTrueFalseImpl(e, m, st),
+  proverb: (e, m, st) => startProverbImpl(e, m, st),
+  flag: (e, m, st) => startFlagImpl(e, m, st),
+  capital: (e, m, st) => startCapitalImpl(e, m, st),
+};
+
 async function handleArenaCallbackImpl(env, cb) {
   const data = cb.data || '';
+  if (data.startsWith('rs:') || data === 'cn:game') {
+    const chatId = cb.message.chat.id;
+    const state = arena.get(chatId);
+    end(chatId);
+    if (data === 'cn:game') {
+      await answerCallback(env, cb.id, 'قفلتها');
+      return editMessage(env, chatId, cb.message.message_id, '✖️ قفلت اللعبة. من «الالعاب» تبدأ واحدة تانية وقت ما تحب.');
+    }
+    const type = data.slice(3);
+    const start = RESTART[type] || (state && RESTART[state.type]);
+    if (!start) {
+      await answerCallback(env, cb.id, 'تمام');
+      return sendMessage(env, chatId, 'من «الالعاب» اختار لعبة وأنا أبدأ.');
+    }
+    await answerCallback(env, cb.id, 'من جديد 🔄');
+    const settings = await getSettings(env, chatId);
+    const fake = { chat: cb.message.chat, from: cb.from, message_id: cb.message.message_id, date: Math.floor(Date.now() / 1000), text: '' };
+    return start(env, fake, settings);
+  }
   if (data.startsWith('tf:')) {
     const parts = data.split(':');
     return trueFalseAnswer(env, cb, parts[1], parts[2]);
@@ -1420,7 +1493,7 @@ async function startXoImpl(env, message, settings) {
   // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
   if (arena.has(chatId)) {
     if (isPrivateChat(chatId)) end(chatId);
-    else return sendMessage(env, chatId, LIVE.busy());
+    else return send(env, chatId, LIVE.busy());
   }
   const solo = isPrivateChat(chatId);
   const me = { id: message.from.id, name: displayName(message.from), mark: '❌' };
@@ -1436,9 +1509,9 @@ async function startXoImpl(env, message, settings) {
   });
   const state = arena.get(chatId);
   if (solo) {
-    return sendMessage(env, chatId, `${xoText(state)}\n${pick(BOT_TAUNTS.start)}`, { reply_markup: xoKeyboard(state) });
+    return send(env, chatId, `${xoText(state)}\n${pick(BOT_TAUNTS.start)}`, { reply_markup: xoKeyboard(state) });
   }
-  return sendMessage(env, chatId, xoText(state), { reply_markup: xoKeyboard(state) });
+  return send(env, chatId, xoText(state), { reply_markup: xoKeyboard(state) });
 }
 
 /** نهاية الجولة: نقاط للبشر، وإحصاء ضد البوت، وهزار. */
@@ -1454,7 +1527,7 @@ async function xoFinish(env, chatId, state, player, cb) {
   if (!winnerMark) {
     if (bot && human) await botResult(env, human.id, 'xo', 'draw');
     await answerCallback(env, cb.id, 'تعادل');
-    return editMessage(env, chatId, cb.message.message_id, `🤝 تعادل! ${bot && human ? pick(BOT_TAUNTS.draw) : 'الجولة دي مفيش فايز.'}`);
+    return edit(env, chatId, cb.message.message_id, `🤝 تعادل! ${bot && human ? pick(BOT_TAUNTS.draw) : 'الجولة دي مفيش فايز.'}`);
   }
   if (bot && human) {
     const humanWon = winnerMark === human.mark;
@@ -1463,7 +1536,7 @@ async function xoFinish(env, chatId, state, player, cb) {
     const tail = humanWon ? pick(BOT_TAUNTS.userWin) : pick(BOT_TAUNTS.botWin);
     const score = `نتيجتك معايا: ${ar(rec.wins)} كسبت · ${ar(rec.losses)} خسرت.`;
     await answerCallback(env, cb.id, humanWon ? 'كسبت 🎉' : 'خسرت');
-    return editMessage(
+    return edit(
       env,
       chatId,
       cb.message.message_id,
@@ -1472,7 +1545,7 @@ async function xoFinish(env, chatId, state, player, cb) {
   }
   await award(env, chatId, player.id, 2);
   await answerCallback(env, cb.id, 'كسبت 🎉');
-  return editMessage(env, chatId, cb.message.message_id, `🏆 <b>${escapeHtml(player.name)}</b> كسب إكس أو وخد <b>2</b> نقطة.`);
+  return edit(env, chatId, cb.message.message_id, `🏆 <b>${escapeHtml(player.name)}</b> كسب إكس أو وخد <b>2</b> نقطة.`);
 }
 
 async function xoCallback(env, cb, action, arg) {
@@ -1486,7 +1559,7 @@ async function xoCallback(env, cb, action, arg) {
     state.players.push({ id: cb.from.id, name: displayName(cb.from), mark: state.players.length === 0 ? '❌' : '⭕' });
     await logGame(env, chatId, 'xo', 'join', { actor: cb.from.id });
     await answerCallback(env, cb.id, 'سجّلتك ' + state.players.at(-1).mark);
-    return editMessage(env, chatId, cb.message.message_id, xoText(state), { reply_markup: xoKeyboard(state) });
+    return edit(env, chatId, cb.message.message_id, xoText(state), { reply_markup: xoKeyboard(state) });
   }
   if (action === 'go') {
     if (cb.from.id !== state.host) return answerCallback(env, cb.id, 'صاحب اللعبة بس اللي يبدأ.');
@@ -1500,7 +1573,7 @@ async function xoCallback(env, cb, action, arg) {
     state.turn = 0;
     await logGame(env, chatId, 'xo', 'start', { actor: cb.from.id, detail: state.players.map((p) => p.id + ':' + p.mark).join(' · ') });
     await answerCallback(env, cb.id, 'يلا بينا ❌⭕');
-    return editMessage(env, chatId, cb.message.message_id, xoText(state), { reply_markup: xoKeyboard(state) });
+    return edit(env, chatId, cb.message.message_id, xoText(state), { reply_markup: xoKeyboard(state) });
   }
   if (action === 'p') {
     if (!state.started) return answerCallback(env, cb.id, 'اللعبة لسه ما بدأتش.');
@@ -1522,12 +1595,12 @@ async function xoCallback(env, cb, action, arg) {
       if (botDone) return botDone;
       state.turn = state.turn === 0 ? 1 : 0;
       await answerCallback(env, cb.id, '');
-      return editMessage(env, chatId, cb.message.message_id, `${xoText(state)}\n${pick(BOT_TAUNTS.botMove)}`, {
+      return edit(env, chatId, cb.message.message_id, `${xoText(state)}\n${pick(BOT_TAUNTS.botMove)}`, {
         reply_markup: xoKeyboard(state),
       });
     }
     await answerCallback(env, cb.id, '');
-    return editMessage(env, chatId, cb.message.message_id, xoText(state), { reply_markup: xoKeyboard(state) });
+    return edit(env, chatId, cb.message.message_id, xoText(state), { reply_markup: xoKeyboard(state) });
   }
   return answerCallback(env, cb.id, '');
 }
@@ -1556,7 +1629,7 @@ async function startChainImpl(env, message, settings) {
   // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
   if (arena.has(chatId)) {
     if (isPrivateChat(chatId)) end(chatId);
-    else return sendMessage(env, chatId, LIVE.busy());
+    else return send(env, chatId, LIVE.busy());
   }
   const solo = isPrivateChat(chatId);
   setGame(chatId, {
@@ -1574,8 +1647,8 @@ async function startChainImpl(env, message, settings) {
     lastAt: Date.now(),
   });
   const state = arena.get(chatId);
-  if (solo) return sendMessage(env, chatId, `${chainText(state)}\n${pick(BOT_TAUNTS.start)}`);
-  return sendMessage(env, chatId, chainText(state), { reply_markup: chainKeyboard(state) });
+  if (solo) return send(env, chatId, `${chainText(state)}\n${pick(BOT_TAUNTS.start)}`);
+  return send(env, chatId, chainText(state), { reply_markup: chainKeyboard(state) });
 }
 
 async function chainCallback(env, cb, action) {
@@ -1588,7 +1661,7 @@ async function chainCallback(env, cb, action) {
     state.players.push({ id: cb.from.id, name: displayName(cb.from), points: 0 });
     await logGame(env, chatId, 'chain', 'join', { actor: cb.from.id });
     await answerCallback(env, cb.id, 'سجّلتك');
-    return editMessage(env, chatId, cb.message.message_id, chainText(state), { reply_markup: chainKeyboard(state) });
+    return edit(env, chatId, cb.message.message_id, chainText(state), { reply_markup: chainKeyboard(state) });
   }
   if (action === 'go') {
     if (cb.from.id !== state.host) return answerCallback(env, cb.id, 'صاحب اللعبة بس اللي يبدأ.');
@@ -1597,7 +1670,7 @@ async function chainCallback(env, cb, action) {
     state.lastAt = Date.now();
     await logGame(env, chatId, 'chain', 'start', { actor: cb.from.id });
     await answerCallback(env, cb.id, 'يلا 🔗');
-    return editMessage(env, chatId, cb.message.message_id, chainText(state));
+    return edit(env, chatId, cb.message.message_id, chainText(state));
   }
   return answerCallback(env, cb.id, '');
 }
@@ -1651,14 +1724,14 @@ export async function chainWord(env, message, state) {
   if (!word || word.length < 2 || /\s/.test(word)) return false;
   if (!state.players.some((p) => p.id === message.from.id)) return false;
   if (state.used.includes(word)) {
-    await sendMessage(env, chatId, 'الكلمة دي اتقالت قبل كده يا صاحبي — هات غيرها.');
+    await send(env, chatId, 'الكلمة دي اتقالت قبل كده يا صاحبي — هات غيرها.');
     return true;
   }
   const last = state.words.at(-1);
   if (last) {
     const need = [...last].at(-1);
     if ([...word][0] !== need) {
-      await sendMessage(env, chatId, `لأ يا ${escapeHtml(displayName(message.from))} — لازم تبدأ بـ «${escapeHtml(need)}».`);
+      await send(env, chatId, `لأ يا ${escapeHtml(displayName(message.from))} — لازم تبدأ بـ «${escapeHtml(need)}».`);
       return true;
     }
   }
@@ -1670,7 +1743,7 @@ export async function chainWord(env, message, state) {
   await award(env, chatId, message.from.id, 1);
   await logGame(env, chatId, 'chain', 'word', { actor: message.from.id, detail: word });
   if (state.words.length % 5 === 0) {
-    await sendMessage(env, chatId, `🔗 خمس كلمات على بعض! آخر كلمة: <b>${escapeHtml(word)}</b> — كمّلوا.`);
+    await send(env, chatId, `🔗 خمس كلمات على بعض! آخر كلمة: <b>${escapeHtml(word)}</b> — كمّلوا.`);
   }
   // البوت بيلعب بعدك في الخاص
   const botPlayer = state.players.find((p) => p.bot);
@@ -1681,9 +1754,9 @@ export async function chainWord(env, message, state) {
       state.words.push(reply);
       state.used.push(reply);
       botPlayer.points = (botPlayer.points || 0) + 1;
-      await sendMessage(env, chatId, `${BOT_NAME}: <b>${escapeHtml(reply)}</b>\n${pick(BOT_TAUNTS.botMove)}`);
+      await send(env, chatId, `${BOT_NAME}: <b>${escapeHtml(reply)}</b>\n${pick(BOT_TAUNTS.botMove)}`);
     } else {
-      await sendMessage(env, chatId, `${BOT_NAME}: مش لاقي كلمة بـ«${escapeHtml(need)}» — خد النقطة 😄`);
+      await send(env, chatId, `${BOT_NAME}: مش لاقي كلمة بـ«${escapeHtml(need)}» — خد النقطة 😄`);
       await award(env, chatId, message.from.id, 1);
     }
   }
