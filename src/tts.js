@@ -79,6 +79,12 @@ export const VOICE_CLIPS = {
 };
 
 const VOICE_TRIGGERS = [
+  { clip: 'morning', words: ['صباح الخير', 'صباح الفل'] },
+  { clip: 'night', words: ['تصبح على خير', 'تصبحوا على خير'] },
+  { clip: 'thanks', words: ['العفو', 'شكرا يا بوت', 'متشكر يا بوت'] },
+  { clip: 'goodluck', words: ['بالتوفيق', 'ادعيلي في الامتحان'] },
+  { clip: 'comfort', words: ['متزعلش', 'ماتزعلش', 'هون عليك'] },
+  { clip: 'play', words: ['يلا نلعب', 'نلعب ايه'] },
   { clip: 'joke', words: ['نكتة بصوت', 'نكته بصوت', 'قولي نكتة', 'قولي نكته', 'نكتة', 'نكته'] },
   { clip: 'welcome', words: ['ترحيب بصوت', 'رحب بيا بصوت', 'قول ترحيب'] },
   { clip: 'cheer', words: ['حفزني', 'حمسني', 'قولي حاجة تحفزني'] },
@@ -110,6 +116,11 @@ export function wantsVoice(text) {
 const VOICE_GAP_MS = 30 * 60 * 1000; // مقطع واحد كل 30 دقيقة في نفس الجروب
 const LAST10_LIMIT = 10;
 
+const MORNING = /(صباح الخير|صباح الفل|صباح النور)/;
+const NIGHT = /(تصبح على خير|تصبحوا على خير|مساء الخير|يلا انام|هنام)/;
+const THANKS = /(شكرا|شكرًا|متشكر|تسلم|ربنا يخليك)/;
+const GOODLUCK = /(امتحان|امتحانات|مشروع|انترفيو|مقابلة شغل|عندي اختبار)/;
+const PLAY = /(يلا نلعب|نلعب ايه|عايز العب|هات لعبة)/;
 const HAPPY = /(نجحت|اتجوزت|اتجوز|جالي بيبي|جبت بيبي|قبلوني|ربحت|اتقبلت|اتعينت|خطوبتي|خطوبة|الحمد لله على حاجة حلوة|فرحان|مبسوط|جالي شغل)/;
 const SAD = /(زهقت|زهقان|تعبان|تعبت|مخنوق|مخنوقة|فشلت|مكتئب|زعلان|مضايق|مش قادر|حزين|ضايع)/;
 const GREET = /(عيد سعيد|كل سنة وانت طيب|كل سنه وانت طيب|رمضان كريم|عيد مبارك)/;
@@ -124,6 +135,14 @@ async function noteVoice(env, chatId, kind) {
   await run(env, 'INSERT INTO voice_log (chat_id, kind, at) VALUES (?, ?, ?)', [chatId, kind, new Date().toISOString()]).catch(() => {});
 }
 
+/** تحذير صوتي قبل الكتم/الطرد (بيحترم نفس حد الـ30 دقيقة). */
+export async function warnVoice(env, chatId) {
+  if (await recentVoiceSent(env, chatId)) return false;
+  const sent = await sendClip(env, chatId, 'warn');
+  if (sent) await noteVoice(env, chatId, 'warn');
+  return sent;
+}
+
 /** يبعت مقطع تلقائي لو المناسبة واضحة والقواعد سامحة. */
 export async function autoVoice(env, message, { newMember = false } = {}) {
   const chatId = message.chat?.id;
@@ -135,6 +154,11 @@ export async function autoVoice(env, message, { newMember = false } = {}) {
   let clip = null;
   if (newMember) clip = 'welcome';
   else if (GREET.test(text)) clip = 'eid';
+  else if (MORNING.test(text)) clip = 'morning';
+  else if (NIGHT.test(text)) clip = 'night';
+  else if (THANKS.test(text)) clip = 'thanks';
+  else if (GOODLUCK.test(text)) clip = 'goodluck';
+  else if (PLAY.test(text)) clip = 'play';
   else if (HAPPY.test(text)) clip = 'congrats';
   else if (SAD.test(text)) clip = 'cheer';
 
@@ -143,7 +167,7 @@ export async function autoVoice(env, message, { newMember = false } = {}) {
     const row = await first(env, 'SELECT last_seen FROM members WHERE chat_id = ? AND user_id = ?', [chatId, user.id]).catch(() => null);
     if (row?.last_seen) {
       const days = (Date.now() - new Date(row.last_seen).getTime()) / 86400000;
-      if (days >= 7) clip = 'miss';
+      if (days >= 7) clip = 'back';
     }
   }
   if (!clip) return false;

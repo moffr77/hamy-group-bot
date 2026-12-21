@@ -13,7 +13,7 @@ import { isChatAdmin } from './admins.js';
 import { expireGames, expireGameLog } from './gamestate.js';
 import { drainReminders } from './extra.js';
 import { aiProvider, cleanupAiUsage, groupQuestion, handleAiGroup, handleMemoryCommand } from './ai.js';
-import { autoVoice, handleVoiceRequest } from './tts.js';
+import { autoVoice, handleVoiceRequest, warnVoice } from './tts.js';
 import { addGateChannelSmart, getGate, isSubscribed, looksLikeBotUse, markChannelSeen, recheckGate, sendGate } from './subgate.js';
 import { openPage, openSurah, openSurahAudio, sendAyahOfDay, handleWhisperDm } from './features.js';
 import { MINI_HTML, handleAppApi } from './miniapp.js';
@@ -248,6 +248,9 @@ export async function handleUpdate(env, update) {
     const violation = violations[0];
     const steps = await punish(env, message, settings, violation, { actor: user.id });
     await announce(env, chatId, violationNote(violation, user, settings));
+    if (steps && ['mute', 'kick', 'ban'].includes(String(steps.kind || steps.action || ''))) {
+      await warnVoice(env, chatId).catch(() => {});
+    }
     return { ok: true, steps };
   }
 
