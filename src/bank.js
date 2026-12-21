@@ -8,6 +8,7 @@ import { EXTRA_PACKS } from './bank-extra.js';
 import { MORE_PACKS } from './bank-more.js';
 import { MORE2_PACKS } from './bank-more2.js';
 import { MORE3_PACKS } from './bank-more3.js';
+import { MORE4_PACKS } from './bank-more4.js';
 import { COUNTRIES } from './world-data.js';
 
 const CAPITALS = [
@@ -123,23 +124,46 @@ function four(q, correct, pool, cat, level = 1) {
   return { q, options, answer: options.indexOf(correct), cat, level };
 }
 
+const seenQ = new Set();
+function pushUnique(out, q) {
+  if (!q) return;
+  const key = String(q.q).replace(/[\s\u0640]+/g, ' ').trim();
+  if (seenQ.has(key)) return;
+  seenQ.add(key);
+  out.push(q);
+}
+
 function buildBank() {
   const out = [];
   // عواصم كل دول العالم: سؤال لكل دولة
   const allCapitals = COUNTRIES.map((c) => c[1]);
   for (const [name, capital] of COUNTRIES) {
-    const q = four(`إيه عاصمة ${name}؟`, capital, allCapitals, 'جغرافيا', 1);
-    if (q) out.push(q);
+    pushUnique(out, four(`إيه عاصمة ${name}؟`, capital, allCapitals, 'جغرافيا', 1));
   }
   const capitals = CAPITALS.map((c) => c[1]);
   for (const [country, capital] of CAPITALS) {
-    const q = four(`إيه عاصمة ${country}؟`, capital, capitals, 'جغرافيا', 1);
-    if (q) out.push(q);
+    pushUnique(out, four(`إيه عاصمة ${country}؟`, capital, capitals, 'جغرافيا', 1));
   }
+
+  // عكس السؤال: العاصمة دي بتاعة أنهي دولة؟ (للعواصم اللي مش متكررة بس)
+  const byCapital = new Map();
+  for (const [country, capital] of COUNTRIES) {
+    if (!byCapital.has(capital)) byCapital.set(capital, []);
+    byCapital.get(capital).push(country);
+  }
+  const allCountries = COUNTRIES.map((c) => c[0]);
+  for (const [capital, owners] of byCapital) {
+    if (owners.length !== 1) continue; // «عمان» عاصمة الأردن وعُمان دولة — نتجنب اللبس
+    pushUnique(out, four(`${capital} عاصمة أنهي دولة؟`, owners[0], allCountries, 'جغرافيا', 1));
+  }
+
   const symbols = ELEMENTS.map((e) => e[1]);
   for (const [name, sym] of ELEMENTS) {
-    const q = four(`إيه رمز عنصر ${name} في الجدول الدوري؟`, sym, symbols, 'علوم', 2);
-    if (q) out.push(q);
+    pushUnique(out, four(`إيه رمز عنصر ${name} في الجدول الدوري؟`, sym, symbols, 'علوم', 2));
+  }
+  const elementNames = ELEMENTS.map((e) => e[0]);
+  for (const [name, sym] of ELEMENTS) {
+    pushUnique(out, four(`إيه اسم العنصر اللي رمزه ${sym}؟`, name, elementNames, 'علوم', 2));
   }
   // جدول الضرب: 2..12 (كل واحد بيتولّد كسؤال لوحده)
   for (let a = 2; a <= 12; a += 1) {
@@ -154,37 +178,31 @@ function buildBank() {
   for (let a = 12; a <= 61; a += 1) {
     for (let b = 7; b <= 26; b += 1) {
       const sum = a + b;
-      const q = four(`كام ${ar(a)} + ${ar(b)}؟`, ar(sum), [ar(sum + 1), ar(sum - 1), ar(sum + 10), ar(sum - 10)], 'حساب', 1);
-      if (q) out.push(q);
+      pushUnique(out, four(`كام ${ar(a)} + ${ar(b)}؟`, ar(sum), [ar(sum + 1), ar(sum - 1), ar(sum + 10), ar(sum - 10)], 'حساب', 1));
       if (a > b) {
         const diff = a - b;
-        const q2 = four(`كام ${ar(a)} - ${ar(b)}؟`, ar(diff), [ar(diff + 1), ar(diff - 1), ar(diff + 9), ar(diff + 10)], 'حساب', 1);
-        if (q2) out.push(q2);
+        pushUnique(out, four(`كام ${ar(a)} - ${ar(b)}؟`, ar(diff), [ar(diff + 1), ar(diff - 1), ar(diff + 9), ar(diff + 10)], 'حساب', 1));
       }
       const prod = a * b;
-      const q3 = four(`كام ${ar(a)} × ${ar(b)}؟`, ar(prod), [ar(prod + a), ar(prod - b), ar(prod + 1), ar(prod - 1)], 'حساب', 2);
-      if (q3) out.push(q3);
-      const q4 = four(`كام ${ar(prod)} ÷ ${ar(b)}؟`, ar(a), [ar(a + 1), ar(a - 1), ar(a + 2), ar(a + 10)], 'حساب', 2);
-      if (q4) out.push(q4);
+      pushUnique(out, four(`كام ${ar(a)} × ${ar(b)}؟`, ar(prod), [ar(prod + a), ar(prod - b), ar(prod + 1), ar(prod - 1)], 'حساب', 2));
+      pushUnique(out, four(`كام ${ar(prod)} ÷ ${ar(b)}؟`, ar(a), [ar(a + 1), ar(a - 1), ar(a + 2), ar(a + 10)], 'حساب', 2));
     }
   }
   // نسب مئوية بسيطة
   for (const base of [40, 60, 80, 120, 160, 200, 240, 300, 400, 500]) {
     for (const pct of [10, 25, 50, 75]) {
       const val = (base * pct) / 100;
-      const q = four(`${ar(pct)}% من ${ar(base)} كام؟`, ar(val), [ar(val + 10), ar(val - 10), ar(val + base / 10), ar(val + 5)], 'حساب', 2);
-      if (q) out.push(q);
+      pushUnique(out, four(`${ar(pct)}% من ${ar(base)} كام؟`, ar(val), [ar(val + 10), ar(val - 10), ar(val + base / 10), ar(val + 5)], 'حساب', 2));
     }
   }
   for (let n = 2; n <= 20; n += 1) {
     const right = ar(n * n);
     const pool = [ar(n * n + n), ar(n * n - n), ar(n * n + 1), ar(n * n - 2)];
-    const q = four(`كام مربع ${ar(n)}؟`, right, pool, 'رياضة', 1);
-    if (q) out.push(q);
+    pushUnique(out, four(`كام مربع ${ar(n)}؟`, right, pool, 'رياضة', 1));
   }
   for (const list of [SPORTS, SCIENCE, HISTORY, GEO, RELIGION, ART]) {
     for (const [q, options, answer] of list) {
-      out.push({ q, options, answer, cat: 'عام', level: 1 });
+      pushUnique(out, { q, options, answer, cat: 'عام', level: 1 });
     }
   }
   return out;
@@ -192,7 +210,7 @@ function buildBank() {
 
 function importPacks() {
   const out = [];
-  for (const pack of [...Object.values(PACKS), ...Object.values(EXTRA_PACKS), ...Object.values(MORE_PACKS), ...Object.values(MORE2_PACKS), ...Object.values(MORE3_PACKS)]) {
+  for (const pack of [...Object.values(PACKS), ...Object.values(EXTRA_PACKS), ...Object.values(MORE_PACKS), ...Object.values(MORE2_PACKS), ...Object.values(MORE3_PACKS), ...Object.values(MORE4_PACKS)]) {
     for (const [q, correct, w1, w2, w3, level] of pack.rows) {
       const options = [correct, w1, w2, w3].sort(() => Math.random() - 0.5);
       out.push({ q, options, answer: options.indexOf(correct), cat: pack.cat, level });
@@ -201,7 +219,22 @@ function importPacks() {
   return out;
 }
 
-export const BANK = [...buildBank(), ...importPacks()];
+function dedupe(list) {
+  const seen = new Set();
+  const out = [];
+  for (const q of list) {
+    const key = String(q.q).replace(/[\s\u0640]+/g, ' ').trim();
+    if (!key || seen.has(key)) continue;
+    if (!Array.isArray(q.options) || q.options.length < 4) continue;
+    if (new Set(q.options).size < 4) continue; // اختيارين متكررين = سؤال بايظ
+    if (q.answer < 0 || q.answer > 3) continue;
+    seen.add(key);
+    out.push(q);
+  }
+  return out;
+}
+
+export const BANK = dedupe([...buildBank(), ...importPacks()]);
 
 export const CATEGORIES = ['عام', 'دين', 'رياضة', 'جغرافيا', 'تاريخ', 'علوم', 'فن', 'ألغاز', 'مصر', 'حساب'];
 
