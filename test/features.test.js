@@ -477,3 +477,33 @@ test('أوامر الصلاة/الأذكار/الحديث بترد في الخا
   await handleUpdate(env, dm('حديث اليوم'));
   assert.match(calls.filter((c) => c.method === 'sendMessage').at(-1).body.text, /حديث اليوم/);
 });
+
+test('قايمة الشتيمة: بتمسك السباب الحقيقي ومبتلمسش الكلام العادي', async () => {
+  const { containsBadWord } = await import('../src/text.js');
+  assert.ok(containsBadWord('انت كسمك'));
+  assert.ok(containsBadWord('يا شرموط'));
+  assert.ok(containsBadWord('خول'));
+  // كلام عادي ميتقفلش
+  assert.equal(containsBadWord('انت غبي بس مضحك'), null);
+  assert.equal(containsBadWord('الجو حر النهاردة'), null);
+  assert.equal(containsBadWord('حمار في المذاكرة'), null);
+});
+
+test('إحصائيات الجروب: بترد بكارت فيه أكتر الأعضاء نشاطًا', async () => {
+  const { env, calls } = makeEnv({ owner: 1, admins: [1] });
+  const { handleUpdate } = await import('../src/index.js');
+  const { registerGroup } = await import('../src/store.js');
+  const chat = -1007778889999;
+  await registerGroup(env, chat, 'جروب تست', 1);
+  let seq = 0;
+  const send = (from, text) => handleUpdate(env, { update_id: ++seq, message: { message_id: 500 + seq, date: 1, chat: { id: chat, type: 'supergroup', title: 'جروب تست' }, from: { id: from, first_name: 'عضو' + from }, text } });
+  await send(11, 'السلام عليكم');
+  await send(12, 'ازيكم');
+  await send(11, 'عاملين ايه');
+  const before = calls.length;
+  await send(11, 'احصائيات');
+  const after = calls.slice(before);
+  const out = after.filter((c) => c.method === 'sendMessage' || c.method === 'sendPhoto').map((c) => JSON.stringify(c.body)).join(' ');
+  assert.ok(after.length > 0, 'مفيش رد على احصائيات: ' + JSON.stringify(after.map((c) => c.method)) + ' || ' + JSON.stringify(calls.slice(-3).map((c) => c.method)));
+  assert.match(out, /[اإ]حصائيات|الأعضاء|رسايل|نشاط|نقط/i, 'الرد: ' + out.slice(0, 200));
+});

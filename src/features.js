@@ -717,7 +717,8 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, `🕌 <b>ذكر اليوم</b>\n${escapeHtml(zikrOf())}`);
   }
 
-  if (raw === 'احصاءات' || raw === 'احصائيات') {
+  // ملاحظة: normalise بيحوّل «ئ» لـ«ي»، فبنقارن بالشكل المطبَّع وإلا الأمر مبيتطابقش أبدًا
+  if (['احصاءات', 'احصائيات'].some((w) => raw === normalise(w))) {
     return sendCard(env, chatId, statsCard(await groupStats(env, chatId)));
   }
 
