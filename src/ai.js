@@ -3,6 +3,7 @@
 import { call, deleteMessage, sendMessage } from './tg.js';
 import { all, first, run } from './store.js';
 import { escapeHtml, messageText } from './text.js';
+import { wantsVoice } from './tts.js';
 
 const SYSTEM_PROMPT = `انت "سايبرج": مساعد ذكي جوه بوت تيليجرام مصري. بترد على أي سؤال في أي موضوع، وردك بيبان زي واحد صاحي ابن بلد شاطر، مش زي روبوت بيقرا من ويكيبيديا.
 
@@ -754,6 +755,12 @@ export async function answerQuestion(env, message, question, { context = '' } = 
   await trimChat(env, chatId, user.id).catch(() => {});
 
   // رد طويل؟ نكمّله في رسالة تانية بدل ما يتقص
+  // طلب رد صوتي؟
+  if (wantsVoice(question)) {
+    const { sendVoiceText } = await import('./tts.js');
+    const said = await sendVoiceText(env, chatId, res.text.slice(0, 280)).catch(() => false);
+    if (said) return res;
+  }
   const parts = splitReply(res.text);
   await replyTo(env, message, parts[0]);
   for (const extra of parts.slice(1)) {

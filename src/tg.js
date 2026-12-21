@@ -55,6 +55,19 @@ export async function sendPhoto(env, chat_id, photo, caption, reply_markup) {
 export const editCaption = (env, chat_id, message_id, caption, extra = {}) =>
   call(env, 'editMessageCaption', { chat_id, message_id, caption, parse_mode: 'HTML', ...extra });
 
+export async function sendVoice(env, chat_id, bytes, extra = {}) {
+  const form = new FormData();
+  form.append('chat_id', String(chat_id));
+  form.append('voice', new Blob([bytes], { type: 'audio/mpeg' }), 'voice.mp3');
+  for (const [k, v] of Object.entries(extra)) {
+    if (v !== undefined && v !== null) form.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
+  }
+  const res = await fetch(`${BASE}/bot${env.BOT_TOKEN}/sendVoice`, { method: 'POST', body: form }).catch(() => null);
+  if (!res) return { ok: false, error: 'network' };
+  const body = await res.json().catch(() => ({ ok: false }));
+  return body.ok ? body : { ok: false, error: body.description || 'failed' };
+}
+
 export const sendAudio = (env, chat_id, audio, caption) =>
   call(env, 'sendAudio', { chat_id, audio, caption, parse_mode: 'HTML' });
 
