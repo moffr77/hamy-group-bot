@@ -164,3 +164,10 @@ CREATE TABLE IF NOT EXISTS ai_memory (
   updated_at      TEXT NOT NULL,
   PRIMARY KEY (chat_id, user_id)
 );
+
+-- حقائق طويلة المدى عن كل عضو (بتفضل بين المحادثات)
+CREATE TABLE IF NOT EXISTS ai_profile (
+  user_id    INTEGER PRIMARY KEY,
+  facts      TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);

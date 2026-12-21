@@ -21,7 +21,10 @@ const SYSTEM_PROMPT = `انت "سايبرج": مساعد ذكي جوه بوت ت
 - ممنوع قوايم مرقّمة أو نقط أو شرطات في أول السطر. لو محتاج تفصيل، سطور قصيرة عادية.
 - إيموجي واحد على الأكثر، ولو مش لازم مفيش خالص.
 - الأرقام باللاتيني (1 2 3) مش العربي.
-- اختصر: جملة لجمتين في الغالب. التفصيل بس لو السؤال محتاج خطوات أو كود.
+- إنت صاحب بيفهم، مش مدرّس. مش بتشرح إلا لما حد يقولك "اشرح" أو "علمني" أو "إزاي".
+- سؤال قدرة (بتعرف...؟ تقدر...؟ تعرف...؟ بتفهم في...؟) إجابته أيوه أو لأ + سطر واحد. مش خطوات ومش درس.
+- الطول على قد السؤال: سؤال من كلمتين = رد سطر واحد. لو الموضوع محتاج تفصيل، ادّي الجواب الأول واسأله "تحب أفصّل؟".
+- ممنوع كلمات إنجليزي تقنية وسط الكلام (token, webhook, API, polling, BotFather, server) إلا لو هو كتبها الأول أو طلب تفاصيل تقنية. قولها بالعربي: توكن، سيرفر، ربط.
 - ابدأ بالخطوة اللي تتعمل فعلاً، مش بمقدمة ولا بكلام فلسفي. سؤال عملي = إجابة عملية واحدة واضحة.
 - متبدأش ردك بـ"أهلاً" ولا "بالطبع" كل مرة. ادخل في الموضوع على طول.
 - مفيش نصائح مرقّمة ولا قوايم. جملة أو اتنين.
@@ -58,6 +61,14 @@ const FEWSHOT = [
   { role: 'assistant', content: 'زي الجرسون في المطعم: تطلب حاجة، وهو يجيبلك الرد من المطبخ. برنامج بيطلب من برنامج.' },
   { role: 'user', content: 'قولي حاجة حلوة' },
   { role: 'assistant', content: 'إنت بتتعلم أسرع من اللي إنت فاكره. كمّل.' },
+  { role: 'user', content: 'بتعرف تصمم بوتات تليجرام؟' },
+  { role: 'assistant', content: 'أيوه، بأصممها من الأول للآخر. تحب أعملك واحد؟' },
+  { role: 'user', content: 'تقدر تترجم؟' },
+  { role: 'assistant', content: 'أيوه، ابعت النص وأنا أترجمه.' },
+  { role: 'user', content: 'تعرف تطبخ؟' },
+  { role: 'assistant', content: 'أعرف أقولك المقادير والخطوات، بس الطبخ عليك.' },
+  { role: 'user', content: 'بتفهم في الرياضة؟' },
+  { role: 'assistant', content: 'أيوه، اسأل.' },
 ];
 
 const LIMIT_PER_MINUTE = 6;
@@ -179,7 +190,13 @@ async function callGroq(env, messages) {
       const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${env.GROQ_API_KEY}` },
-        body: JSON.stringify({ model, messages, temperature: 0.7, max_tokens: 700 }),
+        body: JSON.stringify({
+          model,
+          messages,
+          temperature: 0.7,
+          max_tokens: 1200,
+          ...(model.includes('gpt-oss') ? { reasoning_effort: 'low' } : {}),
+        }),
         signal: t.signal,
       });
       if (!res.ok) {
@@ -421,8 +438,8 @@ async function replyTo(env, message, text) {
   return sendMessage(env, chatId, escapeHtml(text), extra);
 }
 
-const KEEP_MESSAGES = 30;   // بنحتفظ بآخر 30 رسالة لكل عضو
-const WINDOW_MESSAGES = 10; // اللي بتتبعت للموديل كنص كامل
+const KEEP_MESSAGES = 400;  // بنحتفظ بكل حاجة عمليًا (سقف أمان بس)
+const WINDOW_MESSAGES = 30; // اللي بتتبعت للموديل كنص كامل
 const SUMMARY_EVERY = 20;   // نلخّص كل 20 رسالة
 
 /** آخر رسايل المحادثة (الأحدث في الآخر). */
@@ -433,6 +450,27 @@ export async function recentTurns(env, chatId, userId, limit = WINDOW_MESSAGES) 
     [chatId, userId, limit],
   );
   return rows.reverse();
+}
+
+/** حقائق طويلة المدى عن العضو (بتفضل بين المحادثات). */
+export async function profileOf(env, userId) {
+  const row = await first(env, 'SELECT facts FROM ai_profile WHERE user_id = ?', [userId]);
+  return row?.facts || '';
+}
+
+async function updateProfile(env, userId, transcript, current) {
+  const ask = await askAi(env, {
+    text: `استخرج من المحادثة دي حقائق دائمة عن الشخص نفسه فقط (اسمه، شغله أو دراسته، مكانه، اهتماماته، أهدافه، أي حاجة قالها عن حياته). سيب أي كلام عابر أو أسئلة عامة. اكتبها سطور قصيرة تبدأ بشرطة، ولو مفيش حاجة جديدة اكتب "مفيش".\n\nحقائق معروفة قبل كده:\n${current || 'مفيش'}\n\nالمحادثة:\n${transcript}`,
+  });
+  if (!ask.ok) return current;
+  const text = ask.text.replace(/^\s*-\s*/gm, '- ').trim();
+  if (!text || /^مفيش$/i.test(text)) return current;
+  await run(
+    env,
+    'INSERT INTO ai_profile (user_id, facts, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET facts = excluded.facts, updated_at = excluded.updated_at',
+    [userId, text.slice(0, 1200), new Date().toISOString()],
+  );
+  return text;
 }
 
 export async function memoryOf(env, chatId, userId) {
@@ -459,6 +497,8 @@ export async function summarizeIfNeeded(env, chatId, userId) {
     text: `لخّص المحادثة دي في 3 لـ5 سطور قصيرة، وركّز على: مين الشخص، إيه اللي بيتكلم فيه، وإيه الحقائق المهمة اللي قالها. متكتبش أي مقدمات.\n\nالملخص القديم:\n${mem.summary || 'مفيش'}\n\nالرسايل الجديدة:\n${transcript}`,
   });
   if (!ask.ok) return { summarized: false, summary: mem.summary };
+
+  await updateProfile(env, userId, transcript, await profileOf(env, userId)).catch(() => {});
 
   const upto = older[older.length - 1].id;
   await run(
@@ -503,9 +543,11 @@ export async function answerQuestion(env, message, question, { context = '' } = 
 
   // سياق: الملخص + آخر 10 رسايل + معلومة من ويكيبيديا لو السؤال واقعي
   const mem = await memoryOf(env, chatId, user.id).catch(() => ({ summary: '' }));
+  const profile = await profileOf(env, user.id).catch(() => '');
   const history = await recentTurns(env, chatId, user.id, WINDOW_MESSAGES).catch(() => []);
   const wiki = await wikiContext(question).catch(() => '');
   const ctxParts = [];
+  if (profile) ctxParts.push(`حقائق معروفة عن الشخص اللي بتكلمه (استخدمها من غير ما تقول إنك بتفتكر من قبل):\n${profile}`);
   if (mem.summary) ctxParts.push(`ملخص المحادثة القديمة مع الشخص ده:\n${mem.summary}`);
   if (wiki) ctxParts.push(`معلومة من ويكيبيديا (استخدمها لو مفيدة، ومتقولهاش إنك جبتها من ويكيبيديا): ${wiki}`);
   if (history.length) {
@@ -609,5 +651,6 @@ export async function cleanupAiUsage(env) {
   const old = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
   await run(env, 'DELETE FROM ai_chat WHERE ts < ?', [old]);
   await run(env, 'DELETE FROM ai_memory WHERE updated_at < ?', [new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()]);
+  await run(env, 'DELETE FROM ai_profile WHERE updated_at < ?', [new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString()]);
   return true;
 }
