@@ -301,7 +301,9 @@ test('بنك الهزار: نكت وألغاز وردود مواقف و«قول 
   for (const b of bank.BAIT) assert.ok(b.replies.length >= 2, b.words[0]);
   // الردود المحلية بتشتغل
   assert.ok(localBrain('قولي نكته'));
-  assert.match(localBrain('فزورة'), /إيه/);
+  // الرد لازم يكون لغز من البنك فعلًا (البنك فيه ألغاز بتسأل «إيه» وغيرها «مين»)
+  const got = localBrain('فزورة');
+  assert.ok(bank.RIDDLES.some(([q]) => got.includes(q)), `«${got}» مش لغز من البنك`);
   assert.ok(localBrain('جمعة مباركة'));
   assert.ok(localBrain('عيد سعيد'));
   assert.ok(localBrain('صباح الخير'));
