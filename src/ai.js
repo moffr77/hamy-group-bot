@@ -424,6 +424,81 @@ export async function wikiContext(text) {
   return search('en').catch(() => '');
 }
 
+/** سؤال عن صورة: Gemini مجاني (رؤية) — بيرجع نص منظّف. */
+export async function askVision(env, { base64, mime = 'image/jpeg', question = 'قولي إيه اللي في الصورة' } = {}) {
+  if (!env.GEMINI_API_KEY) return { ok: false, error: 'no_vision' };
+  const models = env.GEMINI_VISION_MODEL ? [env.GEMINI_VISION_MODEL] : ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'];
+  for (const model of models) {
+  const t = timeoutSignal(15000);
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          contents: [
+            {
+              role: 'user',
+              parts: [{ text: question }, { inline_data: { mime_type: mime, data: base64 } }],
+            },
+          ],
+          generationConfig: { temperature: 0.5, maxOutputTokens: 900 },
+        }),
+        signal: t.signal,
+      },
+    );
+    if (!res.ok) {
+      if (res.status === 404) continue;
+      return { ok: false, error: `vision_${res.status}` };
+    }
+    const body = await res.json();
+    const text = body?.candidates?.[0]?.content?.parts?.map((x) => x.text || '').join('') || '';
+    const clean = cleanAiText(text);
+    if (clean) return { ok: true, text: clean };
+    return { ok: false, error: 'vision_empty' };
+  } catch (e) {
+    return { ok: false, error: 'vision_failed' };
+  } finally {
+    t.done();
+  }
+  }
+  return { ok: false, error: 'vision_no_model' };
+}
+
+/** بياخد الصورة من تيليجرام ويحوّلها base64 ويسأل عنها. */
+export async function answerPhoto(env, message, question) {
+  const chatId = message.chat.id;
+  const photos = message.photo || [];
+  const fileId = photos.length ? photos[photos.length - 1].file_id : null;
+  if (!fileId) return { ok: false, error: 'no_photo' };
+  const info = await call(env, 'getFile', { file_id: fileId });
+  const path = info?.result?.file_path;
+  if (!path) return { ok: false, error: 'no_file' };
+  const res = await fetch(`https://api.telegram.org/file/bot${env.BOT_TOKEN}/${path}`, { signal: AbortSignal.timeout(20000) }).catch(() => null);
+  if (!res || !res.ok) return { ok: false, error: 'download_failed' };
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (bytes.length > 8 * 1024 * 1024) {
+    await sendMessage(env, chatId, 'الصورة كبيرة أوي، ابعتلي صورة أصغر شوية وأنا أشرحها.');
+    return { ok: false, error: 'too_big' };
+  }
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  const base64 = btoa(binary);
+  await call(env, 'sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => {});
+  const out = await askVision(env, { base64, mime: 'image/jpeg', question: question || 'شوف الصورة دي ورد على اللي فيها. لو فيها مسألة حلها خطوة بخطوة، ولو فيها نص اقراه أو ترجمه.' });
+  if (!out.ok) {
+    await sendMessage(env, chatId, 'مش قادر أشوف الصورة دلوقتي، جرّب تبعتها تاني بعد شوية.');
+    return out;
+  }
+  const extra = message.chat.type !== 'private' && message.message_id
+    ? { reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true } }
+    : {};
+  await sendMessage(env, chatId, escapeHtml(out.text), extra);
+  return out;
+}
+
 const BUSY_TEXT = 'استنى شوية يا صاحبي، سألت كتير في دقيقة واحدة. جرّب تاني بعد شوية صغيرة.';
 const FAIL_TEXT = 'سيبها كام دقيقة وجرب تاني، مش قادر أفكر دلوقتي.';
 
@@ -623,6 +698,13 @@ export function groupQuestion(env, message) {
 export async function handleAiGroup(env, message, { state = null } = {}) {
   if (!aiReady(env)) return false;
   if (state?.degraded) return false;
+  // صورة في الجروب: لازم تكون رد على البوت أو منشن أو «اسأل»
+  if (message.photo?.length) {
+    const hitPhoto = groupQuestion(env, message);
+    if (!hitPhoto) return false;
+    await answerPhoto(env, message, hitPhoto.question || null);
+    return true;
+  }
   const hit = groupQuestion(env, message);
   if (!hit) return false;
   if (hit.needsText || !hit.question) {
@@ -636,6 +718,10 @@ export async function handleAiGroup(env, message, { state = null } = {}) {
 
 export async function handleAiDm(env, message) {
   if (!aiReady(env)) return false;
+  if (message.photo?.length) {
+    await answerPhoto(env, message, String(message.caption || '').trim() || null);
+    return true;
+  }
   const text = String(messageText(message) || '').trim();
   if (!text || text.startsWith('/')) return false;
   if (text.length < 2) return false;
