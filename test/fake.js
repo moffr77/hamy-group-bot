@@ -71,6 +71,8 @@ export function makeEnv({ maxGroups = 70, owner = 1, admins = [], channel = null
       result = { id: 42, username: 'HamyGroupBot', is_bot: true };
     } else if (method === 'sendMessage') {
       result = { message_id: 1000 + calls.length, chat: { id: body.chat_id } };
+    } else if (method === 'sendPoll') {
+      result = { message_id: 3000 + calls.length, chat: { id: body.chat_id }, poll: { id: 'poll-' + calls.length, question: body.question, options: body.options } };
     } else if (method === 'sendPhoto') {
       result = {
         message_id: 2000 + calls.length,

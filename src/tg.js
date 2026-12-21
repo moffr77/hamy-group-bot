@@ -22,6 +22,10 @@ export async function call(env, method, payload = {}) {
   return { ok: false, error: description, code: body.error_code };
 }
 
+/** استفتاء/كويز حقيقي في تيليجرام. */
+export const sendPoll = (env, chat_id, question, options, extra = {}) =>
+  call(env, 'sendPoll', { chat_id, question, options, ...extra });
+
 export const sendMessage = (env, chat_id, text, extra = {}) =>
   call(env, 'sendMessage', { chat_id, text, parse_mode: 'HTML', ...extra });
 

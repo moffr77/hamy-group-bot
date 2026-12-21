@@ -19,6 +19,7 @@ import {
   kickMember,
   FREE_PERMISSIONS,
   sendPhoto,
+  sendPoll,
   setChatPermissions,
   chatPermissions,
   restoreChatPermissions,
@@ -94,6 +95,8 @@ import { answerQuestion, postQuestion, toggleAutoQuiz } from './autoquiz.js';
 import { answerEmoji, postEmojiGame } from './emoji-game.js';
 import { speakableText } from './speech-text.js';
 import { setSalahReminder, toggleSalahReminder } from './salah-reminder.js';
+import { parsePoll } from './poll.js';
+import { gradeMath, examsText, parseExamCommand } from './school.js';
 import { addGateChannel, clearGate, getGate, removeGateChannel } from './subgate.js';
 import { BANK } from './bank.js';
 import { ZAKHRAFA_HELP, decorate, isDecorable } from './zakhrafa.js';
@@ -711,6 +714,36 @@ export async function handleCommand(env, message, ctx) {
       chatId,
       on ? '🌿 تذكير الصلاة على النبي شغال — كل ١٧ ساعة تقريبًا.' : '🔕 قفلت تذكير الصلاة على النبي في الجروب ده.',
     );
+  }
+
+  // استفتاء حقيقي في تيليجرام — «تصويت السؤال؟ | خيار | خيار» أو «كويز … | صح*»
+  const poll = parsePoll(messageText(message));
+  if (poll) {
+    if (poll.error) return sendMessage(env, chatId, poll.error);
+    const extra = poll.kind === 'quiz'
+      ? { type: 'quiz', correct_option_id: poll.correct, is_anonymous: true }
+      : { is_anonymous: true };
+    const res = await sendPoll(env, chatId, poll.question, poll.options, extra);
+    if (!res?.ok) return sendMessage(env, chatId, `مش عارف أعمل الاستفتاء: ${escapeHtml(res?.error || 'حاول تاني')}`);
+    return true;
+  }
+
+  // حسابات الطلبة: النسبة والمجموع
+  const math = gradeMath(raw);
+  if (math) return sendMessage(env, chatId, math);
+
+  // عدّاد الامتحانات
+  if (['الامتحانات', 'امتحانات', 'باقي كام', 'باقى كام'].includes(raw)) {
+    return sendMessage(env, chatId, examsText(settings.exams || []));
+  }
+  const exam = parseExamCommand(messageText(message));
+  if (exam) {
+    if (exam.error) return sendMessage(env, chatId, exam.error);
+    const list = (settings.exams || []).filter((e) => e.name !== exam.name);
+    list.push(exam);
+    settings.exams = list.slice(-10);
+    await saveSettings(env, chatId, settings);
+    return sendMessage(env, chatId, `🗓 سجّلت <b>${escapeHtml(exam.name)}</b> — ${exam.date}\n\n${examsText(settings.exams)}`);
   }
 
   if (await islamicCommand(env, chatId, raw)) return true;
@@ -1676,6 +1709,22 @@ export async function handlePrivate(env, message) {
   if (await islamicCommand(env, userId, normalise(messageText(message)))) return { ok: true };
   if (await voiceSwitch(env, userId, normalise(messageText(message)))) return { ok: true };
   if (await readAloud(env, message)) return { ok: true };
+  const dmMath = gradeMath(normalise(messageText(message)));
+  if (dmMath) return sendMessage(env, userId, dmMath);
+  const dmSettings = await getSettings(env, userId).catch(() => null);
+  if (['الامتحانات', 'امتحانات', 'باقي كام', 'باقى كام'].includes(dmRaw)) {
+    return sendMessage(env, userId, examsText(dmSettings?.exams || []));
+  }
+  const dmExam = parseExamCommand(messageText(message));
+  if (dmExam) {
+    if (dmExam.error) return sendMessage(env, userId, dmExam.error);
+    const settings = dmSettings || (await getSettings(env, userId));
+    const list = (settings.exams || []).filter((e) => e.name !== dmExam.name);
+    list.push(dmExam);
+    settings.exams = list.slice(-10);
+    await saveSettings(env, userId, settings);
+    return sendMessage(env, userId, `🗓 سجّلت <b>${escapeHtml(dmExam.name)}</b> — ${dmExam.date}\n\n${examsText(settings.exams)}`);
+  }
   const key = menuKey(messageText(message));
 
   if (!key || START_WORDS.has(key)) return sendMainCard(env, userId);
