@@ -1,0 +1,81 @@
+// اختبارات بالطريقة اللي الناس بتكتب بيها فعلاً: شدّة، همزة، نقطتين، علامة استفهام.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeEnv, uniqueChat, sent } from './fake.js';
+import { handleUpdate } from '../src/index.js';
+import { registerGroup } from '../src/store.js';
+
+const OWNER = 1;
+const MEMBER = 5150;
+
+async function group() {
+  const { env, calls } = makeEnv({ owner: OWNER, admins: [999] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', OWNER);
+  const send = (uid, text) =>
+    handleUpdate(env, {
+      update_id: Math.floor(Math.random() * 1e9),
+      message: { message_id: Math.floor(Math.random() * 1e6), date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: uid, first_name: 'عضو' }, text },
+    });
+  return { env, calls, chat, send };
+}
+
+test('لعبة الإيموجي بتشتغل بكل طرق الكتابة', async () => {
+  for (const text of ['خمّن الإيموجي', 'خمن الايموجي', 'خمّن الايموجي؟', 'احزر الايموجي', 'خمن الايموجي!']) {
+    const { calls, send } = await group();
+    const before = calls.length;
+    await send(MEMBER, text);
+    const m = sent(calls, 'sendMessage').slice(before).at(-1);
+    assert.ok(m, `«${text}» لازم يرد بسؤال`);
+    assert.match(m.body.text, /خمّن الإيموجي/, `«${text}» رد بسؤال`);
+    const kb = typeof m.body.reply_markup === 'string' ? JSON.parse(m.body.reply_markup) : m.body.reply_markup;
+    assert.equal(kb.inline_keyboard.flat().length, 4, `«${text}» ٤ اختيارات`);
+  }
+});
+
+test('«اقرا لي» بالنقطتين وبدونهم بيرد بصوت', async () => {
+  for (const text of ['اقرا لي: الجو حلو', 'اقرأ لي الجو حلو', 'اقرالي الجو حلو']) {
+    const { calls, send } = await group();
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url, init) => {
+      if (String(url).includes('translate_tts')) return { ok: true, arrayBuffer: async () => new Uint8Array(5000).buffer };
+      return realFetch(url, init);
+    };
+    try {
+      await send(MEMBER, text);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    assert.ok(sent(calls, 'sendVoice').length >= 1, `«${text}» لازم يبعت فويس`);
+    // النص اللي بيتقرأ مفيهوش نقطتين في أوله
+    const tts = calls.find((c) => String(c.body?.url || c.url || '').includes('translate_tts'));
+    if (tts) assert.ok(!/q=%3A/.test(String(tts.url || tts.body?.url)), 'مفيش نقطتين في أول النص');
+  }
+});
+
+test('قايمة الألعاب فيها خمّن الإيموجي', async () => {
+  const { env, calls, chat } = await group();
+  await handleUpdate(env, {
+    update_id: 77,
+    callback_query: { id: 'cbg', from: { id: MEMBER, first_name: 'عضو' }, data: 'c:games', message: { message_id: 12, chat: { id: chat, type: 'supergroup' }, text: 'x' } },
+  });
+  const all = calls.flatMap((c) => {
+    const kb = c.body?.reply_markup;
+    if (!kb) return [];
+    const parsed = typeof kb === 'string' ? JSON.parse(kb) : kb;
+    return (parsed.inline_keyboard || []).flat().map((b) => `${b.text}|${b.callback_data}`);
+  });
+  assert.ok(all.some((b) => b.includes('g:emoji')), 'زرار اللعبة موجود');
+});
+
+test('كارت «كل المميزات» بيذكر المواقيت والأذكار والحديث', async () => {
+  const { env, calls, chat } = await group();
+  await handleUpdate(env, {
+    update_id: 78,
+    callback_query: { id: 'cba', from: { id: MEMBER, first_name: 'عضو' }, data: 'c:all', message: { message_id: 13, chat: { id: chat, type: 'supergroup' }, text: 'x' } },
+  });
+  const texts = calls.map((c) => c.body?.caption || c.body?.text || '').join('\n');
+  assert.match(texts, /مواقيت الصلاة/);
+  assert.match(texts, /أذكار/);
+  assert.match(texts, /حديث اليوم/);
+});

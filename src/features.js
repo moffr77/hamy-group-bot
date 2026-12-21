@@ -197,6 +197,15 @@ function adminFail(action, name, res) {
   return `❌ ${action} فشل: ${name}\nالسبب: ${why}`;
 }
 
+/** تنظيف أمر المستخدم: نشيل علامات الترقيم والشدّة والمسافات الزيادة. */
+function cleanCmd(text) {
+  return String(text || '')
+    .replace(/[\u064B-\u0652\u0670]/g, '')
+    .replace(/[!؟?.,،؛;:…«»"'\-–—]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 const GAME_BUTTONS = [
   ['🪢 المشنقة', 'g:hangman'],
   ['✊ حجر ورقة مقص', 'g:rps'],
@@ -214,6 +223,7 @@ const GAME_BUTTONS = [
   ['📜 أكمل المثل', 'g:proverb'],
   ['🚩 أعلام', 'g:flag'],
   ['🌍 عواصم', 'g:capital'],
+  ['🎯 خمّن الإيموجي', 'g:emoji'],
 ];
 
 const LOCK_EMOJI = {
@@ -380,6 +390,10 @@ export async function handleCallback(env, cb, ctx) {
       password: startPassword, describe: startDescribe, xo: startXo, chain: startChain,
       tf: startTrueFalse, proverb: startProverb, flag: startFlag, capital: startCapital,
     };
+    if (kind === 'emoji') {
+      await answerCallback(env, cb.id, 'يلا بينا 🎯');
+      return postEmojiGame(env, chatId);
+    }
     if (arenaStarts[kind]) {
       const settings = await getSettings(env, chatId);
       await answerCallback(env, cb.id, 'يلا بينا 🎮');
@@ -636,7 +650,7 @@ export async function handleCommand(env, message, ctx) {
       chatId,
       themed({
         title: 'الألعاب',
-        status: '10 ألعاب · كل لعبة بنقط',
+        status: `${ar(GAME_BUTTONS.length)} لعبة · كل لعبة بنقط`,
         body: ['اضغط اسم اللعبة وأنا أبدأ فورًا', 'أو اكتب اسمها: مشنقه · لودو · مافيا · كلمة السر'],
         foot: 'الألعاب في الخاص كمان، من غير جروب',
       }),
@@ -771,7 +785,8 @@ export async function handleCommand(env, message, ctx) {
     return sendTargetCard(env, chatId, target, '👤 <b>كارت العضو</b>', detail);
   }
 
-  if ([normalise('خمن الايموجي'), 'خمن الايموجي', 'خمن الإيموجي'].includes(raw) || raw === normalise('خمن الإيموجي')) {
+  // «خمّن الإيموجي» — بنقبل الشدّة والهمزة وعلامات الترقيم والزيادة بعد الكلمة
+  if (/^(?:خمن|احزر|العب)\s*(?:لي\s*)?(?:الايموجي|ايموجي|الايموجى|ايموجى|الاموجي|الايموشن)(?:\s|$)/.test(cleanCmd(raw)) || cleanCmd(raw) === 'خمن') {
     return postEmojiGame(env, chatId);
   }
 
@@ -787,10 +802,10 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, on ? '🧠 السؤال التلقائي شغال — سؤال كل ١٠ دقايق.' : '🧠 قفلت السؤال التلقائي.');
   }
 
-  const readFor = messageText(message).match(/^\s*(?:اقرا|اقرأ|اقرالي|اقرأ لي|اقرا لي)\s*(?:لي)?\s*([\s\S]*)$/);
+  const readFor = messageText(message).match(/^\s*(?:اقرا|اقرأ|اقرالي|اقرا لي|اقرأ لي|قول|قولي)\s*(?:لي)?\s*[:\-–—،,]?\s*([\s\S]*)$/);
   if (readFor) {
     const quoted = message.reply_to_message ? messageText(message.reply_to_message).trim() : '';
-    const body = (readFor[1] || '').trim() || quoted;
+    const body = (readFor[1] || '').replace(/^[\s:\-–—،,.!?«»"']+/, '').trim() || quoted;
     if (!body) return sendMessage(env, chatId, 'ابعت النص بعد الكلمة، أو ردّ على رسالة واكتب «اقرا لي».');
     const { sendVoiceText } = await import('./tts.js');
     const ok = await sendVoiceText(env, chatId, body.slice(0, 400)).catch(() => false);
