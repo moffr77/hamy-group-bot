@@ -171,3 +171,11 @@ CREATE TABLE IF NOT EXISTS ai_profile (
   facts      TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+-- سجل المقاطع الصوتية التلقائية (حد أدنى 30 دقيقة لكل جروب)
+CREATE TABLE IF NOT EXISTS voice_log (
+  chat_id INTEGER NOT NULL,
+  kind    TEXT NOT NULL,
+  at      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS voice_log_chat ON voice_log (chat_id, at);

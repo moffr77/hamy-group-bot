@@ -13,7 +13,7 @@ import { isChatAdmin } from './admins.js';
 import { expireGames, expireGameLog } from './gamestate.js';
 import { drainReminders } from './extra.js';
 import { aiProvider, cleanupAiUsage, groupQuestion, handleAiGroup, handleMemoryCommand } from './ai.js';
-import { handleVoiceRequest } from './tts.js';
+import { autoVoice, handleVoiceRequest } from './tts.js';
 import { addGateChannelSmart, getGate, isSubscribed, looksLikeBotUse, markChannelSeen, recheckGate, sendGate } from './subgate.js';
 import { openPage, openSurah, openSurahAudio, sendAyahOfDay, handleWhisperDm } from './features.js';
 import { MINI_HTML, handleAppApi } from './miniapp.js';
@@ -220,7 +220,9 @@ export async function handleUpdate(env, update) {
 
   if (message.new_chat_members?.length) {
     const settings = await getSettings(env, message.chat.id);
-    return onNewMembers(env, message, settings);
+    const res = await onNewMembers(env, message, settings);
+    await autoVoice(env, message, { newMember: true }).catch(() => {});
+    return res;
   }
 
   const settings = await getSettings(env, message.chat.id);
@@ -283,6 +285,7 @@ export async function handleUpdate(env, update) {
   const handled = await handleCommand(env, message, { state, settings });
   if (handled) return { ok: true };
   if (await handleVoiceRequest(env, message)) return { ok: true };
+  await autoVoice(env, message).catch(() => {});
   if (await handleMemoryCommand(env, message)) return { ok: true };
   if (await handleAiGroup(env, message, { state })) return { ok: true };
   return { ok: true };

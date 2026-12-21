@@ -1,5 +1,6 @@
 // صوت مصري: TTS مجاني من غير مفتاح (Google Translate TTS) — بيرجع MP3 جاهز.
 import { call, sendVoice } from './tg.js';
+import { all, first, run } from './store.js';
 import { VOICE_OGG } from './voice-clips.js';
 
 const MAX = 190;
@@ -102,4 +103,62 @@ export async function handleVoiceRequest(env, message) {
 /** لو السؤال طلب رد صوتي. */
 export function wantsVoice(text) {
   return /(بصوت|صوتك|قولها بصوت|رد صوتي|فويس|voice)/i.test(String(text || ''));
+}
+
+// ---------------- الإرسال التلقائي ----------------
+
+const VOICE_GAP_MS = 30 * 60 * 1000; // مقطع واحد كل 30 دقيقة في نفس الجروب
+const LAST10_LIMIT = 10;
+
+const HAPPY = /(نجحت|اتجوزت|اتجوز|جالي بيبي|جبت بيبي|قبلوني|ربحت|اتقبلت|اتعينت|خطوبتي|خطوبة|الحمد لله على حاجة حلوة|فرحان|مبسوط|جالي شغل)/;
+const SAD = /(زهقت|زهقان|تعبان|تعبت|مخنوق|مخنوقة|فشلت|مكتئب|زعلان|مضايق|مش قادر|حزين|ضايع)/;
+const GREET = /(عيد سعيد|كل سنة وانت طيب|كل سنه وانت طيب|رمضان كريم|عيد مبارك)/;
+
+async function recentVoiceSent(env, chatId) {
+  const row = await first(env, 'SELECT at FROM voice_log WHERE chat_id = ? ORDER BY at DESC LIMIT 1', [chatId]).catch(() => null);
+  if (!row?.at) return false;
+  return Date.now() - new Date(row.at).getTime() < VOICE_GAP_MS;
+}
+
+async function noteVoice(env, chatId, kind) {
+  await run(env, 'INSERT INTO voice_log (chat_id, kind, at) VALUES (?, ?, ?)', [chatId, kind, new Date().toISOString()]).catch(() => {});
+}
+
+/** يبعت مقطع تلقائي لو المناسبة واضحة والقواعد سامحة. */
+export async function autoVoice(env, message, { newMember = false } = {}) {
+  const chatId = message.chat?.id;
+  if (!chatId) return false;
+  const text = String(message.text || '');
+  const user = message.from || {};
+  if (user.is_bot) return false;
+
+  let clip = null;
+  if (newMember) clip = 'welcome';
+  else if (GREET.test(text)) clip = 'eid';
+  else if (HAPPY.test(text)) clip = 'congrats';
+  else if (SAD.test(text)) clip = 'cheer';
+
+  // رجع بعد غياب أسبوع+
+  if (!clip && user.id) {
+    const row = await first(env, 'SELECT last_seen FROM members WHERE chat_id = ? AND user_id = ?', [chatId, user.id]).catch(() => null);
+    if (row?.last_seen) {
+      const days = (Date.now() - new Date(row.last_seen).getTime()) / 86400000;
+      if (days >= 7) clip = 'miss';
+    }
+  }
+  if (!clip) return false;
+
+  // القيود: مقطع واحد كل 30 دقيقة، ومش لو بعتنا فويس في آخر 10 رسايل
+  if (await recentVoiceSent(env, chatId)) return false;
+  const recent = await all(env, 'SELECT role FROM ai_chat WHERE chat_id = ? ORDER BY id DESC LIMIT ?', [chatId, LAST10_LIMIT]).catch(() => []);
+  if (recent.some((r) => r.role === 'voice')) return false;
+
+  const sent = await sendClip(env, chatId, clip);
+  if (sent) {
+    await noteVoice(env, chatId, clip);
+    await run(env, 'INSERT INTO ai_chat (chat_id, user_id, role, text, ts) VALUES (?, ?, ?, ?, ?)', [
+      chatId, user.id || 0, 'voice', clip, new Date().toISOString(),
+    ]).catch(() => {});
+  }
+  return sent;
 }
