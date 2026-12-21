@@ -127,6 +127,11 @@ test('cleanSummary: بيشيل اعتذار الموديل والسطور الل
   assert.equal(cleanSummary(raw, 'sum'), '- المراجعة النهائية\n- حل امتحانات قديمة');
   assert.equal(cleanSummary('Hello there', 'sum'), '', 'رد لاتيني في ملخص عربي بيترفض');
   assert.equal(cleanSummary('Hello there', 'tr-en'), 'Hello there', 'الترجمة الإنجليزية بتفضل');
+  // ده نص حقيقي رجع من الموديل في التجربة الحية: الاعتذار كان ملزوق في آخر سطر
+  const live = '- حل امتحانات السنين اللي فاتت أولاً \n- راجع الملخصات بعد كده \n- افطر فطار صحي قبل ما تبدأSorry, I’m out of context.';
+  const out = cleanSummary(live, 'sum');
+  assert.doesNotMatch(out, /Sorry|context/i, 'مفيش أثر للاعتذار');
+  assert.match(out, /افطر فطار صحي قبل ما تبدأ/, 'آخر سطر عربي سليم');
 });
 
 test('«لخص» لما الـAI يرد: بيبعت الملخص فعلًا', async () => {

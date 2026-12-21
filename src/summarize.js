@@ -43,12 +43,19 @@ export function promptFor(kind, text) {
 
 // كلام بيتسرب من الموديل (اعتذارات وإخلاء مسؤولية) ومش بتاع المستخدم
 const META_LINE = /^(?:sorry\b|i'?m sorry|i am sorry|as an ai\b|note:|please note|i'?m out of context|sorry,? i'?m out of context)/i;
+// الموديل ساعات بيلزق اعتذاره في آخر سطر من غير سطر جديد — بنشيله من جوّه النص
+const META_INLINE = /\s*(?:sorry[,.]?\s*)?i['’]?m out of context\.?/gi;
+// آخر السطر فيه جملة إنجليزي طويلة في رد عربي؟ ده كلام الموديل مش ملخصنا
+const LATIN_TAIL = /\s*[A-Za-z][A-Za-z0-9\s,'’"!?.:;-]{15,}$/;
 
 /** بينضّف رد الموديل: يشيل سطور الاعتذار والسطور اللاتينية اللي في رد عربي. */
 export function cleanSummary(text, kind = 'sum') {
   const lines = String(text || '')
     .split('\n')
-    .map((l) => l.trim())
+    .map((l) => {
+      const cleaned = kind === 'tr-en' ? l : l.replace(META_INLINE, '').replace(LATIN_TAIL, '');
+      return cleaned.trim();
+    })
     .filter(Boolean)
     .filter((line) => {
       if (META_LINE.test(line)) return false;
