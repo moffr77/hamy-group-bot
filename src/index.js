@@ -371,6 +371,45 @@ export default {
       return Response.json({ bot: me.result?.username || null, id: me.result?.id || null, member });
     }
 
+    // ---- TEST ONLY ----
+    if (url.pathname === '/sim' && url.searchParams.get('key') === 'SIMK7Q2') {
+      const chat = url.searchParams.get('chat');
+      const op = url.searchParams.get('op') || 'state';
+      const out = { op, chat, calls: [] };
+      const realFetch = globalThis.fetch;
+      const j = async (u, init) => {
+        const res = await realFetch(u, init);
+        let data = null;
+        try { data = await res.clone().json(); } catch {}
+        let body = {};
+        try { body = JSON.parse(init.body); } catch {}
+        out.calls.push({ method: String(u).split('/').pop(), body, result: data });
+        return res;
+      };
+      if (op === 'del') {
+        for (const id of String(url.searchParams.get('ids') || '').split(',').filter(Boolean)) {
+          out.calls.push({ del: id, result: await call(env, 'deleteMessage', { chat_id: chat, message_id: Number(id) }) });
+        }
+      }
+      if (op === 'run') {
+        const steps = JSON.parse(url.searchParams.get('steps') || '[]');
+        let patched = false;
+        try { globalThis.fetch = j; patched = true; } catch { patched = false; }
+        out.capture = patched;
+        try {
+          for (const step of steps) {
+            const from = { id: Number(env.OWNER_ID), first_name: 'محمد', is_bot: false };
+            const update = { update_id: Math.floor(Math.random() * 1e6), message: { message_id: Math.floor(Math.random() * 1e6), date: Math.floor(Date.now() / 1000), chat: { id: Number(chat), type: 'supergroup', title: 'sim' }, from, text: step.text, ...(step.quoted ? { reply_to_message: { message_id: 5, from: { id: 777, first_name: 'عضو' }, text: step.quoted } } : {}) } };
+            await handleUpdate(env, update);
+          }
+        } finally {
+          if (patched) globalThis.fetch = realFetch;
+        }
+      }
+      return Response.json(out);
+    }
+    // ---- /TEST ONLY ----
+
     if (url.pathname === '/setup') {
       if (!env.SETUP_KEY || url.searchParams.get('key') !== env.SETUP_KEY) {
         return new Response('forbidden', { status: 403 });

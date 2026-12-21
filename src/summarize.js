@@ -41,6 +41,24 @@ export function promptFor(kind, text) {
     + `من غير مقدمة ولا خاتمة. لو النص قصير جدًا قول أهم فكرة في سطر واحد.\n\n${text}`;
 }
 
+// كلام بيتسرب من الموديل (اعتذارات وإخلاء مسؤولية) ومش بتاع المستخدم
+const META_LINE = /^(?:sorry\b|i'?m sorry|i am sorry|as an ai\b|note:|please note|i'?m out of context|sorry,? i'?m out of context)/i;
+
+/** بينضّف رد الموديل: يشيل سطور الاعتذار والسطور اللاتينية اللي في رد عربي. */
+export function cleanSummary(text, kind = 'sum') {
+  const lines = String(text || '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .filter((line) => {
+      if (META_LINE.test(line)) return false;
+      // رد عربي فيه سطر إنجليزي؟ ده كلام الموديل مش الترجمة/الملخص
+      if (kind !== 'tr-en' && !/[\u0600-\u06FF]/.test(line)) return false;
+      return true;
+    });
+  return lines.slice(0, 10).join('\n').slice(0, 1200);
+}
+
 /** الرد الجاهز على الأمر، أو null لو مش أمر. */
 export async function summarizeReply(env, message, user) {
   const cmd = parseSummarizeCommand(messageText(message));
@@ -57,6 +75,8 @@ export async function summarizeReply(env, message, user) {
   }
   const res = await askAi(env, { text: promptFor(cmd.kind, body), maxChars: 900, meta: 'summarize' });
   if (!res?.ok || !res.text) return 'مش قادر ألخص دلوقتي — الخدمة مش راضية ترد. جرّب تاني بعد شوية.';
+  const cleaned = cleanSummary(res.text, cmd.kind);
+  if (!cleaned) return 'مش قادر أطلع ملخص واضح من النص ده — جرّب نص تاني.';
   const title = cmd.kind === 'sum' ? '📝 <b>الملخص</b>' : '🌐 <b>الترجمة</b>';
-  return `${title}\n${res.text.trim()}`;
+  return `${title}\n${cleaned}`;
 }

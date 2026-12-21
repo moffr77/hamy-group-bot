@@ -5,7 +5,7 @@ import { makeEnv, uniqueChat, sent } from './fake.js';
 import { handleUpdate } from '../src/index.js';
 import { registerGroup } from '../src/store.js';
 import { evaluate, calcReply, parseCalcCommand, formatNumber } from '../src/calc.js';
-import { parseSummarizeCommand, sourceText, promptFor, summarizeReply } from '../src/summarize.js';
+import { parseSummarizeCommand, sourceText, promptFor, summarizeReply, cleanSummary } from '../src/summarize.js';
 
 const OWNER = 1, ADMIN = 2, MEMBER = 21;
 let n = 0;
@@ -122,6 +122,13 @@ test('«لخص» لما الـAI يفشل: بيقول فشل بصراحة', asyn
   assert.match(texts(calls, b), /مش قادر ألخص/);
 });
 
+test('cleanSummary: بيشيل اعتذار الموديل والسطور اللاتينية من رد عربي', () => {
+  const raw = '- المراجعة النهائية\n- حل امتحانات قديمة\nSorry, I\'m out of context.';
+  assert.equal(cleanSummary(raw, 'sum'), '- المراجعة النهائية\n- حل امتحانات قديمة');
+  assert.equal(cleanSummary('Hello there', 'sum'), '', 'رد لاتيني في ملخص عربي بيترفض');
+  assert.equal(cleanSummary('Hello there', 'tr-en'), 'Hello there', 'الترجمة الإنجليزية بتفضل');
+});
+
 test('«لخص» لما الـAI يرد: بيبعت الملخص فعلًا', async () => {
   const { env, chat, calls } = await setup();
   env.GROQ_API_KEY = 'test-key';
@@ -132,7 +139,7 @@ test('«لخص» لما الـAI يرد: بيبعت الملخص فعلًا', as
         ok: true,
         json: async () => ({
           ok: true,
-          choices: [{ message: { content: '- المراجعة النهائية أهم من الحفظ\n- حلّ امتحانات سنين فاتت' } }],
+          choices: [{ message: { content: '- المراجعة النهائية أهم من الحفظ\n- حلّ امتحانات سنين فاتت\nSorry, I\'m out of context.' } }],
         }),
       };
     }
@@ -145,6 +152,7 @@ test('«لخص» لما الـAI يرد: بيبعت الملخص فعلًا', as
     const out = texts(calls, b);
     assert.match(out, /الملخص/, 'عنوان الملخص');
     assert.match(out, /المراجعة النهائية/, 'نص الملخص');
+    assert.doesNotMatch(out, /Sorry|out of context/, 'اعتذار الموديل مش بيوصل للمستخدم');
   } finally {
     globalThis.fetch = fakeFetch;
   }
