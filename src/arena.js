@@ -5,7 +5,7 @@ import { TRUE_FALSE, PROVERBS } from './extra-games-data.js';
 import { COUNTRIES, ALIASES, flagEmoji } from './world-data.js';
 import { sendMessage, editMessage, answerCallback, deleteMessage } from './tg.js';
 import { escapeHtml, displayName, normalise, messageText } from './text.js';
-import { addPoints, getSettings, saveSettings, logGame, bumpStreak, resetStreak } from './store.js';
+import { addPoints, getSettings, saveSettings, logGame, bumpStreak, resetStreak, first, run } from './store.js';
 import { loadGame, saveGame, dropGame, appendPlayer, findGameWithPlayer } from './gamestate.js';
 import { isChatAdmin } from './admins.js';
 import { ar, pick } from './voice.js';
@@ -64,6 +64,97 @@ function end(chatId) {
 
 async function award(env, chatId, userId, points) {
   await addPoints(env, chatId, userId, points);
+}
+
+// ---------------- خصم البوت (الخاص) ----------------
+
+const BOT_ID = 0;
+const BOT_NAME = 'البوت';
+/** الخاص في تيليجرام: آيدي المحادثة موجب ومساوي آيدي الشخص. */
+export const isPrivateChat = (chatId) => Number(chatId) > 0;
+
+const BOT_TAUNTS = {
+  start: ['وريني شطارتك 😎', 'أنا جاهز، إنت؟ 🔥', 'هتكسفني النهاردة؟ 😂'],
+  botMove: ['كده؟ 😏', 'خد دي 😎', 'شفت؟ سهل 🎯'],
+  botWin: ['خسارة يا معلم 😂', 'المرة الجاية يمكن 🤷', 'أنا آسف… مش أوي 😎'],
+  userWin: ['جامد والله 👏', 'كسبتني، معترف 😄', 'إيدك حلوة 🎉'],
+  draw: ['تعادل، مفيش فايز 🤝', 'قفلناها 😄'],
+};
+
+/** مستوى البوت بيتدرّج حسب نتايج الشخص معاه. */
+export async function botLevel(env, userId, game) {
+  const row = await first(env, 'SELECT wins, losses FROM bot_games WHERE user_id = ? AND game = ?', [userId, game]).catch(() => null);
+  const wins = Number(row?.wins) || 0;
+  const losses = Number(row?.losses) || 0;
+  if (wins >= 3 && wins > losses) return 'hard';
+  if (losses >= 3 && losses > wins) return 'easy';
+  return 'mid';
+}
+
+/** بنسجّل نتيجة الجولة عشان المستوى يتظبط. */
+export async function botResult(env, userId, game, outcome) {
+  // بنحسب في الكود ونكتب القيم المطلقة: قراية بعد كتابة في D1 ممكن ترجع نسخة قديمة
+  const row = await first(env, 'SELECT wins, losses, draws FROM bot_games WHERE user_id = ? AND game = ?', [userId, game]).catch(() => null);
+  const wins = (Number(row?.wins) || 0) + (outcome === 'win' ? 1 : 0);
+  const losses = (Number(row?.losses) || 0) + (outcome === 'loss' ? 1 : 0);
+  const draws = (Number(row?.draws) || 0) + (outcome === 'draw' ? 1 : 0);
+  await run(
+    env,
+    'INSERT INTO bot_games (user_id, game, wins, losses, draws, updated_at) VALUES (?, ?, ?, ?, ?, ?) ' +
+      'ON CONFLICT(user_id, game) DO UPDATE SET wins = excluded.wins, losses = excluded.losses, draws = excluded.draws, updated_at = excluded.updated_at',
+    [userId, game, wins, losses, draws, new Date().toISOString()],
+  ).catch(() => {});
+  return { wins, losses, draws };
+}
+
+function xoWinner(board) {
+  for (const [a, b, c] of XO_LINES) if (board[a] && board[a] === board[b] && board[a] === board[c]) return board[a];
+  return null;
+}
+
+/** أفضل حركة في إكس أو: مينيمكس كامل — البوت بيلعب صح مش بيغش. */
+export function xoBestMove(board, me, other) {
+  const score = (b) => {
+    const w = xoWinner(b);
+    return w === me ? 1 : w === other ? -1 : 0;
+  };
+  const moves = board.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
+  let bestScore = -2;
+  let best = [];
+  for (const i of moves) {
+    const b = [...board];
+    b[i] = me;
+    const v = minimax(b, other, me, other, 0);
+    if (v > bestScore) {
+      bestScore = v;
+      best = [i];
+    } else if (v === bestScore) best.push(i);
+  }
+  return best.length ? pick(best) : moves[0];
+}
+
+function minimax(board, turn, me, other, depth) {
+  const w = xoWinner(board);
+  if (w) return w === me ? 1 : -1;
+  if (board.every(Boolean)) return 0;
+  const moves = board.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
+  let best = turn === me ? -2 : 2;
+  for (const i of moves) {
+    const b = [...board];
+    b[i] = turn;
+    const v = minimax(b, turn === me ? other : me, me, other, depth + 1);
+    best = turn === me ? Math.max(best, v) : Math.min(best, v);
+  }
+  return best;
+}
+
+/** حركة البوت حسب مستواه: سهل = عشوائي، متوسط = أغلب الأوقات صح، صعب = مينيمكس. */
+export function xoBotMove(board, me, other, level = 'mid') {
+  const empty = board.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
+  if (!empty.length) return -1;
+  if (level === 'easy') return pick(empty);
+  if (level === 'mid' && Math.random() < 0.3) return pick(empty);
+  return xoBestMove(board, me, other);
 }
 
 // ---------------- 1) المشنقة ----------------
@@ -1042,7 +1133,8 @@ function xoText(state) {
     return `❌⭕ <b>إكس أو</b>\nاللاعبين: ${names}\nمحتاج لاعبين اتنين. اضغطوا «سجّلني» وبعدين «ابدأ».`;
   }
   const turn = state.players[state.turn];
-  return `❌⭕ <b>إكس أو</b>\n${state.players.map((p, i) => `${i === state.turn ? '👉' : '▫️'} ${escapeHtml(p.name)}: ${p.mark}`).join('\n')}\n\nدور ${escapeHtml(turn?.name || '')} — دوس على خانة.`;
+  const grid = [0, 1, 2].map((r) => state.board.slice(r * 3, r * 3 + 3).map((v) => v || '·').join(' ')).join('\n');
+  return `❌⭕ <b>إكس أو</b>\n${state.players.map((p, i) => `${i === state.turn ? '👉' : '▫️'} ${escapeHtml(p.name)}: ${p.mark}`).join('\n')}\n\n${grid}\n\nدور ${escapeHtml(turn?.name || '')} — دوس على خانة.`;
 }
 
 function xoKeyboard(state) {
@@ -1066,9 +1158,57 @@ async function startXoImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
-  setGame(chatId, { type: 'xo', players: [], turn: 0, board: Array(9).fill(''), started: false, host: message.from.id });
+  const solo = isPrivateChat(chatId);
+  const me = { id: message.from.id, name: displayName(message.from), mark: '❌' };
+  const bot = { id: BOT_ID, name: BOT_NAME, mark: '⭕', bot: true };
+  setGame(chatId, {
+    type: 'xo',
+    players: solo ? [me, bot] : [],
+    turn: 0,
+    board: Array(9).fill(''),
+    started: solo,
+    host: message.from.id,
+    level: solo ? await botLevel(env, message.from.id, 'xo') : 'mid',
+  });
   const state = arena.get(chatId);
+  if (solo) {
+    return sendMessage(env, chatId, `${xoText(state)}\n${pick(BOT_TAUNTS.start)}`, { reply_markup: xoKeyboard(state) });
+  }
   return sendMessage(env, chatId, xoText(state), { reply_markup: xoKeyboard(state) });
+}
+
+/** نهاية الجولة: نقاط للبشر، وإحصاء ضد البوت، وهزار. */
+async function xoFinish(env, chatId, state, player, cb) {
+  const winnerMark = xoWinner(state.board);
+  const full = state.board.every(Boolean);
+  if (!winnerMark && !full) return null;
+  const bot = state.players.find((p) => p.bot);
+  const human = state.players.find((p) => !p.bot);
+  await logGame(env, chatId, 'xo', 'end', { actor: player.id, detail: winnerMark ? 'فوز ' + winnerMark : 'تعادل' });
+  const line = state.board;
+  end(chatId);
+  if (!winnerMark) {
+    if (bot && human) await botResult(env, human.id, 'xo', 'draw');
+    await answerCallback(env, cb.id, 'تعادل');
+    return editMessage(env, chatId, cb.message.message_id, `🤝 تعادل! ${bot && human ? pick(BOT_TAUNTS.draw) : 'الجولة دي مفيش فايز.'}`);
+  }
+  if (bot && human) {
+    const humanWon = winnerMark === human.mark;
+    const rec = await botResult(env, human.id, 'xo', humanWon ? 'win' : 'loss');
+    if (humanWon) await award(env, chatId, human.id, 2);
+    const tail = humanWon ? pick(BOT_TAUNTS.userWin) : pick(BOT_TAUNTS.botWin);
+    const score = `نتيجتك معايا: ${ar(rec.wins)} كسبت · ${ar(rec.losses)} خسرت.`;
+    await answerCallback(env, cb.id, humanWon ? 'كسبت 🎉' : 'خسرت');
+    return editMessage(
+      env,
+      chatId,
+      cb.message.message_id,
+      `${humanWon ? '🏆' : '💀'} <b>${escapeHtml(humanWon ? human.name : BOT_NAME)}</b> كسب الجولة.\n${tail}\n<i>${score}</i>`,
+    );
+  }
+  await award(env, chatId, player.id, 2);
+  await answerCallback(env, cb.id, 'كسبت 🎉');
+  return editMessage(env, chatId, cb.message.message_id, `🏆 <b>${escapeHtml(player.name)}</b> كسب إكس أو وخد <b>2</b> نقطة.`);
 }
 
 async function xoCallback(env, cb, action, arg) {
@@ -1086,7 +1226,12 @@ async function xoCallback(env, cb, action, arg) {
   }
   if (action === 'go') {
     if (cb.from.id !== state.host) return answerCallback(env, cb.id, 'صاحب اللعبة بس اللي يبدأ.');
-    if (state.players.length < 2) return answerCallback(env, cb.id, 'محتاج لاعبين اتنين.');
+    if (state.players.length < 2) {
+      // محدش جه: البوت بيكمّل كخصم عشان اللعبة ماتقفش
+      const free = state.players.some((p) => p.mark === '❌') ? '⭕' : '❌';
+      state.players.push({ id: BOT_ID, name: BOT_NAME, mark: free, bot: true });
+      state.level = await botLevel(env, cb.from.id, 'xo');
+    }
     state.started = true;
     state.turn = 0;
     await logGame(env, chatId, 'xo', 'start', { actor: cb.from.id, detail: state.players.map((p) => p.id + ':' + p.mark).join(' · ') });
@@ -1100,20 +1245,23 @@ async function xoCallback(env, cb, action, arg) {
     if (!player || player.id !== cb.from.id) return answerCallback(env, cb.id, 'مش دورك.');
     if (state.board[cell]) return answerCallback(env, cb.id, 'الخانة دي مشغولة.');
     state.board[cell] = player.mark;
-    const winner = XO_LINES.find((line) => line.every((i) => state.board[i] && state.board[i] === state.board[line[0]]));
-    const full = state.board.every(Boolean);
-    if (winner || full) {
-      await logGame(env, chatId, 'xo', 'end', { actor: cb.from.id, detail: winner ? 'فوز ' + player.mark : 'تعادل' });
-      end(chatId);
-      if (winner) {
-        await award(env, chatId, player.id, 2);
-        await answerCallback(env, cb.id, 'كسبت 🎉');
-        return editMessage(env, chatId, cb.message.message_id, `🏆 <b>${escapeHtml(player.name)}</b> كسب إكس أو وخد <b>2</b> نقطة.`);
-      }
-      await answerCallback(env, cb.id, 'تعادل');
-      return editMessage(env, chatId, cb.message.message_id, '🤝 تعادل! الجولة دي مفيش فايز.');
-    }
+    const done = await xoFinish(env, chatId, state, player, cb);
+    if (done) return done;
     state.turn = state.turn === 0 ? 1 : 0;
+    // الدور على البوت؟ بيلعب على طول
+    if (state.players[state.turn]?.bot) {
+      const botPlayer = state.players[state.turn];
+      const human = state.players[state.turn === 0 ? 1 : 0];
+      const move = xoBotMove(state.board, botPlayer.mark, human.mark, state.level || 'mid');
+      if (move >= 0) state.board[move] = botPlayer.mark;
+      const botDone = await xoFinish(env, chatId, state, botPlayer, cb);
+      if (botDone) return botDone;
+      state.turn = state.turn === 0 ? 1 : 0;
+      await answerCallback(env, cb.id, '');
+      return editMessage(env, chatId, cb.message.message_id, `${xoText(state)}\n${pick(BOT_TAUNTS.botMove)}`, {
+        reply_markup: xoKeyboard(state),
+      });
+    }
     await answerCallback(env, cb.id, '');
     return editMessage(env, chatId, cb.message.message_id, xoText(state), { reply_markup: xoKeyboard(state) });
   }

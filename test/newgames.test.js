@@ -86,3 +86,43 @@ test('الأمر بيشتغل بالسلاش وبدونه', async () => {
     assert.equal(arena.get(chat)?.type, 'chain', 'اشتغلت بـ ' + text);
   }
 });
+
+// ---------------- إكس أو ضد البوت في الخاص ----------------
+
+test('إكس أو: مينيمكس بيمنع الخسارة وبيلعب صح', async () => {
+  const { xoBotMove, xoBestMove } = await import('../src/arena.js');
+  // البوت (⭕) عنده صف مكتمل ناقص خانة → لازم يكمّله ويكسب
+  const win = ['❌', '❌', '', '⭕', '⭕', '', '', '❌', ''];
+  const m = xoBestMove(win, '⭕', '❌');
+  assert.ok([2, 5].includes(m), `اختار ${m}`);
+  // لازم يسد خانة الخصم اللي هيكسب بيها
+  const block = ['❌', '❌', '', '', '⭕', '', '', '', ''];
+  const b = xoBotMove(block, '⭕', '❌', 'hard');
+  assert.equal(b, 2);
+  // سهل = عشوائي (بنلف كتير ونتأكد إنه بيرجع خانة فاضية بس)
+  for (let i = 0; i < 20; i += 1) {
+    const e = xoBotMove(block, '⭕', '❌', 'easy');
+    assert.ok(block[e] === '', 'لعب في خانة مشغولة');
+  }
+});
+
+test('إكس أو في الخاص: البوت خصم تلقائي واللعبة بتبدأ لوحدها', async () => {
+  const { env, calls } = makeEnv();
+  const { handleUpdate } = await import('../src/index.js');
+  const { xoText } = await import('../src/arena.js').catch(() => ({}));
+  const user = 4242;
+  await handleUpdate(env, {
+    update_id: 1,
+    message: { message_id: 1, date: 1, chat: { id: user, type: 'private' }, from: { id: user, first_name: 'محمد' }, text: 'الالعاب' },
+  });
+  // نفتح إكس أو من القايمة
+  const { startXo } = await import('../src/arena.js');
+  await startXo(env, { message_id: 2, date: 1, chat: { id: user, type: 'private' }, from: { id: user, first_name: 'محمد' } }, { games: { enabled: true } });
+  const sent = calls.filter((c) => c.method === 'sendMessage').at(-1);
+  assert.ok(sent, 'مفيش رسالة');
+  const kb = JSON.stringify(sent.body.reply_markup || {});
+  assert.ok(!kb.includes('سجّلني'), 'زر سجّلني لسه ظاهر في الخاص');
+  assert.ok(!kb.includes('xo:join'), 'كولباك الانضمام لسه موجود');
+  assert.ok(kb.includes('xo:p:0'), 'البورد مش ظاهر');
+  assert.match(sent.body.text, /إكس أو/);
+});

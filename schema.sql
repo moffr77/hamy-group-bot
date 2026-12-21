@@ -190,3 +190,14 @@ CREATE TABLE IF NOT EXISTS ai_ref (
   at      INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (chat_id, user_id, kind)
 );
+
+-- نتايج الشخص ضد البوت في الخاص (بتحدد مستوى البوت)
+CREATE TABLE IF NOT EXISTS bot_games (
+  user_id    INTEGER NOT NULL,
+  game       TEXT NOT NULL,
+  wins       INTEGER NOT NULL DEFAULT 0,
+  losses     INTEGER NOT NULL DEFAULT 0,
+  draws      INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT,
+  PRIMARY KEY (user_id, game)
+);

@@ -57,7 +57,7 @@ export function providerChain(env) {
     if (name === 'groq' && !env.GROQ_API_KEY) continue;
     if (name === 'github' && !env.GITHUB_MODELS_TOKEN) continue;
     if (name === 'openrouter' && !env.OPENROUTER_API_KEY) continue;
-    if (name === 'gemini' && !env.GEMINI_API_KEY) continue;
+    if (name === 'gemini' && !env.GEMINI_API_KEY && !env.GEMINI_API_KEY_2 && !env.GEMINI_API_KEY_3) continue;
     if (name === 'mistral' && !env.MISTRAL_API_KEY) continue;
     if (name === 'pollinations' && env.POLLINATIONS_OFF === '1') continue;
     if (name === 'workers' && !(env.AI && typeof env.AI.run === 'function')) continue;
@@ -167,6 +167,14 @@ function messagesFor(text, context, meta = '') {
 }
 
 // نماذج مفتوحة المصدر متاحة على free tier بتاع Groq.
+// موديلات Gemini الموجودة فعلاً (٢٠٢٦): القديمة اتقفلت
+const GEMINI_MODELS = ['gemini-3-flash-preview', 'gemini-3.1-pro-preview', 'gemini-flash-latest'];
+
+/** مفاتيح Gemini بالترتيب — كل مشروع ليه كوتة لوحده. */
+function geminiKeys(env) {
+  return [env.GEMINI_API_KEY, env.GEMINI_API_KEY_2, env.GEMINI_API_KEY_3].filter(Boolean);
+}
+
 // الموديلات الموجودة فعلاً على حساب Groq (اتأكدنا من /v1/models) — llama-3.1 اتشال خلاص
 const GROQ_MODELS = [
   'openai/gpt-oss-120b',
@@ -348,16 +356,18 @@ async function callMistral(env, messages) {
 }
 
 async function callGemini(env, messages) {
-  const t = timeoutSignal(6000); // جيميني بطيء: مهلة قصيرة عشان مايعطّلش الرد
+  let last = 'gemini_failed';
   const system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
   const contents = messages
     .filter((m) => m.role !== 'system')
     .map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
-  const models = env.GEMINI_MODEL ? [env.GEMINI_MODEL] : ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'];
+  const models = env.GEMINI_MODEL ? [env.GEMINI_MODEL] : GEMINI_MODELS;
   for (const model of models) {
+  for (const key of geminiKeys(env)) {
+  const t = timeoutSignal(6000);
   try {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
       {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -370,19 +380,21 @@ async function callGemini(env, messages) {
       },
     );
     if (!res.ok) {
-      if (res.status === 404) continue;
-      return { ok: false, error: `gemini_${res.status}` };
+      last = `gemini_${res.status}`;
+      continue; // 404 موديل مش موجود / 429 كوتة: نجرب مفتاح أو موديل تاني
     }
     const body = await res.json();
     const text = body?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
     if (text) return { ok: true, text };
+    last = 'gemini_empty';
   } catch (e) {
-    return { ok: false, error: 'gemini_failed' };
+    last = 'gemini_failed';
   } finally {
     t.done();
   }
   }
-  return { ok: false, error: 'gemini_no_model' };
+  }
+  return { ok: false, error: last || 'gemini_no_model' };
 }
 
 async function callWorkersAi(env, messages) {
@@ -547,13 +559,13 @@ export function needsLookup(text) {
 
 /** سؤال عن صورة: Gemini مجاني (رؤية) — بيرجع نص منظّف. */
 export async function askVision(env, { base64, mime = 'image/jpeg', question = 'قولي إيه اللي في الصورة' } = {}) {
-  if (!env.GEMINI_API_KEY) return { ok: false, error: 'no_vision' };
-  const models = env.GEMINI_VISION_MODEL ? [env.GEMINI_VISION_MODEL] : ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'];
+  if (!geminiKeys(env).length) return { ok: false, error: 'no_vision' };
+  const models = env.GEMINI_VISION_MODEL ? [env.GEMINI_VISION_MODEL] : GEMINI_MODELS;
   for (const model of models) {
   const t = timeoutSignal(15000);
   try {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKeys(env)[0]}`,
       {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
