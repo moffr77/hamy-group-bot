@@ -545,6 +545,8 @@ export async function handleCommand(env, message, ctx) {
   if (['ابدا', 'ابدأ', 'يلا نبدا', 'help', 'كل المميزات', 'المميزات', 'مساعده'].includes(raw)) {
     return sendMessage(env, chatId, HELP_TEXT);
   }
+  if (await islamicCommand(env, chatId, raw)) return true;
+
   if (['الالعاب', 'العاب', 'ألعاب', 'اللعبه', 'فتح الالعاب'].includes(raw)) {
     return sendMessage(
       env,
@@ -1278,6 +1280,26 @@ async function openCardCallback(env, cb, kind) {
   const messageId = cb.message?.message_id;
   const isPhoto = Boolean(cb.message?.photo);
   const user = cb.from;
+  // مواقيت الصلاة / أذكار / حديث اليوم من الأزرار
+  if (kind === 'salah' || kind === 'athkar' || kind === 'hadith') {
+    const { prayerTimes, athkarOfDay, hadithOfDay } = await import('./islamic.js');
+    await answerCallback(env, cb.id, '');
+    if (kind === 'salah') {
+      const res = await prayerTimes('القاهرة');
+      if (!res.ok) return sendMessage(env, chatId, 'مش قادر أجيب المواقيت دلوقتي، جرب بعد شوية.');
+      return sendMessage(
+        env,
+        chatId,
+        `🕌 <b>مواقيت الصلاة — ${escapeHtml(res.city)}</b>${res.hijri ? `\n<i>${escapeHtml(res.hijri)}</i>` : ''}\n\n${res.lines.join('\n')}\n\n<i>لمدينة تانية اكتب: مواقيت الصلاة الاسكندرية</i>`,
+      );
+    }
+    if (kind === 'athkar') {
+      return sendMessage(env, chatId, `🌿 <b>ذكر الصباح</b>\n${escapeHtml(athkarOfDay('morning'))}\n\n<i>اكتب «اذكار المساء» للباقي.</i>`);
+    }
+    const [text, src] = hadithOfDay();
+    return sendMessage(env, chatId, `📜 <b>حديث اليوم</b>\n«${escapeHtml(text)}»\n<i>${escapeHtml(src)}</i>`);
+  }
+
   if (kind === 'points:me') {
     const row = await first(
       env,
@@ -1328,9 +1350,44 @@ export async function dmPanel(env, chatId, userId, messageId = null, isPhoto = f
   return openGroupPanel(env, userId, chatId, 'home', messageId, isPhoto);
 }
 
+/** مواقيت الصلاة / أذكار / حديث اليوم — شغالة في الجروب والخاص. */
+export async function islamicCommand(env, chatId, raw) {
+  const text = String(raw || '').trim();
+  const salah = text.match(/^(?:مواقيت الصلاه|مواقيت الصلاة|مواعيد الصلاه|مواعيد الصلاة|الصلاه|الصلاة)\s*(.*)$/);
+  if (salah) {
+    const city = (salah[1] || '').trim() || 'القاهرة';
+    const { prayerTimes } = await import('./islamic.js');
+    const res = await prayerTimes(city);
+    if (!res.ok) {
+      await sendMessage(env, chatId, 'مش قادر أجيب المواقيت دلوقتي، جرب بعد شوية.');
+      return true;
+    }
+    await sendMessage(
+      env,
+      chatId,
+      `🕌 <b>مواقيت الصلاة — ${escapeHtml(res.city)}</b>${res.hijri ? `\n<i>${escapeHtml(res.hijri)}</i>` : ''}\n\n${res.lines.join('\n')}\n\n<i>لمدينة تانية اكتب: مواقيت الصلاة الاسكندرية</i>`,
+    );
+    return true;
+  }
+  if (/^(اذكار|الاذكار)(\s+(الصباح|المساء))?$/.test(text)) {
+    const { athkarOfDay } = await import('./islamic.js');
+    const evening = text.includes('المساء');
+    await sendMessage(env, chatId, `🌿 <b>ذكر ${evening ? 'المساء' : 'الصباح'}</b>\n${escapeHtml(athkarOfDay(evening ? 'evening' : 'morning'))}`);
+    return true;
+  }
+  if (/^(حديث|حديث اليوم)$/.test(text)) {
+    const { hadithOfDay } = await import('./islamic.js');
+    const [body, src] = hadithOfDay();
+    await sendMessage(env, chatId, `📜 <b>حديث اليوم</b>\n«${escapeHtml(body)}»\n<i>${escapeHtml(src)}</i>`);
+    return true;
+  }
+  return false;
+}
+
 export async function handlePrivate(env, message) {
   const user = message.from;
   const userId = user.id;
+  if (await islamicCommand(env, userId, normalise(messageText(message)))) return { ok: true };
   const key = menuKey(messageText(message));
 
   if (!key || START_WORDS.has(key)) return sendMainCard(env, userId);

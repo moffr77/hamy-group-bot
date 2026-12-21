@@ -423,3 +423,57 @@ test('جروباتي بتعرض الجروبات اللي هو مشرف فيها
   assert.ok(mine, 'كل جروب ليه زرار يفتح لوحته');
   assert.match(mine.text, /جروب المذاكرة/);
 });
+
+// ---------------- مواقيت الصلاة / أذكار / حديث ----------------
+
+test('مواقيت الصلاة: بتقرا من API وترجع المواقيت بالعربي', async () => {
+  const { prayerTimes } = await import('../src/islamic.js');
+  const fake = async () => ({
+    ok: true,
+    json: async () => ({ data: { timings: { Fajr: '05:14', Sunrise: '06:47', Dhuhr: '11:53', Asr: '14:41', Maghrib: '16:59', Isha: '18:22' }, date: { hijri: { date: '01-01-1448' } } } }),
+  });
+  const res = await prayerTimes('الاسكندريه', fake, new Date('2026-12-21T10:00:00Z'));
+  assert.equal(res.ok, true);
+  assert.match(res.lines.join(' '), /الفجر/);
+  assert.match(res.lines.join(' '), /05:14/);
+  // لو الـAPI وقع: مفيش استثناء
+  const bad = await prayerTimes('القاهرة', async () => ({ ok: false, status: 500 }), new Date());
+  assert.equal(bad.ok, false);
+});
+
+test('أذكار وحديث اليوم: ثابتين في نفس اليوم ومتغيرين', async () => {
+  const { athkarOfDay, hadithOfDay, ATHKAR_MORNING, ATHKAR_EVENING, HADITHS } = await import('../src/islamic.js');
+  const d1 = new Date('2026-12-21T10:00:00Z');
+  assert.equal(athkarOfDay('morning', d1), athkarOfDay('morning', d1));
+  assert.ok(ATHKAR_MORNING.includes(athkarOfDay('morning', d1)));
+  assert.ok(ATHKAR_EVENING.includes(athkarOfDay('evening', d1)));
+  const [text, src] = hadithOfDay(d1);
+  assert.ok(HADITHS.some(([t]) => t === text));
+  assert.ok(src.length > 3);
+});
+
+test('أوامر الصلاة/الأذكار/الحديث بترد في الخاص وفي الجروب', async () => {
+  const { env, calls } = makeEnv();
+  const user = 5150;
+  const { handleUpdate } = await import('../src/index.js');
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('aladhan.com')) {
+      return {
+        ok: true,
+        json: async () => ({ data: { timings: { Fajr: '05:14', Sunrise: '06:47', Dhuhr: '11:53', Asr: '14:41', Maghrib: '16:59', Isha: '18:22' }, date: { hijri: { date: '01-01-1448' } } } }),
+      };
+    }
+    return realFetch(url, init);
+  };
+  let seq = 0;
+  const dm = (text) => { seq += 1; return { update_id: seq, message: { message_id: 900 + seq, date: 1, chat: { id: user, type: 'private' }, from: { id: user, first_name: 'محمد' }, text } }; };
+  await handleUpdate(env, dm('مواقيت الصلاة'));
+  const salah = calls.filter((c) => c.method === 'sendMessage').at(-1);
+  assert.match(salah.body.text, /مواقيت الصلاة/);
+  assert.match(salah.body.text, /الفجر/);
+  await handleUpdate(env, dm('اذكار الصباح'));
+  assert.match(calls.filter((c) => c.method === 'sendMessage').at(-1).body.text, /ذكر الصباح/);
+  await handleUpdate(env, dm('حديث اليوم'));
+  assert.match(calls.filter((c) => c.method === 'sendMessage').at(-1).body.text, /حديث اليوم/);
+});

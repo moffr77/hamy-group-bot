@@ -114,6 +114,8 @@ export const CARD = {
       [{ text: '🖥 افتح الواجهة', web_app: { url: APP_URL } }],
       [btn('🤖 اسأل', 'c:ai')],
       [btn('🎮 الألعاب', 'c:games'), btn('📖 القرآن', 'c:quran')],
+      [btn('🕌 مواقيت الصلاة', 'c:salah'), btn('📜 حديث اليوم', 'c:hadith')],
+      [btn('🌿 أذكار', 'c:athkar')],
       [btn('🛡 الحماية', 'c:protect'), btn('🏆 النقط', 'c:points')],
       [btn('🤫 همسة', 'c:whisper'), btn('💌 صارحني', 'c:confess')],
       [btn('⚙️ جروباتي', 'c:groups'), btn('🛡 لوحة التحكم', 'p:dash:0')],
