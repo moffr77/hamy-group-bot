@@ -91,6 +91,7 @@ import { buildAyahCard } from './ayahcard.js';
 import { addReminder, buyItem, groupStats, parseMuteDuration, parseReminder, quoteCard, rankLine, shopCard, statsCard, temporaryMute, weeklyReport, zikrOf } from './extra.js';
 import { answerQuestion, postQuestion, toggleAutoQuiz } from './autoquiz.js';
 import { answerEmoji, postEmojiGame } from './emoji-game.js';
+import { speakableText } from './speech-text.js';
 import { addGateChannel, clearGate, getGate, removeGateChannel } from './subgate.js';
 import { BANK } from './bank.js';
 import { ZAKHRAFA_HELP, decorate, isDecorable } from './zakhrafa.js';
@@ -1558,8 +1559,13 @@ export async function readAloud(env, message) {
     await sendMessage(env, chatId, 'ابعت النص بعد الكلمة، أو ردّ على رسالة واكتب «اقرا لي».');
     return true;
   }
+  const spoken = speakableText(body).slice(0, 400);
+  if (!spoken) {
+    await sendMessage(env, chatId, 'مفيش نص يتقري في الرسالة دي.');
+    return true;
+  }
   const { sendVoiceText } = await import('./tts.js');
-  const ok = await sendVoiceText(env, chatId, body.slice(0, 400)).catch(() => false);
+  const ok = await sendVoiceText(env, chatId, spoken).catch(() => false);
   if (!ok) {
     await sendMessage(env, chatId, 'الصوت مش راضي يطلع دلوقتي — جرّب تاني بعد شوية.');
     return true;
