@@ -140,7 +140,7 @@ const MODEL_NAMES = /(llama|qwen|gemini|gpt|openai|anthropic|mistral|deepseek|cl
 const EMOJI = /\p{Extended_Pictographic}/gu;
 
 /** تنظيف رد الـAI: من غير Markdown ولا رموز غريبة، إيموجي واحد، وطول معقول. */
-export function cleanAiText(raw) {
+export function cleanAiText(raw, maxChars = MAX_CHARS) {
   if (!raw) return '';
   let t = String(raw).trim();
   t = t.replace(/```[a-zA-Z]*\n?/g, '').replace(/```/g, '');
@@ -177,10 +177,10 @@ export function cleanAiText(raw) {
     .replace(/^\s*assistant\s*:\s*/i, '')
     .trim();
 
-  if (t.length > MAX_CHARS) {
-    const cut = t.slice(0, MAX_CHARS);
+  if (t.length > maxChars) {
+    const cut = t.slice(0, maxChars);
     const stop = Math.max(cut.lastIndexOf('.'), cut.lastIndexOf('؟'), cut.lastIndexOf('!'), cut.lastIndexOf('\n'));
-    t = (stop > MAX_CHARS * 0.5 ? cut.slice(0, stop + 1) : cut).trim();
+    t = (stop > maxChars * 0.5 ? cut.slice(0, stop + 1) : cut).trim();
   }
   return t;
 }
@@ -373,7 +373,14 @@ function mostly(script, str) {
 }
 
 /** السؤال لاتيني والرد عربي؟ نعيد مرة واحدة بتعليمات صريحة. */
-export async function askAi(env, { text, context = '' } = {}) {
+const PRACTICAL = /(وصفة|اطبخ|طبخ|مقادير|خطوات|اشرح|شرح|ازاي|إزاي|كيف|علمني|كود|دالة|برنامج|احسب|حل|فسر|explain|how to|recipe|code|steps)/i;
+
+/** السؤال عملي (محتاج تفصيل) ولا كلام عادي؟ */
+export function isPractical(text) {
+  return PRACTICAL.test(String(text || ''));
+}
+
+export async function askAi(env, { text, context = '', maxChars = null } = {}) {
   const chain = providerChain(env);
   if (!chain.length) return { ok: false, error: 'off' };
   const messages = messagesFor(text, context);
@@ -386,7 +393,7 @@ export async function askAi(env, { text, context = '' } = {}) {
   for (const name of chain) {
     const res = await CALLERS[name](env, messages);
     if (res.ok) {
-      const clean = cleanAiText(res.text);
+      const clean = cleanAiText(res.text, maxChars || (isPractical(text) ? 1200 : MAX_CHARS));
       if (!clean) {
         errors.push(`${name}_empty`);
         continue;
@@ -398,7 +405,7 @@ export async function askAi(env, { text, context = '' } = {}) {
           { role: 'assistant', content: clean },
           { role: 'user', content: 'Reply again fully in the same language as my question. No Arabic words at all.' },
         ]);
-        const fixed = retry.ok ? cleanAiText(retry.text) : '';
+        const fixed = retry.ok ? cleanAiText(retry.text, maxChars || MAX_CHARS) : '';
         if (fixed && mostly('ar', fixed) < 0.2) return { ok: true, text: fixed, provider: name };
         errors.push(`${name}_lang`);
         continue;
@@ -577,6 +584,23 @@ export function francoToArabic(text) {
     .join('');
 }
 
+/** بيقسّم الرد الطويل عند آخر جملة قبل 1200 حرف، بدل ما يتقص. */
+export function splitReply(text, limit = 1200) {
+  const t = String(text || '').trim();
+  if (t.length <= limit) return [t];
+  const parts = [];
+  let rest = t;
+  while (rest.length > limit && parts.length < 2) {
+    const cut = rest.slice(0, limit);
+    const stop = Math.max(cut.lastIndexOf('.'), cut.lastIndexOf('؟'), cut.lastIndexOf('!'), cut.lastIndexOf('\n'));
+    const at = stop > limit * 0.4 ? stop + 1 : limit;
+    parts.push(rest.slice(0, at).trim());
+    rest = rest.slice(at).trim();
+  }
+  if (rest) parts.push(rest);
+  return parts;
+}
+
 const BUSY_TEXT = 'استنى شوية يا صاحبي، سألت كتير في دقيقة واحدة. جرّب تاني بعد شوية صغيرة.';
 const FAIL_TEXT = 'سيبها كام دقيقة وجرب تاني، مش قادر أفكر دلوقتي.';
 
@@ -728,7 +752,13 @@ export async function answerQuestion(env, message, question, { context = '' } = 
   await remember(env, chatId, user.id, 'assistant', res.text).catch(() => {});
   await summarizeIfNeeded(env, chatId, user.id).catch(() => {});
   await trimChat(env, chatId, user.id).catch(() => {});
-  await replyTo(env, message, res.text);
+
+  // رد طويل؟ نكمّله في رسالة تانية بدل ما يتقص
+  const parts = splitReply(res.text);
+  await replyTo(env, message, parts[0]);
+  for (const extra of parts.slice(1)) {
+    await sendMessage(env, chatId, escapeHtml(extra));
+  }
   return res;
 }
 
