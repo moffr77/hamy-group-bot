@@ -14,7 +14,7 @@ import { askAi } from './ai.js';
 import { RULE } from './theme.js';
 
 export const arena = new Map(); // chatId -> game
-const GAME_TTL_MS = 10 * 60 * 1000; // 10 دقايق وبعدها اللعبة بتقفل لوحدها
+const GAME_TTL_MS = 5 * 60 * 1000; // 5 دقايق من غير تفاعل واللعبة بتقفل برسالة واضحة
 
 const WORDS = [
   ['مدرسه', 'بنتعلم فيها'], ['قهوه', 'بنشربها الصبح'], ['نيل', 'أطول نهر في مصر'],
@@ -55,7 +55,8 @@ const LIVE = {
 };
 
 function setGame(chatId, game) {
-  arena.set(chatId, { ...game, at: Date.now() });
+  // كل لعبة ليها مهلة: 5 دقايق من غير تفاعل وتقفل لوحدها
+  arena.set(chatId, { ...game, at: Date.now(), expiresAt: game.expiresAt || Date.now() + GAME_TTL_MS });
   return arena.get(chatId);
 }
 
