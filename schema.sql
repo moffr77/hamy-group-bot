@@ -32,6 +32,19 @@ CREATE TABLE IF NOT EXISTS mutes (
   PRIMARY KEY (chat_id, user_id)
 );
 
+-- صراحة مجهولة باتجاهين: كل سطر رسالة، وawaiting=1 معناها مستني نص من صاحبها
+CREATE TABLE IF NOT EXISTS confessions (
+  id         TEXT PRIMARY KEY,
+  chat_id    INTEGER NOT NULL,
+  from_id    INTEGER NOT NULL,
+  to_id      INTEGER NOT NULL,
+  body       TEXT NOT NULL DEFAULT '',
+  awaiting   INTEGER NOT NULL DEFAULT 0,
+  message_id INTEGER,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS confessions_from ON confessions (from_id, created_at);
+
 CREATE TABLE IF NOT EXISTS whispers (
   id          TEXT PRIMARY KEY,
   chat_id     INTEGER NOT NULL,

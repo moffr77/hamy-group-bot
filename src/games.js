@@ -60,44 +60,92 @@ function scramble(word) {
   return out === word ? scramble(word) : out;
 }
 
-// ---------------- صارحني ----------------
+// ---------------- صارحني (مجهول، وباتجاهين) ----------------
 
-const pending = new Map(); // userId -> { targetId, chatId }
+const CONFESS_TTL_MS = 24 * 60 * 60 * 1000;
+const DAILY_CAP = 20; // أقصى عدد صراحات من عضو واحد في اليوم
 
+const newId = () => `cf${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+
+/** بيفتح صراحة جديدة على العضو المردود عليه. */
 export async function startConfess(env, message, settings = null) {
   const chatId = message.chat.id;
   if (settings && !settings.whisper?.enabled) return sendMessage(env, chatId, G.whisperOff());
   const target = message.reply_to_message?.from;
   if (!target) return sendMessage(env, chatId, G.confessNoReply());
   if (target.id === message.from.id) return sendMessage(env, chatId, G.confessSelf());
-  pending.set(message.from.id, { targetId: target.id, chatId });
+
+  // سقف يومي لكل عضو
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const used = await first(env, 'SELECT COUNT(*) AS n FROM confessions WHERE from_id = ? AND body != ? AND created_at > ?', [message.from.id, '', since]);
+  if ((used?.n || 0) >= DAILY_CAP) {
+    return sendMessage(env, chatId, `وصلت حد ${DAILY_CAP} صراحة في اليوم. جرّب تاني بكره.`);
+  }
+
+  const id = newId();
+  await run(
+    env,
+    'INSERT INTO confessions (id, chat_id, from_id, to_id, body, awaiting, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
+    [id, chatId, message.from.id, target.id, '', new Date().toISOString()],
+  );
   const dm = await sendMessage(env, message.from.id, G.confessStart(escapeHtml(displayName(target))));
   if (!dm.ok) {
-    pending.delete(message.from.id);
+    await run(env, 'DELETE FROM confessions WHERE id = ?', [id]);
     return sendMessage(env, chatId, G.whisperDmFirst());
   }
-  return sendMessage(env, chatId, G.confessQueued(escapeHtml(displayName(message.from))));
+  // من غير اسم: اللي بيصارح ميبانش في الجروب
+  return sendMessage(env, chatId, '✍️ حد في الجروب بيجهّز كلام… استنوا شوية.');
 }
 
-/** A DM from someone with a pending confession. */
+/** زرار «رد مجهول»: بيفتح سطر جديد مستني نص من صاحب الزرار. */
+export async function confessReplyStart(env, cb, id) {
+  const row = await first(env, 'SELECT * FROM confessions WHERE id = ?', [id]);
+  if (!row || cb.from.id !== row.to_id) {
+    await answerCallback(env, cb.id, 'الصراحة دي مش بتاعتك.');
+    return { ok: true };
+  }
+  const replyId = newId();
+  await run(
+    env,
+    'INSERT INTO confessions (id, chat_id, from_id, to_id, body, awaiting, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
+    [replyId, row.chat_id, row.to_id, row.from_id, '', new Date().toISOString()],
+  );
+  const dm = await sendMessage(env, cb.from.id, '✍️ اكتب ردك دلوقتي في رسالة واحدة، وأنا هوصله من غير اسمك.');
+  if (!dm.ok) {
+    await run(env, 'DELETE FROM confessions WHERE id = ?', [replyId]);
+    await answerCallback(env, cb.id, G.whisperDmFirst(), { show_alert: true });
+    return { ok: true };
+  }
+  await answerCallback(env, cb.id, 'اكتب ردك في الخاص ✍️');
+  return { ok: true };
+}
+
+/** رسالة في الخاص: لو صاحبها مستني يكتب صراحة، بنوصّلها مجهولة وبنخلي الطرف التاني يقدر يرد. */
 export async function handleConfessionDm(env, message) {
-  const entry = pending.get(message.from.id);
-  if (!entry) return false;
-  pending.delete(message.from.id);
   const body = messageText(message).trim();
   if (!body) return false;
-  const sent = await sendMessage(env, entry.targetId, `💬 <b>صراحة مجهولة</b>\n${escapeHtml(body)}`);
+  const since = new Date(Date.now() - CONFESS_TTL_MS).toISOString();
+  const row = await first(
+    env,
+    'SELECT * FROM confessions WHERE from_id = ? AND awaiting = 1 AND created_at > ? ORDER BY created_at DESC LIMIT 1',
+    [message.from.id, since],
+  );
+  if (!row) return false;
+
+  const claimed = await run(env, 'UPDATE confessions SET body = ?, awaiting = 0 WHERE id = ? AND awaiting = 1', [body.slice(0, 1000), row.id]);
+  if (!claimed?.meta || claimed.meta.changes !== 1) return true;
+
+  const sent = await sendMessage(env, row.to_id, `💬 <b>صراحة مجهولة</b>\n${escapeHtml(body.slice(0, 1000))}`, {
+    reply_markup: { inline_keyboard: [[{ text: '↩️ رد مجهول', callback_data: `cf:${row.id}` }]] },
+  });
   if (!sent.ok) {
     await sendMessage(env, message.from.id, G.confessFailed());
     return true;
   }
   await run(env, 'INSERT INTO admin_log (chat_id, actor, action, target, at) VALUES (?, ?, ?, ?, ?)', [
-    entry.chatId,
-    message.from.id,
-    'confession',
-    entry.targetId,
-    new Date().toISOString(),
+    row.chat_id, message.from.id, 'confession', row.to_id, new Date().toISOString(),
   ]);
+  await run(env, 'UPDATE confessions SET message_id = ? WHERE id = ?', [sent.result?.message_id || null, row.id]);
   await sendMessage(env, message.from.id, G.confessSent());
   return true;
 }

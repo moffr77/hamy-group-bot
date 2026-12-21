@@ -96,6 +96,7 @@ import { answerEmoji, postEmojiGame } from './emoji-game.js';
 import { speakableText } from './speech-text.js';
 import { setSalahReminder, toggleSalahReminder } from './salah-reminder.js';
 import { parsePoll } from './poll.js';
+import { confessReplyStart } from './games.js';
 import { gradeMath, examsText, parseExamCommand } from './school.js';
 import { calcReply } from './calc.js';
 import { summarizeReply } from './summarize.js';
@@ -471,6 +472,7 @@ export async function handleCallback(env, cb, ctx) {
     if (kind === 'confess') return startConfess(env, fake, s2);
   }
   if (data.startsWith('wh:')) return openWhisper(env, cb, data.slice(3));
+  if (data.startsWith('cf:')) return confessReplyStart(env, cb, data.slice(3));
   if (data.startsWith('whdel:')) {
     const id = data.slice(6);
     const row = await first(env, 'SELECT * FROM whispers WHERE id = ?', [id]);
