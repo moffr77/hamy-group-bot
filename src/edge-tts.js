@@ -22,7 +22,7 @@ const escapeXml = (s) =>
  * بيرجع بايتات MP3 بصوت مصري، أو null لو الخدمة مش راضية.
  * بيستخدم WebSocket عبر fetch (الطريقة المدعومة في Cloudflare Workers).
  */
-export async function edgeTtsMp3(text, { voice = EG_VOICES.male, rate = '+0%', pitch = '+0Hz', timeoutMs = 15000, tries = 3 } = {}) {
+export async function edgeTtsMp3(text, { voice = EG_VOICES.male, rate = '-8%', pitch = '-2Hz', timeoutMs = 15000, tries = 3 } = {}) {
   let last = null;
   for (let i = 0; i < tries; i += 1) {
     last = await once(text, { voice, rate, pitch, timeoutMs });
