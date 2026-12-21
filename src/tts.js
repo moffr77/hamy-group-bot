@@ -1,5 +1,5 @@
 // صوت مصري: TTS مجاني من غير مفتاح (Google Translate TTS) — بيرجع MP3 جاهز.
-import { call, sendMessage, sendVoice } from './tg.js';
+import { call, sendMessage, sendVoice, sendAudioBytes } from './tg.js';
 import { all, first, run } from './store.js';
 import { VOICE_OGG } from './voice-clips.js';
 
@@ -60,13 +60,46 @@ export async function sendClip(env, chatId, key) {
 }
 
 /** بيبعت فويس نوت بالنص ده. بيرجع true لو اتبعت. */
+/** مدة MP3 بالثواني من الهيدر وحجم الملف — من غير أي مكتبة (CBR زي TTS جوجل). */
+export function mp3Duration(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const BR1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0];
+  const BR2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0];
+  let i = 0;
+  if (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) {
+    const size = ((b[6] & 0x7f) << 21) | ((b[7] & 0x7f) << 14) | ((b[8] & 0x7f) << 7) | (b[9] & 0x7f);
+    i = 10 + size;
+  }
+  const audioBytes = b.length - i;
+  while (i + 4 <= b.length) {
+    if (b[i] === 0xff && (b[i + 1] & 0xe0) === 0xe0) {
+      const verBits = (b[i + 1] >> 3) & 0x03; // 3 = MPEG1, 2 = MPEG2
+      const layer = (b[i + 1] >> 1) & 0x03; // 1 = Layer III
+      if (layer === 1) {
+        const brIdx = (b[i + 2] >> 4) & 0x0f;
+        const bitrate = (verBits === 3 ? BR1[brIdx] : BR2[brIdx]) * 1000;
+        if (bitrate > 0 && audioBytes > 0) {
+          const secs = (audioBytes * 8) / bitrate;
+          if (secs > 0.2 && secs < 3600) return Math.round(secs * 10) / 10;
+        }
+      }
+    }
+    i += 1;
+  }
+  return 0;
+}
+
 export async function sendVoiceText(env, chatId, text, extra = {}) {
   const mp3 = await ttsMp3(text);
   if (!mp3) return false;
   await call(env, 'sendChatAction', { chat_id: chatId, action: 'record_voice' }).catch(() => {});
-  const sent = await sendVoice(env, chatId, mp3, extra);
-  // سجل بسيط: بنعرف منه إن فويس فعلاً اتبعت (بنستخدمه في التأكد من الإنتاج)
-  if (sent?.ok) await run(env, 'INSERT INTO voice_log (chat_id, kind, at) VALUES (?, ?, ?)', [chatId, 'read', new Date().toISOString()]).catch(() => {});
+  const seconds = mp3Duration(mp3);
+  const meta = seconds ? { duration: seconds, ...extra } : extra;
+  // تيليجرام بيقبل «فويس» بصيغة OGG/Opus بس. اللي عندنا MP3، فبنبعته ملف صوت بالمدة الصح
+  // (بيشتغل على طول) بدل ما يطلع فويس 0:00 مش بيتشغل.
+  const sent = await sendAudioBytes(env, chatId, mp3, { ...meta, title: 'رسالة صوتية' });
+  const kind = 'read-audio';
+  if (sent?.ok) await run(env, 'INSERT INTO voice_log (chat_id, kind, at) VALUES (?, ?, ?)', [chatId, kind, new Date().toISOString()]).catch(() => {});
   return Boolean(sent?.ok);
 }
 

@@ -38,7 +38,11 @@ test('«اقرا لي» بالنقطتين وبدونهم بيرد بصوت', as
     const { calls, send } = await group();
     const realFetch = globalThis.fetch;
     globalThis.fetch = async (url, init) => {
-      if (String(url).includes('translate_tts')) return { ok: true, arrayBuffer: async () => new Uint8Array(5000).buffer };
+      if (String(url).includes('translate_tts')) {
+        const mp3 = new Uint8Array(5000);
+        mp3[0] = 0xff; mp3[1] = 0xfb; mp3[2] = 0x90; mp3[3] = 0x00;
+        return { ok: true, arrayBuffer: async () => mp3.buffer };
+      }
       return realFetch(url, init);
     };
     try {
@@ -46,7 +50,9 @@ test('«اقرا لي» بالنقطتين وبدونهم بيرد بصوت', as
     } finally {
       globalThis.fetch = realFetch;
     }
-    assert.ok(sent(calls, 'sendVoice').length >= 1, `«${text}» لازم يبعت فويس`);
+    const audio = sent(calls, 'sendAudio').at(-1);
+    assert.ok(audio, `«${text}» لازم يبعت صوت`);
+    assert.ok(Number(audio.body.duration) > 0, `«${text}» المدة متسجلة`);
     // النص اللي بيتقرأ مفيهوش نقطتين في أوله
     const tts = calls.find((c) => String(c.body?.url || c.url || '').includes('translate_tts'));
     if (tts) assert.ok(!/q=%3A/.test(String(tts.url || tts.body?.url)), 'مفيش نقطتين في أول النص');
@@ -87,7 +93,11 @@ test('«اقرا لي» في الخاص (DM) بكل الصيغ — دي اللي
     const { env, calls } = mk({ owner: 1 });
     const realFetch = globalThis.fetch;
     globalThis.fetch = async (url, init) => {
-      if (String(url).includes('translate_tts')) return { ok: true, arrayBuffer: async () => new Uint8Array(5000).buffer };
+      if (String(url).includes('translate_tts')) {
+        const mp3 = new Uint8Array(5000);
+        mp3[0] = 0xff; mp3[1] = 0xfb; mp3[2] = 0x90; mp3[3] = 0x00;
+        return { ok: true, arrayBuffer: async () => mp3.buffer };
+      }
       return realFetch(url, init);
     };
     try {
@@ -98,7 +108,9 @@ test('«اقرا لي» في الخاص (DM) بكل الصيغ — دي اللي
     } finally {
       globalThis.fetch = realFetch;
     }
-    assert.ok(s(calls, 'sendVoice').length >= 1, `«${text}» في الخاص لازم يبعت فويس`);
+    const audio = s(calls, 'sendAudio').at(-1);
+    assert.ok(audio, `«${text}» في الخاص لازم يبعت صوت`);
+    assert.ok(Number(audio.body.duration) > 0, `«${text}» المدة متسجلة`);
     assert.equal(s(calls, 'sendMessage').filter((c) => /قايمة|الأزرار/.test(c.body.text || '')).length, 0, 'مفيش قايمة أزرار بدل الصوت');
   }
 });
@@ -120,7 +132,11 @@ test('«اقرا لي» بالرد على رسالة بتقرأ الرسالة �
     if (type === 'supergroup') await registerGroup(env, chat, 'احا', 1);
     const realFetch = globalThis.fetch;
     globalThis.fetch = async (url, init) => {
-      if (String(url).includes('translate_tts')) return { ok: true, arrayBuffer: async () => new Uint8Array(5000).buffer };
+      if (String(url).includes('translate_tts')) {
+        const mp3 = new Uint8Array(5000);
+        mp3[0] = 0xff; mp3[1] = 0xfb; mp3[2] = 0x90; mp3[3] = 0x00;
+        return { ok: true, arrayBuffer: async () => mp3.buffer };
+      }
       return realFetch(url, init);
     };
     try {
@@ -134,6 +150,8 @@ test('«اقرا لي» بالرد على رسالة بتقرأ الرسالة �
     } finally {
       globalThis.fetch = realFetch;
     }
-    assert.ok(sent(calls, 'sendVoice').length >= 1, `بالرد في ${type} لازم يبعت فويس`);
+    const audio = sent(calls, 'sendAudio').at(-1);
+    assert.ok(audio, `بالرد في ${type} لازم يبعت صوت`);
+    assert.ok(Number(audio.body.duration) > 0, 'المدة متسجلة');
   }
 });

@@ -78,7 +78,9 @@ test('«اقرا لي» بيبعت صوت للنص', async () => {
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
     if (String(url).includes('translate_tts')) {
-      return { ok: true, arrayBuffer: async () => new Uint8Array(5000).buffer };
+      const mp3 = new Uint8Array(5000);
+      mp3[0] = 0xff; mp3[1] = 0xfb; mp3[2] = 0x90; mp3[3] = 0x00; // هيدر MP3 صحيح عشان المدة تتحسب
+      return { ok: true, arrayBuffer: async () => mp3.buffer };
     }
     return realFetch(url, init);
   };
@@ -90,7 +92,9 @@ test('«اقرا لي» بيبعت صوت للنص', async () => {
   } finally {
     globalThis.fetch = realFetch;
   }
-  assert.ok(sent(calls, 'sendVoice').length >= 1, 'اتبعت فويس');
+  const audio = sent(calls, 'sendAudio').at(-1);
+  assert.ok(audio, 'اتبعت رسالة صوتية');
+  assert.ok(Number(audio.body.duration) > 0, 'المدة متسجلة');
 });
 
 test('لعبة الإيموجي: ٤ اختيارات والزرار الصح بيرد «صح»', async () => {

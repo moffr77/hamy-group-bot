@@ -56,10 +56,11 @@ export const editCaption = (env, chat_id, message_id, caption, extra = {}) =>
   call(env, 'editMessageCaption', { chat_id, message_id, caption, parse_mode: 'HTML', ...extra });
 
 export async function sendVoice(env, chat_id, bytes, extra = {}) {
+  const { mime = 'audio/ogg', filename = 'voice.ogg', ...rest } = extra;
   const form = new FormData();
   form.append('chat_id', String(chat_id));
-  form.append('voice', new Blob([bytes], { type: 'audio/ogg' }), 'voice.ogg');
-  for (const [k, v] of Object.entries(extra)) {
+  form.append('voice', new Blob([bytes], { type: mime }), filename);
+  for (const [k, v] of Object.entries(rest)) {
     if (v !== undefined && v !== null) form.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
   }
   const res = await fetch(`${BASE}/bot${env.BOT_TOKEN}/sendVoice`, { method: 'POST', body: form }).catch(() => null);
@@ -70,6 +71,21 @@ export async function sendVoice(env, chat_id, bytes, extra = {}) {
 
 export const sendAudio = (env, chat_id, audio, caption) =>
   call(env, 'sendAudio', { chat_id, audio, caption, parse_mode: 'HTML' });
+
+/** ملف صوت من بايتات (MP3 مثلاً) — بيشتغل في تيليجرام وبيبان معاه وقته. */
+export async function sendAudioBytes(env, chat_id, bytes, extra = {}) {
+  const { mime = 'audio/mpeg', filename = 'voice.mp3', ...rest } = extra;
+  const form = new FormData();
+  form.append('chat_id', String(chat_id));
+  form.append('audio', new Blob([bytes], { type: mime }), filename);
+  for (const [k, v] of Object.entries(rest)) {
+    if (v !== undefined && v !== null) form.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
+  }
+  const res = await fetch(`${BASE}/bot${env.BOT_TOKEN}/sendAudio`, { method: 'POST', body: form }).catch(() => null);
+  if (!res) return { ok: false, error: 'network' };
+  const body = await res.json().catch(() => ({ ok: false }));
+  return body.ok ? body : { ok: false, error: body.description || 'failed' };
+}
 
 export const deleteMessage = (env, chat_id, message_id) =>
   call(env, 'deleteMessage', { chat_id, message_id });
