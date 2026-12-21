@@ -838,6 +838,20 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, 'اكتب «اسأل» وبعدها سؤالك في نفس الرسالة، أو ردّ على رسالتي واكتب سؤالك.');
   }
 
+  // «اقرا بصوت بنت» / «اقرا بصوت راجل» — بيحفظ اختيار الصوت للجروب/الشات
+  if (/^اقرا\s*بصوت\s*(بنت|ست|حريمي|حرمه|انثى|أنثى)/.test(raw) || /^صوت\s*(بنت|ست|حريمي)$/.test(raw)) {
+    const s2 = await getSettings(env, chatId);
+    s2.voice = 'female';
+    await saveSettings(env, chatId, s2);
+    return sendMessage(env, chatId, '🎙 تمام، من هنا ورايح هقرا بصوت بنت.');
+  }
+  if (/^اقرا\s*بصوت\s*(راجل|ولد|رجالي|ذكر)/.test(raw) || /^صوت\s*(راجل|ولد)$/.test(raw)) {
+    const s2 = await getSettings(env, chatId);
+    s2.voice = 'male';
+    await saveSettings(env, chatId, s2);
+    return sendMessage(env, chatId, '🎙 تمام، رجعت للصوت الرجالي.');
+  }
+
   if (await readAloud(env, message)) return true;
 
   // ------- دفعة المميزات الجديدة -------
@@ -1564,8 +1578,10 @@ export async function readAloud(env, message) {
     await sendMessage(env, chatId, 'مفيش نص يتقري في الرسالة دي.');
     return true;
   }
+  const settings = await getSettings(env, chatId).catch(() => null);
+  const voice = settings?.voice === 'female' ? 'female' : 'male';
   const { sendVoiceText } = await import('./tts.js');
-  const ok = await sendVoiceText(env, chatId, spoken).catch(() => false);
+  const ok = await sendVoiceText(env, chatId, spoken, { voice }).catch(() => false);
   if (!ok) {
     await sendMessage(env, chatId, 'الصوت مش راضي يطلع دلوقتي — جرّب تاني بعد شوية.');
     return true;

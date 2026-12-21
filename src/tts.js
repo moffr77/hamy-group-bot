@@ -2,6 +2,7 @@
 import { call, sendMessage, sendVoice, sendAudioBytes } from './tg.js';
 import { all, first, run } from './store.js';
 import { VOICE_OGG } from './voice-clips.js';
+import { edgeTtsMp3, EG_VOICES } from './edge-tts.js';
 
 const MAX = 190;
 
@@ -90,7 +91,10 @@ export function mp3Duration(bytes) {
 }
 
 export async function sendVoiceText(env, chatId, text, extra = {}) {
-  const mp3 = await ttsMp3(text);
+  // الصوت المصري الطبيعي الأول (Edge TTS)، وجوجل بديل لو الخدمة مش راضية
+  const voice = extra.voice === 'female' ? EG_VOICES.female : EG_VOICES.male;
+  let mp3 = await edgeTtsMp3(text, { voice }).catch(() => null);
+  if (!mp3) mp3 = await ttsMp3(text);
   if (!mp3) return false;
   await call(env, 'sendChatAction', { chat_id: chatId, action: 'record_voice' }).catch(() => {});
   const seconds = mp3Duration(mp3);
