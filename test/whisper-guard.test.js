@@ -167,3 +167,21 @@ test('first_seen بيتسجل أول مرة ويفضل زي ما هو', async ()
   const again = db.prepare('SELECT first_seen FROM members WHERE chat_id = ? AND user_id = ?').get(chat, MEMBER).first_seen;
   assert.equal(again, first, 'مش بيتغير مع كل رسالة');
 });
+
+test('ترحيب العضو الجديد: بيقول له أول ٣ خطوات ومفيهوش حروف بايظة', async () => {
+  const { sendWelcome } = await import('../src/features.js');
+  const { env, chat, calls } = await setup();
+  await sendWelcome(env, { id: chat, title: 'احا' }, { id: 9090, first_name: 'عضو جديد', username: 'newbie' }, {});
+  const card = calls.filter((c) => c.method === 'sendPhoto' || c.method === 'sendMessage').pop();
+  const caption = card.body.caption || card.body.text || '';
+  assert.match(caption, /نوّرت يا عضو جديد/);
+  assert.match(caption, /نقاطي/);
+  assert.match(caption, /الالعاب/);
+  assert.match(caption, /الامتحانات/);
+  assert.match(caption, /اقرا لي/);
+  for (const bad of ['•', '🗝', '🔁', '🪢']) assert.ok(!caption.includes(bad), `مفيهوش «${bad}»`);
+  const rawKb = card.body.reply_markup;
+  const kb = typeof rawKb === 'string' ? JSON.parse(rawKb) : rawKb;
+  const buttons = kb?.inline_keyboard?.flat() || [];
+  assert.ok(buttons.length >= 4, 'الأزرار موجودة');
+});

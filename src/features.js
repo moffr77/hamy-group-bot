@@ -1379,9 +1379,13 @@ export async function sendWelcome(env, chat, user, settings) {
   const photoId = await userPhotoFileId(env, user.id).catch(() => null);
   const caption =
     `🌿 <b>نوّرت يا ${name}</b>\n` +
-    `${group} بقى أحلى بيك والله.\n\n` +
-    `👤 <b>${name}</b>${user.username ? ` · @${escapeHtml(user.username)}` : ''}\n` +
-    '\nخد لفة سريعة: القوانين عشان تبقى في السليم، والألعاب عشان تتسلّى، ونقطك عشان تعرف مكانك.';
+    `${group} بقى أحلى بيك.\n\n` +
+    '<b>٣ حاجات تعملهم دلوقتي</b>\n' +
+    '١. اكتب «نقاطي» تعرف مكانك، و«التوب» تشوف مين في المقدمة.\n' +
+    '٢. اكتب «الالعاب» أو «سؤال» — نتسلّى شوية.\n' +
+    '٣. اكتب «الامتحانات» أو «جدولي» — أرتّبلك مذاكرتك.\n\n' +
+    'ومحتاج تقرا حاجة؟ ردّ على أي رسالة واكتب «اقرا لي» وأنا أقراها بصوت.\n' +
+    `<i>${uname}</i>`;
   const markup = {
     inline_keyboard: [
       [{ text: '📖 القرآن', callback_data: 'c:quran' }, { text: '🎮 الألعاب', callback_data: 'c:games' }],
