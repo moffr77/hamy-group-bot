@@ -2,6 +2,7 @@
 // المزوّدين كلهم free tier: Groq (سر) ← Gemini (سر) ← Workers AI (مربوط بالحساب، من غير مفتاح).
 import { call, deleteMessage, sendMessage } from './tg.js';
 import { all, first, run } from './store.js';
+import { rankOf } from './extra.js';
 import { escapeHtml, messageText } from './text.js';
 import { wantsVoice } from './tts.js';
 
@@ -28,6 +29,10 @@ const SYSTEM_PROMPT = `انت "سايبرج": مساعد ذكي جوه بوت ت
 - ممنوع قوايم مرقّمة أو نقط أو شرطات في أول السطر. لو محتاج تفصيل، سطور قصيرة عادية.
 - إيموجي واحد على الأكثر، ولو مش لازم مفيش خالص.
 - الأرقام باللاتيني (1 2 3) مش العربي.
+- الضمائر والإشارات ("ده"، "هو"، "اللي فات"، "امبارح"، "قال إيه") بتربطها بآخر موضوع اتكلمتوا فيه، مش بتفسّرها لوحدها.
+- اعرف نية الرسالة: طلب ولا سؤال ولا هزار ولا شكوى ولا تحية — ورد بالشكل المناسب. التحية ترد عليها تحية، الشكوى ترد عليها مواساة، الطلب ترد عليه تنفيذ.
+- إنت عارف مين اللي بيكلمك (اسمه ويوزره ورتبته في الجروب). ناديه باسمه من وقت لتاني، مش في كل رسالة.
+- لو عنده حقائق محفوظة عنه، استخدمها طبيعي: "إنت قلت قبل كده إنك...". متسألوش عن حاجة هو قالها.
 - إنت بتتابع المحادثة زي صاحب، مش بتبدأ من الصفر مع كل رسالة. الرسالة القصيرة أو الناقصة (كلمة أو كلمتين) بتتفسّر على موضوع آخر رسايل، مش لوحدها.
 - متسألش سؤال توضيحي إلا لو السياق فعلًا مش واضح. لو فيه موضوع مفتوح، كمّل عليه.
 - إنت صاحب بيفهم، مش مدرّس. مش بتشرح إلا لما حد يقولك "اشرح" أو "علمني" أو "إزاي".
@@ -657,6 +662,29 @@ async function updateProfile(env, userId, transcript, current) {
   return text;
 }
 
+/** كارت الشخص: مين اللي بيتكلم، ووزنه في الجروب. */
+export async function personCard(env, chatId, user) {
+  if (!user) return '';
+  const bits = [];
+  const name = String(user.first_name || '').trim();
+  if (name) bits.push(`الاسم: ${name}`);
+  if (user.username) bits.push(`اليوزر: @${user.username}`);
+  bits.push(`آيدي: ${user.id}`);
+
+  const isGroup = chatId && String(chatId) !== String(user.id);
+  if (isGroup) {
+    const row = await first(env, 'SELECT points, last_seen FROM members WHERE chat_id = ? AND user_id = ?', [chatId, user.id]).catch(() => null);
+    if (row) {
+      const rank = rankOf(row.points || 0);
+      bits.push(`في الجروب: رتبة ${rank.name} بـ${row.points || 0} نقطة`);
+    }
+    bits.push('ده جروب فيه ناس تانية — اتكلم معاه من غير ما تفترض خصوصية');
+  } else {
+    bits.push('ده كلام في الخاص — خليك أدفأ وأقرب');
+  }
+  return bits.join(' · ');
+}
+
 export async function memoryOf(env, chatId, userId) {
   const row = await first(env, 'SELECT summary, summarized_upto FROM ai_memory WHERE chat_id = ? AND user_id = ?', [chatId, userId]);
   return { summary: row?.summary || '', summarizedUpto: row?.summarized_upto || 0 };
@@ -728,16 +756,24 @@ export async function answerQuestion(env, message, question, { context = '' } = 
   // سياق: الملخص + آخر 10 رسايل + معلومة من ويكيبيديا لو السؤال واقعي
   const mem = await memoryOf(env, chatId, user.id).catch(() => ({ summary: '' }));
   const profile = await profileOf(env, user.id).catch(() => '');
+  const person = await personCard(env, chatId, user).catch(() => '');
   const history = await recentTurns(env, chatId, user.id, WINDOW_MESSAGES).catch(() => []);
   const lookup = needsLookup(question) ? await wikiContext(question).catch(() => '') : '';
   const ctxParts = [];
-  if (profile) ctxParts.push(`حقائق معروفة عن الشخص اللي بتكلمه (استخدمها من غير ما تقول إنك بتفتكر من قبل):\n${profile}`);
+  if (person) ctxParts.push(`اللي بتكلمه دلوقتي: ${person}`);
+  if (profile) ctxParts.push(`حقائق معروفة عنه (استخدمها طبيعي من غير ما تقول إنك بتفتكر من قبل، وتقدر تقول "إنت قلت قبل كده"):\n${profile}`);
   if (mem.summary) ctxParts.push(`ملخص المحادثة القديمة مع الشخص ده:\n${mem.summary}`);
   if (lookup) ctxParts.push(`معلومة حديثة من بحث سريع (استخدمها لو مفيدة، ومتقولش إنك جبتها من بحث): ${lookup}`);
   if (history.length) {
     ctxParts.push(`آخر رسايل المحادثة:\n${history.map((h) => `${h.role === 'user' ? 'المستخدم' : 'انت'}: ${h.text}`).join('\n')}`);
   }
   if (context) ctxParts.push(`المستخدم بيرد على رسالتك السابقة: ${context}`);
+  const target = message.reply_to_message;
+  if (target && !target.from?.is_bot && String(target.from?.id) !== String(user.id)) {
+    const who = String(target.from?.first_name || 'حد');
+    const said = String(target.text || target.caption || '').slice(0, 300);
+    if (said) ctxParts.push(`المستخدم بيرد على رسالة من ${who}: «${said}» — لو بيسأل عن "هو" أو "ده" أو "اللي قال" فهو يقصد ${who}.`);
+  }
   const fullContext = ctxParts.join('\n\n');
 
   await remember(env, chatId, user.id, 'user', question).catch(() => {});
@@ -757,6 +793,16 @@ export async function answerQuestion(env, message, question, { context = '' } = 
     return res;
   }
   await remember(env, chatId, user.id, 'assistant', res.text).catch(() => {});
+  if (!profile) {
+    const count = await first(env, 'SELECT COUNT(*) AS n FROM ai_chat WHERE chat_id = ? AND user_id = ?', [chatId, user.id]).catch(() => null);
+    if ((count?.n || 0) >= 3) {
+      const rows = await all(env, 'SELECT role, text FROM ai_chat WHERE chat_id = ? AND user_id = ? ORDER BY id ASC LIMIT 12', [chatId, user.id]).catch(() => []);
+      if (rows.length) {
+        const tr = rows.map((r) => `${r.role === 'user' ? 'المستخدم' : 'البوت'}: ${r.text}`).join('\n');
+        await updateProfile(env, user.id, tr, '').catch(() => {});
+      }
+    }
+  }
   await summarizeIfNeeded(env, chatId, user.id).catch(() => {});
   await trimChat(env, chatId, user.id).catch(() => {});
 
@@ -887,6 +933,7 @@ export async function handleMemoryCommand(env, message) {
   }
 
   const profile = await profileOf(env, user.id).catch(() => '');
+  const person = await personCard(env, chatId, user).catch(() => '');
   const stats = await first(
     env,
     'SELECT COUNT(*) AS n, MAX(ts) AS last FROM ai_chat WHERE user_id = ?',
