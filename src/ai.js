@@ -855,3 +855,52 @@ export async function cleanupAiUsage(env) {
   await run(env, 'DELETE FROM ai_profile WHERE updated_at < ?', [new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString()]);
   return true;
 }
+
+// ---------------- أوامر الذاكرة ----------------
+
+const MEM_WORDS = ['فاكر عني ايه', 'فاكر عني إيه', 'ذاكرتك', 'انت فاكر ايه', 'انت فاكر إيه', 'فاكر عني'];
+const MEM_CLEAR = ['امسح ذاكرتك', 'امسح الذاكرة', 'امسح كل حاجة عني', 'امسحني'];
+
+/** «فاكر عني إيه» و«امسح ذاكرتك». */
+export async function handleMemoryCommand(env, message) {
+  const raw = String(message?.text || '');
+  const text = raw.replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
+  const user = message.from || {};
+  const chatId = message.chat.id;
+
+  const isClear = MEM_CLEAR.some((w) => text.includes(w.replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')));
+  const isShow = !isClear && MEM_WORDS.some((w) => text.includes(w.replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')));
+  if (!isShow && !isClear) return false;
+
+  if (isClear) {
+    await run(env, 'DELETE FROM ai_profile WHERE user_id = ?', [user.id]);
+    await run(env, 'DELETE FROM ai_chat WHERE user_id = ?', [user.id]);
+    await run(env, 'DELETE FROM ai_memory WHERE user_id = ?', [user.id]);
+    await sendMessage(env, chatId, 'مسحت كل حاجة عنك: ملفك ورسايلك وملخصاتك. اتبدأ من صفحة بيضا.');
+    return true;
+  }
+
+  const profile = await profileOf(env, user.id).catch(() => '');
+  const stats = await first(
+    env,
+    'SELECT COUNT(*) AS n, MAX(ts) AS last FROM ai_chat WHERE user_id = ?',
+    [user.id],
+  ).catch(() => null);
+  const lines = [];
+  lines.push('🧠 <b>اللي فاكره عنك</b>');
+  if (profile) {
+    lines.push(escapeHtml(profile));
+  } else {
+    lines.push('لسه مفيش حاجة شخصية. اتكلم معايا وأنا هفتكر.');
+  }
+  lines.push('');
+  lines.push(`محفوظ عندي ${Number(stats?.n || 0)} رسالة من كلامك.`);
+  if (stats?.last) {
+    const d = new Date(stats.last);
+    lines.push(`آخر مرة اتكلمنا: ${d.toLocaleDateString('ar-EG')}`);
+  }
+  lines.push('');
+  lines.push('لو مش عايزني أفتكر، اكتب: امسح ذاكرتك');
+  await sendMessage(env, chatId, lines.join('\n'));
+  return true;
+}

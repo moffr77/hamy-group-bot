@@ -1,5 +1,6 @@
 // صوت مصري: TTS مجاني من غير مفتاح (Google Translate TTS) — بيرجع MP3 جاهز.
 import { call, sendVoice } from './tg.js';
+import { VOICE_OGG } from './voice-clips.js';
 
 const MAX = 190;
 
@@ -33,6 +34,28 @@ export async function ttsMp3(text) {
   const bytes = new Uint8Array(await res.arrayBuffer());
   if (bytes.length < 2000) return null;
   return bytes;
+}
+
+/** بيفك base64 لمقطع صوتي جاهز. */
+export function clipBytes(key) {
+  const b64 = VOICE_OGG[key];
+  if (!b64) return null;
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/** بيبعت المقطع الجاهز (صوت مصري مسجّل) لو موجود، وإلا TTS. */
+export async function sendClip(env, chatId, key) {
+  const bytes = clipBytes(key);
+  if (bytes) {
+    await call(env, 'sendChatAction', { chat_id: chatId, action: 'record_voice' }).catch(() => {});
+    const sent = await sendVoice(env, chatId, bytes);
+    if (sent?.ok) return true;
+  }
+  if (VOICE_CLIPS[key]) return sendVoiceText(env, chatId, VOICE_CLIPS[key]);
+  return false;
 }
 
 /** بيبعت فويس نوت بالنص ده. بيرجع true لو اتبعت. */
@@ -71,7 +94,7 @@ export async function handleVoiceRequest(env, message) {
   if (!text) return false;
   const hit = VOICE_TRIGGERS.find((v) => v.words.some((w) => text.includes(norm(w))));
   if (!hit) return false;
-  const ok = await sendVoiceText(env, message.chat.id, VOICE_CLIPS[hit.clip]);
+  const ok = await sendClip(env, message.chat.id, hit.clip);
   if (!ok) return false;
   return true;
 }
