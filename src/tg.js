@@ -58,7 +58,7 @@ export const editCaption = (env, chat_id, message_id, caption, extra = {}) =>
 export async function sendVoice(env, chat_id, bytes, extra = {}) {
   const form = new FormData();
   form.append('chat_id', String(chat_id));
-  form.append('voice', new Blob([bytes], { type: 'audio/mpeg' }), 'voice.mp3');
+  form.append('voice', new Blob([bytes], { type: 'audio/ogg' }), 'voice.ogg');
   for (const [k, v] of Object.entries(extra)) {
     if (v !== undefined && v !== null) form.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
   }

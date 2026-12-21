@@ -103,7 +103,7 @@ const FEWSHOT = [
   { role: 'assistant', content: 'خايف من الجواز نفسه ولا من المسؤولية؟ قولي وأنا أتكلم معاك على قد ما تحب.' },
 ];
 
-const LIMIT_PER_MINUTE = 6;
+const LIMIT_PER_MINUTE = 20;
 const MAX_CHARS = 700;
 
 // سلسلة المزوّدين: أول واحد متاح بيبدأ، ولو وقع بنكمّل على اللي بعده في نفس الرسالة.
@@ -905,6 +905,32 @@ export async function cleanupAiUsage(env) {
   await run(env, 'DELETE FROM ai_chat WHERE ts < ?', [old]);
   await run(env, 'DELETE FROM ai_memory WHERE updated_at < ?', [new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()]);
   await run(env, 'DELETE FROM ai_profile WHERE updated_at < ?', [new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString()]);
+  return true;
+}
+
+// ---------------- تعبيرات مصرية ----------------
+
+const REACTIONS = [
+  { test: /^(احا|احه|اها|اوبا|يا نهار|يا ساتر|لا حول|بجد|بجد\؟|عادي|خخخ+|ههه+|ههههه+|😂+|🤣+)$/,
+    replies: ['احا إيه يا عم 😄 خير؟', 'ههههه، إيه الضحكة دي؟', 'يا نهار، إيه اللي حصل؟ 😂', 'خير يا صاحبي، فيه حاجة؟'] },
+  { test: /^(تمام|اوك|أوك|ماشي|حلو|طيب)$/, replies: ['تمام يا صاحبي.', 'ماشي، لو محتاج حاجة أنا هنا.'] },
+  { test: /^(سلام|السلام عليكم|هاي|هلا)$/, replies: ['وعليكم السلام، أهلاً بيك.', 'أهلاً يا صاحبي، نورت.'] },
+  { test: /^(شكرا|شكرًا|متشكر|تسلم)$/, replies: ['العفو يا صاحبي.', 'على إيه، تحت أمرك.'] },
+];
+
+/** تعبير مصري قصير؟ بيرد عليه بخفة من غير ما يروح للموديل. */
+export async function handleReaction(env, message) {
+  const raw = String(message?.text || '').trim();
+  if (!raw || raw.length > 20) return false;
+  const text = raw.replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
+  const hit = REACTIONS.find((r) => r.test.test(text));
+  if (!hit) return false;
+  const reply = hit.replies[Math.floor(Math.random() * hit.replies.length)];
+  const chatId = message.chat.id;
+  const extra = message.chat.type !== 'private' && message.message_id
+    ? { reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true } }
+    : {};
+  await sendMessage(env, chatId, reply, extra);
   return true;
 }
 

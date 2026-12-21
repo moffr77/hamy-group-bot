@@ -12,7 +12,7 @@ import { runDaily } from './daily.js';
 import { isChatAdmin } from './admins.js';
 import { expireGames, expireGameLog } from './gamestate.js';
 import { drainReminders } from './extra.js';
-import { aiProvider, cleanupAiUsage, groupQuestion, handleAiGroup, handleMemoryCommand } from './ai.js';
+import { aiProvider, cleanupAiUsage, groupQuestion, handleAiGroup, handleMemoryCommand, handleReaction } from './ai.js';
 import { autoVoice, handleVoiceRequest, warnVoice } from './tts.js';
 import { addGateChannelSmart, getGate, isSubscribed, looksLikeBotUse, markChannelSeen, recheckGate, sendGate } from './subgate.js';
 import { openPage, openSurah, openSurahAudio, sendAyahOfDay, handleWhisperDm } from './features.js';
@@ -207,6 +207,7 @@ export async function handleUpdate(env, update) {
       if (await handleConfessionDm(env, message)) return { ok: true };
       if (await handleFileMessage(env, message, { isPrivate: true })) return { ok: true };
       if (await handlePanelText(env, message)) return { ok: true };
+      if (await handleReaction(env, message)) return { ok: true };
       await handlePrivate(env, message);
       return { ok: true };
     }

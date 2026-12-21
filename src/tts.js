@@ -1,5 +1,5 @@
 // صوت مصري: TTS مجاني من غير مفتاح (Google Translate TTS) — بيرجع MP3 جاهز.
-import { call, sendVoice } from './tg.js';
+import { call, sendMessage, sendVoice } from './tg.js';
 import { all, first, run } from './store.js';
 import { VOICE_OGG } from './voice-clips.js';
 
@@ -78,6 +78,12 @@ export const VOICE_CLIPS = {
   eid: 'كل سنة وإنت طيب يا صاحبي، عيد سعيد عليك وعلى أهلك.',
 };
 
+const TEXT_JOKES = [
+  'واحد صاحي قال لمراته أنا هعمل رجيم، قالتله طب هنعمل إيه في الأكل اللي في التلاجة؟ قالها خليه هو اللي يعمل الرجيم.',
+  'واحد دخل يشتري نظارة، قال للبياع عندك نظارة شمس؟ قاله أيوه، قاله طيب هات واحدة قمر.',
+  'مرة واحد غبي ركب أتوبيس، سأل السواق: الأتوبيس ده بيروح فين؟ قاله بيروح النهاية. نزل يزعل.',
+];
+
 const VOICE_TRIGGERS = [
   { clip: 'morning', words: ['صباح الخير', 'صباح الفل'] },
   { clip: 'night', words: ['تصبح على خير', 'تصبحوا على خير'] },
@@ -102,8 +108,16 @@ export async function handleVoiceRequest(env, message) {
   const hit = VOICE_TRIGGERS.find((v) => v.words.some((w) => text.includes(norm(w))));
   if (!hit) return false;
   const ok = await sendClip(env, message.chat.id, hit.clip);
-  if (!ok) return false;
-  return true;
+  if (ok) return true;
+  // المقطع مش راضي يتبعت؟ نكتة نصية على طول بدل ما يسكت
+  if (hit.clip === 'joke') {
+    const joke = TEXT_JOKES[Math.floor(Math.random() * TEXT_JOKES.length)];
+    await sendMessage(env, message.chat.id, joke, message.message_id
+      ? { reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true } }
+      : {});
+    return true;
+  }
+  return false;
 }
 
 /** لو السؤال طلب رد صوتي. */

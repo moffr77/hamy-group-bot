@@ -135,9 +135,9 @@ test('الخاص: أزرار القايمة لسه بتشتغل ومش بترو�
   assert.equal(texts.includes('رد الـAI'), false);
 });
 
-test('حد المعدّل: 6 رسايل في الدقيقة وبعدها رسالة استنى', async () => {
+test('حد المعدّل: 20 رسالة في الدقيقة وبعدها رسالة استنى', async () => {
   const { env, calls, chat } = await scene('تمام');
-  for (let i = 0; i < 6; i += 1) assert.equal(await aiRateOk(env, MEMBER), true);
+  for (let i = 0; i < 20; i += 1) assert.equal(await aiRateOk(env, MEMBER), true);
   assert.equal(await aiRateOk(env, MEMBER), false);
   await handleUpdate(env, msg(chat, MEMBER, 'اسأل حاجة كمان'));
   assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /استنى شوية/);
