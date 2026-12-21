@@ -286,3 +286,23 @@ test('ردود محلية مضمونة: حساب ووقت وتاريخ من غي
   assert.match(localAnswer('النهاردة كام', now), /21\/12\/2026/);
   assert.equal(localAnswer('ايه فوائد المشي'), '');
 });
+
+test('بنك الهزار: نكت وألغاز وردود مواقف و«قول X» ومناسبات', async () => {
+  const bank = await import('../src/humor-bank.js');
+  const { localBrain } = await import('../src/ai.js');
+  assert.ok(bank.JOKES.length >= 95, `نكت ${bank.JOKES.length}`);
+  assert.ok(bank.RIDDLES.length >= 50, `ألغاز ${bank.RIDDLES.length}`);
+  assert.ok(bank.STREET.length >= 14 && bank.BAIT.length >= 30 && bank.OCCASION.length >= 7);
+  // كل نكتة/لغز ميتكررش
+  assert.equal(new Set(bank.JOKES).size, bank.JOKES.length, 'فيه نكتة مكررة');
+  assert.equal(new Set(bank.RIDDLES.map((r) => r[0])).size, bank.RIDDLES.length, 'فيه لغز مكرر');
+  // كل مدخل له بديلين على الأقل
+  for (const s of bank.STREET) assert.ok(s.replies.length >= 2, s.kind);
+  for (const b of bank.BAIT) assert.ok(b.replies.length >= 2, b.words[0]);
+  // الردود المحلية بتشتغل
+  assert.ok(localBrain('قولي نكته'));
+  assert.match(localBrain('فزورة'), /إيه/);
+  assert.ok(localBrain('جمعة مباركة'));
+  assert.ok(localBrain('عيد سعيد'));
+  assert.ok(localBrain('صباح الخير'));
+});
