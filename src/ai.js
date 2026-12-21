@@ -168,11 +168,12 @@ function messagesFor(text, context, meta = '') {
 
 // نماذج مفتوحة المصدر متاحة على free tier بتاع Groq.
 // موديلات Gemini الموجودة فعلاً (٢٠٢٦): القديمة اتقفلت
-const GEMINI_MODELS = ['gemini-3-flash-preview', 'gemini-3.1-pro-preview', 'gemini-flash-latest'];
+const GEMINI_MODELS = ['gemini-3-flash-preview', 'gemini-flash-latest'];
 
 /** مفاتيح Gemini بالترتيب — كل مشروع ليه كوتة لوحده. */
 function geminiKeys(env) {
-  return [env.GEMINI_API_KEY, env.GEMINI_API_KEY_2, env.GEMINI_API_KEY_3].filter(Boolean);
+  // المفاتيح الأحدث الأول: المشروع الجديد كوتته فاضية
+  return [env.GEMINI_API_KEY_2, env.GEMINI_API_KEY_3, env.GEMINI_API_KEY].filter(Boolean);
 }
 
 // الموديلات الموجودة فعلاً على حساب Groq (اتأكدنا من /v1/models) — llama-3.1 اتشال خلاص
@@ -364,7 +365,7 @@ async function callGemini(env, messages) {
   const models = env.GEMINI_MODEL ? [env.GEMINI_MODEL] : GEMINI_MODELS;
   for (const model of models) {
   for (const key of geminiKeys(env)) {
-  const t = timeoutSignal(6000);
+  const t = timeoutSignal(4500);
   try {
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,

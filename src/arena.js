@@ -163,7 +163,11 @@ export function xoBotMove(board, me, other, level = 'mid') {
 async function startHangmanImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
-  if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
+  // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
+  if (arena.has(chatId)) {
+    if (isPrivateChat(chatId)) end(chatId);
+    else return sendMessage(env, chatId, LIVE.busy());
+  }
   const [word, hint] = pick(WORDS);
   const state = setGame(chatId, { type: 'hangman', word: normalise(word), shown: new Set(), wrong: new Set(), tries: 6 });
   return sendMessage(env, chatId, hangmanText(state, hint), { reply_markup: hangmanKeyboard(state) });
@@ -229,7 +233,11 @@ const BEATS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
 async function startRpsImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
-  if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
+  // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
+  if (arena.has(chatId)) {
+    if (isPrivateChat(chatId)) end(chatId);
+    else return sendMessage(env, chatId, LIVE.busy());
+  }
   setGame(chatId, { type: 'rps', player: message.from.id, name: displayName(message.from), score: 0, bot: 0, round: 1 });
   return sendMessage(env, chatId, `✊✋✌️ <b>حجر ورقة مقص</b>\n${escapeHtml(displayName(message.from))} قصاديّ أنا. أفضل من 3 جولات.\nاختار:`, {
     reply_markup: {
@@ -284,7 +292,11 @@ async function rpsPlay(env, cb, choice) {
 async function startNumGuessImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
-  if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
+  // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
+  if (arena.has(chatId)) {
+    if (isPrivateChat(chatId)) end(chatId);
+    else return sendMessage(env, chatId, LIVE.busy());
+  }
   setGame(chatId, { type: 'num', answer: 1 + Math.floor(Math.random() * 100), tries: 0 });
   return sendMessage(env, chatId, '🔢 <b>خمّن الرقم</b>\nفكرت في رقم من 1 لـ100. اكتبوا أرقامكم، وأنا هقول أكبر ولا أصغر.');
 }
@@ -296,7 +308,11 @@ const FAST = ['مذاكره', 'امتحانات', 'هندسه', 'كيمياء', 
 async function startFastImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
-  if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
+  // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
+  if (arena.has(chatId)) {
+    if (isPrivateChat(chatId)) end(chatId);
+    else return sendMessage(env, chatId, LIVE.busy());
+  }
   const word = pick(FAST);
   setGame(chatId, { type: 'fast', answer: normalise(word), started: Date.now() });
   const letters = [...word].sort(() => Math.random() - 0.5).join('');
@@ -318,7 +334,11 @@ function quizBonus(streak) {
 async function startQuizImpl(env, message, settings, category = null) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
-  if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
+  // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
+  if (arena.has(chatId)) {
+    if (isPrivateChat(chatId)) end(chatId);
+    else return sendMessage(env, chatId, LIVE.busy());
+  }
   const q = await pickQuestion(env, chatId, category);
   const id = Date.now().toString(36);
   setGame(chatId, { type: 'quiz', id, q, asked: Date.now() });
@@ -380,7 +400,11 @@ async function quizAnswer(env, cb, id, index) {
 async function startLudoImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
-  if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
+  // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
+  if (arena.has(chatId)) {
+    if (isPrivateChat(chatId)) end(chatId);
+    else return sendMessage(env, chatId, LIVE.busy());
+  }
   const solo = isPrivateChat(chatId);
   setGame(chatId, {
     type: 'ludo',
@@ -499,7 +523,11 @@ async function ludoCallback(env, cb, action) {
 async function startDominoImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
-  if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
+  // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
+  if (arena.has(chatId)) {
+    if (isPrivateChat(chatId)) end(chatId);
+    else return sendMessage(env, chatId, LIVE.busy());
+  }
   const solo = isPrivateChat(chatId);
   setGame(chatId, {
     type: 'domino',
@@ -685,7 +713,11 @@ function dominoText(state) {
 async function startMafiaImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
-  if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
+  // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
+  if (arena.has(chatId)) {
+    if (isPrivateChat(chatId)) end(chatId);
+    else return sendMessage(env, chatId, LIVE.busy());
+  }
   setGame(chatId, { type: 'mafia', phase: 'join', players: [], host: message.from.id, round: 0 });
   return sendMessage(env, chatId, '🕵️ <b>مافيا</b>\nسجّلوا نفسكم (4 على الأقل). كل واحد هياخد دوره في الخاص.\nمفيش كلام في الخاص مع حد — اللي يخالف بيخرج.', {
     reply_markup: { inline_keyboard: [[{ text: '🎯 سجّلني', callback_data: 'mf:join' }], [{ text: '🚀 ابدأ', callback_data: 'mf:go' }]] },
@@ -859,7 +891,11 @@ async function mafiaResolveVoteImpl(env, chatId) {
 async function startPasswordImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
-  if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
+  // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
+  if (arena.has(chatId)) {
+    if (isPrivateChat(chatId)) end(chatId);
+    else return sendMessage(env, chatId, LIVE.busy());
+  }
   if (isPrivateChat(chatId)) {
     setGame(chatId, { type: 'pwd_bot', phase: 'describe', tries: 0, hints: [], expiresAt: Date.now() + GAME_TTL_MS });
     return sendMessage(
@@ -887,7 +923,11 @@ async function startPasswordImpl(env, message, settings) {
 async function startDescribeImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
-  if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
+  // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
+  if (arena.has(chatId)) {
+    if (isPrivateChat(chatId)) end(chatId);
+    else return sendMessage(env, chatId, LIVE.busy());
+  }
   const item = pick(DESCRIBE_ITEMS);
   setGame(chatId, {
     type: 'describe',
@@ -920,7 +960,11 @@ function againKeyboard(data) {
 async function startTrueFalseImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
-  if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
+  // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
+  if (arena.has(chatId)) {
+    if (isPrivateChat(chatId)) end(chatId);
+    else return sendMessage(env, chatId, LIVE.busy());
+  }
   const [text, isTrue] = pick(TRUE_FALSE);
   const id = Date.now().toString(36);
   setGame(chatId, { type: 'tf', id, text, isTrue, asked: Date.now() });
@@ -954,7 +998,11 @@ async function trueFalseAnswer(env, cb, id, value) {
 async function startProverbImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
-  if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
+  // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
+  if (arena.has(chatId)) {
+    if (isPrivateChat(chatId)) end(chatId);
+    else return sendMessage(env, chatId, LIVE.busy());
+  }
   const [first, missing, hint] = pick(PROVERBS);
   setGame(chatId, { type: 'proverb', answer: normalise(missing), first, missing, hint, tries: 0 });
   return sendMessage(env, chatId, `📜 <b>أكمل المثل</b>\n<b>${escapeHtml(first)} …</b>\nتلميح: ${hint}`);
@@ -995,7 +1043,11 @@ function nameMatches(said, name) {
 async function startFlagImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
-  if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
+  // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
+  if (arena.has(chatId)) {
+    if (isPrivateChat(chatId)) end(chatId);
+    else return sendMessage(env, chatId, LIVE.busy());
+  }
   const [name, capital, code] = await pickUnseen(env, chatId, COUNTRIES, `flagseen:${chatId}`, (x) => x[0]);
   setGame(chatId, { type: 'flag', answer: normalise(name), name, capital, code, tries: 0 });
   return sendMessage(env, chatId, `🚩 <b>أعلام</b>\n${flagEmoji(code)}\nاكتب اسم الدولة. تلميح: عاصمتها ${escapeHtml(capital)}`);
@@ -1025,7 +1077,11 @@ async function flagAnswer(env, message, state) {
 async function startCapitalImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
-  if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
+  // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
+  if (arena.has(chatId)) {
+    if (isPrivateChat(chatId)) end(chatId);
+    else return sendMessage(env, chatId, LIVE.busy());
+  }
   const [name, capital, code] = await pickUnseen(env, chatId, COUNTRIES, `capseen:${chatId}`, (x) => x[0]);
   setGame(chatId, { type: 'capital', answer: normalise(capital), name, capital, code, tries: 0 });
   return sendMessage(env, chatId, `🌍 <b>عواصم</b>\nإيه عاصمة <b>${escapeHtml(name)}</b>؟ ${flagEmoji(code)}`);
@@ -1096,7 +1152,8 @@ async function handleArenaMessageImpl(env, message) {
       await sendMessage(env, chatId, `⚡ ${escapeHtml(displayName(message.from))} سبق الكل: <b>${state.answer}</b>\nخد <b>5</b> نقط.`);
       return true;
     }
-    return false;
+    await sendMessage(env, chatId, NUDGE.wrongAnswer());
+    return true;
   }
 
   if (state.type === 'pwd_bot') {
@@ -1165,17 +1222,42 @@ async function handleArenaMessageImpl(env, message) {
     return false;
   }
 
-  if (state.type === 'proverb') return proverbAnswer(env, message, state);
-  if (state.type === 'flag') return flagAnswer(env, message, state);
-  if (state.type === 'capital') return capitalAnswer(env, message, state);
+  if (state.type === 'proverb') {
+    if (await proverbAnswer(env, message, state)) return true;
+  }
+  if (state.type === 'flag') {
+    if (await flagAnswer(env, message, state)) return true;
+  }
+  if (state.type === 'capital') {
+    if (await capitalAnswer(env, message, state)) return true;
+  }
   if (state.type === 'mafia' && (text === 'ليل خلص' || text === 'خلص الليل')) {
     return mafiaResolveNight(env, chatId);
   }
   if (state.type === 'mafia' && (text === 'خلص التصويت' || text === 'التصويت خلص')) {
     return mafiaResolveVote(env, chatId);
   }
-  return false;
+  // أي كلام تاني واللعبة شغالة: اللعبة بترد، مش الـAI. الكلام الغلط ميسيبش اللعبة تسكت.
+  if (MENU_WORDS.has(text)) return false; // أوامر القايمة تعدي عادي وتقفل اللعبة
+  const byText = ['flag', 'capital', 'tf', 'proverb', 'describe', 'fast', 'num', 'chain', 'password', 'pwd_bot'];
+  if (byText.includes(state.type)) {
+    await sendMessage(env, chatId, NUDGE.wrongAnswer());
+    return true;
+  }
+  await sendMessage(env, chatId, NUDGE.useButtons());
+  return true;
 }
+
+/** أوامر بتعدي من اللعبة للقايمة. */
+const MENU_WORDS = new Set([
+  'الالعاب', 'العاب', 'الاعدادات', 'جروباتي', 'كل المميزات', 'المميزات', 'ابدا', 'ابدأ', 'help', 'مساعده',
+  'القائمه', 'القايمه', 'رجوع', 'توب', 'نقاطي', 'الغاء',
+]);
+
+const NUDGE = {
+  wrongAnswer: () => 'مش دي 😅 جرّب تاني — ولو عايز تخرج اكتب «الغاء».',
+  useButtons: () => 'اللعبة دي بالأزرار اللي فوق 👆 دوس على زرار، ولو عايز تخرج اكتب «الغاء».',
+};
 
 async function handleArenaCallbackImpl(env, cb) {
   const data = cb.data || '';
@@ -1334,7 +1416,11 @@ function xoKeyboard(state) {
 async function startXoImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
-  if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
+  // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
+  if (arena.has(chatId)) {
+    if (isPrivateChat(chatId)) end(chatId);
+    else return sendMessage(env, chatId, LIVE.busy());
+  }
   const solo = isPrivateChat(chatId);
   const me = { id: message.from.id, name: displayName(message.from), mark: '❌' };
   const bot = { id: BOT_ID, name: BOT_NAME, mark: '⭕', bot: true };
@@ -1466,7 +1552,11 @@ function chainKeyboard(state) {
 async function startChainImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
-  if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
+  // في الخاص: لعبة جديدة تقفل القديمة تلقائيًا بدل ما تقف على «فيه لعبة شغالة»
+  if (arena.has(chatId)) {
+    if (isPrivateChat(chatId)) end(chatId);
+    else return sendMessage(env, chatId, LIVE.busy());
+  }
   const solo = isPrivateChat(chatId);
   setGame(chatId, {
     type: 'chain',

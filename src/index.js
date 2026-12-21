@@ -386,7 +386,16 @@ export default {
         if (!link.includes('api.telegram.org')) return real(u, init);
         const method = link.split('/').pop();
         let payload = {};
-        try { payload = JSON.parse(init.body || '{}'); } catch { payload = {}; }
+        try {
+          if (init.body && typeof init.body.entries === 'function') {
+            // sendPhoto/sendDocument بتبعت FormData — من غير كده الأزرار مش بتظهر في المحاكي
+            for (const [k, v] of init.body.entries()) payload[k] = typeof v === 'string' ? v : '[file]';
+          } else {
+            payload = JSON.parse(init.body || '{}');
+          }
+        } catch {
+          payload = {};
+        }
         captured.push({ method, payload });
         return { ok: true, json: async () => ({ ok: true, result: { message_id: 900001 } }) };
       };
