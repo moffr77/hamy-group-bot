@@ -380,8 +380,26 @@ async function startLudoImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
-  setGame(chatId, { type: 'ludo', players: [], turn: 0, started: false, host: message.from.id });
-  return sendMessage(env, chatId, ludoText(arena.get(chatId)), {
+  const solo = isPrivateChat(chatId);
+  setGame(chatId, {
+    type: 'ludo',
+    players: solo
+      ? [
+          { id: message.from.id, name: displayName(message.from), pos: 0 },
+          { id: BOT_ID, name: BOT_NAME, pos: 0, bot: true },
+        ]
+      : [],
+    turn: 0,
+    started: solo,
+    host: message.from.id,
+  });
+  const st = arena.get(chatId);
+  if (solo) {
+    return sendMessage(env, chatId, `${ludoText(st)}\n${pick(BOT_TAUNTS.start)}`, {
+      reply_markup: { inline_keyboard: [[{ text: '🎲 ارمي', callback_data: 'ld:roll' }]] },
+    });
+  }
+  return sendMessage(env, chatId, ludoText(st), {
     reply_markup: { inline_keyboard: [[{ text: '🎯 سجّلني', callback_data: 'ld:join' }], [{ text: '🚀 ابدأ', callback_data: 'ld:go' }]] },
   });
 }
@@ -393,6 +411,39 @@ function ludoText(state) {
   }
   const lines = state.players.map((p, i) => `${i === state.turn ? '👉' : '▫️'} ${escapeHtml(p.name)}: ${ar(p.pos)}/30`);
   return `🎲 <b>لودو</b>\n${lines.join('\n')}\n\nدور ${escapeHtml(state.players[state.turn].name)} — ارمي الزهر.`;
+}
+
+/** رمية واحدة للاعب الحالي. */
+function ludoRollOnce(state) {
+  const current = state.players[state.turn];
+  const die = 1 + Math.floor(Math.random() * 6);
+  current.pos = Math.min(30, current.pos + die);
+  let note = `${escapeHtml(current.name)} رمى ${ar(die)}.`;
+  const other = state.players.find((p, i) => i !== state.turn && p.pos === current.pos && p.pos !== 0);
+  if (other) {
+    other.pos = Math.max(0, other.pos - 3);
+    note += ` وقف على ${escapeHtml(other.name)}، رجّعه 3 خطوات.`;
+  }
+  return { note, won: current.pos >= 30, player: current };
+}
+
+async function ludoEnd(env, chatId, cb, state, player, note) {
+  end(chatId);
+  const human = state.players.find((p) => !p.bot);
+  if (player.bot && human) {
+    const rec = await botResult(env, human.id, 'ludo', 'loss');
+    await answerCallback(env, cb.id, 'خسرت');
+    return editMessage(
+      env,
+      chatId,
+      cb.message.message_id,
+      `💀 <b>${BOT_NAME}</b> وصل 30 وكسب اللودو.\n${note}\n${pick(BOT_TAUNTS.botWin)}\n<i>نتيجتك معايا: ${ar(rec.wins)} كسبت · ${ar(rec.losses)} خسرت.</i>`,
+    );
+  }
+  await award(env, chatId, player.id, 5);
+  if (human) await botResult(env, human.id, 'ludo', 'win');
+  await answerCallback(env, cb.id, 'وصلت 🏆');
+  return editMessage(env, chatId, cb.message.message_id, `🏆 ${escapeHtml(player.name)} وصل 30 وكسب اللودو!\n${note}\nخد <b>5</b> نقط.`);
 }
 
 async function ludoCallback(env, cb, action) {
@@ -411,7 +462,7 @@ async function ludoCallback(env, cb, action) {
   }
   if (action === 'go') {
     if (state.started) return answerCallback(env, cb.id, 'شغالة خلاص.');
-    if (state.players.length < 2) return answerCallback(env, cb.id, 'محتاج لاعبين اتنين على الأقل.');
+    if (state.players.length < 2) state.players.push({ id: BOT_ID, name: BOT_NAME, pos: 0, bot: true });
     state.started = true;
     state.turn = 0;
     await answerCallback(env, cb.id, 'يلا بينا 🚀');
@@ -423,21 +474,17 @@ async function ludoCallback(env, cb, action) {
     if (!state.started) return answerCallback(env, cb.id, 'اللعبة لسه ما بدأتش.');
     const current = state.players[state.turn];
     if (cb.from.id !== current.id) return answerCallback(env, cb.id, `دور ${escapeHtml(current.name)} مش إنت.`);
-    const die = 1 + Math.floor(Math.random() * 6);
-    current.pos = Math.min(30, current.pos + die);
-    let note = `رميت ${ar(die)}.`;
-    const other = state.players.find((p, i) => i !== state.turn && p.pos === current.pos && p.pos !== 0);
-    if (other) {
-      other.pos = Math.max(0, other.pos - 3);
-      note += ` وقفت على ${escapeHtml(other.name)}، رجّعته 3 خطوات.`;
-    }
-    if (current.pos >= 30) {
-      end(chatId);
-      await award(env, chatId, current.id, 5);
-      await answerCallback(env, cb.id, 'وصلت 🏆');
-      return editMessage(env, chatId, cb.message.message_id, `🏆 ${escapeHtml(current.name)} وصل 30 وكسب اللودو!\n${note}\nخد <b>5</b> نقط.`);
-    }
+    const first = ludoRollOnce(state);
+    let note = first.note;
+    if (first.won) return ludoEnd(env, chatId, cb, state, first.player, note);
     state.turn = (state.turn + 1) % state.players.length;
+    // دور البوت؟ بيرمي على طول
+    if (state.players[state.turn]?.bot) {
+      const botRoll = ludoRollOnce(state);
+      note += `\n${botRoll.note}`;
+      if (botRoll.won) return ludoEnd(env, chatId, cb, state, botRoll.player, note);
+      state.turn = (state.turn + 1) % state.players.length;
+    }
     await answerCallback(env, cb.id, note);
     return editMessage(env, chatId, cb.message.message_id, `${ludoText(state)}\n\n${note}`, {
       reply_markup: { inline_keyboard: [[{ text: '🎲 ارمي', callback_data: 'ld:roll' }]] },
@@ -452,10 +499,69 @@ async function startDominoImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
   if (arena.has(chatId)) return sendMessage(env, chatId, LIVE.busy());
-  setGame(chatId, { type: 'domino', players: [], turn: 0, left: null, right: null, started: false });
+  const solo = isPrivateChat(chatId);
+  setGame(chatId, {
+    type: 'domino',
+    players: solo
+      ? [
+          { id: message.from.id, name: displayName(message.from), hand: [] },
+          { id: BOT_ID, name: BOT_NAME, hand: [], bot: true },
+        ]
+      : [],
+    turn: 0,
+    left: null,
+    right: null,
+    started: false,
+  });
+  const st = arena.get(chatId);
+  if (solo) {
+    dealDomino(st);
+    st.started = true;
+    return sendMessage(env, chatId, `${dominoText(st)}\n${pick(BOT_TAUNTS.start)}`, {
+      reply_markup: { inline_keyboard: [dominoHand(st.players[st.turn].hand)] },
+    });
+  }
   return sendMessage(env, chatId, '🧱 <b>دومينو</b>\nسجّلوا نفسكم (2 لاعبين)، وبعدين ابدأ. كل واحد 5 قطع، واللي يخلص قبل التاني يكسب.', {
     reply_markup: { inline_keyboard: [[{ text: '🎯 سجّلني', callback_data: 'dm:join' }], [{ text: '🚀 ابدأ', callback_data: 'dm:go' }]] },
   });
+}
+
+/** توزيع القطع مع ضمان إن فيه حركة من الأول. */
+function dealDomino(state) {
+  const tiles = [];
+  for (let a = 0; a <= 6; a += 1) for (let b = a; b <= 6; b += 1) tiles.push([a, b]);
+  for (let deal = 0; deal < 40; deal += 1) {
+    tiles.sort(() => Math.random() - 0.5);
+    state.players[0].hand = tiles.slice(0, 5);
+    state.players[1].hand = tiles.slice(5, 10);
+    const start = tiles[10] || [3, 3];
+    state.left = start[0];
+    state.right = start[1];
+    state.turn = 0;
+    if (advanceToPlayable(state)) break;
+  }
+}
+
+/** بيلعب قطعة ويرجع ok / win / invalid. */
+function playDominoTile(state, player, index) {
+  const tile = player.hand[index];
+  if (!tile) return 'invalid';
+  const fits = tile[0] === state.left || tile[1] === state.left || tile[0] === state.right || tile[1] === state.right;
+  if (!fits) return 'invalid';
+  if (tile[1] === state.left || tile[0] === state.left) state.left = tile[0] === state.left ? tile[1] : tile[0];
+  else state.right = tile[0] === state.right ? tile[1] : tile[0];
+  player.hand.splice(index, 1);
+  return player.hand.length ? 'ok' : 'win';
+}
+
+/** دور البوت: بيلعب أول قطعة تمشي. */
+function dominoBotTurn(state) {
+  const bot = state.players[state.turn];
+  if (!bot?.bot) return null;
+  const idx = bot.hand.findIndex((t) => t[0] === state.left || t[1] === state.left || t[0] === state.right || t[1] === state.right);
+  if (idx < 0) return { played: false };
+  const res = playDominoTile(state, bot, idx);
+  return { played: true, res, tile: bot.hand[idx] || null };
 }
 
 function dominoHand(tiles) {
@@ -489,21 +595,8 @@ async function dominoCallback(env, cb, action, arg) {
     });
   }
   if (action === 'go') {
-    if (state.players.length < 2) return answerCallback(env, cb.id, 'محتاج لاعبين اتنين.');
-    const tiles = [];
-    for (let a = 0; a <= 6; a += 1) for (let b = a; b <= 6; b += 1) tiles.push([a, b]);
-    // التوزيع عشوائي، فلازم نتأكد إن فيه واحد على الأقل عنده قطعة تمشي على البداية،
-    // وإلا اللعبة بتقف من أول ضغطة ومحدش عارف يلعب.
-    for (let deal = 0; deal < 40; deal += 1) {
-      tiles.sort(() => Math.random() - 0.5);
-      state.players[0].hand = tiles.slice(0, 5);
-      state.players[1].hand = tiles.slice(5, 10);
-      const start = tiles[10] || [3, 3];
-      state.left = start[0];
-      state.right = start[1];
-      state.turn = 0;
-      if (advanceToPlayable(state)) break;
-    }
+    if (state.players.length < 2) state.players.push({ id: BOT_ID, name: BOT_NAME, hand: [], bot: true });
+    dealDomino(state);
     state.started = true;
     await answerCallback(env, cb.id, 'يلا 🚀');
     return sendMessage(env, chatId, dominoText(state), { reply_markup: { inline_keyboard: [dominoHand(state.players[state.turn].hand)] } });
@@ -511,17 +604,19 @@ async function dominoCallback(env, cb, action, arg) {
   if (action === 'p') {
     const current = state.players[state.turn];
     if (cb.from.id !== current.id) return answerCallback(env, cb.id, `دور ${escapeHtml(current.name)}.`);
-    const tile = current.hand[Number(arg)];
-    if (!tile) return answerCallback(env, cb.id, 'القطعة دي مش موجودة.');
-    if (tile[0] !== state.left && tile[1] !== state.left && tile[0] !== state.right && tile[1] !== state.right) {
-      return answerCallback(env, cb.id, 'القطعة دي مش بتمشي على الأطراف.');
-    }
-    if (tile[1] === state.left || tile[0] === state.left) state.left = tile[0] === state.left ? tile[1] : tile[0];
-    else state.right = tile[0] === state.right ? tile[1] : tile[0];
-    current.hand.splice(Number(arg), 1);
-    if (!current.hand.length) {
+    const played = playDominoTile(state, current, Number(arg));
+    if (played === 'invalid') return answerCallback(env, cb.id, 'القطعة دي مش بتمشي على الأطراف.');
+    if (played === 'win') {
       end(chatId);
+      if (current.bot) {
+        const human = state.players.find((p) => !p.bot);
+        if (human) await botResult(env, human.id, 'domino', 'loss');
+        await answerCallback(env, cb.id, 'خسرت');
+        return editMessage(env, chatId, cb.message.message_id, `💀 <b>${BOT_NAME}</b> خلّص قطعه وكسب الدومينو.\n${pick(BOT_TAUNTS.botWin)}`);
+      }
       await award(env, chatId, current.id, 4);
+      const human = state.players.find((p) => !p.bot);
+      if (human) await botResult(env, human.id, 'domino', 'win');
       await answerCallback(env, cb.id, 'خلصت 🏆');
       return editMessage(env, chatId, cb.message.message_id, `🏆 ${escapeHtml(current.name)} خلّص قطعه وكسب الدومينو.\nخد <b>4</b> نقط.`);
     }
@@ -537,9 +632,42 @@ async function dominoCallback(env, cb, action, arg) {
       }
       state.turn = (state.turn + 1) % 2;
     }
+    // دور البوت: بيلعب على طول
+    let botNote = '';
+    for (let guard = 0; guard < 12 && state.players[state.turn]?.bot; guard += 1) {
+      const turn = dominoBotTurn(state);
+      if (!turn?.played) break;
+      if (turn.res === 'win') {
+        end(chatId);
+        const human = state.players.find((p) => !p.bot);
+        if (human) await botResult(env, human.id, 'domino', 'loss');
+        await answerCallback(env, cb.id, 'خسرت');
+        return editMessage(env, chatId, cb.message.message_id, `💀 <b>${BOT_NAME}</b> خلّص قطعه وكسب الدومينو.\n${pick(BOT_TAUNTS.botWin)}`);
+      }
+      botNote = '\nالبوت لعب قطعة.';
+      state.turn = (state.turn + 1) % 2;
+      if (canPlayTile(state.players[state.turn], state)) break; // البشر يلعب
+      if (!canPlayTile(state.players[(state.turn + 1) % 2], state)) {
+        // الاتنين واقفين: اللي قطعه أقل يكسب
+        const [a, b] = state.players;
+        const winner = a.hand.length <= b.hand.length ? a : b;
+        end(chatId);
+        const human = state.players.find((p) => !p.bot);
+        if (human && winner.bot) await botResult(env, human.id, 'domino', 'loss');
+        if (human && !winner.bot) await botResult(env, human.id, 'domino', 'win');
+        if (!winner.bot) await award(env, chatId, winner.id, 4);
+        return editMessage(
+          env,
+          chatId,
+          cb.message.message_id,
+          `🧱 الاتنين وقفوا. ${escapeHtml(winner.name)} كان أقرب للفوز وكسب الدومينو.`,
+        );
+      }
+      state.turn = (state.turn + 1) % 2; // البوت يكمّل
+    }
     await answerCallback(env, cb.id, 'اتلعب ✅');
     const next = state.players[state.turn];
-    return sendMessage(env, chatId, `${dominoText(state)}\n\nدور ${escapeHtml(next.name)}`, {
+    return sendMessage(env, chatId, `${dominoText(state)}\n\nدور ${escapeHtml(next.name)}${botNote}`, {
       reply_markup: { inline_keyboard: [dominoHand(next.hand)] },
     });
   }
