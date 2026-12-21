@@ -12,7 +12,7 @@ const msg = (chat, uid, text, extra = {}) => ({
   message: { message_id: Math.floor(Math.random() * 1e6), date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: uid, first_name: 'سارة' }, text, ...extra },
 });
 
-test('عضو جديد: كارت ترحيب بصورة و3 أزرار', async () => {
+test('عضو جديد: كارت ترحيب بصورة و5 أزرار', async () => {
   const { env, calls } = makeEnv({ owner: OWNER });
   const chat = uniqueChat();
   await registerGroup(env, chat, 'احا', OWNER);
@@ -25,7 +25,8 @@ test('عضو جديد: كارت ترحيب بصورة و3 أزرار', async () 
   assert.match(photo.body.caption, /سارة/, 'الاسم موجود');
   const markup = typeof photo.body.reply_markup === 'string' ? JSON.parse(photo.body.reply_markup) : photo.body.reply_markup;
   const buttons = markup.inline_keyboard.flat().map((b) => b.callback_data);
-  assert.deepEqual(buttons, ['w:rules', 'c:games', 'c:points'], 'القوانين والألعاب والنقط');
+  assert.deepEqual(buttons, ['c:quran', 'c:games', 'c:points', 'w:rules', 'c:salah'], 'القرآن والألعاب والنقط والقوانين والمواقيت');
+  assert.doesNotMatch(photo.body.caption, /مفيش صورة|الآيدي/, 'مفيش كلام تقني في الكارت');
 });
 
 test('زرار القوانين بيرد بالقوانين', async () => {

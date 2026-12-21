@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { makeEnv, uniqueChat, sent, textOf } from './fake.js';
 import { handleUpdate } from '../src/index.js';
-import { getSettings, registerGroup, saveSettings, addPoints, first } from '../src/store.js';
+import { getSettings, registerGroup, saveSettings, addPoints, first, all } from '../src/store.js';
 import { rankOf, rankLine, zikrOf, parseReminder, parseMuteDuration, drainReminders, weeklyReport, buyItem, SHOP } from '../src/extra.js';
 
 const OWNER = 1;
@@ -152,4 +152,53 @@ test('اللقب: بياخد 500 نقطة وبيتحفظ', async () => {
   assert.equal(row.points, 500);
   await handleUpdate(env, msg(chat, MEMBER, 'نقاطي'));
   assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /نجم الجروب/);
+});
+
+test('نقط التفاعل: الريأكشن على رسالة حد بيديله نقطتين', async () => {
+  const { env, calls } = makeEnv({ owner: 1 });
+  const chat = uniqueChat();
+  const author = 555000 + Math.floor(Math.random() * 1000);
+  const reactor = 777000 + Math.floor(Math.random() * 1000);
+  await handleUpdate(env, {
+    update_id: Math.floor(Math.random() * 1e9),
+    message_reaction: {
+      chat: { id: chat, type: 'supergroup', title: 'احا' },
+      message_id: 99,
+      user: { id: reactor, first_name: 'أحمد' },
+      author: { id: author, first_name: 'سارة' },
+      old_reaction: [],
+      new_reaction: [{ type: 'emoji', emoji: '🔥' }],
+    },
+  });
+  const rows = await all(env, 'SELECT amount FROM points_log WHERE chat_id = ? AND user_id = ?', [chat, author]);
+  assert.equal(rows.length, 1, 'اتسجلت نقطة واحدة');
+  assert.equal(rows[0].amount, 2, 'نقطتين');
+  // نفس الشخص تاني في نفس الدقيقة: مفيش نقط زيادة
+  await handleUpdate(env, {
+    update_id: Math.floor(Math.random() * 1e9),
+    message_reaction: {
+      chat: { id: chat, type: 'supergroup', title: 'احا' },
+      message_id: 100,
+      user: { id: reactor, first_name: 'أحمد' },
+      author: { id: author, first_name: 'سارة' },
+      old_reaction: [],
+      new_reaction: [{ type: 'emoji', emoji: '❤' }],
+    },
+  });
+  const rows2 = await all(env, 'SELECT amount FROM points_log WHERE chat_id = ? AND user_id = ?', [chat, author]);
+  assert.equal(rows2.length, 1, 'مفيش نقط زيادة في نفس الخمس دقايق');
+  // شيل الريأكشن مش بيدي نقط
+  const other = 888000 + Math.floor(Math.random() * 1000);
+  await handleUpdate(env, {
+    update_id: Math.floor(Math.random() * 1e9),
+    message_reaction: {
+      chat: { id: chat, type: 'supergroup', title: 'احا' },
+      message_id: 101,
+      user: { id: reactor, first_name: 'أحمد' },
+      author: { id: other, first_name: 'منى' },
+      old_reaction: [{ type: 'emoji', emoji: '🔥' }],
+      new_reaction: [],
+    },
+  });
+  assert.equal((await all(env, 'SELECT amount FROM points_log WHERE user_id = ?', [other])).length, 0, 'الشيل مش بيدي نقط');
 });

@@ -165,7 +165,7 @@ export const setWebhook = (env, url, secret) =>
   call(env, 'setWebhook', {
     url,
     secret_token: secret,
-    allowed_updates: ['message', 'edited_message', 'callback_query', 'my_chat_member', 'chat_join_request', 'chat_member'],
+    allowed_updates: ['message', 'edited_message', 'callback_query', 'my_chat_member', 'chat_join_request', 'chat_member', 'message_reaction'],
     drop_pending_updates: true,
   });
 

@@ -127,18 +127,48 @@ async function adminTarget(env, message) {
 }
 
 /** رد إداري فيه صورة العضو واسمه ويوزره وآيديه. */
-async function sendTargetCard(env, chatId, user, headline, detail = '') {
+async function sendTargetCard(env, chatId, user, headline, detail = '', extra = []) {
   const name = escapeHtml(displayName(user));
-  const uname = user.username ? '@' + escapeHtml(user.username) : 'من غير يوزر';
-  const lines = [headline, '', `👤 الاسم: <b>${name}</b>`, `🔗 اليوزر: ${uname}`, `🆔 الآيدي: <code>${user.id}</code>`];
+  const lines = [headline, '', `👤 <b>${name}</b>${user.username ? ` · @${escapeHtml(user.username)}` : ''}`];
   if (detail) lines.push(detail);
   const caption = lines.join('\n');
+  const markup = {
+    inline_keyboard: [
+      [
+        { text: '🔇 كتم', callback_data: `a:mute:${user.id}` },
+        { text: '⚠️ تحذير', callback_data: `a:warn:${user.id}` },
+        { text: '👢 طرد', callback_data: `a:kick:${user.id}` },
+      ],
+      ...extra,
+    ],
+  };
   const fileId = await userPhotoFileId(env, user.id).catch(() => null);
   if (fileId) {
-    const res = await sendPhoto(env, chatId, fileId, caption);
+    const res = await sendPhoto(env, chatId, fileId, caption, markup);
     if (res?.ok) return res;
   }
-  return sendMessage(env, chatId, `${caption}\n🖼 مفيش صورة`);
+  return sendMessage(env, chatId, caption, { reply_markup: markup });
+}
+
+/** تحذير عضو: بيرجّع نص الرد، وبيطبّق العقوبة لو وصل للحد. */
+export async function warnMember(env, chatId, target, settings) {
+  const before = await warningsFor(env, chatId, target.id);
+  const after = before + 1;
+  const limit = Number(settings.warn_limit || 3);
+  await run(
+    env,
+    `INSERT INTO members (chat_id, user_id, warnings) VALUES (?, ?, ?)
+     ON CONFLICT(chat_id, user_id) DO UPDATE SET warnings = excluded.warnings`,
+    [chatId, target.id, after],
+  );
+  if (after >= limit) {
+    if (settings.warn_action === 'ban') await banMember(env, chatId, target.id);
+    else if (settings.warn_action === 'mute') await mute(env, chatId, target.id, 'restrict');
+    else await kickMember(env, chatId, target.id);
+    await run(env, 'UPDATE members SET warnings = 0 WHERE chat_id = ? AND user_id = ?', [chatId, target.id]);
+    return { text: V.warnLimitHit(displayName(target), after), hit: true, warnings: 0 };
+  }
+  return { text: V.warnGiven(displayName(target), after, limit), hit: false, warnings: after };
 }
 
 /** صلاحيات المشرف اللي البوت بيدّيها — مش صلاحيات كاملة. */
@@ -274,6 +304,47 @@ export async function handleCallback(env, cb, ctx) {
   if (data === 'x:close') {
     if (messageId) await deleteMessage(env, chatId, messageId);
     await answerCallback(env, cb.id, '');
+    return { ok: true };
+  }
+
+  if (data.startsWith('a:')) {
+    const [act, rawTarget] = data.slice(2).split(':');
+    const targetId = Number(rawTarget);
+    const role = await roleOf(env, targetId, user.id);
+    if (!isAdminRole(role)) {
+      await answerCallback(env, cb.id, 'انت مش أدمن في الجروب ده يا صاحبي');
+      return { ok: true };
+    }
+    if (targetId === user.id) {
+      await answerCallback(env, cb.id, 'مش هتعاقب نفسك يا كبير');
+      return { ok: true };
+    }
+    if (targetId === Number(env.OWNER_ID || 0)) {
+      await answerCallback(env, cb.id, 'صاحب البيت مش بيتلمس');
+      return { ok: true };
+    }
+    let target = { id: targetId, first_name: 'العضو' };
+    const cm = await getChatMember(env, chatId, targetId).catch(() => null);
+    if (cm?.result?.user) target = cm.result.user;
+    const fresh = await getSettings(env, chatId);
+    if (act === 'mute') {
+      const res = await mute(env, chatId, targetId, 'restrict');
+      await answerCallback(env, cb.id, res?.ok === false ? 'تيليجرام رفض الكتم — اتأكد إني مشرف' : `اتكتم ${displayName(target)}`);
+      if (res?.ok !== false) await sendTargetCard(env, chatId, target, '🔇 <b>كتم</b>');
+      return { ok: true };
+    }
+    if (act === 'warn') {
+      const res = await warnMember(env, chatId, target, fresh);
+      await answerCallback(env, cb.id, res.hit ? 'وصل للحد، اتعملت العقوبة' : `تحذير رقم ${res.warnings}`);
+      await sendTargetCard(env, chatId, target, res.text, res.hit ? '' : `⚠️ التحذيرات: ${ar(res.warnings)} من ${ar(fresh.warn_limit || 3)}`);
+      return { ok: true };
+    }
+    if (act === 'kick') {
+      const res = await kickMember(env, chatId, targetId);
+      await answerCallback(env, cb.id, res?.ok === false ? 'تيليجرام رفض الطرد — اتأكد إني مشرف' : `اتطرد ${displayName(target)}`);
+      return { ok: true };
+    }
+    await answerCallback(env, cb.id, 'إجراء مش معروف');
     return { ok: true };
   }
 
@@ -674,23 +745,18 @@ export async function handleCommand(env, message, ctx) {
 
   if (raw === 'انذار' && message.reply_to_message) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    const res = await warnMember(env, chatId, message.reply_to_message.from, settings);
+    return sendTargetCard(env, chatId, message.reply_to_message.from, res.text, res.hit ? '' : `⚠️ التحذيرات: ${ar(res.warnings)} من ${ar(settings.warn_limit || 3)}`);
+  }
+
+  if ((raw === 'كارت' || raw === 'عضو') && message.reply_to_message) {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
     const target = message.reply_to_message.from;
-    const before = await warningsFor(env, chatId, target.id);
-    const after = before + 1;
-    await run(
-      env,
-      `INSERT INTO members (chat_id, user_id, warnings) VALUES (?, ?, ?)
-       ON CONFLICT(chat_id, user_id) DO UPDATE SET warnings = excluded.warnings`,
-      [chatId, target.id, after],
-    );
-    if (after >= Number(settings.warn_limit || 3)) {
-      if (settings.warn_action === 'ban') await banMember(env, chatId, target.id);
-      else if (settings.warn_action === 'mute') await mute(env, chatId, target.id, 'restrict');
-      else await kickMember(env, chatId, target.id);
-      await run(env, 'UPDATE members SET warnings = 0 WHERE chat_id = ? AND user_id = ?', [chatId, target.id]);
-      return sendMessage(env, chatId, V.warnLimitHit(displayName(target), after));
-    }
-    return sendMessage(env, chatId, V.warnGiven(displayName(target), after, settings.warn_limit));
+    if (target.is_bot) return sendMessage(env, chatId, 'ده بوت مش عضو.');
+    const warns = await warningsFor(env, chatId, target.id);
+    const row = await first(env, 'SELECT points FROM members WHERE chat_id = ? AND user_id = ?', [chatId, target.id]);
+    const detail = `⚠️ التحذيرات: ${ar(warns)} من ${ar(settings.warn_limit || 3)}\n🏆 النقط: ${ar(row?.points || 0)}`;
+    return sendTargetCard(env, chatId, target, '👤 <b>كارت العضو</b>', detail);
   }
 
   // ------- دفعة المميزات الجديدة -------
@@ -1055,13 +1121,13 @@ export async function sendWelcome(env, chat, user, settings) {
   const caption =
     `🌿 <b>نوّرت يا ${name}</b>\n` +
     `${group} بقى أحلى بيك والله.\n\n` +
-    `👤 الاسم: <b>${name}</b>\n🔗 اليوزر: ${uname}\n🆔 الآيدي: <code>${user.id}</code>\n` +
-    (photoId ? '' : '🖼 مفيش صورة\n') +
+    `👤 <b>${name}</b>${user.username ? ` · @${escapeHtml(user.username)}` : ''}\n` +
     '\nخد لفة سريعة: القوانين عشان تبقى في السليم، والألعاب عشان تتسلّى، ونقطك عشان تعرف مكانك.';
   const markup = {
     inline_keyboard: [
-      [{ text: '📜 القوانين', callback_data: 'w:rules' }, { text: '🎮 الألعاب', callback_data: 'c:games' }],
-      [{ text: '🏆 النقط', callback_data: 'c:points' }],
+      [{ text: '📖 القرآن', callback_data: 'c:quran' }, { text: '🎮 الألعاب', callback_data: 'c:games' }],
+      [{ text: '🏆 النقط', callback_data: 'c:points' }, { text: '📜 القوانين', callback_data: 'w:rules' }],
+      [{ text: '🕌 مواقيت الصلاة', callback_data: 'c:salah' }],
     ],
   };
   const res = await sendPhoto(env, chat.id, photoId || bannerBytes('main'), caption, markup);
