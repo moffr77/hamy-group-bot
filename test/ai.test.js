@@ -37,10 +37,9 @@ test('المزوّد: الترتيب صح، وفيه مزوّد مجاني من 
   assert.equal(aiProvider({ GROQ_API_KEY: 'x', AI: { run() {} } }), 'groq');
   assert.equal(aiProvider({ GEMINI_API_KEY: 'x' }), 'gemini');
   // Pollinations مجاني من غير مفتاح — فهو متاح دايمًا إلا لو اتقفل
-  assert.equal(aiProvider({}), 'pollinations');
-  assert.equal(aiProvider({ POLLINATIONS_OFF: '1' }), null);
-  assert.equal(aiReady({}), true);
-  assert.equal(aiReady({ POLLINATIONS_OFF: '1' }), false);
+  // pollinations اتشال من السلسلة: حده المجاني بقى رد واحد كل 45 ثانية لكل شبكة
+  assert.equal(aiProvider({}), null);
+  assert.equal(aiReady({}), false);
 });
 
 test('التنضيف: مفيش Markdown ولا رموز غريبة ولا أكتر من إيموجي', () => {
@@ -198,4 +197,67 @@ test('الذاكرة: 40 رسالة → ملخص متجدد + آخر 30 في ا�
   // الملخص مبيتكررش: تشغيل تاني من غير رسايل جديدة مش بيلخص تاني
   const again = await summarizeIfNeeded(env, chat, MEMBER);
   assert.equal(again.summarized, false);
+});
+
+// ---------------- خيط المحادثة وحل الضمائر ----------------
+
+test('حل الضمائر: isPointer بيميّز الرسالة القصيرة بالإشارة', async () => {
+  const { isPointer } = await import('../src/ai.js');
+  for (const t of ['مين دا', 'مين ده؟', 'هو مسلم؟', 'هو فين؟', 'ومين اللي كسب؟', 'ليه؟', 'طب', 'فيه ايه؟', 'وكمان', 'يعني ايه']) {
+    assert.equal(isPointer(t), true, t);
+  }
+  for (const t of ['رئيس مصر مين؟', 'كلمني عن تانية ثانوي', 'وبطولة كاس العالم ٢٠٢٢ مين؟', 'اشرح لي الفيزياء بالتفصيل']) {
+    assert.equal(isPointer(t), false, t);
+  }
+});
+
+test('parseRefs: بيشيل سطر المراجع ويرجّع الكيانات', async () => {
+  const { parseRefs } = await import('../src/ai.js');
+  const raw = 'السيسي هو رئيس مصر.\n[[REF: person | السيسي | رئيس مصر]]';
+  const out = parseRefs(raw);
+  assert.equal(out.text, 'السيسي هو رئيس مصر.');
+  assert.equal(out.refs.length, 1);
+  assert.equal(out.refs[0].kind, 'person');
+  assert.equal(out.refs[0].value, 'السيسي');
+  assert.equal(out.refs[0].note, 'رئيس مصر');
+  assert.equal(parseRefs('تمام\n[[REF: none]]').refs.length, 0);
+});
+
+test('deriveRef: احتياطي لما الموديل مايكتبش سطر المراجع', async () => {
+  const { deriveRef } = await import('../src/ai.js');
+  const refs = deriveRef('رئيس مصر مين؟', 'السيسي هو رئيس مصر الحالي.');
+  assert.ok(refs.some((r) => r.kind === 'person' && r.value === 'السيسي'), JSON.stringify(refs));
+  const topic = deriveRef('كلمني عن تانية ثانوي', 'تانية ثانوي سنة مهمة.');
+  assert.ok(topic.some((r) => r.kind === 'topic' && /تانية ثانوي/.test(r.value)), JSON.stringify(topic));
+});
+
+test('refBlock: بيحقن المرجع في السؤال القصير ويسيب السؤال الطويل لوحده', async () => {
+  const { refBlock } = await import('../src/ai.js');
+  const now = Date.now();
+  const rows = [
+    { kind: 'person', value: 'السيسي', note: 'رئيس مصر', at: now - 1000 },
+    { kind: 'place', value: 'الأرجنتين', note: 'بطل كاس العالم 2022', at: now - 2000 },
+  ];
+  const hit = refBlock(rows, 'مين دا؟', now);
+  assert.equal(hit.resolved, 'السيسي');
+  assert.match(hit.text, /السيسي/);
+  assert.match(hit.text, /الأرجنتين/);
+  assert.equal(refBlock(rows, 'اشرح لي الفيزياء', now).resolved, null);
+  // كيان قديم بقاله ساعة: مش بنحل بيه
+  const old = [{ kind: 'person', value: 'السيسي', note: '', at: now - 60 * 60 * 1000 }];
+  assert.equal(refBlock(old, 'مين دا؟', now).resolved, null);
+});
+
+test('saveRefs + refRows: آخر كيان لكل نوع بيتحفظ ويتحدّث', async () => {
+  const { env } = makeEnv();
+  const chat = uniqueChat();
+  const { saveRefs, refRows } = await import('../src/ai.js');
+  await saveRefs(env, chat, MEMBER, [{ kind: 'person', value: 'السيسي', note: 'رئيس مصر' }], 'رئيس مصر مين؟');
+  let rows = await refRows(env, chat, MEMBER);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].value, 'السيسي');
+  await saveRefs(env, chat, MEMBER, [{ kind: 'person', value: 'السيسي', note: 'رئيس مصر' }, { kind: 'place', value: 'الأرجنتين', note: 'بطل كاس العالم 2022' }], 'وبطولة كاس العالم ٢٠٢٢ مين؟');
+  rows = await refRows(env, chat, MEMBER);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].value, 'الأرجنتين'); // الأحدث الأول
 });

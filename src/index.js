@@ -14,6 +14,7 @@ import { expireGames, expireGameLog } from './gamestate.js';
 import { drainReminders } from './extra.js';
 import { aiProvider, cleanupAiUsage, groupQuestion, handleAiGroup, handleMemoryCommand, handleReaction } from './ai.js';
 import { autoVoice, handleVoiceRequest, warnVoice } from './tts.js';
+import { handleGroupHumor } from './ai.js';
 import { addGateChannelSmart, getGate, isSubscribed, looksLikeBotUse, markChannelSeen, recheckGate, sendGate } from './subgate.js';
 import { openPage, openSurah, openSurahAudio, sendAyahOfDay, handleWhisperDm } from './features.js';
 import { MINI_HTML, handleAppApi } from './miniapp.js';
@@ -289,6 +290,7 @@ export async function handleUpdate(env, update) {
   const handled = await handleCommand(env, message, { state, settings });
   if (handled) return { ok: true };
   if (await handleVoiceRequest(env, message)) return { ok: true };
+  if (await handleGroupHumor(env, message)) return { ok: true };
   await autoVoice(env, message).catch(() => {});
   if (await handleMemoryCommand(env, message)) return { ok: true };
   if (await handleAiGroup(env, message, { state })) return { ok: true };
@@ -352,6 +354,45 @@ export default {
       const hook = await setWebhook(env, `${url.origin}/`, env.WEBHOOK_SECRET);
       const info = await getWebhookInfo(env);
       return Response.json({ hook, info: info.result, secret_set: true });
+    }
+
+    if (url.pathname === '/sim' && request.method === 'POST') {
+      if (!env.SIM_KEY || url.searchParams.get('key') !== env.SIM_KEY) return new Response('forbidden', { status: 403 });
+      const body = await request.json().catch(() => null);
+      if (body?.diag) {
+        const { diagnose } = await import('./ai.js');
+        return Response.json({ diag: await diagnose(env) });
+      }
+      if (body?.models) {
+        const get = async (url, headers) => {
+          try {
+            const r = await fetch(url, { headers });
+            const j = await r.json();
+            return Array.isArray(j?.data) ? j.data.map((m) => m.id) : j;
+          } catch (e) {
+            return { error: String(e) };
+          }
+        };
+        return Response.json({
+          groq: await get('https://api.groq.com/openai/v1/models', { authorization: `Bearer ${env.GROQ_API_KEY}` }),
+          openrouter: await get('https://openrouter.ai/api/v1/models', {}),
+        });
+      }
+      if (!body?.update) return new Response('bad', { status: 400 });
+      const captured = [];
+      const real = globalThis.fetch;
+      globalThis.fetch = async (u, init = {}) => {
+        const link = String(u);
+        if (!link.includes('api.telegram.org')) return real(u, init);
+        const method = link.split('/').pop();
+        let payload = {};
+        try { payload = JSON.parse(init.body || '{}'); } catch { payload = {}; }
+        captured.push({ method, payload });
+        return { ok: true, json: async () => ({ ok: true, result: { message_id: 900001 } }) };
+      };
+      try { await handleUpdate(env, body.update); } catch (e) { return Response.json({ error: String(e), captured }); }
+      finally { globalThis.fetch = real; }
+      return Response.json({ ok: true, captured });
     }
 
     if (request.method !== 'POST') return new Response('hamy');

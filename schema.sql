@@ -179,3 +179,14 @@ CREATE TABLE IF NOT EXISTS voice_log (
   at      TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS voice_log_chat ON voice_log (chat_id, at);
+
+-- خيط المحادثة: آخر كيان لكل نوع (شخص/مكان/حدث/موضوع) لحل الضمائر قبل الموديل
+CREATE TABLE IF NOT EXISTS ai_ref (
+  chat_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  kind    TEXT NOT NULL,
+  value   TEXT NOT NULL,
+  note    TEXT,
+  at      INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (chat_id, user_id, kind)
+);
