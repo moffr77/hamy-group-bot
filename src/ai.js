@@ -57,7 +57,7 @@ export function providerChain(env) {
     if (name === 'groq' && !env.GROQ_API_KEY && !env.GROQ_API_KEY_2 && !env.GROQ_API_KEY_3) continue;
     if (name === 'github' && !env.GITHUB_MODELS_TOKEN) continue;
     if (name === 'openrouter' && !env.OPENROUTER_API_KEY) continue;
-    if (name === 'gemini' && !env.GEMINI_API_KEY && !env.GEMINI_API_KEY_2 && !env.GEMINI_API_KEY_3) continue;
+    if (name === 'gemini' && !geminiKeys(env).length) continue;
     if (name === 'mistral' && !env.MISTRAL_API_KEY) continue;
     if (name === 'pollinations' && env.POLLINATIONS_OFF === '1') continue;
     if (name === 'workers' && !(env.AI && typeof env.AI.run === 'function')) continue;
@@ -172,8 +172,8 @@ const GEMINI_MODELS = ['gemini-3-flash-preview', 'gemini-flash-latest'];
 
 /** مفاتيح Gemini بالترتيب — كل مشروع ليه كوتة لوحده. */
 function geminiKeys(env) {
-  // المفاتيح الأحدث الأول: المشروع الجديد كوتته فاضية
-  return [env.GEMINI_API_KEY_2, env.GEMINI_API_KEY_3, env.GEMINI_API_KEY].filter(Boolean);
+  // المفاتيح الأحدث الأول: كل مشروع ليه كوتة لوحده
+  return [env.GEMINI_API_KEY_4, env.GEMINI_API_KEY_3, env.GEMINI_API_KEY_2, env.GEMINI_API_KEY].filter(Boolean);
 }
 
 // الموديلات الموجودة فعلاً على حساب Groq (اتأكدنا من /v1/models) — llama-3.1 اتشال خلاص
@@ -189,8 +189,9 @@ function groqKeys(env) {
 }
 
 async function callGroq(env, messages) {
-  const models = env.GROQ_MODEL ? [env.GROQ_MODEL] : GROQ_MODELS;
-  const keys = groqKeys(env);
+  // مش كل التركيبات: 4 موديلات × 3 مفاتيح = 12 محاولة بتحرق مهلة الرد كلها
+  const models = (env.GROQ_MODEL ? [env.GROQ_MODEL] : GROQ_MODELS).slice(0, 2);
+  const keys = groqKeys(env).slice(0, 2);
   let last = 'groq_failed';
   for (const model of models) {
     for (const key of keys) {
@@ -520,9 +521,11 @@ export async function askAi(env, { text, context = '', maxChars = null, meta = '
         continue;
       }
       if (cacheable) {
+        // سطر المراجع المخفي بيتشال قبل أي كاش — وإلا بيتخزن ويظهر للمستخدم
+        const forCache = clean.replace(/\[\[REF:[\s\S]*?\]\]/gi, '').trim();
         if (REPLY_CACHE.size > 400) REPLY_CACHE.clear();
-        REPLY_CACHE.set(key, { text: clean, at: Date.now() });
-        await cachePut(env, key, clean.replace(/\[\[REF:[\s\S]*?\]\]/gi, '').trim());
+        REPLY_CACHE.set(key, { text: forCache, at: Date.now() });
+        await cachePut(env, key, forCache);
       }
       return { ok: true, text: clean, provider: name };
     }
@@ -829,6 +832,58 @@ function pick(list) {
 
 /** دماغ محلية: بترد على الكلام القصير والنكت والألغاز من غير نت خالص. */
 const LAST_REPLY = new Map(); // مفتاح -> آخر رد (عشان ميتكررش)
+
+/** ردود محلية لحاجات ليها إجابة مضمونة: حساب، وقت، تاريخ، يوم. */
+const AR_DIGITS = { '٠': 0, '١': 1, '٢': 2, '٣': 3, '٤': 4, '٥': 5, '٦': 6, '٧': 7, '٨': 8, '٩': 9 };
+
+function toLatinDigits(str) {
+  return String(str || '').replace(/[٠-٩]/g, (d) => String(AR_DIGITS[d])).replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+}
+
+const WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
+export function localAnswer(text, now = new Date()) {
+  const raw = toLatinDigits(String(text || '')).trim();
+  const t = raw.replace(/[إأآا]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+
+  // حساب بسيط: «17 في 23» / «12 + 5» / «100 على 4»
+  const math = raw.match(/(-?\d+(?:\.\d+)?)\s*(في|\*|x|×|\+|زائد|ناقص|-|على|\/|÷)\s*(-?\d+(?:\.\d+)?)/i);
+  if (math) {
+    const a = Number(math[1]);
+    const b = Number(math[3]);
+    const op = math[2];
+    let out = null;
+    if (['في', '*', 'x', '×'].includes(op)) out = a * b;
+    else if (['+', 'زائد'].includes(op)) out = a + b;
+    else if (['-', 'ناقص'].includes(op)) out = a - b;
+    else if (['على', '/', '÷'].includes(op)) out = b === 0 ? null : a / b;
+    if (out !== null && Number.isFinite(out)) {
+      const val = Math.round(out * 1000) / 1000;
+      return `${math[1]} ${op} ${math[3]} = ${val}`;
+    }
+  }
+
+  // الوقت
+  if (/(الساعه|الوقت|كام دلوقتي)/.test(t) && !/مذاكره|مشوار/.test(t)) {
+    const cairo = new Date(now.toLocaleString('en-US', { timeZone: 'Africa/Cairo' }));
+    const h = cairo.getHours();
+    const m = String(cairo.getMinutes()).padStart(2, '0');
+    const ampm = h < 12 ? 'الصبح' : h < 16 ? 'بعد الضهر' : h < 19 ? 'العصر' : 'بالليل';
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    return `الساعة دلوقتي ${h12}:${m} ${ampm} بتوقيت القاهرة 🕐`;
+  }
+
+  // التاريخ واليوم
+  if (/(النهارده|تاريخ|اليوم كام|كام النهارده)/.test(t) && !/مذاكره/.test(t)) {
+    const cairo = new Date(now.toLocaleString('en-US', { timeZone: 'Africa/Cairo' }));
+    const d = cairo.getDate();
+    const mo = cairo.getMonth() + 1;
+    const y = cairo.getFullYear();
+    return `النهاردة ${d}/${mo}/${y} — يوم ${WEEKDAYS[cairo.getDay()]} 📅`;
+  }
+
+  return '';
+}
 
 export function localBrain(text, who = '') {
   const raw = String(text || '').trim();
@@ -1207,6 +1262,15 @@ export async function answerQuestion(env, message, question, { context = '' } = 
   const refs = await refRows(env, chatId, user.id).catch(() => []);
   const refsBlock = refBlock(refs, question);
 
+  // إجابة مضمونة محليًا (حساب/وقت/تاريخ) — من غير أي نداء
+  const sure = refsBlock.resolved ? '' : localAnswer(question);
+  if (sure) {
+    await replyTo(env, message, sure);
+    await remember(env, chatId, user.id, 'user', question).catch(() => {});
+    await remember(env, chatId, user.id, 'assistant', sure).catch(() => {});
+    return { ok: true, text: sure, provider: 'local' };
+  }
+
   // كلام قصير/نكتة/لغز؟ من غير نت خالص — إلا لو الرسالة فيها ضمير وليه مرجع
   const local = refsBlock.resolved ? null : localBrain(question);
   if (local && String(question).trim().length <= 25) {
@@ -1246,7 +1310,7 @@ export async function answerQuestion(env, message, question, { context = '' } = 
   const asked = refsBlock.resolved
     ? `${francoToArabic(question)}\n\n(الرسالة دي بتسأل عن: ${refsBlock.resolved}${refsBlock.note ? ` — ${refsBlock.note}` : ''}. رد عنه هو بالتحديد، وابتدئ باسمه، ومتسألوش مين.)`
     : francoToArabic(question);
-  const deadline = new Promise((resolve) => setTimeout(() => resolve({ ok: false, error: 'deadline' }), 14000));
+  const deadline = new Promise((resolve) => setTimeout(() => resolve({ ok: false, error: 'deadline' }), 18000));
   // سؤال عام ومتكرر (مش متابعة كلام)؟ نسمح بالكاش عشان نداءات المزوّدين تقل
   const generic = !refsBlock.resolved && String(question).trim().length >= 8;
   const work = Promise.race([askAi(env, { text: asked, context: fullContext, meta: REF_META, cache: generic }), deadline]);

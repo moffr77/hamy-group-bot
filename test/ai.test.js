@@ -275,3 +275,14 @@ test('أوامر القائمة مبتوصلش للـAI خالص', async () => {
   // سؤال حقيقة قصير: بنجاوب عادي
   assert.equal(sensitiveRefusal('رئيس مصر مين؟'), '');
 });
+
+test('ردود محلية مضمونة: حساب ووقت وتاريخ من غير أي نداء', async () => {
+  const { localAnswer } = await import('../src/ai.js');
+  assert.match(localAnswer('احسبلي 17 في 23'), /391/);
+  assert.match(localAnswer('12 + 5'), /17/);
+  assert.match(localAnswer('١٠٠ على ٤'), /25/);
+  const now = new Date('2026-12-21T10:00:00Z');
+  assert.match(localAnswer('الساعة كام', now), /الساعة/);
+  assert.match(localAnswer('النهاردة كام', now), /21\/12\/2026/);
+  assert.equal(localAnswer('ايه فوائد المشي'), '');
+});

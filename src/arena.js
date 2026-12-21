@@ -744,6 +744,89 @@ function dominoText(state) {
 
 // ---------------- 8) مافيا ----------------
 
+// ---------------- مافيا ضد البوت (الخاص) ----------------
+
+const MAFIA_NAMES = ['علي', 'سلمى', 'كريم', 'نور', 'حسن', 'مريم'];
+const MAFIA_LINES = {
+  night: ['🌙 نزل الليل… والمافيا بتتحرك.', '🌙 الكل نايم، إلا واحد.', '🌙 الليل جه، وواحد مش هيكمّل معانا.'],
+  caught: ['كده خلصتوا المافيا؟ مش هينفع 😂', 'برافو… بس متفرحوش أوي.'],
+  wrong: ['معلش، ده كان بريء 😅', 'غلط يا معلم، دمه في رقبتك.'],
+  win: ['خلاص، البلد بقت ليا 😈', 'قلتلك بلاش تثق في حد 😎'],
+};
+
+function mafiaBotText(state) {
+  const alive = state.players.filter((p) => p.alive && !p.me);
+  return (
+    `🕵️ <b>مافيا</b> · جولة ${ar(state.round)}\n` +
+    `إنت: <b>${escapeHtml(state.me.name)}</b> (بريء)\n` +
+    `فاضلين: ${alive.map((p) => escapeHtml(p.name)).join(' · ') || 'مفيش'}\n\n` +
+    (state.lastEvent ? `${state.lastEvent}\n\n` : '') +
+    'صوّت على اللي شاكك فيه 👇'
+  );
+}
+
+function mafiaBotKeyboard(state) {
+  const alive = state.players.filter((p) => p.alive && !p.me);
+  return {
+    inline_keyboard: [...alive.map((p) => [{ text: `🗳️ ${p.name}`, callback_data: `mfb:vote:${p.id}` }])],
+  };
+}
+
+export async function startMafiaBot(env, message) {
+  const chatId = message.chat.id;
+  const me = { id: message.from.id, name: displayName(message.from), alive: true, me: true };
+  const names = [...MAFIA_NAMES].sort(() => Math.random() - 0.5).slice(0, 4);
+  const mafiaIndex = Math.floor(Math.random() * names.length);
+  const players = [me, ...names.map((n, i) => ({ id: 900 + i, name: n, alive: true, mafia: i === mafiaIndex }))];
+  setGame(chatId, { type: 'mafia_bot', players, me, round: 1, phase: 'vote', lastEvent: pick(MAFIA_LINES.night) });
+  const state = arena.get(chatId);
+  return send(env, chatId, mafiaBotText(state), { reply_markup: mafiaBotKeyboard(state) });
+}
+
+export async function mafiaBotCallback(env, cb, action, arg) {
+  const chatId = cb.message.chat.id;
+  const state = arena.get(chatId);
+  if (!state || state.type !== 'mafia_bot') return answerCallback(env, cb.id, 'مفيش مافيا شغالة.');
+  if (action !== 'vote') return answerCallback(env, cb.id, '');
+  const target = state.players.find((p) => p.id === Number(arg) && p.alive);
+  if (!target) return answerCallback(env, cb.id, 'ده مش موجود.');
+  const human = state.players.find((p) => p.me);
+  if (target.mafia) {
+    end(chatId);
+    const rec = await botResult(env, human.id, 'mafia', 'win');
+    await award(env, chatId, human.id, 5);
+    await answerCallback(env, cb.id, 'كسبت 🎉');
+    return editMessage(
+      env,
+      chatId,
+      cb.message.message_id,
+      `🏆 <b>${escapeHtml(target.name)}</b> كان المافيا! خلّصتها في ${ar(state.round)} جولة.\n${pick(MAFIA_LINES.caught)}\n<i>نتيجتك معايا: ${ar(rec.wins)} كسبت · ${ar(rec.losses)} خسرت.</i>`,
+    );
+  }
+  // بريء اتشال: الليل والمافيا بتاخد واحد
+  target.alive = false;
+  const aliveBots = state.players.filter((p) => p.alive && !p.me);
+  const victim = aliveBots.length ? pick(aliveBots) : null;
+  if (victim) victim.alive = false;
+  const left = state.players.filter((p) => p.alive && !p.me);
+  state.round += 1;
+  state.lastEvent = `${pick(MAFIA_LINES.wrong)}${victim ? `\nوفي الليل، <b>${escapeHtml(victim.name)}</b> اتشال.` : ''}`;
+  if (!left.length || left.every((p) => !p.mafia) === false && left.length <= 1) {
+    end(chatId);
+    const human2 = state.players.find((p) => p.me);
+    const rec = await botResult(env, human2.id, 'mafia', 'loss');
+    await answerCallback(env, cb.id, 'خسرت');
+    return editMessage(
+      env,
+      chatId,
+      cb.message.message_id,
+      `😈 المافيا كسبت الجولة دي.\n${pick(MAFIA_LINES.win)}\n<i>نتيجتك معايا: ${ar(rec.wins)} كسبت · ${ar(rec.losses)} خسرت.</i>`,
+    );
+  }
+  await answerCallback(env, cb.id, 'تمام');
+  return editMessage(env, chatId, cb.message.message_id, mafiaBotText(state), { reply_markup: mafiaBotKeyboard(state) });
+}
+
 async function startMafiaImpl(env, message, settings) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
@@ -752,6 +835,7 @@ async function startMafiaImpl(env, message, settings) {
     if (isPrivateChat(chatId)) end(chatId);
     else return send(env, chatId, LIVE.busy());
   }
+  if (isPrivateChat(chatId)) return startMafiaBot(env, message);
   setGame(chatId, { type: 'mafia', phase: 'join', players: [], host: message.from.id, round: 0 });
   return send(env, chatId, '🕵️ <b>مافيا</b>\nسجّلوا نفسكم (4 على الأقل). كل واحد هياخد دوره في الخاص.\nمفيش كلام في الخاص مع حد — اللي يخالف بيخرج.', {
     reply_markup: { inline_keyboard: [[{ text: '🎯 سجّلني', callback_data: 'mf:join' }], [{ text: '🚀 ابدأ', callback_data: 'mf:go' }]] },
@@ -1354,6 +1438,10 @@ async function handleArenaCallbackImpl(env, cb) {
   if (data.startsWith('dm:')) {
     const parts = data.split(':');
     return dominoCallback(env, cb, parts[1], parts[2]);
+  }
+  if (data.startsWith('mfb:')) {
+    const parts = data.split(':');
+    return mafiaBotCallback(env, cb, parts[1], parts[2]);
   }
   if (data.startsWith('mf:')) {
     const parts = data.split(':');
