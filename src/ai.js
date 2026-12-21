@@ -54,7 +54,7 @@ export function providerChain(env) {
   const out = [];
   if (!env) return out;
   for (const name of PROVIDER_ORDER) {
-    if (name === 'groq' && !env.GROQ_API_KEY) continue;
+    if (name === 'groq' && !env.GROQ_API_KEY && !env.GROQ_API_KEY_2 && !env.GROQ_API_KEY_3) continue;
     if (name === 'github' && !env.GITHUB_MODELS_TOKEN) continue;
     if (name === 'openrouter' && !env.OPENROUTER_API_KEY) continue;
     if (name === 'gemini' && !env.GEMINI_API_KEY && !env.GEMINI_API_KEY_2 && !env.GEMINI_API_KEY_3) continue;
@@ -184,15 +184,21 @@ const GROQ_MODELS = [
   'allam-2-7b', // موديل عربي
 ];
 
+function groqKeys(env) {
+  return [env.GROQ_API_KEY, env.GROQ_API_KEY_2, env.GROQ_API_KEY_3].filter(Boolean);
+}
+
 async function callGroq(env, messages) {
   const models = env.GROQ_MODEL ? [env.GROQ_MODEL] : GROQ_MODELS;
+  const keys = groqKeys(env);
   let last = 'groq_failed';
   for (const model of models) {
+    for (const key of keys) {
       const t = timeoutSignal(4000); // سريع: لو ضرب 429 نروح لمزوّد تاني بدل ما نحرق مهلة الرد
       try {
         const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
           method: 'POST',
-          headers: { 'content-type': 'application/json', authorization: `Bearer ${env.GROQ_API_KEY}` },
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
           body: JSON.stringify({
             model,
             messages,
@@ -203,10 +209,9 @@ async function callGroq(env, messages) {
           signal: t.signal,
         });
         if (!res.ok) {
+          // مفتاح بايظ أو حد معدّل: نكمّل على المفتاح/الموديل اللي بعده، مش نوقف السلسلة
           last = `groq_${res.status}`;
-          if (res.status === 401 || res.status === 403) return { ok: false, error: last };
-          // 429: بنقرا retry-after ونستنى شوية قبل ما نعيد، بدل ما نرمي الرسالة
-          continue; // 429: نجرّب موديل تاني في نفس Groq، وبعديهم مزوّد تاني
+          continue;
         }
         const body = await res.json();
         const text = body?.choices?.[0]?.message?.content || '';
@@ -218,6 +223,7 @@ async function callGroq(env, messages) {
         t.done();
       }
     }
+  }
   return { ok: false, error: last };
 }
 
@@ -1001,6 +1007,47 @@ async function remember(env, chatId, userId, role, text) {
   ]);
 }
 
+// ---------------- حواجز: أوامر القائمة والمواضيع الحساسة ----------------
+
+const MENU_CMDS = new Set([
+  'الالعاب', 'العاب', 'اللعبه', 'الاعدادات', 'الاعداد', 'جروباتي', 'كل المميزات', 'المميزات', 'مساعده', 'help',
+  'القران', 'ايه اليوم', 'اذكار', 'الاذكار', 'مواقيت الصلاه', 'الصلاه', 'النقط', 'نقاطي', 'التوب', 'توب',
+  'المتجر', 'الهمسه', 'همسه', 'صارحني', 'الترحيب', 'التحذيرات', 'كتم', 'طرد', 'الغاء', 'اقفل', 'ابدا',
+  'النقاط', 'نقاط', 'القران الكريم', 'قرآن', 'اذان', 'الاذان', 'صلاه', 'دعاء', 'ادعيه', 'الادعيه', 'المميزات',
+  'رجوع', 'القائمه', 'القايمه', 'تم', 'زخرفه', 'الزخرفه', 'عن البوت', 'ضيفني', 'الحمايه', 'الاقفال',
+  'العقوبات', 'المشنقه', 'لودو', 'دومينو', 'مافيا', 'اكس او', 'كلمه السر', 'اوصف وخمن', 'سلسله الكلمات',
+  'صح ولا غلط', 'اكمل المثل', 'اعلام', 'عواصم', 'اسئله ثقافيه', 'تحدي سريع', 'خمن الرقم',
+]);
+
+/** أمر/زرار/اسم قسم؟ الكلام ده مش سؤال للـAI. */
+export function isMenuCommand(text) {
+  const t = String(text || '')
+    .replace(/[إأآا]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/[ًٌٍَُِّْ]/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/^\//, '')
+    .trim();
+  if (!t || t.length > 22) return false;
+  if (MENU_CMDS.has(t)) return true;
+  // «الالعاب بليز» أو «يا بوت الاعدادات» أو «عايز الالعاب» — كله أمر
+  return [...MENU_CMDS].some((c) => t.startsWith(c + ' ') || t.endsWith(' ' + c) || t.startsWith(c) && t.length <= c.length + 3);
+}
+
+// مواضيع مش بنخش فيها: سياسة، طوايف، جنس، شتيمة شخصية
+const SENSITIVE = /(سياس|رئيس |حكوم|جيش|عسكر|انتخاب|حزب|برلمان|انقلاب|ديكتاتور|طائف|مذهب|سني|شيع|اقباط|كنيس|جنس|عاهر|شرموط|عرص)/i;
+// سؤال حقيقة مباشر قصير (مين/كام/فين/امتى/عاصمة) — بنجاوب عليه
+const FACTUAL = /(مين|كام|فين|امتى|عاصمه|عدد|تاريخ|مساحه)\s*[؟?]*$/;
+
+/** سؤال حساس؟ نرد رد محايد قصير بدل ما الموديل يفتح مواضيع. */
+export function sensitiveRefusal(text) {
+  const t = String(text || '').trim();
+  if (!SENSITIVE.test(t)) return '';
+  if (FACTUAL.test(t) && t.split(/\s+/).length <= 6) return '';
+  return 'مش بحب أدخل في المواضيع دي 😅 اسألني في حاجة تانية.';
+}
+
 // ---------------- خيط المحادثة وحل الضمائر -------------
 
 /** كلمات الإشارة اللي بتخلي الرسالة القصيرة محتاجة مرجع. */
@@ -1140,6 +1187,14 @@ export async function answerQuestion(env, message, question, { context = '' } = 
   if (!(await aiRateOk(env, user.id))) {
     await replyTo(env, message, BUSY_TEXT);
     return { ok: false, error: 'rate' };
+  }
+
+  // أمر/زرار/اسم قسم؟ مش سؤال للـAI — ميتكلمش خالص
+  if (isMenuCommand(question)) return { ok: false, error: 'menu' };
+  const refuse = sensitiveRefusal(question);
+  if (refuse) {
+    await replyTo(env, message, refuse);
+    return { ok: true, text: refuse, provider: 'guard' };
   }
 
   await call(env, 'sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => {});

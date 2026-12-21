@@ -1337,6 +1337,11 @@ export async function handlePrivate(env, message) {
 
   const route = menuRoutes().get(key);
   if (!route) {
+    // أمر/اسم قسم مش متسجل في القايمة؟ نعرض الأزرار بدل ما يروح للـAI
+    const { isMenuCommand } = await import('./ai.js');
+    if (isMenuCommand(messageText(message))) {
+      return sendMessage(env, userId, PRIVATE_QUICK.caption, { reply_markup: privateKeyboard() });
+    }
     if (await handleAiDm(env, message)) return { ok: true };
     return sendMessage(env, userId, PRIVATE_QUICK.caption, { reply_markup: privateKeyboard() });
   }

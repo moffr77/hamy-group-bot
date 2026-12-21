@@ -261,3 +261,17 @@ test('saveRefs + refRows: آخر كيان لكل نوع بيتحفظ ويتحد�
   assert.equal(rows.length, 2);
   assert.equal(rows[0].value, 'الأرجنتين'); // الأحدث الأول
 });
+
+test('أوامر القائمة مبتوصلش للـAI خالص', async () => {
+  const { isMenuCommand, sensitiveRefusal } = await import('../src/ai.js');
+  for (const t of ['الالعاب', 'الاعدادات', 'جروباتي', 'كل المميزات', 'القرآن', 'النقاط', 'الهمسة', 'تم', '/الالعاب']) {
+    assert.equal(isMenuCommand(t), true, t);
+  }
+  for (const t of ['رئيس مصر مين؟', 'ايه رأيك في كرة القدم', 'ازيك عامل ايه']) {
+    assert.equal(isMenuCommand(t), false, t);
+  }
+  // موضوع حساس: رد محايد من غير موديل
+  assert.match(sensitiveRefusal('ايه رأيك في السياسة'), /مش بحب/);
+  // سؤال حقيقة قصير: بنجاوب عادي
+  assert.equal(sensitiveRefusal('رئيس مصر مين؟'), '');
+});
