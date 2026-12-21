@@ -90,7 +90,7 @@ import {
   searchAyahs,
 } from './quran.js';
 import { buildAyahCard } from './ayahcard.js';
-import { addReminder, buyItem, groupStats, parseMuteDuration, parseReminder, quoteCard, rankLine, shopCard, statsCard, temporaryMute, weeklyReport, zikrOf } from './extra.js';
+import { addReminder, buyItem, groupStats, parseMuteDuration, parseReminder, quoteCard, rankLine, rankOf, shopCard, statsCard, temporaryMute, weeklyReport, zikrOf } from './extra.js';
 import { answerQuestion, postQuestion, toggleAutoQuiz } from './autoquiz.js';
 import { answerEmoji, postEmojiGame } from './emoji-game.js';
 import { speakableText } from './speech-text.js';
@@ -99,6 +99,7 @@ import { parsePoll } from './poll.js';
 import { gradeMath, examsText, parseExamCommand } from './school.js';
 import { calcReply } from './calc.js';
 import { summarizeReply } from './summarize.js';
+import { parseClassCommand, parseRemoveClass, scheduleText, todayArabic, upsertClass } from './schedule.js';
 import { addGateChannel, clearGate, getGate, removeGateChannel } from './subgate.js';
 import { BANK } from './bank.js';
 import { ZAKHRAFA_HELP, decorate, isDecorable } from './zakhrafa.js';
@@ -128,6 +129,7 @@ export function isAdminRole(role) {
 
 // ---------------- panel ----------------
 
+const WHISPER_TTL_MS = 24 * 60 * 60 * 1000; // الهمسة بتقعد يوم واحد
 const SALAM_REPLY = 'وعليكم السلام ورحمة الله وبركاته 🌿';
 const SALAM_RE = /^(?:ال)?سلام\s*عليكم(?:\s*ورحمه\s*الله(?:\s*وبركاته)?)?$/;
 
@@ -469,6 +471,18 @@ export async function handleCallback(env, cb, ctx) {
     if (kind === 'confess') return startConfess(env, fake, s2);
   }
   if (data.startsWith('wh:')) return openWhisper(env, cb, data.slice(3));
+  if (data.startsWith('whdel:')) {
+    const id = data.slice(6);
+    const row = await first(env, 'SELECT * FROM whispers WHERE id = ?', [id]);
+    if (!row || cb.from.id !== row.to_id) {
+      await answerCallback(env, cb.id, 'الهمسة دي مش بتاعتك.');
+      return { ok: true };
+    }
+    const mid = cb.message?.message_id;
+    if (mid) await deleteMessage(env, cb.from.id, mid);
+    await answerCallback(env, cb.id, 'تمسحت ✅');
+    return { ok: true };
+  }
   if (data.startsWith('gate:')) return passGate(env, cb, Number(data.slice(5)));
 
   const role = await roleOf(env, chatId, user.id);
@@ -685,7 +699,7 @@ export async function handleCommand(env, message, ctx) {
   if (alias === 'top') {
     const rows = await topMembers(env, chatId, 10);
     if (!rows.length) return sendMessage(env, chatId, V.noPoints());
-    const lines = rows.map((r, i) => `${ar(i + 1)}. ${escapeHtml(r.first_name || r.username || 'لاعب')} : ${ar(r.points)}`);
+    const lines = rows.map((r, i) => `${ar(i + 1)}. ${escapeHtml(r.first_name || r.username || 'لاعب')} : ${ar(r.points)} · ${rankOf(r.points).emoji} ${rankOf(r.points).name}`);
     return sendMessage(env, chatId, `<b>توب النقط</b>\n${lines.join('\n')}`);
   }
   if (alias === 'tag') {
@@ -754,6 +768,34 @@ export async function handleCommand(env, message, ctx) {
     settings.exams = list.slice(-10);
     await saveSettings(env, chatId, settings);
     return sendMessage(env, chatId, `🗓 سجّلت <b>${escapeHtml(exam.name)}</b> — ${exam.date}\n\n${examsText(settings.exams)}`);
+  }
+
+  // جدول الحصص الأسبوعي
+  if (['جدولي', 'الجدول', 'الجدول الدراسي', 'جدول الحصص'].includes(raw)) {
+    return sendMessage(env, chatId, scheduleText(settings.classes || [], todayArabic()));
+  }
+  if (raw === 'امسح الجدول') {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    settings.classes = [];
+    await saveSettings(env, chatId, settings);
+    return sendMessage(env, chatId, '🗑 مسحت الجدول كله. اكتب «حصة الأحد رياضة 9» تبدأ من جديد.');
+  }
+  const removeClass = parseRemoveClass(messageText(message));
+  if (removeClass) {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    if (removeClass.error) return sendMessage(env, chatId, removeClass.error);
+    const before = (settings.classes || []).length;
+    settings.classes = (settings.classes || []).filter((c) => !(c.day === removeClass.day && c.subject === removeClass.subject));
+    await saveSettings(env, chatId, settings);
+    if (settings.classes.length === before) return sendMessage(env, chatId, 'الحصة دي مش في الجدول أصلًا.');
+    return sendMessage(env, chatId, `🗑 شلت حصة ${escapeHtml(removeClass.subject)} يوم ${removeClass.day}.\n\n${scheduleText(settings.classes, todayArabic())}`);
+  }
+  const classCmd = parseClassCommand(messageText(message));
+  if (classCmd) {
+    if (classCmd.error) return sendMessage(env, chatId, classCmd.error);
+    settings.classes = upsertClass(settings.classes || [], classCmd);
+    await saveSettings(env, chatId, settings);
+    return sendMessage(env, chatId, `✅ سجّلت <b>${escapeHtml(classCmd.subject)}</b> يوم ${classCmd.day} الساعة ${classCmd.label}.\n\n${scheduleText(settings.classes, todayArabic())}`);
   }
 
   if (await islamicCommand(env, chatId, raw)) return true;
@@ -926,7 +968,11 @@ export async function handleCommand(env, message, ctx) {
       [chatId, since],
     );
     if (!rows.length) return sendMessage(env, chatId, 'مفيش نقاط اتجمعت الأسبوع ده لسه — العبوا واتفاعلوا.');
-    return sendMessage(env, chatId, `<b>توب الأسبوع</b>\n${rows.map((r, i) => `${ar(i + 1)}. ${escapeHtml(r.first_name || 'لاعب')} — ${ar(r.total)}`).join('\n')}`);
+    const withRanks = rows.map((r, i) => {
+      const rank = rankOf(Number(r.total));
+      return `${ar(i + 1)}. ${escapeHtml(r.first_name || 'لاعب')} — ${ar(r.total)} · ${rank.emoji} ${rank.name}`;
+    });
+    return sendMessage(env, chatId, `<b>توب الأسبوع</b>\n${withRanks.join('\n')}`);
   }
 
   if (['المتجر', 'متجر'].includes(raw)) {
@@ -1303,7 +1349,15 @@ export async function openWhisper(env, cb, id) {
     await answerCallback(env, cb.id, 'الهمسة دي اتفتحت خلاص.');
     return { ok: true };
   }
-  const sent = await sendMessage(env, row.to_id, G.whisperBody(escapeHtml(row.body)));
+  // الهمسة بتقعد ٢٤ ساعة بس، بعدها بتتمسح ومبتتوصلش
+  if (Date.now() - Date.parse(row.created_at || 0) > WHISPER_TTL_MS) {
+    await run(env, 'UPDATE whispers SET opened_at = ? WHERE id = ?', [new Date().toISOString(), id]);
+    await answerCallback(env, cb.id, 'الهمسة دي انتهت — الهمسة بتقعد ٢٤ ساعة بس.', { show_alert: true });
+    return { ok: true };
+  }
+  const sent = await sendMessage(env, row.to_id, G.whisperBody(escapeHtml(row.body)), {
+    reply_markup: { inline_keyboard: [[{ text: '🗑 امسح الهمسة', callback_data: `whdel:${id}` }]] },
+  });
   if (!sent.ok) {
     await answerCallback(env, cb.id, G.whisperDmFirst(), { show_alert: true });
     return { ok: true };
@@ -1738,6 +1792,17 @@ export async function handlePrivate(env, message) {
     settings.exams = list.slice(-10);
     await saveSettings(env, userId, settings);
     return sendMessage(env, userId, `🗓 سجّلت <b>${escapeHtml(dmExam.name)}</b> — ${dmExam.date}\n\n${examsText(settings.exams)}`);
+  }
+  if (['جدولي', 'الجدول', 'الجدول الدراسي', 'جدول الحصص'].includes(dmRaw)) {
+    return sendMessage(env, userId, scheduleText(dmSettings?.classes || [], todayArabic()));
+  }
+  const dmClass = parseClassCommand(messageText(message));
+  if (dmClass) {
+    if (dmClass.error) return sendMessage(env, userId, dmClass.error);
+    const settings = dmSettings || (await getSettings(env, userId));
+    settings.classes = upsertClass(settings.classes || [], dmClass);
+    await saveSettings(env, userId, settings);
+    return sendMessage(env, userId, `✅ سجّلت <b>${escapeHtml(dmClass.subject)}</b> يوم ${dmClass.day} الساعة ${dmClass.label}.\n\n${scheduleText(settings.classes, todayArabic())}`);
   }
   const key = menuKey(messageText(message));
 
