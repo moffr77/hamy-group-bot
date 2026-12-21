@@ -97,6 +97,8 @@ import { speakableText } from './speech-text.js';
 import { setSalahReminder, toggleSalahReminder } from './salah-reminder.js';
 import { parsePoll } from './poll.js';
 import { gradeMath, examsText, parseExamCommand } from './school.js';
+import { calcReply } from './calc.js';
+import { summarizeReply } from './summarize.js';
 import { addGateChannel, clearGate, getGate, removeGateChannel } from './subgate.js';
 import { BANK } from './bank.js';
 import { ZAKHRAFA_HELP, decorate, isDecorable } from './zakhrafa.js';
@@ -727,6 +729,14 @@ export async function handleCommand(env, message, ctx) {
     if (!res?.ok) return sendMessage(env, chatId, `مش عارف أعمل الاستفتاء: ${escapeHtml(res?.error || 'حاول تاني')}`);
     return true;
   }
+
+  // حاسبة سريعة: «احسب 25*4+10»
+  const calc = calcReply(messageText(message));
+  if (calc) return sendMessage(env, chatId, calc);
+
+  // تلخيص وترجمة رسالة بالرد
+  const summary = await summarizeReply(env, message, user);
+  if (summary) return sendMessage(env, chatId, summary);
 
   // حسابات الطلبة: النسبة والمجموع
   const math = gradeMath(raw);
@@ -1709,6 +1719,10 @@ export async function handlePrivate(env, message) {
   if (await islamicCommand(env, userId, normalise(messageText(message)))) return { ok: true };
   if (await voiceSwitch(env, userId, normalise(messageText(message)))) return { ok: true };
   if (await readAloud(env, message)) return { ok: true };
+  const dmCalc = calcReply(messageText(message));
+  if (dmCalc) return sendMessage(env, userId, dmCalc);
+  const dmSummary = await summarizeReply(env, message, user);
+  if (dmSummary) return sendMessage(env, userId, dmSummary);
   const dmMath = gradeMath(normalise(messageText(message)));
   if (dmMath) return sendMessage(env, userId, dmMath);
   const dmSettings = await getSettings(env, userId).catch(() => null);
