@@ -192,3 +192,27 @@ test('اختصارات الجروب: التوب · المتجر · قوانين 
     assert.ok(got.length > 0, `«${word}» لازم يرد`);
   }
 });
+
+test('أمر تغيير الصوت بيتحفظ وبيغيّر الصوت فعلاً', async () => {
+  const { env, calls } = makeEnv({ owner: 8368500979 });
+  const U = { id: 8368500979, first_name: 'محمد' };
+  const send = (text) => handleUpdate(env, { update_id: Math.floor(Math.random()*1e9), message: { message_id: 1, date: 1, chat: { id: U.id, type: 'private' }, from: U, text } });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('translate_tts')) {
+      const mp3 = new Uint8Array(5000);
+      mp3[0] = 0xff; mp3[1] = 0xfb; mp3[2] = 0x90; mp3[3] = 0x00;
+      return { ok: true, arrayBuffer: async () => mp3.buffer };
+    }
+    return realFetch(url, init);
+  };
+  try {
+    await send('اقرا بصوت بنت');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  const reply = sent(calls, 'sendMessage').at(-1);
+  assert.match(reply.body.text, /بصوت بنت/);
+  const { getSettings } = await import('../src/store.js');
+  assert.equal((await getSettings(env, U.id)).voice, 'female');
+});

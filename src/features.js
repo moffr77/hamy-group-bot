@@ -838,19 +838,7 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, 'اكتب «اسأل» وبعدها سؤالك في نفس الرسالة، أو ردّ على رسالتي واكتب سؤالك.');
   }
 
-  // «اقرا بصوت بنت» / «اقرا بصوت راجل» — بيحفظ اختيار الصوت للجروب/الشات
-  if (/^اقرا\s*بصوت\s*(بنت|ست|حريمي|حرمه|انثى|أنثى)/.test(raw) || /^صوت\s*(بنت|ست|حريمي)$/.test(raw)) {
-    const s2 = await getSettings(env, chatId);
-    s2.voice = 'female';
-    await saveSettings(env, chatId, s2);
-    return sendMessage(env, chatId, '🎙 تمام، من هنا ورايح هقرا بصوت بنت.');
-  }
-  if (/^اقرا\s*بصوت\s*(راجل|ولد|رجالي|ذكر)/.test(raw) || /^صوت\s*(راجل|ولد)$/.test(raw)) {
-    const s2 = await getSettings(env, chatId);
-    s2.voice = 'male';
-    await saveSettings(env, chatId, s2);
-    return sendMessage(env, chatId, '🎙 تمام، رجعت للصوت الرجالي.');
-  }
+  if (await voiceSwitch(env, chatId, raw)) return true;
 
   if (await readAloud(env, message)) return true;
 
@@ -1559,6 +1547,18 @@ export async function islamicCommand(env, chatId, raw) {
   return false;
 }
 
+/** «اقرا بصوت بنت» / «اقرا بصوت راجل» — بيحفظ اختيار الصوت. */
+export async function voiceSwitch(env, chatId, raw) {
+  const female = /^اقرا\s*بصوت\s*(بنت|ست|حريمي|حرمه|انثى|أنثى)/.test(raw) || /^صوت\s*(بنت|ست|حريمي)$/.test(raw);
+  const male = /^اقرا\s*بصوت\s*(راجل|ولد|رجالي|ذكر)/.test(raw) || /^صوت\s*(راجل|ولد)$/.test(raw);
+  if (!female && !male) return false;
+  const settings = await getSettings(env, chatId);
+  settings.voice = female ? 'female' : 'male';
+  await saveSettings(env, chatId, settings);
+  await sendMessage(env, chatId, female ? '🎙 تمام، من هنا ورايح هقرا بصوت بنت.' : '🎙 تمام، رجعت للصوت الرجالي.');
+  return true;
+}
+
 /** «اقرا لي …» — نفس المعالجة في الخاص والجروب، وبكل أشكال الكتابة. */
 const READ_PREFIX = /^\s*(?:اقرا|اقرأ|اقرالي|اقرأ لي|اقرا لي|اقراهالي|اقرأهالي|سمعني|سمعنيها)\s*(?:لي|هالي)?\s*[:\-–—،,]?\s*([\s\S]*)$/;
 
@@ -1593,6 +1593,7 @@ export async function handlePrivate(env, message) {
   const user = message.from;
   const userId = user.id;
   if (await islamicCommand(env, userId, normalise(messageText(message)))) return { ok: true };
+  if (await voiceSwitch(env, userId, normalise(messageText(message)))) return { ok: true };
   if (await readAloud(env, message)) return { ok: true };
   const key = menuKey(messageText(message));
 
