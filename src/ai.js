@@ -43,7 +43,8 @@ const LIMIT_PER_MINUTE = 20;
 const MAX_CHARS = 700;
 
 // سلسلة المزوّدين: أول واحد متاح بيبدأ، ولو وقع بنكمّل على اللي بعده في نفس الرسالة.
-const PROVIDER_ORDER = ['groq', 'openrouter', 'mistral', 'gemini', 'workers']; // pollinations: حد مجاني لكل شبكة (45 ثانية) فمش مفيد كاحتياطي
+// github: النقطة العامة بترجّع "OK" نص بدل JSON دلوقتي، فمتأخرة لحد ما نتحقق منها. mistral: 402 عايز اشتراك
+const PROVIDER_ORDER = ['groq', 'gemini', 'openrouter', 'github', 'workers']; // pollinations: حد مجاني لكل شبكة (45 ثانية) فمش مفيد كاحتياطي
 
 const COOLDOWN = new Map(); // مزوّد -> وقت انتهاء التخطي
 const COOLDOWN_BUSY_MS = 3 * 60 * 1000;   // حصة خلصت: 3 دقايق ويرجع
@@ -54,6 +55,7 @@ export function providerChain(env) {
   if (!env) return out;
   for (const name of PROVIDER_ORDER) {
     if (name === 'groq' && !env.GROQ_API_KEY) continue;
+    if (name === 'github' && !env.GITHUB_MODELS_TOKEN) continue;
     if (name === 'openrouter' && !env.OPENROUTER_API_KEY) continue;
     if (name === 'gemini' && !env.GEMINI_API_KEY) continue;
     if (name === 'mistral' && !env.MISTRAL_API_KEY) continue;
@@ -207,6 +209,43 @@ async function callGroq(env, messages) {
         t.done();
       }
     }
+  return { ok: false, error: last };
+}
+
+// GitHub Models: مجاني بحساب GitHub (موديلات Azure AI) — سريع جدًا وبدون كارت
+const GITHUB_MODELS = ['openai/gpt-4o-mini', 'openai/gpt-4o', 'meta/Llama-3.3-70B-Instruct'];
+
+async function callGitHub(env, messages) {
+  const models = env.GITHUB_MODEL ? [env.GITHUB_MODEL] : GITHUB_MODELS;
+  let last = 'github_failed';
+  for (const model of models) {
+    const t = timeoutSignal(6000);
+    try {
+      const res = await fetch('https://models.github.ai/inference/chat/completions', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${env.GITHUB_MODELS_TOKEN}`,
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+        body: JSON.stringify({ model, messages, temperature: 0.7, max_tokens: 700 }),
+        signal: t.signal,
+      });
+      if (!res.ok) {
+        last = `github_${res.status}`;
+        if (res.status === 401 || res.status === 403) return { ok: false, error: last };
+        continue;
+      }
+      const body = await res.json();
+      const text = body?.choices?.[0]?.message?.content || '';
+      if (text) return { ok: true, text };
+      last = 'github_empty';
+    } catch (e) {
+      last = 'github_failed: ' + String((e && e.message) || e).slice(0, 90);
+    } finally {
+      t.done();
+    }
+  }
   return { ok: false, error: last };
 }
 
@@ -366,6 +405,7 @@ async function callWorkersAi(env, messages) {
 /** سؤال للـAI. بيرجع { ok, text, provider } — النص منظّف وجاهز للإرسال. */
 const CALLERS = {
   groq: callGroq,
+  github: callGitHub,
   pollinations: callPollinations,
   openrouter: callOpenRouter,
   gemini: callGemini,
@@ -1333,7 +1373,7 @@ export async function handleMemoryCommand(env, message) {
 export async function diagnose(env) {
   const probe = [{ role: 'user', content: 'قول كلمة واحدة: تمام' }];
   const out = [];
-  for (const name of ['groq', 'openrouter', 'mistral', 'gemini', 'pollinations', 'workers']) {
+  for (const name of ['groq', 'github', 'openrouter', 'gemini', 'pollinations', 'workers']) {
     const available = providerChain({ ...env, ...{} }).includes(name) || providerChain(env).includes(name);
     const t0 = Date.now();
     let res;
