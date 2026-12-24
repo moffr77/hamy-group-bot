@@ -2,7 +2,7 @@
 // كل ضغطة بتتأكد إن اللي ضغط مشرف في الجروب ده فعلًا — مش بس عنده زرار قديم.
 import { editCard, sendCard } from './cards.js';
 import { answerCallback, getChatMember, sendMessage } from './tg.js';
-import { all, first, getSettings, groupCount, saveSettings } from './store.js';
+import { all, first, getSettings, groupCount, run, saveSettings } from './store.js';
 import { escapeHtml } from './text.js';
 import { card, btn, backRow, pairs, shortName } from './theme.js';
 import { ar } from './voice.js';
@@ -68,15 +68,40 @@ const FEATURES = [
 
 const TABS = ['home', 'locks', 'punish', 'features', 'stats'];
 
-// آخر جروب فتحه كل أدمن، عشان تعديل نص الترحيب يعرف يقصد مين. لو الأيزوليت اتمسح، بنطلب يفتح اللوحة تاني.
+// آخر جروب فتحه كل أدمن، عشان تعديل نص الترحيب يعرف يقصد مين.
+// النسخة السريعة للطلب الواحد، والأصل في D1 عشان ما يضيعش لما الـisolate يتمسح
+// (قبل كده كان بيطلب من الأدمن يفتح اللوحة تاني من غير أي سبب).
 const remembered = new Map();
 
-export function rememberGroup(userId, chatId) {
-  remembered.set(String(userId), Number(chatId));
+export function clearPanelFocus() {
+  remembered.clear();
+}
+
+export async function rememberGroup(env, userId, chatId) {
+  const key = String(userId);
+  remembered.set(key, Number(chatId));
+  // كتابة صغيرة واحدة مع فتح اللوحة — مش في مسار الرسايل العادية.
+  await run(
+    env,
+    `INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+    [`panel:${key}`, String(Number(chatId)), new Date().toISOString()],
+  );
 }
 
 export function rememberedGroup(userId) {
   return remembered.get(String(userId)) || null;
+}
+
+/** نفس rememberedGroup، بس بيكمّل من الداتابيز لو الأيزوليت جديد. */
+export async function rememberedGroupFor(env, userId) {
+  const hit = rememberedGroup(userId);
+  if (hit) return hit;
+  const row = await first(env, 'SELECT value FROM state WHERE key = ?', [`panel:${String(userId)}`]);
+  const chatId = Number(row?.value);
+  if (!Number.isFinite(chatId) || chatId === 0) return null;
+  remembered.set(String(userId), chatId);
+  return chatId;
 }
 
 export function isPanelWord(key) {
@@ -308,7 +333,7 @@ export async function openGroupPanel(env, userId, chatId, tab = 'home', messageI
   const settings = await getSettings(env, chatId);
   const row = await first(env, 'SELECT title FROM groups WHERE chat_id = ?', [chatId]);
   const stats = tab === 'stats' || tab === 'home' ? await groupStats(env, chatId) : {};
-  rememberGroup(userId, chatId);
+  await rememberGroup(env, userId, chatId);
   const card = {
     banner: 'settings',
     caption: groupCaption({ title: row?.title || String(chatId), chatId, settings, stats, tab }),
@@ -395,7 +420,7 @@ export async function handlePanelCallback(env, cb) {
     await saveSettings(env, chatId, settings);
     toast = `التاك: ${TAG_LABELS[settings.tags.min_role]}`;
   } else if (verb === 'txt') {
-    rememberGroup(userId, chatId);
+    await rememberGroup(env, userId, chatId);
     await answerCallback(env, cb.id, '');
     return sendMessage(
       env,
@@ -418,7 +443,7 @@ export async function handlePanelText(env, message) {
   const match = raw.match(/^(?:نص\s+)?ترحيب\s+([\s\S]+)$/);
   if (!match) return false;
   const userId = message.from?.id;
-  const chatId = rememberedGroup(userId);
+  const chatId = await rememberedGroupFor(env, userId);
   if (!chatId) {
     await sendMessage(env, userId, 'افتح اللوحة الأول، اختار الجروب، وبعدها ابعت النص. عشان أعرف أظبط مين.');
     return true;
