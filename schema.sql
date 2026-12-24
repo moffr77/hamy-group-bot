@@ -222,3 +222,22 @@ CREATE TABLE IF NOT EXISTS ai_cache (
   answer TEXT NOT NULL,
   at     TEXT NOT NULL
 );
+
+-- حالة صغيرة لازم تفضل بعد إعادة تشغيل الوركر (زي آخر جروب فتحه الأدمن في اللوحة).
+CREATE TABLE IF NOT EXISTS state (
+  key        TEXT PRIMARY KEY,
+  value      TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+-- عدّاد التكرار لكل عضو: النافذة السريعة في ذاكرة الـisolate، والعدّاد بيتكتب هنا كل شوية.
+-- كتابة واحدة لكل عضو كل 5 ثواني بالكتير، عشان ميزانية الكتابة تفضل للعقوبات نفسها.
+CREATE TABLE IF NOT EXISTS flood_counters (
+  chat_id    INTEGER NOT NULL,
+  user_id    INTEGER NOT NULL,
+  hits       INTEGER NOT NULL DEFAULT 0,
+  violations INTEGER NOT NULL DEFAULT 0,
+  first_at   TEXT NOT NULL,
+  last_at    TEXT NOT NULL,
+  PRIMARY KEY (chat_id, user_id)
+);
