@@ -1,6 +1,6 @@
 // Cyborg — بوت جروبات مستقل: Worker منفصل، توكن منفصل، تخزين منفصل.
 import { call, setWebhook, getWebhookInfo, getMe, sendMessage, leaveChat, deleteMessage, answerCallback, editMessage } from './tg.js';
-import { budget, first, getSettings, registerGroup, deactivateGroup, touchMember, addPoints, run } from './store.js';
+import { budget, first, getSettings, registerGroup, deactivateGroup, touchMember, addPoints, run, dbStatus } from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
 import { displayName, escapeHtml, floodKey, messageText, normalise } from './text.js';
 import { sendMainCard } from './features.js';
@@ -348,11 +348,18 @@ export default {
 
     if (url.pathname === '/health') {
       const me = await getMe(env);
+      // صحة الداتابيز: عدد العمليات، وعدد الأخطاء، وآخر خطأ في الأيزوليت ده،
+      // وآخر خطأ اتسجل في D1 نفسها عشان يبان من أي isolate تاني.
+      let stored = null;
+      const row = await first(env, "SELECT value FROM config WHERE key = 'db_last_error'");
+      try { stored = row?.value ? JSON.parse(row.value) : null; } catch { stored = null; }
+      const db = dbStatus();
       return Response.json({
         ok: Boolean(me.ok),
         bot: me.result?.username || null,
         storage: Boolean(env.DB),
         ai: aiProvider(env) || 'off',
+        db: { ...db, last_error_stored: stored },
       });
     }
 
