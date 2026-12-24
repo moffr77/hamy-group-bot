@@ -12,7 +12,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # على main كل كوميت بياخد نتيجة كاملة؛ الإلغاء للـPRs بس عشان مفيش طابور قديم.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -21,10 +22,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: جلب الكود
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: تجهيز Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: npm
