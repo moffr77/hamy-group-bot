@@ -9,8 +9,43 @@ const recent = new Map(); // key -> [timestamps]
 const FLOOD_WINDOW_MS = 10_000;
 const FLOOD_MAX = 5;
 
+// النافذة السريعة في الذاكرة (رخيصة، وضياعها مش خطر)، والعدّاد والإنذار في D1:
+// كتابة واحدة لكل عضو كل 5 ثواني بالكتير، عشان ميزانية الكتابة تفضل للعقوبات نفسها.
+const FLOOD_FLUSH_MS = 5_000;
+const pendingFlood = new Map(); // chat:user -> { chatId, userId, hits, violations, firstAt, at }
+
 export function resetFlood() {
   recent.clear();
+  pendingFlood.clear();
+}
+
+/**
+ * بيسجل رسالة فوق الحد: بتتجمع في الذاكرة وبتتكتب في D1 كل 5 ثواني بالكتير.
+ * لو الأيزوليت اتمسح، أقصى اللي بيضيع هو كام رسالة في العدّاد — مش العقوبة.
+ */
+export async function recordFlood(env, chatId, userId, { now = Date.now(), violation = true } = {}) {
+  const key = `${chatId}:${userId}`;
+  const row = pendingFlood.get(key) || { chatId, userId, hits: 0, violations: 0, firstAt: now, at: 0 };
+  row.hits += 1;
+  if (violation) row.violations += 1;
+  pendingFlood.set(key, row);
+  if (pendingFlood.size > 2000) pendingFlood.clear(); // حد للذاكرة في أيزوليت مزدحم
+  if (now - row.at < FLOOD_FLUSH_MS) return false;
+  const hits = row.hits;
+  const violations = row.violations;
+  row.hits = 0;
+  row.violations = 0;
+  row.at = now;
+  await run(
+    env,
+    `INSERT INTO flood_counters (chat_id, user_id, hits, violations, first_at, last_at) VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(chat_id, user_id) DO UPDATE SET
+       hits = flood_counters.hits + excluded.hits,
+       violations = flood_counters.violations + excluded.violations,
+       last_at = excluded.last_at`,
+    [chatId, userId, hits, violations, new Date(row.firstAt).toISOString(), new Date(now).toISOString()],
+  );
+  return true;
 }
 
 export function isFlooding(key, now = Date.now()) {
@@ -126,6 +161,9 @@ export async function punish(env, message, settings, violation, { actor = 0 } = 
     await banMember(env, chatId, user.id);
     steps.push('ban');
   }
+
+  // التكرار: العدّاد بيتسجل في D1 (العقوبة نفسها بتتسجل في admin_log تحت).
+  if (violation?.type === 'flood') await recordFlood(env, chatId, user.id || 0);
 
   await logAction(env, chatId, actor || user.id || 0, `auto:${violation.type}:${penalty}`, user.id || 0);
   return steps;
