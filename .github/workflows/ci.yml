@@ -1,0 +1,40 @@
+# بوابة قبل أي تغيير: الاختبارات كلها لازم تعدي، وإلا الـpush بيتعلّم عليه أحمر.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: الاختبارات (Node 22)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: جلب الكود
+        uses: actions/checkout@v4
+
+      - name: تجهيز Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: تثبيت الحزم
+        run: npm ci --no-audit --no-fund
+
+      # نفس البوابة اللي بتشتغل قبل النشر، عشان أي راوت تجريبي يتقفش في الـCI كمان.
+      - name: بوابة الراوتات
+        run: node scripts/route-guard.mjs
+
+      - name: الاختبارات
+        run: npm test
