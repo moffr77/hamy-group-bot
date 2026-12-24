@@ -1,7 +1,10 @@
 // Settings live in KV (written rarely, read on every message, cached per isolate).
 // Counters and per-member state live in D1.
 
-const CACHE_TTL_MS = 60_000;
+// كاش الإعدادات: 5 ثواني بدل 60. الأدمن اللي بيقفل الروابط لازم يشوف القفل شغال
+// على طول تقريبًا؛ 60 ثانية كانت بتخلي لينك يعدّي بعد ما يقفل. الثمن قراية واحدة
+// لكل جروب كل 5 ثواني بدل كل دقيقة، وده لسه رخيص جدًا على D1.
+const CACHE_TTL_MS = 5_000;
 const cache = new Map(); // chatId -> { value, expires }
 const flush = { day: null, count: 0 };
 
@@ -46,10 +49,10 @@ export function mergeSettings(base, patch) {
   return out;
 }
 
-export async function getSettings(env, chatId) {
+export async function getSettings(env, chatId, now = Date.now()) {
   const key = String(chatId);
   const hit = cache.get(key);
-  if (hit && hit.expires > Date.now()) return hit.value;
+  if (hit && hit.expires > now) return hit.value;
 
   let stored = null;
   try {
@@ -59,7 +62,7 @@ export async function getSettings(env, chatId) {
     stored = null; // storage failing must never break a group
   }
   const value = mergeSettings(defaultSettings(), stored);
-  cache.set(key, { value, expires: Date.now() + CACHE_TTL_MS });
+  cache.set(key, { value, expires: now + CACHE_TTL_MS });
   return value;
 }
 
