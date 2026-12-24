@@ -79,10 +79,58 @@ export function forgetSettings(chatId) {
 
 // ---------- D1 ----------
 
+// صحة قاعدة البيانات: كل مساعد تحت بيمسك الخطأ ويرجّع قيمة فاضية عشان أي عطل ما يوقفش جروب.
+// المشكلة إن «مفيش بيانات» و«الداتابيز واقعة» كانوا شكل واحد. دلوقتي كل خطأ بيتسجل،
+// وبيتحسب في /health، وقيمة الرجوع زي ما هي بالحرف — مفيش كولر بيتأثر.
+const dbHealth = { ops: 0, errors: 0, lastError: null, lastErrorAt: null, lastOp: null, reportedAt: 0 };
+let reporting = false;
+
+/** حالة الداتابيز من غير أي استعلام — للفحص في /health. */
+export function dbStatus() {
+  return {
+    ok: dbHealth.errors === 0,
+    ops: dbHealth.ops,
+    errors: dbHealth.errors,
+    last_error: dbHealth.lastError,
+    last_error_at: dbHealth.lastErrorAt,
+    last_op: dbHealth.lastOp,
+  };
+}
+
+function noteError(env, op, sql, error) {
+  dbHealth.errors += 1;
+  dbHealth.lastError = String(error?.message || error || 'unknown').slice(0, 300);
+  dbHealth.lastErrorAt = new Date().toISOString();
+  dbHealth.lastOp = `${op}: ${String(sql).replace(/\s+/g, ' ').trim().slice(0, 140)}`;
+  console.error(`[db] ${dbHealth.lastOp} — ${dbHealth.lastError}`);
+  void reportError(env);
+}
+
+/** بيسيب آخر خطأ في D1 نفسها عشان يبان من أي isolate، بحد أقصى مرة كل دقيقة. */
+async function reportError(env) {
+  const now = Date.now();
+  if (reporting || now - dbHealth.reportedAt < 60_000) return;
+  dbHealth.reportedAt = now;
+  reporting = true;
+  try {
+    const value = JSON.stringify({ op: dbHealth.lastOp, error: dbHealth.lastError, at: dbHealth.lastErrorAt });
+    await env.DB.prepare(
+      "INSERT INTO config (key, value) VALUES ('db_last_error', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    ).bind(value).run();
+  } catch {
+    // الداتابيز نفسها هي اللي واقعة: اللوج بس هو المتاح
+  } finally {
+    reporting = false;
+  }
+}
+
 export async function first(env, sql, args = []) {
   try {
-    return await env.DB.prepare(sql).bind(...args).first();
+    const row = await env.DB.prepare(sql).bind(...args).first();
+    dbHealth.ops += 1;
+    return row;
   } catch (e) {
+    noteError(env, 'first', sql, e);
     return null;
   }
 }
@@ -90,8 +138,10 @@ export async function first(env, sql, args = []) {
 export async function all(env, sql, args = []) {
   try {
     const res = await env.DB.prepare(sql).bind(...args).all();
+    dbHealth.ops += 1;
     return res?.results || [];
-  } catch {
+  } catch (e) {
+    noteError(env, 'all', sql, e);
     return [];
   }
 }
@@ -99,10 +149,12 @@ export async function all(env, sql, args = []) {
 export async function run(env, sql, args = []) {
   try {
     const res = await env.DB.prepare(sql).bind(...args).run();
+    dbHealth.ops += 1;
     // بنرجّع عدد الصفوف اللي اتغيّرت لما يكون معروف — عليه بيتحدد لو الكتابة المشروطة نجحت.
     if (res && res.meta && typeof res.meta.changes === 'number') return { ok: true, meta: res.meta };
     return true;
-  } catch {
+  } catch (e) {
+    noteError(env, 'run', sql, e);
     return false;
   }
 }
