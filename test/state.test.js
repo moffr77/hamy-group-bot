@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 import { recordFlood, resetFlood } from '../src/protect.js';
 import { clearPanelFocus, openGroupPanel, rememberedGroup, rememberedGroupFor } from '../src/panel.js';
-import { run } from '../src/store.js';
+import { defaultSettings, getSettings, run } from '../src/store.js';
 import { makeEnv, uniqueChat } from './fake.js';
 
 test('عدّاد التكرار بيتكتب في D1 مرة كل 5 ثواني بالكتير، مش مع كل رسالة', async () => {
@@ -48,4 +48,21 @@ test('آخر جروب فتحه الأدمن بيفضل محفوظ بعد إعا�
   clearPanelFocus(); // الأيزوليت اتمسح
   assert.equal(rememberedGroup(900), null, 'النسخة السريعة راحت');
   assert.equal(await rememberedGroupFor(env, 900), chat, 'وبيرجعها من الداتابيز');
+});
+
+test('قفل جديد من الأدمن بيوصل لكل الأيزوليتس في ثواني مش دقيقة', async () => {
+  const { env, db } = makeEnv();
+  const chat = uniqueChat();
+  const t0 = Date.now();
+  const before = await getSettings(env, chat, t0);
+  assert.equal(before.locks.links, false);
+
+  // الأدمن قفل الروابط من isolate تاني: الصف اتغيّر في D1 مباشرة
+  const changed = { ...defaultSettings(), locks: { ...defaultSettings().locks, links: true } };
+  db.prepare('INSERT INTO settings (chat_id, json, updated_at) VALUES (?, ?, ?) ON CONFLICT(chat_id) DO UPDATE SET json = excluded.json').run(
+    chat, JSON.stringify(changed), new Date().toISOString(),
+  );
+
+  assert.equal((await getSettings(env, chat, t0 + 1_000)).locks.links, false, 'لسه في الكاش');
+  assert.equal((await getSettings(env, chat, t0 + 6_000)).locks.links, true, 'بعد 5 ثواني الكاش بيتبدّل');
 });
