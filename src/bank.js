@@ -170,7 +170,7 @@ function buildBank() {
     for (let b = 2; b <= 12; b += 1) {
       const right = ar(a * b);
       const pool = [ar(a * b + a), ar(a * b - b), ar(a * b + 1), ar(a * b - 1), ar(a * b + 10)];
-      const q = four(`كام ${ar(a)} × ${ar(b)}؟`, right, pool, 'رياضة', 1);
+      const q = four(`كام ${ar(a)} في ${ar(b)}؟`, right, pool, 'رياضة', 1);
       if (q) out.push(q);
     }
   }
@@ -178,21 +178,21 @@ function buildBank() {
   for (let a = 12; a <= 61; a += 1) {
     for (let b = 7; b <= 26; b += 1) {
       const sum = a + b;
-      pushUnique(out, four(`كام ${ar(a)} + ${ar(b)}؟`, ar(sum), [ar(sum + 1), ar(sum - 1), ar(sum + 10), ar(sum - 10)], 'حساب', 1));
+      pushUnique(out, four(`كام ${ar(a)} زائد ${ar(b)}؟`, ar(sum), [ar(sum + 1), ar(sum - 1), ar(sum + 10), ar(sum - 10)], 'حساب', 1));
       if (a > b) {
         const diff = a - b;
-        pushUnique(out, four(`كام ${ar(a)} - ${ar(b)}؟`, ar(diff), [ar(diff + 1), ar(diff - 1), ar(diff + 9), ar(diff + 10)], 'حساب', 1));
+        pushUnique(out, four(`كام ${ar(a)} ناقص ${ar(b)}؟`, ar(diff), [ar(diff + 1), ar(diff - 1), ar(diff + 9), ar(diff + 10)], 'حساب', 1));
       }
       const prod = a * b;
-      pushUnique(out, four(`كام ${ar(a)} × ${ar(b)}؟`, ar(prod), [ar(prod + a), ar(prod - b), ar(prod + 1), ar(prod - 1)], 'حساب', 2));
-      pushUnique(out, four(`كام ${ar(prod)} ÷ ${ar(b)}؟`, ar(a), [ar(a + 1), ar(a - 1), ar(a + 2), ar(a + 10)], 'حساب', 2));
+      pushUnique(out, four(`كام ${ar(a)} في ${ar(b)}؟`, ar(prod), [ar(prod + a), ar(prod - b), ar(prod + 1), ar(prod - 1)], 'حساب', 2));
+      pushUnique(out, four(`كام ${ar(prod)} على ${ar(b)}؟`, ar(a), [ar(a + 1), ar(a - 1), ar(a + 2), ar(a + 10)], 'حساب', 2));
     }
   }
   // نسب مئوية بسيطة
   for (const base of [40, 60, 80, 120, 160, 200, 240, 300, 400, 500]) {
     for (const pct of [10, 25, 50, 75]) {
       const val = (base * pct) / 100;
-      pushUnique(out, four(`${ar(pct)}% من ${ar(base)} كام؟`, ar(val), [ar(val + 10), ar(val - 10), ar(val + base / 10), ar(val + 5)], 'حساب', 2));
+      pushUnique(out, four(`${ar(pct)} في المية من ${ar(base)} كام؟`, ar(val), [ar(val + 10), ar(val - 10), ar(val + base / 10), ar(val + 5)], 'حساب', 2));
     }
   }
   for (let n = 2; n <= 20; n += 1) {
