@@ -251,3 +251,19 @@ test('مفيش علامة + أو − جنب رقم في نص عربي (بتتق�
   const bad = texts.filter((t) => /[+−]\s*[0-90-9]|[0-90-9]\s*[+−]/.test(t));
   assert.deepEqual(bad, [], 'علامة رياضية جنب رقم: ' + bad.join(' | '));
 });
+
+// ---------- علامات الحساب: اتكتبت بالكلمة، ولو رجع رمز يوم بيتعزل في العرض ----------
+
+test('بنك الأسئلة مفيهوش رمز رياضي بين رقمين (العملية مكتوبة بالكلمة)', async () => {
+  const { BANK } = await import('../src/bank.js');
+  const bad = BANK.filter((q) => /[0-9\u0660-\u0669]\s*[+\u00d7\u00f7\u2212]\s*[0-9\u0660-\u0669]/.test(q.q)).map((q) => q.q);
+  assert.deepEqual(bad.slice(0, 5), [], 'أسئلة فيها رمز بين رقمين: ' + bad.length);
+});
+
+test('rtlSafe بيعزل التعبير الرياضي بـLRI…PDI عشان ما يتقلبش', async () => {
+  const { rtlSafe } = await import('../src/arena.js');
+  assert.equal(rtlSafe('كلام عادي'), 'كلام عادي');
+  assert.equal(rtlSafe('ما ناتج 23 + 56؟'), 'ما ناتج \u206623 + 56\u2069؟');
+  assert.equal(rtlSafe('كام 12 × 4؟'), 'كام \u206612 × 4\u2069؟');
+  assert.equal(rtlSafe('ما ناتج 23 زائد 56؟'), 'ما ناتج 23 زائد 56؟', 'الكلمة مش محتاجة عزل');
+});

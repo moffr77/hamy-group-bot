@@ -14,6 +14,13 @@ import { askAi } from './ai.js';
 import { RULE } from './theme.js';
 
 export const arena = new Map(); // chatId -> game
+// التعبير الرياضي بين رقمين في نص عربي بيتقلب في العرض (RTL) — ٢٣ + ٥٦ بتتعرض ٥٦ + ٢٣.
+// بنعزل التعبير بـLRI…PDI عشان يفضل بترتيبه مهما كان اتجاه السطر، حتى لو رجع رمز في البنك.
+const LRI = '\u2066';
+const PDI = '\u2069';
+export const rtlSafe = (s) =>
+  String(s ?? '').replace(/([0-9\u0660-\u0669]+(?:\s*[+×÷−\-%=]\s*[0-9\u0660-\u0669]+)+)/g, `${LRI}$1${PDI}`);
+
 const GAME_TTL_MS = 5 * 60 * 1000; // 5 دقايق من غير تفاعل واللعبة بتقفل برسالة واضحة
 
 const WORDS = [
@@ -380,7 +387,7 @@ async function startQuizImpl(env, message, settings, category = null) {
   return send(
     env,
     chatId,
-    `❓ <b>${q.cat}</b>\n<b>${q.q}</b>`,
+    `❓ <b>${q.cat}</b>\n<b>${rtlSafe(q.q)}</b>`,
     // اختيارين في السطر: أزرار أوسع وأسهل في الضغط من أربعة مضغوطين
     {
       reply_markup: {
@@ -417,7 +424,7 @@ async function quizAnswer(env, cb, id, index) {
     env,
     chatId,
     cb.message.message_id,
-    `✅ <b>صح</b> · ${escapeHtml(displayName(cb.from))}\n<b>${state.q.q}</b>\nالإجابة: <b>${state.q.options[state.q.answer]}</b>\n🪙 ${ar(total)} نقط${streakLine}`,
+    `✅ <b>صح</b> · ${escapeHtml(displayName(cb.from))}\n<b>${rtlSafe(state.q.q)}</b>\nالإجابة: <b>${state.q.options[state.q.answer]}</b>\n🪙 ${ar(total)} نقط${streakLine}`,
     {
       reply_markup: {
         inline_keyboard: [
