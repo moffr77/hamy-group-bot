@@ -37,5 +37,10 @@ jobs:
       - name: بوابة الراوتات
         run: node scripts/route-guard.mjs
 
+      # بوابات جودة على بنك الأسئلة: أي سؤال بيرجع فيه رمز رياضي أو اختيارات مكررة أو HTML
+      # بيوقف الـCI قبل ما يوصل للطلبة.
+      - name: بوابات بنك الأسئلة
+        run: node scripts/bank-gates.mjs
+
       - name: الاختبارات
         run: npm test
