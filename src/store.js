@@ -162,6 +162,39 @@ export async function run(env, sql, args = []) {
   }
 }
 
+// ---------- حالة قصيرة العمر ----------
+// cooldowns و«اتبعتت مرة» كانوا في ذاكرة الأيزوليت، فبعد أي إعادة تشغيل كان ممكن
+// تتكرر رسالة أو تتحسب النقط مرتين. دلوقتي بيتحفظوا في state، بقراية واحدة وكتابة واحدة
+// على المسار اللي بيستدعيهم بس — مش على كل رسالة.
+
+/** هل المفتاح ده اتسجل خلال آخر ttlMs؟ */
+export async function seenRecently(env, key, ttlMs) {
+  const row = await first(env, 'SELECT updated_at FROM state WHERE key = ?', [key]);
+  if (!row) return false;
+  const age = Date.now() - Date.parse(row.updated_at || 0);
+  return Number.isFinite(age) && age < ttlMs;
+}
+
+/** بيسجل المفتاح دلوقتي. */
+export async function markSeen(env, key) {
+  return run(
+    env,
+    `INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+    [key, '1', new Date().toISOString()],
+  );
+}
+
+/** بينضّف مفاتيح الحالة القصيرة العمر من الكرون. مفاتيح اللوحة (panel:) مش بتتمسح. */
+export async function cleanupState(env, days = 2) {
+  const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  return run(
+    env,
+    "DELETE FROM state WHERE updated_at < ? AND (key LIKE 'react:%' OR key LIKE 'once:%' OR key LIKE 'gate:%')",
+    [cutoff],
+  );
+}
+
 export async function groupCount(env) {
   const row = await first(env, 'SELECT COUNT(*) AS n FROM groups WHERE active = 1');
   return row?.n || 0;
