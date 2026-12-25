@@ -1,6 +1,6 @@
 // Cyborg — بوت جروبات مستقل: Worker منفصل، توكن منفصل، تخزين منفصل.
 import { call, setWebhook, getWebhookInfo, getMe, sendMessage, leaveChat, deleteMessage, answerCallback, editMessage } from './tg.js';
-import { budget, first, getSettings, registerGroup, deactivateGroup, touchMember, addPoints, run, dbStatus } from './store.js';
+import { budget, first, getSettings, registerGroup, deactivateGroup, touchMember, addPoints, run, dbStatus, seenRecently, markSeen, cleanupState } from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
 import { displayName, escapeHtml, floodKey, messageText, normalise } from './text.js';
 import { sendMainCard } from './features.js';
@@ -46,8 +46,14 @@ async function onReaction(env, update) {
   if (r.user && r.user.id === author.id) return { ok: true };
   const key = `${r.chat.id}:${author.id}`;
   if (Date.now() - (reacted.get(key) || 0) < REACT_TTL_MS) return { ok: true };
+  // الذاكرة أسرع مسار، وD1 هي الأصل: من غيرها كان التفاعل الواحد بيتحسب مرتين بعد restart.
+  if (await seenRecently(env, `react:${key}`, REACT_TTL_MS)) {
+    reacted.set(key, Date.now());
+    return { ok: true };
+  }
   reacted.set(key, Date.now());
   if (reacted.size > 5000) reacted.clear();
+  await markSeen(env, `react:${key}`).catch(() => {});
   await addPoints(env, r.chat.id, author.id, 2, displayName(author)).catch(() => {});
   return { ok: true };
 }
@@ -329,6 +335,7 @@ export async function cleanup(env) {
   await run(env, 'DELETE FROM admin_log WHERE at < ?', [iso(30 * day)]);
   await run(env, 'DELETE FROM tag_queue WHERE created_at < ?', [iso(day)]);
   await run(env, 'DELETE FROM counters WHERE day < ?', [new Date(Date.now() - 30 * day).toISOString().slice(0, 10)]);
+  await cleanupState(env).catch(() => {});
   return true;
 }
 
