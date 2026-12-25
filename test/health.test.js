@@ -84,6 +84,7 @@ test('كرون واقف من ٤٠ دقيقة وويب هوك على عنوان �
 test('الكرون بيسجّل نبضه في D1 كل دورة', async () => {
   const { default: worker } = await import('../src/index.js');
   const { env } = makeEnv();
+  // الوقت الثابت هنا مقصود: الاختبار بيقارن النبض بالوقت اللي الدورة اتندهت بيه
   const waited = [];
   await worker.scheduled({ scheduledTime: Date.parse('2026-12-25T12:00:00Z'), cron: '*/10 * * * *' }, env, {
     waitUntil: (p) => waited.push(p),
@@ -91,4 +92,53 @@ test('الكرون بيسجّل نبضه في D1 كل دورة', async () => {
   await Promise.allSettled(waited);
   const row = await first(env, "SELECT value FROM config WHERE key = 'cron:last'");
   assert.equal(row.value, '2026-12-25T12:00:00.000Z', 'النبض مكتوب في D1 مش في الذاكرة');
+});
+
+// ---------- مهام الكرون: الدورة بتشتغل، بس كل مهمة جواها ليها نتيجتها ----------
+
+test('بعد دورة كرون، /health بيبان فيه نتيجة كل مهمة', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const { env } = makeEnv();
+  // وقت قريب من دلوقتي (دقيقة من مضاعفات العشرة) عشان النبض ما يبانش قديم في الاختبار
+  const t = new Date();
+  t.setUTCMinutes(t.getUTCMinutes() - (t.getUTCMinutes() % 10), 0, 0);
+  const waited = [];
+  await worker.scheduled({ scheduledTime: t.getTime(), cron: '*/10 * * * *' }, env, {
+    waitUntil: (p) => waited.push(p),
+  });
+  await Promise.allSettled(waited);
+  const body = await (await worker.fetch(new Request('https://bot.test/health'), env, {})).json();
+  for (const name of ['tags', 'reminders', 'ai_usage', 'cleanup', 'downloads', 'daily', 'games', 'game_log', 'salah', 'autoquiz']) {
+    assert.equal(body.cron.tasks[name]?.ok, true, `المهمة ${name} اتسجلت ناجحة`);
+  }
+  assert.deepEqual(body.warn, [], 'مفيش مهمة واقعة = مفيش تحذير');
+});
+
+test('مهمة كرون واقعة: /health بيسمّيها في warn', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const { env } = makeEnv();
+  await run(env, "INSERT INTO config (key, value) VALUES ('cron:task:daily', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [
+    JSON.stringify({ ok: false, at: new Date().toISOString(), error: 'D1_ERROR: boom' }),
+  ]);
+  const body = await (await worker.fetch(new Request('https://bot.test/health'), env, {})).json();
+  assert.equal(body.cron.tasks.daily.ok, false);
+  assert.equal(body.cron.tasks.daily.error, 'D1_ERROR: boom');
+  assert.ok(body.warn.includes('cron_task:daily'), 'التحذير بيقول اسم المهمة');
+});
+
+test('مهمة فشلت مرة وبعدين نجحت: التحذير بيروح', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const { env } = makeEnv();
+  await run(env, "INSERT INTO config (key, value) VALUES ('cron:task:daily', ?)", [JSON.stringify({ ok: false, at: '2026-12-25T00:00:00.000Z', error: 'x' })]);
+  // وقت قريب من دلوقتي (دقيقة من مضاعفات العشرة) عشان النبض ما يبانش قديم في الاختبار
+  const t = new Date();
+  t.setUTCMinutes(t.getUTCMinutes() - (t.getUTCMinutes() % 10), 0, 0);
+  const waited = [];
+  await worker.scheduled({ scheduledTime: t.getTime(), cron: '*/10 * * * *' }, env, {
+    waitUntil: (p) => waited.push(p),
+  });
+  await Promise.allSettled(waited);
+  const body = await (await worker.fetch(new Request('https://bot.test/health'), env, {})).json();
+  assert.equal(body.cron.tasks.daily.ok, true);
+  assert.deepEqual(body.warn, []);
 });
