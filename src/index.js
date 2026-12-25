@@ -32,12 +32,18 @@ import {
 
 /** بيسجل كل عضو جديد واللي اتبعتله — عدّاد تشخيص عشان نعرف البوت رحّب بمين فعلًا. */
 async function logJoins(env, message, settings) {
-  const users = (message.new_chat_members || []).filter((u) => u && !u.is_bot);
+  const users = (message.chat?.new_chat_members || message.new_chat_members || []).filter((u) => u && !u.is_bot);
   if (!users.length) return;
   const kind = settings.gate?.enabled ? 'gate' : settings.welcome?.enabled ? 'welcome' : 'none';
   const at = new Date().toISOString();
   for (const user of users) {
-    await run(env, 'INSERT INTO welcome_log (chat_id, user_id, kind, at) VALUES (?, ?, ?, ?)', [message.chat.id, user.id, kind, at]).catch(() => {});
+    // بنسجل الحالتين: اللي اتبعتله، وهل كان مكتم في نفس اللحظة (بوابة أو قفل هجوم/أسماء).
+    let restricted = settings.gate?.enabled ? 1 : 0;
+    if (!restricted) {
+      const info = await call(env, 'getChatMember', { chat_id: message.chat.id, user_id: user.id }).catch(() => null);
+      if (info?.ok && info.result?.status === 'restricted') restricted = 1;
+    }
+    await run(env, 'INSERT INTO welcome_log (chat_id, user_id, kind, restricted, at) VALUES (?, ?, ?, ?, ?)', [message.chat.id, user.id, kind, restricted, at]).catch(() => {});
   }
 }
 
