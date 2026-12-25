@@ -241,3 +241,14 @@ CREATE TABLE IF NOT EXISTS flood_counters (
   last_at    TEXT NOT NULL,
   PRIMARY KEY (chat_id, user_id)
 );
+
+-- عدّاد الترحيب: صف لكل عضو جديد، وبنوع اللي اتبعتله (ترحيب أو بوابة).
+-- ده عدّاد تشخيص بس: بيخلينا نعرف البوت رحّب بمين ولا لأ من غير تخمين.
+CREATE TABLE IF NOT EXISTS welcome_log (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  chat_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  kind    TEXT NOT NULL,
+  at      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS welcome_log_chat ON welcome_log (chat_id, at);
