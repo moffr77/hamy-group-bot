@@ -48,3 +48,47 @@ test('الجروب بيفضل شغال على الإعدادات الافترا�
   assert.deepEqual(settings.locks, defaultSettings().locks);
   assert.equal(settings.games.enabled, true);
 });
+
+// ---------- /health بيقول كمان: الكرون لسه بيشتغل؟ وتيليجرام لسه بيوصّل هنا؟ ----------
+
+test('/health بيقول نبض الكرون وحالة الـwebhook من غير ما يقلب الدنيا', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const { env } = makeEnv();
+  const body = await (await worker.fetch(new Request('https://bot.test/health'), env, {})).json();
+  assert.equal(body.cron.ok, null, 'لسه مفيش نبض مسجّل = مش بنحكم');
+  assert.equal(body.cron.last_at, null);
+  assert.equal(body.webhook.ok, true);
+  assert.equal(body.webhook.matches, true, 'العنوان المسجّل هو نفس عنوان الوركر');
+  assert.deepEqual(body.warn, [], 'كله تمام = مفيش تحذيرات');
+  assert.equal(body.ok, true, 'الحقل القديم زي ما هو');
+});
+
+test('كرون واقف من ٤٠ دقيقة وويب هوك على عنوان تاني: /health بيحذّر', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const { env } = makeEnv();
+  const old = new Date(Date.now() - 40 * 60 * 1000).toISOString();
+  await run(env, "INSERT INTO config (key, value) VALUES ('cron:last', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [old]);
+  globalThis.__hookUrl = 'https://elsewhere.test/';
+  try {
+    const body = await (await worker.fetch(new Request('https://bot.test/health'), env, {})).json();
+    assert.equal(body.cron.ok, false);
+    assert.ok(body.cron.age_seconds >= 2400, 'العمر بالثواني');
+    assert.equal(body.webhook.matches, false);
+    assert.ok(body.warn.includes('cron_stale'));
+    assert.ok(body.warn.includes('webhook_url'));
+  } finally {
+    delete globalThis.__hookUrl;
+  }
+});
+
+test('الكرون بيسجّل نبضه في D1 كل دورة', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const { env } = makeEnv();
+  const waited = [];
+  await worker.scheduled({ scheduledTime: Date.parse('2026-12-25T12:00:00Z'), cron: '*/10 * * * *' }, env, {
+    waitUntil: (p) => waited.push(p),
+  });
+  await Promise.allSettled(waited);
+  const row = await first(env, "SELECT value FROM config WHERE key = 'cron:last'");
+  assert.equal(row.value, '2026-12-25T12:00:00.000Z', 'النبض مكتوب في D1 مش في الذاكرة');
+});
