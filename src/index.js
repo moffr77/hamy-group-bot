@@ -3,7 +3,7 @@ import { call, setWebhook, getWebhookInfo, getMe, sendMessage, leaveChat, delete
 import { budget, first, getSettings, registerGroup, deactivateGroup, touchMember, addPoints, run, dbStatus, seenRecently, markSeen, cleanupState } from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
 import { displayName, escapeHtml, floodKey, messageText, normalise } from './text.js';
-import { sendMainCard } from './features.js';
+import { sendMainCard, sendWelcome } from './features.js';
 import { matchAdminCommand } from './admin-words.js';
 import { GROUP_WELCOME, sendCard } from './cards.js';
 import { handleConfessionDm } from './games.js';
@@ -29,6 +29,17 @@ import {
   onJoinRequest,
   onNewMembers,
 } from './features.js';
+
+/** بيسجل كل عضو جديد واللي اتبعتله — عدّاد تشخيص عشان نعرف البوت رحّب بمين فعلًا. */
+async function logJoins(env, message, settings) {
+  const users = (message.new_chat_members || []).filter((u) => u && !u.is_bot);
+  if (!users.length) return;
+  const kind = settings.gate?.enabled ? 'gate' : settings.welcome?.enabled ? 'welcome' : 'none';
+  const at = new Date().toISOString();
+  for (const user of users) {
+    await run(env, 'INSERT INTO welcome_log (chat_id, user_id, kind, at) VALUES (?, ?, ?, ?)', [message.chat.id, user.id, kind, at]).catch(() => {});
+  }
+}
 
 // أوامر إدارية بتتكتب بالكلام مش بالرد: لازم تشتغل واللعبة شغالة برضه.
 const MOD_WORDS = ['انذار', 'تقرير', 'كارت', 'عضو', 'عدد الانذارات', 'قفل الجروب', 'فتح الجروب', 'افتح الجروب', 'اقفل الجروب', 'قفل الكل', 'فتح الكل', 'حمايه جاهزه', 'الاعدادات'];
@@ -264,6 +275,14 @@ export async function handleUpdate(env, update) {
   if (message.new_chat_members?.length) {
     const settings = await getSettings(env, message.chat.id);
     const res = await onNewMembers(env, message, settings);
+    // جروب فيه بوابة: العضو بيشوف البوابة والترحيب مع بعض، عشان يعرف البوت بيعمل إيه.
+    if (settings.gate?.enabled && settings.welcome?.enabled) {
+      for (const user of message.new_chat_members) {
+        if (!user || user.is_bot) continue;
+        await sendWelcome(env, message.chat, user, settings).catch(() => {});
+      }
+    }
+    await logJoins(env, message, settings);
     await autoVoice(env, message, { newMember: true }).catch(() => {});
     return res;
   }
