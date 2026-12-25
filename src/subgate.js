@@ -1,7 +1,7 @@
 // الاشتراك الإجباري: قنوات (أكتر من واحدة) لازم العضو يكون مشترك في كلها.
 // القنوات بتتقرا من جدول config (مش متثبتة في الكود)، والكاش لكل (عضو × قناة) لمدة ساعة.
 import { call, sendMessage } from './tg.js';
-import { all, first, run } from './store.js';
+import { all, first, run, seenRecently, markSeen } from './store.js';
 import { displayName } from './text.js';
 
 const CACHE_MS = 60 * 60 * 1000; // ساعة
@@ -131,10 +131,8 @@ export async function isSubscribed(env, userId, { force = false } = {}) {
 }
 
 export function gateText(missing) {
-  const head =
-    missing.length === 1
-      ? `🚪 عشان تستخدم البوت، اشترك في قناة «${missing[0].title}» الأول.`
-      : `🚪 عشان تستخدم البوت، اشترك في القنوات دي الأول: ${missing.map((c) => `«${c.title}»`).join(' و')}.`;
+  const names = missing.map((c) => `«${c.title}»`).join(' و');
+  const head = missing.length === 1 ? `عشان أقدر أساعدك، اشترك في ${names} الأول 🙏` : `عشان أقدر أساعدك، اشترك في ${names} الأول 🙏`;
   // اللينك كنص كمان، لو الزرار مفتحش عند حد.
   const links = missing.map((c) => c.url || channelUrl(c.id)).join('\n');
   return `${head}\n${links}`;
@@ -150,12 +148,24 @@ function gateKeyboard(missing) {
 export async function sendGate(env, chatId, userId, sub) {
   const key = `${chatId}:${userId}`;
   const now = Date.now();
+  const ASK_TTL_MS = 10 * 60 * 1000;
   const last = asked.get(key);
-  if (last && now - last < 10 * 60 * 1000) return { ok: true, skipped: true };
+  if (last && now - last < ASK_TTL_MS) return { ok: true, skipped: true };
+  // الأصل في D1 عشان رسالة الاشتراك ما تتكررش بعد إعادة تشغيل.
+  if (await seenRecently(env, `gate:${key}`, ASK_TTL_MS)) {
+    asked.set(key, now);
+    return { ok: true, skipped: true };
+  }
   asked.set(key, now);
-  if (asked.size > 500) for (const [k, at] of asked) if (now - at > 10 * 60 * 1000) asked.delete(k);
+  if (asked.size > 500) for (const [k, at] of asked) if (now - at > ASK_TTL_MS) asked.delete(k);
+  await markSeen(env, `gate:${key}`).catch(() => {});
   const missing = sub.missing?.length ? sub.missing : [];
-  return sendMessage(env, chatId, gateText(missing), { reply_markup: gateKeyboard(missing) });
+  if (!sub?.gate || !missing.length) return { ok: true, skipped: true };
+  // القاعدة: البوابة ما بتتكلمش في الجروب أبدًا — الرسالة بتروح للخاص بس.
+  // ولو الشخص عمره ما فتح البوت، تيليجرام بيرفض: بنسكت في الجروب وما بنخدمش الطلب.
+  const sent = await sendMessage(env, userId, gateText(missing), { reply_markup: gateKeyboard(missing) });
+  if (!sent || sent.ok === false) return { ok: true, delivered: false, silent: true };
+  return { ok: true, delivered: true };
 }
 
 /** بعد ما يدوس «تحققت». */
