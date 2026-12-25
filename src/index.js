@@ -1,6 +1,6 @@
 // Cyborg — بوت جروبات مستقل: Worker منفصل، توكن منفصل، تخزين منفصل.
 import { call, setWebhook, getWebhookInfo, getMe, sendMessage, leaveChat, deleteMessage, answerCallback, editMessage } from './tg.js';
-import { budget, first, getSettings, registerGroup, deactivateGroup, touchMember, addPoints, run, dbStatus, seenRecently, markSeen, cleanupState } from './store.js';
+import { budget, first, all, getSettings, registerGroup, deactivateGroup, touchMember, addPoints, run, dbStatus, seenRecently, markSeen, cleanupState } from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
 import { displayName, escapeHtml, floodKey, messageText, normalise } from './text.js';
 import { sendMainCard, sendWelcome } from './features.js';
@@ -383,6 +383,24 @@ export async function cleanup(env) {
   return true;
 }
 
+// نتيجة كل مهمة كرون على حدة. الدورة نفسها بتشتغل، بس المهمة اللي جواها ممكن
+// تفشل كل دورة في صمت (catch فاضي) — فبنسجّل آخر نتيجة لكل مهمة في D1،
+// و/health بيقراها ويحذّر باسم المهمة اللي واقعة.
+const cronResult = async (env, name, ok, err) => {
+  try {
+    const body = { ok, at: new Date().toISOString() };
+    if (!ok) body.error = String(err?.message || err || 'unknown').slice(0, 200);
+    await run(env, 'INSERT INTO config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [
+      `cron:task:${name}`,
+      JSON.stringify(body),
+    ]);
+  } catch {
+    // لو الداتابيز نفسها واقعة، مفيش مكان نسجّل فيه — النبض والفحص هما اللي هيبينوا.
+  }
+};
+
+const cronTask = (env, name, p) => p.then(() => cronResult(env, name, true)).catch((e) => cronResult(env, name, false, e));
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -412,6 +430,22 @@ export default {
       const beatMs = beatAt ? Date.parse(beatAt) : NaN;
       const cronAge = Number.isFinite(beatMs) ? Math.max(0, Math.round((Date.now() - beatMs) / 1000)) : null;
       const cron = { last_at: beatAt, age_seconds: cronAge, ok: cronAge === null ? null : cronAge <= 1800 };
+      // المهام اللي جوه الدورة: كل واحدة ليها آخر نتيجة، والفاشلة بتفضل باينة لحد ما تنجح.
+      let tasks = {};
+      try {
+        const rows = await all(env, "SELECT key, value FROM config WHERE key LIKE 'cron:task:%'");
+        for (const r of rows || []) {
+          const name = String(r.key).slice('cron:task:'.length);
+          try {
+            tasks[name] = JSON.parse(r.value);
+          } catch {
+            tasks[name] = { ok: null };
+          }
+        }
+      } catch {
+        tasks = {};
+      }
+      cron.tasks = tasks;
       // الـwebhook: getMe بيقول إن التوكن شغال، بس مش بيقول إن تيليجرام لسه بيوصّل
       // التحديثات على العنوان ده. لو اتمسح أو اتحوّل، البوت بيسكت و/health بيقول تمام.
       const hook = await getWebhookInfo(env);
@@ -429,6 +463,9 @@ export default {
       if (webhook.matches === false) warn.push('webhook_url');
       if (webhook.last_error) warn.push('webhook_error');
       if (cron.ok === false) warn.push('cron_stale');
+      for (const [name, res] of Object.entries(tasks)) {
+        if (res && res.ok === false) warn.push(`cron_task:${name}`);
+      }
       return Response.json({
         ok: Boolean(me.ok),
         bot: me.result?.username || null,
@@ -482,25 +519,26 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
+    const when = new Date(event.scheduledTime || Date.now());
     // نبض الكرون في D1 — /health بيقراه ويعرف منه إن الدورات لسه بتيجي.
     ctx.waitUntil(
       run(env, "INSERT INTO config (key, value) VALUES ('cron:last', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [
-        new Date(event.scheduledTime || Date.now()).toISOString(),
+        when.toISOString(),
       ]).catch(() => {}),
     );
-    ctx.waitUntil(drainTagQueue(env).catch(() => {}));
-    ctx.waitUntil(drainReminders(env).catch(() => {}));
-    ctx.waitUntil(cleanupAiUsage(env).catch(() => {}));
-    ctx.waitUntil(cleanup(env).catch(() => {}));
-    ctx.waitUntil(import('./download.js').then((m) => m.cleanupDownloads(env)).catch(() => {}));
-    ctx.waitUntil(runDaily(env).catch(() => {}));
-    ctx.waitUntil(expireGames(env).catch(() => {}));
-    ctx.waitUntil(expireGameLog(env).catch(() => {}));
+    ctx.waitUntil(cronTask(env, 'tags', drainTagQueue(env)));
+    ctx.waitUntil(cronTask(env, 'reminders', drainReminders(env)));
+    ctx.waitUntil(cronTask(env, 'ai_usage', cleanupAiUsage(env)));
+    ctx.waitUntil(cronTask(env, 'cleanup', cleanup(env)));
+    ctx.waitUntil(cronTask(env, 'downloads', import('./download.js').then((m) => m.cleanupDownloads(env))));
+    ctx.waitUntil(cronTask(env, 'daily', runDaily(env)));
+    ctx.waitUntil(cronTask(env, 'games', expireGames(env)));
+    ctx.waitUntil(cronTask(env, 'game_log', expireGameLog(env)));
     // تذكير الصلاة على النبي ﷺ — بيتشيك كل دورة وبيبعت لما الـ١٧ ساعة تخلص
-    ctx.waitUntil(import('./salah-reminder.js').then((m) => m.runSalahReminder(env)).catch(() => {}));
+    ctx.waitUntil(cronTask(env, 'salah', import('./salah-reminder.js').then((m) => m.runSalahReminder(env))));
     // سؤال تلقائي كل ١٠ دقايق في الجروبات النشطة
-    if (new Date(event.scheduledTime || Date.now()).getUTCMinutes() % 10 === 0) {
-      ctx.waitUntil(import('./autoquiz.js').then((m) => m.runAutoQuiz(env)).catch(() => {}));
+    if (when.getUTCMinutes() % 10 === 0) {
+      ctx.waitUntil(cronTask(env, 'autoquiz', import('./autoquiz.js').then((m) => m.runAutoQuiz(env))));
     }
   },
 };
