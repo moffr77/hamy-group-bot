@@ -405,12 +405,39 @@ export default {
       const row = await first(env, "SELECT value FROM config WHERE key = 'db_last_error'");
       try { stored = row?.value ? JSON.parse(row.value) : null; } catch { stored = null; }
       const db = dbStatus();
+      // نبض الكرون: الـscheduled بيسجّل وقته في D1، وهنا بنقيسه. لو التريجر اتشال
+      // أو الكرون وقف، البوت كان بيقول "سليم" وهو مش بيشتغل خالص.
+      const beat = await first(env, "SELECT value FROM config WHERE key = 'cron:last'");
+      const beatAt = beat?.value || null;
+      const beatMs = beatAt ? Date.parse(beatAt) : NaN;
+      const cronAge = Number.isFinite(beatMs) ? Math.max(0, Math.round((Date.now() - beatMs) / 1000)) : null;
+      const cron = { last_at: beatAt, age_seconds: cronAge, ok: cronAge === null ? null : cronAge <= 1800 };
+      // الـwebhook: getMe بيقول إن التوكن شغال، بس مش بيقول إن تيليجرام لسه بيوصّل
+      // التحديثات على العنوان ده. لو اتمسح أو اتحوّل، البوت بيسكت و/health بيقول تمام.
+      const hook = await getWebhookInfo(env);
+      const info = hook && typeof hook.result === 'object' ? hook.result : null;
+      const webhook = {
+        ok: Boolean(hook?.ok) && Boolean(info),
+        url: info?.url || null,
+        matches: info ? info.url === `${url.origin}/` : null,
+        pending: info?.pending_update_count ?? null,
+        last_error: info?.last_error_message || null,
+        last_error_at: info?.last_error_date ? new Date(info.last_error_date * 1000).toISOString() : null,
+      };
+      const warn = [];
+      if (!me.ok) warn.push('telegram');
+      if (webhook.matches === false) warn.push('webhook_url');
+      if (webhook.last_error) warn.push('webhook_error');
+      if (cron.ok === false) warn.push('cron_stale');
       return Response.json({
         ok: Boolean(me.ok),
         bot: me.result?.username || null,
         storage: Boolean(env.DB),
         ai: aiProvider(env) || 'off',
         db: { ...db, last_error_stored: stored },
+        cron,
+        webhook,
+        warn,
       });
     }
 
@@ -455,6 +482,12 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
+    // نبض الكرون في D1 — /health بيقراه ويعرف منه إن الدورات لسه بتيجي.
+    ctx.waitUntil(
+      run(env, "INSERT INTO config (key, value) VALUES ('cron:last', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [
+        new Date(event.scheduledTime || Date.now()).toISOString(),
+      ]).catch(() => {}),
+    );
     ctx.waitUntil(drainTagQueue(env).catch(() => {}));
     ctx.waitUntil(drainReminders(env).catch(() => {}));
     ctx.waitUntil(cleanupAiUsage(env).catch(() => {}));
