@@ -4,6 +4,7 @@ import { budget, first, getSettings, registerGroup, deactivateGroup, touchMember
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
 import { displayName, escapeHtml, floodKey, messageText, normalise } from './text.js';
 import { sendMainCard } from './features.js';
+import { matchAdminCommand } from './admin-words.js';
 import { GROUP_WELCOME, sendCard } from './cards.js';
 import { handleConfessionDm } from './games.js';
 import { handleFileMessage } from './files.js';
@@ -28,6 +29,16 @@ import {
   onJoinRequest,
   onNewMembers,
 } from './features.js';
+
+// أوامر إدارية بتتكتب بالكلام مش بالرد: لازم تشتغل واللعبة شغالة برضه.
+const MOD_WORDS = ['انذار', 'تقرير', 'كارت', 'عضو', 'عدد الانذارات', 'قفل الجروب', 'فتح الجروب', 'افتح الجروب', 'اقفل الجروب', 'قفل الكل', 'فتح الكل', 'حمايه جاهزه', 'الاعدادات'];
+
+function isModerationWord(raw) {
+  const norm = normalise(String(raw || '').trim());
+  if (!norm) return false;
+  if (matchAdminCommand(norm)) return true;
+  return MOD_WORDS.some((w) => norm === normalise(w) || norm.startsWith(normalise(w) + ' '));
+}
 
 const touched = new Map(); // chat:user -> timestamp, so a chatty group is not a D1 write per message
 const TOUCH_TTL_MS = 10 * 60 * 1000;
@@ -314,7 +325,14 @@ export async function handleUpdate(env, update) {
     }
   }
 
-  if (await handleArenaMessage(env, message)) return { ok: true };
+  // لعبة شغالة ما تمنعش الأوامر الإدارية: الأدمن لازم يقدر يقفل الروابط أو ينذر وهو في نص لعبة.
+  // الأوامر الإدارية لازم تعدّي حتى لو فيه لعبة شغالة — الأدمن بيمسك الجروب في أي وقت.
+  const adminWhileGame =
+    Boolean(message.from) &&
+    !message.from.is_bot &&
+    isModerationWord(messageText(message)) &&
+    (await isChatAdmin(env, chatId, message.from.id));
+  if (!adminWhileGame && (await handleArenaMessage(env, message))) return { ok: true };
   if (await handleFileMessage(env, message, { settings })) return { ok: true };
 
 
