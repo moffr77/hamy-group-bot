@@ -307,6 +307,7 @@ export async function handleUpdate(env, update) {
     if (usesBot) {
       const sub = await isSubscribed(env, user.id);
       if (sub.gate && !sub.ok && !(await isChatAdmin(env, chatId, user.id))) {
+        // في الجروب: مفيش أي رسالة. البوابة بتروح للخاص، ولو مفيش خاص بنسكت.
         await sendGate(env, chatId, user.id, sub);
         return { ok: true };
       }
