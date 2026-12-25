@@ -2,10 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { cleanupState, markSeen, run, seenRecently } from '../src/store.js';
+import { cleanupState, getSettings, markSeen, registerGroup, run, saveSettings, seenRecently } from '../src/store.js';
 import { handleUpdate } from '../src/index.js';
 import { addGateChannel } from '../src/subgate.js';
-import { makeEnv, uniqueChat } from './fake.js';
+import { beginWhisper } from '../src/features.js';
+import { makeEnv, sent, textOf, uniqueChat } from './fake.js';
 
 const reaction = (chat, author, from) => ({
   message_reaction: {
@@ -104,4 +105,31 @@ test('لو مفيش خاص: البوت بيسكت في الجروب تمامًا
   } finally {
     globalThis.__fail = null;
   }
+});
+
+// رسالة «الميزة مقفولة»: كانت في ذاكرة الـisolate، فإعادة التشغيل كانت بتعيدها.
+test('رسالة مقفولة: بتتبعت مرة واحدة في الدقيقة، والحارس في D1', async () => {
+  const { env, calls, db } = makeEnv();
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'ج', 1);
+  const st = await getSettings(env, chat);
+  st.whisper = { ...st.whisper, enabled: false };
+  await saveSettings(env, chat, st);
+  const say = (user) => ({ update_id: 8100, message: { message_id: 8101, date: 1, chat: { id: chat, type: 'supergroup' }, from: { id: user, first_name: 'عضو' }, text: 'همسة' } });
+
+  await beginWhisper(env, say(700).message, st);
+  const first = sent(calls, 'sendMessage').length;
+  assert.equal(first, 1, 'أول مرة بتتبعت');
+  assert.match(textOf(sent(calls, 'sendMessage')[0]), /مقفول/);
+
+  const row = db.prepare("SELECT key FROM state WHERE key LIKE 'once:%'").get();
+  assert.ok(row, 'الحارس اتكتب في D1 مش في الذاكرة');
+
+  await beginWhisper(env, say(700).message, st);
+  assert.equal(sent(calls, 'sendMessage').length, first, 'التانية في نفس الدقيقة مابتتبعتش');
+
+  // بعد ما النافذة تعدي (بنقدّم الصف بدل ما نستنى دقيقة)
+  db.prepare('UPDATE state SET updated_at = ? WHERE key = ?').run(new Date(Date.now() - 120000).toISOString(), row.key);
+  await beginWhisper(env, say(700).message, st);
+  assert.equal(sent(calls, 'sendMessage').length, first + 1, 'بعد الدقيقة بتبعت تاني');
 });

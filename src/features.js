@@ -30,8 +30,10 @@ import {
   all,
   first,
   getSettings,
+  markSeen,
   run,
   saveSettings,
+  seenRecently,
   touchMember,
   topMembers,
   warningsFor,
@@ -1246,14 +1248,12 @@ export async function drainTagQueue(env) {
 // ---------------- whispers ----------------
 
 // رسالة حالة مقفولة: مش بتتكرر لنفس الجروب خلال دقيقة (منع ثلاث رسايل ورا بعض).
-const onceSent = new Map();
+// الحارس في D1 مش في ذاكرة الـisolate — إعادة تشغيل أو isolate تاني ما بيعيدوش الرسالة.
+const ONCE_TTL_MS = 60000;
 async function sendOnce(env, chatId, key, text) {
-  const k = `${chatId}:${key}`;
-  const now = Date.now();
-  const last = onceSent.get(k);
-  if (last && now - last < 60000) return { ok: true, skipped: true };
-  onceSent.set(k, now);
-  if (onceSent.size > 500) for (const [kk, at] of onceSent) if (now - at > 60000) onceSent.delete(kk);
+  const k = `once:${chatId}:${key}`;
+  if (await seenRecently(env, k, ONCE_TTL_MS)) return { ok: true, skipped: true };
+  await markSeen(env, k).catch(() => {});
   return sendMessage(env, chatId, text);
 }
 
