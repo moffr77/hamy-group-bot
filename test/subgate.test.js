@@ -46,7 +46,7 @@ test('مش مشترك في الخاص: رسالة اشتراك واحدة بس �
   await handleUpdate(ctx.env, msg(MEMBER, MEMBER, 'نقاطي', { chatType: 'private' }));
   const out = texts(ctx.calls, MEMBER);
   assert.equal(out.length, 1, out.join(' | '));
-  assert.match(out[0], /اشترك في قناة «سورس Cyborg»/);
+  assert.match(out[0], /اشترك في «سورس Cyborg»/, 'نص هادي ومختصر');
   const kb = sent(ctx.calls, 'sendMessage')[0].body.reply_markup.inline_keyboard;
   assert.ok(kb[0][0].url.includes('t.me'));
   assert.equal(kb[1][0].callback_data, 'sub:check');
@@ -69,10 +69,11 @@ test('الكاش: فحص واحد بس في الساعة', async () => {
   assert.equal(sent(ctx.calls, 'getChatMember').filter((c) => String(c.body.chat_id) === String(CHANNEL)).length, 2);
 });
 
-test('الجروب: عضو مش مشترك بيحاول يستخدم البوت → مقفول', async () => {
+test('الجروب: عضو مش مشترك بيحاول يستخدم البوت → البوابة في الخاص بس', async () => {
   const ctx = await scene({ subscribers: [MEMBER] });
   await handleUpdate(ctx.env, msg(ctx.chat, 555, 'همسه'));
-  assert.match(texts(ctx.calls, ctx.chat).at(-1), /اشترك في قناة/);
+  assert.equal(texts(ctx.calls, ctx.chat).length, 0, 'ولا رسالة في الجروب');
+  assert.match(texts(ctx.calls, 555).at(-1), /اشترك/, 'البوابة وصلت في الخاص');
 });
 
 test('الجروب: الأدمن بيكمل عادي حتى لو مش مشترك', async () => {
