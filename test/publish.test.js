@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeEnv } from './fake.js';
 import { enqueuePost, sendDue, feedTask } from '../src/publish.js';
+import { run, first } from '../src/store.js';
 
 const CH = '-1005890976345';
 
@@ -28,17 +29,41 @@ test('البوست بيستنى ميعاده وبيتبعت مرة واحدة', 
   assert.equal(calls.filter((c) => c.method === 'sendMessage').length, 1);
 });
 
-test('الفشل بيتسجل ومش بيعيد المحاولة كل دقيقة', async () => {
-  const { env, calls } = makeEnv({ owner: 1 });
+test('الفشل: ٣ محاولات بتباعد وبعدها يتقفل', async () => {
+  const { env } = makeEnv({ owner: 1 });
   await enqueuePost(env, 'بوست', new Date(Date.now() - 60000).toISOString());
   globalThis.__fail = { sendMessage: 'Bad Request: can\'t parse entities' };
   try {
-    const out = await sendDue(env);
-    assert.equal(out[0].ok, false);
+    const first = await sendDue(env);
+    assert.equal(first[0].ok, false);
+    assert.equal(first[0].attempts, 1);
+    assert.equal(first[0].closed, undefined, 'لسه هيعيد المحاولة');
+
+    // المحاولة اللي بعدها مش في نفس الدقيقة (تباعد)
+    const immediately = await sendDue(env);
+    assert.equal(immediately.length, 0, 'مش بيحاول كل دقيقة');
+
+    // نقدّم الميعاد ونفشل تاني لحد ما المحاولات تخلص
+    for (let i = 0; i < 2; i += 1) {
+      await run(env, 'UPDATE posts SET due_at = ? WHERE sent_at IS NULL', [new Date(Date.now() - 1000).toISOString()]);
+      await sendDue(env);
+    }
   } finally { globalThis.__fail = null; }
-  const again = await sendDue(env);
-  assert.equal(again.length, 0, 'الصف اتقفل بعد الفشل');
-  assert.equal(calls.filter((c) => c.method === 'sendMessage').length, 1);
+  const closed = await first(env, 'SELECT attempts, error FROM posts LIMIT 1');
+  assert.equal(Number(closed.attempts), 3, '٣ محاولات بالظبط');
+  assert.ok(closed.error, 'اتسجل فشل بعد التلاتة');
+  await run(env, 'UPDATE posts SET due_at = ? WHERE sent_at IS NULL', [new Date(Date.now() - 1000).toISOString()]);
+  const after = await sendDue(env);
+  assert.equal(after.length, 0, 'مش بيحاول تاني بعد ٣ محاولات');
+});
+
+test('علامات التشكيل بتوصل زي ما هي (الرسم العثماني)', async () => {
+  const { env, calls } = makeEnv({ owner: 1 });
+  const ayah = '<blockquote>وَأَمَّا بِنِعْمَةِ رَبِّكَ فَحَدِّثْ</blockquote>';
+  await enqueuePost(env, ayah, new Date(Date.now() - 60000).toISOString());
+  await sendDue(env);
+  const body = calls.filter((c) => c.method === 'sendMessage').at(-1).body.text;
+  assert.equal(body, ayah, 'النص بيتنشر حرفيًا من غير أي تطبيع');
 });
 
 test('التغذية من URL معطّلة لما المفتاح فاضي', async () => {

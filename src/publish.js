@@ -4,6 +4,7 @@ import { sendMessage } from './tg.js';
 import { all, first, run } from './store.js';
 
 const CHANNEL = '-1005890976345'; // حبر على ورق
+const MAX_ATTEMPTS = 3;
 
 /** بيضيف بوست للطابور. dueAt = ISO، أو Date. */
 export async function enqueuePost(env, text, dueAt, { chatId = CHANNEL, key = null } = {}) {
@@ -49,11 +50,20 @@ export async function sendDue(env, now = new Date()) {
       ]);
       out.push({ id: row.id, ok: true, message_id: res.result?.message_id || null });
     } else {
-      // فشل: بنسجل السبب وبنقفل الصف عشان ما نفضلش نحاول كل دقيقة على نفس البوست.
-      await run(env, 'UPDATE posts SET error = ?, attempts = attempts + 1 WHERE id = ?', [
-        String(res?.error || 'unknown').slice(0, 200), row.id,
-      ]);
-      out.push({ id: row.id, ok: false, error: res?.error || 'unknown' });
+      // فشل: ٣ محاولات وبعدين يتقفل — مش محاولة للأبد ومش مرة واحدة كمان.
+      const reason = String(res?.error || 'unknown').slice(0, 200);
+      await run(env, 'UPDATE posts SET attempts = attempts + 1 WHERE id = ?', [row.id]);
+      const row2 = await first(env, 'SELECT attempts FROM posts WHERE id = ?', [row.id]);
+      const tries = Number(row2?.attempts || 1);
+      if (tries >= MAX_ATTEMPTS) {
+        await run(env, 'UPDATE posts SET error = ? WHERE id = ?', [reason, row.id]);
+        out.push({ id: row.id, ok: false, error: reason, attempts: tries, closed: true });
+      } else {
+        // محاولة تانية بعد دقيقتين، والتالتة بعد ٤ — مش كل دقيقة على نفس البوست.
+        const next = new Date(Date.now() + tries * 2 * 60 * 1000).toISOString();
+        await run(env, 'UPDATE posts SET due_at = ? WHERE id = ?', [next, row.id]);
+        out.push({ id: row.id, ok: false, error: reason, attempts: tries, retry_at: next });
+      }
     }
   }
   return out;
