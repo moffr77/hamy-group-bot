@@ -316,6 +316,34 @@ export async function topMembers(env, chatId, limit = 10) {
   );
 }
 
+/** بيعدّ أمر: نجح ولا فشل. قراية-وكتابة واحدة على المسار اللي فيه أوامر بس. */
+export async function bumpCommand(env, name, ok = true) {
+  const day = new Date().toISOString().slice(0, 10);
+  const key = String(name || '؟').slice(0, 40);
+  return run(
+    env,
+    'INSERT INTO cmd_stats (day, name, ok, count) VALUES (?, ?, ?, 1) ON CONFLICT(day, name, ok) DO UPDATE SET count = count + 1',
+    [day, key, ok ? 1 : 0],
+  ).catch(() => false);
+}
+
+/** أكتر الأوامر استخدامًا وفشلًا في آخر كام يوم. */
+export async function commandStats(env, days = 7) {
+  const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+  return all(
+    env,
+    `SELECT name,
+            SUM(CASE WHEN ok = 1 THEN count ELSE 0 END) AS ok_count,
+            SUM(CASE WHEN ok = 0 THEN count ELSE 0 END) AS fail_count
+       FROM cmd_stats
+      WHERE day >= ?
+      GROUP BY name
+      ORDER BY ok_count DESC, fail_count DESC
+      LIMIT 20`,
+    [since],
+  );
+}
+
 /** توب الرصيد عبر كل الجروبات: نقط العضو مجموعها من كل جروب. */
 export async function topMembersAll(env, limit = 10) {
   return all(

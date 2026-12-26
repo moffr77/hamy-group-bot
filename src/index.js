@@ -1,6 +1,6 @@
 // Cyborg — بوت جروبات مستقل: Worker منفصل، توكن منفصل، تخزين منفصل.
 import { call, setWebhook, getWebhookInfo, getMe, sendMessage, leaveChat, deleteMessage, answerCallback, editMessage } from './tg.js';
-import { budget, first, all, getSettings, registerGroup, deactivateGroup, touchMember, addPoints, run, dbStatus, seenRecently, markSeen, cleanupState, noteHandlerError } from './store.js';
+import { budget, first, all, getSettings, registerGroup, deactivateGroup, touchMember, addPoints, run, dbStatus, seenRecently, markSeen, cleanupState, noteHandlerError, bumpCommand, commandStats } from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
 import { displayName, escapeHtml, floodKey, messageText, normalise } from './text.js';
 import { sendMainCard, sendWelcome } from './features.js';
@@ -361,7 +361,24 @@ export async function handleUpdate(env, update) {
   if (await handleFileMessage(env, message, { settings })) return { ok: true };
 
 
-  const handled = await handleCommand(env, message, { state, settings });
+  // عدّاد الأوامر: بنقيس الاستخدام والفشل لكل أمر عشان نعرف فين الوجع الحقيقي.
+  const cmdKey = normalise(messageText(message))
+    .replace(/^\//, '')
+    .replace(/^[«»"'\[\]()]+/, '')
+    .replace(/[!؟?.,،؛;:…]+$/, '')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .join(' ')
+    .slice(0, 40);
+  let handled = false;
+  try {
+    handled = await handleCommand(env, message, { state, settings });
+  } catch (e) {
+    if (cmdKey) await bumpCommand(env, cmdKey, false).catch(() => {});
+    throw e;
+  }
+  if (handled && cmdKey) await bumpCommand(env, cmdKey, true).catch(() => {});
   if (handled) return { ok: true };
   if (await handleVoiceRequest(env, message)) return { ok: true };
   if (await handleGroupHumor(env, message)) return { ok: true };
@@ -511,7 +528,22 @@ export default {
         const res = await call(env, 'getChatMember', { chat_id: chat, user_id: me.result.id });
         member = res.ok ? res.result : { error: res.error || 'failed' };
       }
-      return Response.json({ bot: me.result?.username || null, id: me.result?.id || null, member });
+      // عدّاد الأوامر: أكتر ١٠ استخدامًا وأعلى ٥ في الفشل (آخر ٧ أيام).
+      let stats = null;
+      try {
+        const rows = await commandStats(env, 7);
+        stats = {
+          top_used: rows.slice(0, 10).map((r) => ({ name: r.name, ok: Number(r.ok_count), fail: Number(r.fail_count) })),
+          top_failed: [...rows]
+            .filter((r) => Number(r.fail_count) > 0)
+            .sort((a, b) => Number(b.fail_count) - Number(a.fail_count))
+            .slice(0, 5)
+            .map((r) => ({ name: r.name, ok: Number(r.ok_count), fail: Number(r.fail_count) })),
+        };
+      } catch {
+        stats = null;
+      }
+      return Response.json({ bot: me.result?.username || null, id: me.result?.id || null, member, stats });
     }
 
     if (url.pathname === '/setup') {

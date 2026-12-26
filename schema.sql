@@ -64,6 +64,16 @@ CREATE TABLE IF NOT EXISTS tag_queue (
   created_at  TEXT NOT NULL
 );
 
+-- عدّاد الأوامر: كل أمر اتنده كام مرة وكام مرة فشل، يوم بيوم.
+-- منه بنعرف الأوامر اللي الناس بتستخدمها واللي بتوجعهم بدل التخمين.
+CREATE TABLE IF NOT EXISTS cmd_stats (
+  day   TEXT NOT NULL,
+  name  TEXT NOT NULL,
+  ok    INTEGER NOT NULL,
+  count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, name, ok)
+);
+
 CREATE TABLE IF NOT EXISTS counters (
   day       TEXT PRIMARY KEY,
   requests  INTEGER NOT NULL DEFAULT 0

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 import { recordFlood, resetFlood } from '../src/protect.js';
 import { clearPanelFocus, openGroupPanel, rememberedGroup, rememberedGroupFor } from '../src/panel.js';
-import { defaultSettings, getSettings, run } from '../src/store.js';
+import { defaultSettings, getSettings, registerGroup, run } from '../src/store.js';
 import { makeEnv, uniqueChat } from './fake.js';
 
 test('عدّاد التكرار بيتكتب في D1 مرة كل 5 ثواني بالكتير، مش مع كل رسالة', async () => {
@@ -79,4 +79,31 @@ test('تنضيف الكرون بيمسح سجل الصوت القديم وفحو
   await cleanup(env);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM voice_log').get().n, 1, 'القديم اتمسح والجديد فضل');
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sub_checks').get().n, 1, 'القديم اتمسح والجديد فضل');
+});
+
+test('عدّاد الأوامر: بيعدّ الاستخدام والفشل لكل أمر', async () => {
+  const { bumpCommand, commandStats } = await import('../src/store.js');
+  const { env } = makeEnv();
+  await bumpCommand(env, 'سؤال', true);
+  await bumpCommand(env, 'سؤال', true);
+  await bumpCommand(env, 'سؤال', false);
+  await bumpCommand(env, 'الاعدادات', true);
+  const rows = await commandStats(env, 7);
+  const byName = Object.fromEntries(rows.map((r) => [r.name, r]));
+  assert.equal(Number(byName['سؤال'].ok_count), 2);
+  assert.equal(Number(byName['سؤال'].fail_count), 1);
+  assert.equal(Number(byName['الاعدادات'].ok_count), 1);
+  assert.equal(rows[0].name, 'سؤال', 'الترتيب بالأكتر استخدامًا');
+});
+
+test('أمر حقيقي في الجروب بيتسجل في العدّاد', async () => {
+  const { handleUpdate } = await import('../src/index.js');
+  const { env, db } = makeEnv({ owner: 1 });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'ج', 1);
+  await handleUpdate(env, { update_id: 1, message: { message_id: 2, date: 1, chat: { id: chat, type: 'supergroup' }, from: { id: 1, first_name: 'أ' }, text: 'التوب' } });
+  const row = db.prepare("SELECT name, ok, count FROM cmd_stats WHERE name = 'التوب'").get();
+  assert.ok(row, 'الأمر اتسجل');
+  assert.equal(Number(row.ok), 1);
+  assert.ok(Number(row.count) >= 1);
 });
