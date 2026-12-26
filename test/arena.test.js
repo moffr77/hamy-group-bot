@@ -267,3 +267,26 @@ test('rtlSafe بيعزل التعبير الرياضي بـLRI…PDI عشان م
   assert.equal(rtlSafe('كام 12 × 4؟'), 'كام \u206612 × 4\u2069؟');
   assert.equal(rtlSafe('ما ناتج 23 زائد 56؟'), 'ما ناتج 23 زائد 56؟', 'الكلمة مش محتاجة عزل');
 });
+
+// ---------- ترتيب عادل: الكلمة المبعترة مش بتطلع زي ما هي ----------
+
+test('الكلمة المبعترة مختلفة دايمًا عن الأصل، وبتحتوي نفس الحروف', async () => {
+  const { scrambleWord } = await import('../src/arena.js');
+  const words = ['مدرسة', 'كتاب', 'شمس', 'القاهرة', 'بحر'];
+  for (const w of words) {
+    const seen = new Set();
+    for (let i = 0; i < 200; i += 1) {
+      const out = scrambleWord(w);
+      assert.notEqual(out, w, `«${w}» طلعت زي ما هي`);
+      assert.deepEqual([...out].sort(), [...w].sort(), 'الحروف اتغيّرت');
+      seen.add(out);
+    }
+    assert.ok(seen.size > 3, `«${w}» بتطلع بنفس الترتيب: ${seen.size}`);
+  }
+});
+
+test('كلمة كل حروفها زي بعض: مفيش ترتيب تاني، بترجع زي ما هي', async () => {
+  const { scrambleWord } = await import('../src/arena.js');
+  assert.equal(scrambleWord('وو'), 'وو');
+  assert.equal(scrambleWord('وووو'), 'وووو');
+});

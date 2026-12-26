@@ -18,6 +18,32 @@ export const arena = new Map(); // chatId -> game
 // بنعزل التعبير بـLRI…PDI عشان يفضل بترتيبه مهما كان اتجاه السطر، حتى لو رجع رمز في البنك.
 const LRI = '\u2066';
 const PDI = '\u2069';
+// ترتيب عادل (Fisher–Yates). `sort(() => Math.random() - 0.5)` مش ترتيب عشوائي حقيقي:
+// بيسيب عناصر في مكانها أكتر من اللازم، فالكلمة المبعترة كانت بتطلع زي ما هي أحيانًا.
+const shuffle = (list) => {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+
+/** بيعبتر حروف الكلمة، وبيمنع إن الناتج يطلع هو نفس الكلمة (الحروف كلها مختلفة بس). */
+export const scrambleWord = (word) => {
+  const letters = [...String(word)];
+  if (new Set(letters).size < 2) return letters.join('');
+  for (let tries = 0; tries < 12; tries += 1) {
+    const out = shuffle(letters).join('');
+    if (out !== letters.join('')) return out;
+  }
+  // آخر حل: بدّل أول حرفين مختلفين — مضمون إن الناتج مختلف
+  const a = [...letters];
+  const i = a.findIndex((ch) => ch !== a[0]);
+  if (i > 0) [a[0], a[i]] = [a[i], a[0]];
+  return a.join('');
+};
+
 export const rtlSafe = (s) =>
   String(s ?? '').replace(/([0-9\u0660-\u0669]+(?:\s*[+×÷−\-%=]\s*[0-9\u0660-\u0669]+)+)/g, `${LRI}$1${PDI}`);
 
@@ -356,7 +382,7 @@ async function startFastImpl(env, message, settings) {
   }
   const word = pick(FAST);
   setGame(chatId, { type: 'fast', answer: normalise(word), started: Date.now() });
-  const letters = [...word].sort(() => Math.random() - 0.5).join('');
+  const letters = scrambleWord(word);
   return send(env, chatId, `⚡ <b>تحدي سريع</b>\nرتّب الحروف: <b>${letters}</b>\nأول واحد يكتب الكلمة الصح.`);
 }
 
@@ -598,10 +624,10 @@ async function startDominoImpl(env, message, settings) {
 
 /** توزيع القطع مع ضمان إن فيه حركة من الأول. */
 function dealDomino(state) {
-  const tiles = [];
+  let tiles = [];
   for (let a = 0; a <= 6; a += 1) for (let b = a; b <= 6; b += 1) tiles.push([a, b]);
   for (let deal = 0; deal < 40; deal += 1) {
-    tiles.sort(() => Math.random() - 0.5);
+    tiles = shuffle(tiles);
     state.players[0].hand = tiles.slice(0, 5);
     state.players[1].hand = tiles.slice(5, 10);
     const start = tiles[10] || [3, 3];
@@ -782,7 +808,7 @@ function mafiaBotKeyboard(state) {
 export async function startMafiaBot(env, message) {
   const chatId = message.chat.id;
   const me = { id: message.from.id, name: displayName(message.from), alive: true, me: true };
-  const names = [...MAFIA_NAMES].sort(() => Math.random() - 0.5).slice(0, 4);
+  const names = shuffle(MAFIA_NAMES).slice(0, 4);
   const mafiaIndex = Math.floor(Math.random() * names.length);
   const players = [me, ...names.map((n, i) => ({ id: 900 + i, name: n, alive: true, mafia: i === mafiaIndex }))];
   setGame(chatId, { type: 'mafia_bot', players, me, round: 1, phase: 'vote', lastEvent: pick(MAFIA_LINES.night) });
@@ -877,7 +903,7 @@ async function mafiaCallback(env, cb, action, arg) {
   if (action === 'go') {
     if (cb.from.id !== state.host) return answerCallback(env, cb.id, 'صاحب اللعبة بس اللي يبدأ.');
     if (state.players.length < 4) return answerCallback(env, cb.id, 'محتاج 4 لاعبين على الأقل.');
-    const shuffled = [...state.players].sort(() => Math.random() - 0.5);
+    const shuffled = shuffle(state.players);
     const mafiaCount = Math.max(1, Math.floor(shuffled.length / 4));
     shuffled.forEach((p, i) => {
       p.role = i < mafiaCount ? 'مافيا' : i === mafiaCount ? 'دكتور' : i === mafiaCount + 1 ? 'شريف' : 'مواطن';
