@@ -1135,13 +1135,31 @@ async function trueFalseAnswer(env, cb, id, value) {
   const truth = state.isTrue ? 'صح' : 'غلط';
   if (picked !== state.isTrue) {
     end(chatId);
-    await answerCallback(env, cb.id, 'غلط ❌');
-    return edit(env, chatId, cb.message.message_id, `❌ <b>غلط</b> · ${escapeHtml(displayName(cb.from))}\n<b>${escapeHtml(state.text)}</b>\nالصح: <b>${truth}</b>`, { reply_markup: againKeyboard('g:tf') });
+    await answerCallback(env, cb.id, 'إجابتك غلط ❌');
+    return edit(
+      env,
+      chatId,
+      cb.message.message_id,
+      `❌ <b>إجابتك غلط</b> · ${escapeHtml(displayName(cb.from))}\n`
+        + `<b>${escapeHtml(state.text)}</b>\n`
+        + `الجملة دي <b>${truth}</b> — والإجابة الصح <b>${truth}</b>، مش ${picked ? 'صح' : 'غلط'}.\n`
+        + '🪙 مفيش نقط المرة دي',
+      { reply_markup: againKeyboard('g:tf') },
+    );
   }
   end(chatId);
   await award(env, chatId, cb.from.id, 5);
-  await answerCallback(env, cb.id, 'صح ✅ 5 نقط');
-  return edit(env, chatId, cb.message.message_id, `✅ <b>صح</b> · ${escapeHtml(displayName(cb.from))}\n<b>${escapeHtml(state.text)}</b>\n🪙 5 نقط`, { reply_markup: againKeyboard('g:tf') });
+  await answerCallback(env, cb.id, 'إجابتك صح ✅ 5 نقط');
+  return edit(
+    env,
+    chatId,
+    cb.message.message_id,
+    `✅ <b>إجابتك صح</b> · ${escapeHtml(displayName(cb.from))}\n`
+      + `<b>${escapeHtml(state.text)}</b>\n`
+      + `الجملة دي <b>${truth}</b> — وإنت قلت صح.\n`
+      + '🪙 <b>5 نقط</b>',
+    { reply_markup: againKeyboard('g:tf') },
+  );
 }
 
 // ---------------- 14) أكمل المثل ----------------

@@ -47,3 +47,18 @@ test('«صح ولا غلط» في الخاص: اللعبة تبدأ، والزر
   const answered = after.filter((c) => c.method === 'editMessageText').map((c) => c.body.text || '').join('\n');
   assert.match(answered, /✅|❌/, 'الزرار لازم يرد بنتيجة مش «السؤال ده خلص»');
 });
+
+test('«صح ولا غلط»: الرد بيقول حكم صريح + النقط (مش عنوان مبهم)', async () => {
+  const { env, calls } = makeEnv({ owner: USER });
+  await handleUpdate(env, priv('صح ولا غلط'));
+  const start = calls.filter((c) => c.method === 'sendMessage').at(-1);
+  const kb = typeof start.body.reply_markup === 'string' ? JSON.parse(start.body.reply_markup) : start.body.reply_markup;
+  const tf = kb.inline_keyboard.flat().filter((b) => String(b.callback_data).startsWith('tf:'));
+  arena.clear();
+  const before = calls.length;
+  await handleUpdate(env, press(tf[0].callback_data));
+  const edited = calls.slice(before).filter((c) => c.method === 'editMessageText').at(-1).body.text;
+  assert.match(edited, /إجابتك (صح|غلط)/, 'حكم صريح على إجابة العضو');
+  assert.match(edited, /الجملة دي <b>(صح|غلط)<\/b>/, 'بيقول الجملة كانت صح ولا غلط');
+  assert.match(edited, /نقط|مفيش نقط/, 'وبيقول النقط');
+});
