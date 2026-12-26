@@ -118,7 +118,10 @@ function shuffle(list) {
 
 /** بيحوّل حقيقة + 3 اختيارات غلط لسؤال بأربع اختيارات مرتبة عشوائيًا. */
 function four(q, correct, pool, cat, level = 1) {
-  const wrong = shuffle(pool.filter((x) => x !== correct)).slice(0, 3);
+  // pool ممكن يكون فيه قيم مكررة (عاصمتين بنفس الاسم، عنصرين بنفس الرمز)،
+  // ولو سحبنا منهم ٣ عشوائي ممكن يطلع اختيارين متطابقين — والسؤال كان بيتشال
+  // بعد كده في dedupe بشكل عشوائي، فالبنك كان بيتغيّر من تشغيل لتشغيل.
+  const wrong = shuffle([...new Set(pool.filter((x) => x !== correct))]).slice(0, 3);
   if (wrong.length < 3) return null;
   const options = shuffle([correct, ...wrong]);
   return { q, options, answer: options.indexOf(correct), cat, level };
@@ -212,7 +215,8 @@ function importPacks() {
   const out = [];
   for (const pack of [...Object.values(PACKS), ...Object.values(EXTRA_PACKS), ...Object.values(MORE_PACKS), ...Object.values(MORE2_PACKS), ...Object.values(MORE3_PACKS), ...Object.values(MORE4_PACKS)]) {
     for (const [q, correct, w1, w2, w3, level] of pack.rows) {
-      const options = [correct, w1, w2, w3].sort(() => Math.random() - 0.5);
+      // ترتيب عادل بدل sort(() => Math.random() - 0.5) اللي بيدّي توزيع مايل
+      const options = shuffle([correct, w1, w2, w3]);
       out.push({ q, options, answer: options.indexOf(correct), cat: pack.cat, level });
     }
   }
