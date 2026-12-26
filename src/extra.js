@@ -66,9 +66,21 @@ export function shopCard(points = 0) {
 }
 
 async function spend(env, chatId, userId, cost) {
-  const row = await first(env, 'SELECT points FROM members WHERE chat_id = ? AND user_id = ?', [chatId, userId]);
-  if (!row || row.points < cost) return false;
-  await run(env, 'UPDATE members SET points = points - ? WHERE chat_id = ? AND user_id = ?', [cost, chatId, userId]);
+  // خصم مشروط في كتابة واحدة. قبل كده كنا بنقرا الرصيد وبعدين نخصم، فلو تليجرام
+  // بعت نفس الـcallback مرتين بسرعة، الاتنين بيشوفوا نفس الرصيد وينزل تحت الصفر.
+  const res = await run(
+    env,
+    'UPDATE members SET points = points - ? WHERE chat_id = ? AND user_id = ? AND points >= ?',
+    [cost, chatId, userId, cost],
+  );
+  if (!res || !res.meta || !(res.meta.changes > 0)) return false;
+  // سطر سالب في السجل عشان سجل النقط يطابق الرصيد. التوب بيقرا amount > 0 فمش بيتأثر.
+  await run(env, 'INSERT INTO points_log (chat_id, user_id, first_name, amount, at) VALUES (?, ?, NULL, ?, ?)', [
+    chatId,
+    userId,
+    -Math.abs(cost),
+    new Date().toISOString(),
+  ]).catch(() => {});
   return true;
 }
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { makeEnv, uniqueChat, sent, textOf } from './fake.js';
 import { handleUpdate } from '../src/index.js';
-import { getSettings, registerGroup, saveSettings, addPoints, first, all } from '../src/store.js';
+import { getSettings, registerGroup, saveSettings, addPoints, first, all, run } from '../src/store.js';
 import { rankOf, rankLine, zikrOf, parseReminder, parseMuteDuration, drainReminders, weeklyReport, buyItem, SHOP } from '../src/extra.js';
 
 const OWNER = 1;
@@ -201,4 +201,25 @@ test('نقط التفاعل: الريأكشن على رسالة حد بيديل�
     },
   });
   assert.equal((await all(env, 'SELECT amount FROM points_log WHERE user_id = ?', [other])).length, 0, 'الشيل مش بيدي نقط');
+});
+
+test('المتجر: الخصم مش بينزل بالرصيد تحت الصفر، وبيتسجل في السجل', async () => {
+  const { env, chat } = await scene();
+  await addPoints(env, chat, MEMBER, SHOP.luck.cost, 'سارة');
+  const bought = await buyItem(env, chat, MEMBER, 'luck');
+  assert.equal(bought.ok, true, 'معاه بالظبط قيمة الحاجة');
+  const after = await first(env, 'SELECT points FROM members WHERE chat_id = ? AND user_id = ?', [chat, MEMBER]);
+  assert.ok(after.points >= 0, `الرصيد نزل تحت الصفر: ${after.points}`);
+  const spent = await first(
+    env,
+    'SELECT SUM(amount) AS total FROM points_log WHERE chat_id = ? AND user_id = ? AND amount < 0',
+    [chat, MEMBER],
+  );
+  assert.equal(spent.total, -SHOP.luck.cost, 'الخصم مسجل بالسالب في السجل');
+  // الرصيد صفر: أي شراء تاني لازم يفشل وما ينزلش بالرصيد تحت الصفر
+  await run(env, 'UPDATE members SET points = 0 WHERE chat_id = ? AND user_id = ?', [chat, MEMBER]);
+  const second = await buyItem(env, chat, MEMBER, 'luck');
+  assert.equal(second.ok, false, 'مفيش رصيد كفاية للمرة التانية');
+  const final = await first(env, 'SELECT points FROM members WHERE chat_id = ? AND user_id = ?', [chat, MEMBER]);
+  assert.equal(final.points, 0, 'الرصيد فضل صفر مش سالب');
 });
