@@ -1,6 +1,6 @@
 // Cyborg — بوت جروبات مستقل: Worker منفصل، توكن منفصل، تخزين منفصل.
 import { call, setWebhook, getWebhookInfo, getMe, sendMessage, leaveChat, deleteMessage, answerCallback, editMessage } from './tg.js';
-import { budget, first, all, getSettings, registerGroup, deactivateGroup, touchMember, addPoints, run, dbStatus, seenRecently, markSeen, cleanupState } from './store.js';
+import { budget, first, all, getSettings, registerGroup, deactivateGroup, touchMember, addPoints, run, dbStatus, seenRecently, markSeen, cleanupState, noteHandlerError } from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
 import { displayName, escapeHtml, floodKey, messageText, normalise } from './text.js';
 import { sendMainCard, sendWelcome } from './features.js';
@@ -458,8 +458,24 @@ export default {
         last_error: info?.last_error_message || null,
         last_error_at: info?.last_error_date ? new Date(info.last_error_date * 1000).toISOString() : null,
       };
+      // استثناءات معالجة التحديثات: العدّاد وآخر خطأ، من D1.
+      let handlers = { errors: 0, last_error: null, last_error_at: null };
+      try {
+        const countRow = await first(env, "SELECT value FROM config WHERE key = 'handler_error_count'");
+        const lastRow = await first(env, "SELECT value FROM config WHERE key = 'handler_last_error'");
+        const last = lastRow?.value ? JSON.parse(lastRow.value) : null;
+        handlers = {
+          errors: Number(countRow?.value || 0),
+          last_error: last ? `${last.where}: ${last.error}` : null,
+          last_error_at: last?.at || null,
+        };
+      } catch {
+        handlers = { errors: 0, last_error: null, last_error_at: null };
+      }
+      const recentHandlerError = handlers.last_error_at && Date.now() - Date.parse(handlers.last_error_at) < 3600_000;
       const warn = [];
       if (!me.ok) warn.push('telegram');
+      if (recentHandlerError) warn.push('handler_error');
       if (webhook.matches === false) warn.push('webhook_url');
       if (webhook.last_error) warn.push('webhook_error');
       if (cron.ok === false) warn.push('cron_stale');
@@ -474,6 +490,7 @@ export default {
         db: { ...db, last_error_stored: stored },
         cron,
         webhook,
+        handlers,
         warn,
       });
     }
@@ -514,7 +531,8 @@ export default {
     } catch {
       return new Response('ok');
     }
-    ctx.waitUntil(handleUpdate(env, update).catch(() => {}));
+    // أي استثناء هنا كان بيتبلع في صمت: العضو بياخد سكوت ومفيش أثر في أي مكان.
+    ctx.waitUntil(handleUpdate(env, update).catch((e) => noteHandlerError(env, 'update', e)));
     return new Response('ok');
   },
 

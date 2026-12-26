@@ -272,6 +272,32 @@ export async function resetStreak(env, chatId, userId) {
   await run(env, 'UPDATE members SET streak = 0 WHERE chat_id = ? AND user_id = ?', [chatId, userId]);
 }
 
+/**
+ * استثناء في معالجة تحديث: قبل كده كان بيتبلع في `.catch(() => {})` فالعضو بياخد
+ * سكوت من غير أي أثر. بنسجّل العدّاد وآخر خطأ في D1 عشان /health يوريهم.
+ */
+export async function noteHandlerError(env, where, error) {
+  try {
+    const payload = {
+      where: String(where || 'update').slice(0, 40),
+      error: String(error?.message || error || 'unknown').slice(0, 300),
+      at: new Date().toISOString(),
+    };
+    await run(
+      env,
+      "INSERT INTO config (key, value) VALUES ('handler_last_error', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      [JSON.stringify(payload)],
+    );
+    await run(
+      env,
+      "INSERT INTO config (key, value) VALUES ('handler_error_count', '1') ON CONFLICT(key) DO UPDATE SET value = CAST(CAST(value AS INTEGER) + 1 AS TEXT)",
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function topMembers(env, chatId, limit = 10) {
   // الرصيد من members (الحقيقة)، والاسم من members وإلا آخر اسم اتسجل في السجل —
   // عشان الأعضاء اللي نقطهم اتسجلت قبل ما members.first_name يتكتب ما يطلعوش «لاعب».

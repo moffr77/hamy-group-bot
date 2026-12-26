@@ -142,3 +142,38 @@ test('مهمة فشلت مرة وبعدين نجحت: التحذير بيروح'
   assert.equal(body.cron.tasks.daily.ok, true);
   assert.deepEqual(body.warn, []);
 });
+
+// ---------- استثناءات معالجة التحديثات: مش بتتبلع في صمت ----------
+
+test('استثناء في معالجة تحديث بيتسجل ويبان في /health', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const { env } = makeEnv();
+  env.WEBHOOK_SECRET = 's3cret';
+  // تحديث بايظ (من غير chat) بيخلّي المعالجة ترمي — تيليجرام ما بيبعتهوش، بس بيثبت المسار
+  const res = await worker.fetch(
+    new Request('https://bot.test/', {
+      method: 'POST',
+      headers: { 'X-Telegram-Bot-Api-Secret-Token': 's3cret', 'content-type': 'application/json' },
+      body: JSON.stringify({ update_id: 1, message: { message_id: 2, text: 'هاي' } }),
+    }),
+    env,
+    { waitUntil: (p) => p },
+  );
+  assert.equal(res.status, 200, 'الرد لتيليجرام بيفضل 200');
+  await new Promise((r) => setTimeout(r, 50));
+  const body = await (await worker.fetch(new Request('https://bot.test/health'), env, {})).json();
+  assert.ok(body.handlers.errors >= 1, 'العدّاد زاد');
+  assert.match(body.handlers.last_error, /update:/);
+  assert.ok(body.warn.includes('handler_error'), 'التحذير ظاهر');
+});
+
+test('noteHandlerError بيسجّل في D1 وبيعدّ', async () => {
+  const { noteHandlerError } = await import('../src/store.js');
+  const { env } = makeEnv();
+  assert.equal(await noteHandlerError(env, 'update', new Error('boom')), true);
+  assert.equal(await noteHandlerError(env, 'update', new Error('boom2')), true);
+  const count = await first(env, "SELECT value FROM config WHERE key = 'handler_error_count'");
+  assert.equal(Number(count.value), 2);
+  const last = await first(env, "SELECT value FROM config WHERE key = 'handler_last_error'");
+  assert.match(last.value, /boom2/);
+});
