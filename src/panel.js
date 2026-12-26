@@ -172,7 +172,7 @@ export function dashboardCaption({ groups = [], statuses = {}, page = 0, cap = 7
   const slice = groups.slice(start, start + PAGE);
   const locked = slice.reduce((sum, g) => sum + (statuses[g.chat_id]?.locks || 0), 0);
   const body = [
-    `الجروبات: <b>${ar(groups.length)}</b> من ${ar(cap)} · ${degraded ? 'الوضع مخفف' : 'الوضع طبيعي'}`,
+    `جروبات البوت: <b>${ar(groups.length)}</b> من ${ar(cap)} · ${degraded ? 'الوضع مخفف' : 'الوضع طبيعي'}`,
     slice.length ? `في الصفحة دي: ${ar(slice.length)} جروب · ${ar(locked)} قفل شغال` : 'مفيش جروبات لسه',
     slice.length ? '' : 'ضيفني لجروبك وارفعني مشرف وهتلاقيه هنا',
   ].filter(Boolean);

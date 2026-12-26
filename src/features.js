@@ -111,7 +111,7 @@ export const HELP_TEXT = themed({
   title: 'كل المميزات',
   status: 'اللي بيعمله Cyborg',
   body: ['🛡 حماية · 🎮 10 ألعاب · 🏆 نقط وتوب', '🤫 همسة · 💌 صارحني · 📖 قرآن · ✨ زخرفة'],
-  foot: 'في الخاص كل قسم بزراره — وفي الجروب اكتب اسم القسم',
+  foot: 'في الجروب اكتب: نقاطي · التوب · الالعاب · سؤال · همسه · صارحني · قران · الاعدادات',
 });
 
 
@@ -864,7 +864,7 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, V.allLocks(value));
   }
 
-  if (['الاعدادات', 'اعدادات', 'cyborg', 'سايبورج', 'حامي'].includes(raw)) {
+  if (['الاعدادات', 'اعدادات', 'لوحة التحكم', 'لوحه التحكم', 'التحكم', 'cyborg', 'سايبورج', 'حامي'].map(normalise).includes(raw)) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
     return openPanel(env, chatId);
   }
@@ -943,7 +943,7 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, RULES_TEXT);
   }
 
-  if ([normalise('السؤال التالي'), 'سؤال تالي', 'سؤال تاني', 'سؤال جديد'].includes(raw)) {
+  if (['السؤال التالي', 'سؤال تالي', 'سؤال تاني', 'سؤال جديد', 'سؤال اليوم', 'سؤال النهاردة'].map(normalise).includes(raw)) {
     return postQuestion(env, chatId);
   }
 
@@ -1157,6 +1157,15 @@ export async function handleCommand(env, message, ctx) {
     );
   }
 
+  // أوامر الخاص اللي ملهاش معنى في الجروب: مفيش سكوت — بنقول للمستخدم يفتح الخاص.
+  if (DM_ONLY.has(raw)) {
+    return sendMessage(
+      env,
+      chatId,
+      'الأمر ده في الخاص يا معلم — افتح البوت في الخاص وأنا أوريك كل حاجة 👇',
+      { reply_markup: { inline_keyboard: [[{ text: 'افتح البوت في الخاص', url: 'https://t.me/HamyGroupBot?start=menu' }]] } },
+    );
+  }
   return null;
 }
 
@@ -1348,6 +1357,12 @@ export async function sendWelcome(env, chat, user, settings) {
   return res;
 }
 
+// أوامر موجودة في الخاص بس — في الجروب بنقول للمستخدم يفتح الخاص بدل السكوت.
+const DM_ONLY = new Set(
+  ['جروباتي', 'لوحة التحكم', 'التحكم', 'الادارة', 'ضيفني', 'ضيفني لجروبك',
+    'كل المميزات', 'المميزات', 'عن البوت', 'ازاي اشغله'].map(normalise),
+);
+
 export const RULES_TEXT =
   '📜 <b>قوانين الجروب في سطرين</b>\n' +
   '1. احترام متبادل — مفيش سب ولا تنمر.\n' +
@@ -1443,6 +1458,7 @@ export async function onJoinRequest(env, update, settings) {
     return { ok: Boolean(res?.ok) };
   }
   return { ok: true };
+
 }
 
 
@@ -1532,14 +1548,30 @@ export function menuRoutes() {
 const START_WORDS = new Set(['start', 'ابدا', 'القائمه', 'القايمه', 'منيو', 'menu', 'هاي', 'هلا']);
 
 /** جروبات العضو اللي البوت فيها وهو مشرف عليها. */
+// جروبات الاختبار مش بتتحسب مع جروبات المستخدم الحقيقية.
+const TEST_CHATS = new Set(['-5235880963']);
+
+/** جروبات المستخدم الحقيقية: اللي شافها فعلًا (members) + اللي هو مشرف فيها. */
 export async function groupsFor(env, userId) {
-  const rows = await all(env, 'SELECT chat_id, title FROM groups WHERE active = 1 ORDER BY created_at DESC LIMIT 20', []);
-  const mine = [];
-  for (const row of rows) {
-    const role = await roleOf(env, row.chat_id, userId);
-    if (isAdminRole(role)) mine.push(row);
+  const out = new Map();
+  const mine = await all(
+    env,
+    `SELECT m.chat_id AS chat_id, COALESCE(g.title, CAST(m.chat_id AS TEXT)) AS title
+       FROM members m
+       LEFT JOIN groups g ON g.chat_id = m.chat_id
+      WHERE m.user_id = ? AND m.chat_id < 0
+      ORDER BY m.last_seen DESC
+      LIMIT 20`,
+    [userId],
+  );
+  for (const row of mine) out.set(String(row.chat_id), row);
+  const bots = await all(env, 'SELECT chat_id, title FROM groups WHERE active = 1 ORDER BY created_at DESC LIMIT 20', []);
+  for (const g of bots) {
+    if (out.has(String(g.chat_id))) continue;
+    const role = await roleOf(env, g.chat_id, userId);
+    if (isAdminRole(role)) out.set(String(g.chat_id), g);
   }
-  return mine;
+  return [...out.values()].filter((r) => !TEST_CHATS.has(String(r.chat_id)));
 }
 
 export async function sendMainCard(env, userId) {
@@ -1733,6 +1765,10 @@ export async function handlePrivate(env, message) {
   if (dmCalc) return sendMessage(env, userId, dmCalc);
   const dmSummary = await summarizeReply(env, message, user);
   if (dmSummary) return sendMessage(env, userId, dmSummary);
+  // «سؤال اليوم» في الخاص — كان بيروح للموديل فيرد بإجابة سؤال قديم.
+  if (['سؤال اليوم', 'سؤال النهاردة', 'السؤال التالي', 'سؤال تاني', 'سؤال جديد'].map(normalise).includes(dmRaw)) {
+    return postQuestion(env, userId);
+  }
   // الزخرفة في الخاص: الكارت بيقول «اكتب: زخرفه محمد» فلازم الأمر يشتغل هنا.
   const dmZakhrafa = messageText(message).trim().match(/^زخرف(?:ه|ة)\s+([\s\S]+)$/);
   if (dmZakhrafa) return sendZakhrafa(env, userId, dmZakhrafa[1]);

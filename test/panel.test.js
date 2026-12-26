@@ -55,7 +55,7 @@ test('اللوحة بتعرض كل جروبات صاحب البوت وحالة �
   await openDashboard(env, OWNER);
   const caption = lastCaption(calls);
   assert.match(caption, /لوحة التحكم/);
-  assert.match(caption, /الجروبات: <b>1<\/b>/);
+  assert.match(caption, /جروبات البوت: <b>1<\/b>/);
   assert.match(caption, /1 قفل شغال/);
   const buttons = buttonsOf(calls);
   assert.ok(buttons.some((b) => b.callback_data === `p:${chat}:home`), 'كل جروب ليه زرار');
