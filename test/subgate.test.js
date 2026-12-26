@@ -231,3 +231,25 @@ test('«تحققت» بعد الاشتراك: الواجهة الرئيسية ع
   const edit = sent(calls, 'editMessageText').at(-1);
   assert.deepEqual(edit.body.reply_markup.inline_keyboard, []);
 });
+
+test('تلات قنوات: الخاص بيطلب التلاتة، والرسالة فيها زرار لكل واحدة', async () => {
+  const U = 9099; // مستخدم جديد عشان كولداون رسالة الاشتراك (١٠ دقايق) ميمنعش الاختبار
+  const CH = { '-1005721449130': [], '-1003945976264': [], '-1005890976345': [U] };
+  const { env, calls } = makeEnv({ owner: 1, channels: CH });
+  await addGateChannel(env, '-1005721449130', 'سورس Cyborg', 'https://t.me/CyborgSource');
+  await addGateChannel(env, '-1003945976264', '٢٠١ كتب Pdf', 'https://t.me/cCFIWnW4qXIzM2Q0');
+  await addGateChannel(env, '-1005890976345', 'حبر على ورق', 'https://t.me/hibr_ala_waraq');
+
+  const sub = await isSubscribed(env, U);
+  assert.equal(sub.ok, false, 'مشترك في واحدة بس → البوابة مقفولة');
+  assert.equal(sub.missing.length, 2, 'الناقص قناتين');
+
+  await sendGate(env, U, U, sub);
+  const msg = calls.filter((c) => c.method === 'sendMessage' && String(c.body.chat_id) === String(U)).at(-1);
+  const kb = typeof msg.body.reply_markup === 'string' ? JSON.parse(msg.body.reply_markup) : msg.body.reply_markup;
+  const buttons = kb.inline_keyboard.flat().map((b) => b.text);
+  assert.ok(buttons.some((t) => /سورس Cyborg/.test(t)), 'زرار القناة الأولى');
+  assert.ok(buttons.some((t) => /كتب Pdf/.test(t)), 'زرار القناة التانية');
+  assert.ok(buttons.some((t) => /تحققت/.test(t)), 'زرار التحقق');
+  assert.ok(!buttons.some((t) => /حبر على ورق/.test(t)), 'المشترك فيها مش بيتبعتله زرار');
+});
