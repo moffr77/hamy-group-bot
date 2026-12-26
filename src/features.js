@@ -36,6 +36,7 @@ import {
   seenRecently,
   touchMember,
   topMembers,
+  topMembersAll,
   warningsFor,
 } from './store.js';
 import { mute, unmute } from './protect.js';
@@ -964,19 +965,16 @@ export async function handleCommand(env, message, ctx) {
   }
 
   // اختصارات بيكتبها الناس في الجروب
-  if (['التوب', 'توب', 'توب الاسبوع', 'توب الاسبوع'].includes(raw)) {
-    const since = new Date(Date.now() - 7 * 86400000).toISOString();
-    const rows = await all(
-      env,
-      'SELECT first_name, SUM(amount) AS total FROM points_log WHERE chat_id = ? AND at >= ? AND amount > 0 GROUP BY user_id ORDER BY total DESC LIMIT 10',
-      [chatId, since],
-    );
-    if (!rows.length) return sendMessage(env, chatId, 'مفيش نقاط اتجمعت الأسبوع ده لسه — العبوا واتفاعلوا.');
+  if (['التوب', 'توب', 'توب الاسبوع'].includes(raw)) {
+    // اللوحة بتقرا الرصيد الحالي (members.points) مش مجموع السجل — عشان اللي بيشتري
+    // من المتجر يبان برصيده الفعلي، مش بنقطه القديمة قبل الخصم.
+    const rows = await topMembers(env, chatId, 10);
+    if (!rows.length) return sendMessage(env, chatId, 'مفيش نقاط لسه — العبوا واتفاعلوا.');
     const withRanks = rows.map((r, i) => {
-      const rank = rankOf(Number(r.total));
-      return `${ar(i + 1)}. ${escapeHtml(r.first_name || 'لاعب')} — ${ar(r.total)} · ${rank.emoji} ${rank.name}`;
+      const rank = rankOf(Number(r.points));
+      return `${ar(i + 1)}. ${escapeHtml(r.first_name || 'لاعب')} — ${ar(r.points)} · ${rank.emoji} ${rank.name}`;
     });
-    return sendMessage(env, chatId, `<b>توب الأسبوع</b>\n${withRanks.join('\n')}`);
+    return sendMessage(env, chatId, `<b>توب النقط</b>\n${withRanks.join('\n')}`);
   }
 
   if (['المتجر', 'متجر'].includes(raw)) {
@@ -1007,16 +1005,11 @@ export async function handleCommand(env, message, ctx) {
 
   // ------- دفعة المميزات الجديدة -------
   if (raw === 'توب الاسبوع' || raw === 'توب الأسبوع' || raw === 'توب الشهر') {
-    const days = raw.includes('شهر') ? 30 : 7;
-    const since = new Date(Date.now() - days * 86400000).toISOString();
-    const rows = await all(
-      env,
-      'SELECT user_id, first_name, SUM(amount) AS total FROM points_log WHERE chat_id = ? AND at >= ? AND amount > 0 GROUP BY user_id ORDER BY total DESC LIMIT 10',
-      [chatId, since],
-    );
-    if (!rows.length) return sendMessage(env, chatId, `مفيش نقاط اتجمعت في آخر ${ar(days)} يوم.`);
-    const body = rows.map((r, i) => `${ar(i + 1)}. ${escapeHtml(r.first_name || 'لاعب')} — ${ar(r.total)}`).join('\n');
-    return sendMessage(env, chatId, `<b>توب ${days === 30 ? 'الشهر' : 'الأسبوع'}</b>\n${body}`);
+    // نفس لوحة الرصيد: رقم واحد في كل مكان، ومطابق لـmembers.points.
+    const rows = await topMembers(env, chatId, 10);
+    if (!rows.length) return sendMessage(env, chatId, 'مفيش نقاط لسه.');
+    const body = rows.map((r, i) => `${ar(i + 1)}. ${escapeHtml(r.first_name || 'لاعب')} — ${ar(r.points)}`).join('\n');
+    return sendMessage(env, chatId, `<b>توب النقط</b>\n${body}`);
   }
 
   if (raw === 'متجر') {
@@ -1828,12 +1821,9 @@ export async function handlePrivate(env, message) {
     return sendCard(env, userId, { banner: 'quran', caption: menuText(0), buttons: surahKeyboard(0).inline_keyboard });
   }
   if (route === 'top') {
-    const rows = await all(
-      env,
-      'SELECT first_name, SUM(amount) AS total FROM points_log WHERE amount > 0 GROUP BY user_id ORDER BY total DESC LIMIT 10',
-    );
+    const rows = await topMembersAll(env, 10);
     if (!rows.length) return sendMessage(env, userId, 'مفيش نقاط لسه — العب في الجروبات واجمع نقط.', { reply_markup: { inline_keyboard: [[{ text: '✨ كل المميزات', callback_data: 'c:all' }]] } });
-    const body = rows.map((r, i) => `${ar(i + 1)}. ${escapeHtml(r.first_name || 'لاعب')} — ${ar(r.total)}`).join('\n');
+    const body = rows.map((r, i) => `${ar(i + 1)}. ${escapeHtml(r.first_name || 'لاعب')} — ${ar(r.points)}`).join('\n');
     return sendMessage(env, userId, `<b>توب البوت كله</b>\n${body}`, { reply_markup: { inline_keyboard: [[{ text: '🏆 نقاطي', callback_data: 'c:points' }, { text: '✨ كل المميزات', callback_data: 'c:all' }]] } });
   }
   const card = CARD[route];

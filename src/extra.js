@@ -159,9 +159,10 @@ export function statsCard(stats) {
 // ---------------- التقرير الأسبوعي ----------------
 export async function weeklyReport(env, chatId) {
   const since = new Date(Date.now() - 7 * 86400000).toISOString();
+  // صافي الأسبوع: بنجمع بالسالب كمان، عشان اللي اشترى من المتجر ما يبانش بنقطه قبل الخصم.
   const rows = await all(
     env,
-    'SELECT user_id, first_name, SUM(amount) AS total FROM points_log WHERE chat_id = ? AND at >= ? AND amount > 0 GROUP BY user_id ORDER BY total DESC LIMIT 10',
+    'SELECT user_id, first_name, SUM(amount) AS total FROM points_log WHERE chat_id = ? AND at >= ? GROUP BY user_id HAVING total > 0 ORDER BY total DESC LIMIT 10',
     [chatId, since],
   );
   const games = await first(env, 'SELECT COUNT(*) AS n FROM game_log WHERE chat_id = ? AND at >= ?', [chatId, since]);
@@ -176,7 +177,7 @@ export async function weeklyReport(env, chatId) {
       const rank = rankOf(Number(r.total));
       return `${ar(i + 1)}. ${escapeHtml(r.first_name || 'لاعب')} — ${ar(r.total)} · ${rank.emoji} ${rank.name}`;
     })
-    : ['مفيش نقاط اتجمعت الأسبوع ده.'];
+    : ['مفيش نقاط صافية الأسبوع ده.'];
   const activity = [
     `🎮 ${ar(games?.n || 0)} لعبة`,
     `🤫 ${ar(whispers?.n || 0)} همسة`,
@@ -194,7 +195,7 @@ export async function weeklyReport(env, chatId) {
   return { banner: 'main', caption: card({
     title: 'تقرير الأسبوع',
     status: 'آخر ٧ أيام',
-    body: [...lines, '', '🏆 <b>أنشط ١٠</b>', ...top],
+    body: [...lines, '', '🏆 <b>أنشط ١٠ (صافي النقط بعد الخصم)</b>', ...top],
     foot: 'بيتنزل كل أسبوع لوحده، وتقدر تطلبه بأمر «تقرير»',
   }) };
 }

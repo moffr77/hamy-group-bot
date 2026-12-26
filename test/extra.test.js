@@ -41,15 +41,29 @@ test('«نقاطي» بيعرض الرتبة واللقب', async () => {
   assert.match(out, /محترف/);
 });
 
-test('التوب الأسبوعي بيجمع النقاط من السجل', async () => {
+test('توب النقط بيقرا الرصيد الحالي مش مجموع السجل', async () => {
   const { env, calls, chat } = await scene();
   await addPoints(env, chat, MEMBER, 100, 'سارة');
   await addPoints(env, chat, 88, 40, 'أحمد');
   await handleUpdate(env, msg(chat, MEMBER, 'توب الاسبوع'));
   const out = textOf(sent(calls, 'sendMessage').at(-1));
-  assert.match(out, /توب الأسبوع/);
-  assert.match(out, /سارة/);
-  assert.match(out, /140|100/);
+  assert.match(out, /توب النقط/);
+  assert.match(out, /100/);
+  assert.match(out, /40/);
+});
+
+test('عضو عنده ١٠٠ يشتري بـ٤٠: بيبان في التوب بـ٦٠ مش ١٠٠', async () => {
+  const { env, calls, chat } = await scene();
+  await addPoints(env, chat, MEMBER, 100, 'سارة');
+  const before = await first(env, 'SELECT points FROM members WHERE chat_id = ? AND user_id = ?', [chat, MEMBER]);
+  assert.equal(before.points, 100);
+  // نفس اللي بيحصل في المتجر: خصم في members + سطر سالب في السجل
+  await run(env, 'UPDATE members SET points = points - 40 WHERE chat_id = ? AND user_id = ?', [chat, MEMBER]);
+  await run(env, 'INSERT INTO points_log (chat_id, user_id, first_name, amount, at) VALUES (?, ?, NULL, ?, ?)', [chat, MEMBER, -40, new Date().toISOString()]);
+  await handleUpdate(env, msg(chat, MEMBER, 'التوب'));
+  const out = textOf(sent(calls, 'sendMessage').at(-1));
+  assert.match(out, /60/, 'الرصيد بعد الخصم');
+  assert.doesNotMatch(out, /— 100/, 'مش نقطته القديمة');
 });
 
 test('المتجر: بيخصم النقاط وبيعطي حظ', async () => {

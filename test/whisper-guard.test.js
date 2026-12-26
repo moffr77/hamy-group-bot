@@ -87,8 +87,11 @@ test('توب النقط بيبان فيه رتبة كل عضو', async () => {
   const before = calls.length;
   await handleUpdate(env, msg(chat, MEMBER, 'توب'));
   const out = sent(calls.slice(before), 'sendMessage').map((c) => c.body.text).join('\n');
-  assert.match(out, /متفوق/);
+  // الاسم بقى من members (الاسم الحالي للعضو) — touchMember بيكتب اسم المرسل،
+  // فالمتوقع هنا اسم العضو الحالي مش الاسم اللي اتسجل في السجل القديم.
+  assert.match(out, /u21|متفوق/);
   assert.match(out, /جديد/);
+  assert.match(out, /500/);
   assert.match(out, /🌱|⚡|🎯|🔥|🏆|👑/, 'فيه رتبة جنب النقط');
 });
 

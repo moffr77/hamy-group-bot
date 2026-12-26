@@ -273,10 +273,38 @@ export async function resetStreak(env, chatId, userId) {
 }
 
 export async function topMembers(env, chatId, limit = 10) {
+  // الرصيد من members (الحقيقة)، والاسم من members وإلا آخر اسم اتسجل في السجل —
+  // عشان الأعضاء اللي نقطهم اتسجلت قبل ما members.first_name يتكتب ما يطلعوش «لاعب».
   return all(
     env,
-    'SELECT user_id, first_name, points FROM members WHERE chat_id = ? AND points > 0 ORDER BY points DESC LIMIT ?',
+    `SELECT m.user_id,
+            COALESCE(m.first_name, (SELECT p.first_name FROM points_log p
+                                     WHERE p.chat_id = m.chat_id AND p.user_id = m.user_id AND p.first_name IS NOT NULL
+                                     ORDER BY p.at DESC LIMIT 1)) AS first_name,
+            m.points
+       FROM members m
+      WHERE m.chat_id = ? AND m.points > 0
+      ORDER BY m.points DESC
+      LIMIT ?`,
     [chatId, limit],
+  );
+}
+
+/** توب الرصيد عبر كل الجروبات: نقط العضو مجموعها من كل جروب. */
+export async function topMembersAll(env, limit = 10) {
+  return all(
+    env,
+    `SELECT m.user_id,
+            COALESCE(MAX(m.first_name), (SELECT p.first_name FROM points_log p
+                                          WHERE p.user_id = m.user_id AND p.first_name IS NOT NULL
+                                          ORDER BY p.at DESC LIMIT 1)) AS first_name,
+            SUM(m.points) AS points
+       FROM members m
+      WHERE m.points > 0
+      GROUP BY m.user_id
+      ORDER BY points DESC
+      LIMIT ?`,
+    [limit],
   );
 }
 
