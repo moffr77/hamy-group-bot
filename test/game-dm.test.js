@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { makeEnv } from './fake.js';
 import { handleUpdate } from '../src/index.js';
 import { arena } from '../src/arena.js';
+import { registerGroup } from '../src/store.js';
 
 const USER = 8368500979;
 let n = 0;
@@ -62,4 +63,23 @@ test('«صح ولا غلط»: الرد بيقول حكم صريح + النقط (
   assert.match(edited, /إجابتك (صح|غلط)/, 'حكم صريح على إجابة العضو');
   assert.match(edited, /الجملة دي <b>(صح|غلط)<\/b>/, 'بيقول الجملة كانت صح ولا غلط');
   assert.match(edited, /نقط|مفيش نقط/, 'وبيقول النقط');
+});
+
+test('«سؤال» في الجروب: الضغط بيبعت حكم صريح كرسالة في الشات + النقط', async () => {
+  const { env, calls } = makeEnv({ owner: USER, admins: [USER] });
+  const CHAT = -5235880963;
+  await registerGroup(env, CHAT, 'اختبار Cyborg', USER);
+  await handleUpdate(env, { update_id: 1, message: { message_id: 1, date: 1, chat: { id: CHAT, type: 'supergroup', title: 'اختبار Cyborg' }, from: { id: USER, first_name: 'محمد' }, text: 'سؤال' } });
+  const card = calls.filter((c) => c.method === 'sendMessage').at(-1);
+  const kb = typeof card.body.reply_markup === 'string' ? JSON.parse(card.body.reply_markup) : card.body.reply_markup;
+  const btn = kb.inline_keyboard.flat()[0];
+  const before = calls.length;
+  await handleUpdate(env, {
+    update_id: 999,
+    callback_query: { id: 'cbq', from: { id: USER, first_name: 'محمد' }, message: { message_id: 12, chat: { id: CHAT, type: 'supergroup' }, text: card.body.text }, data: btn.callback_data },
+  });
+  const out = calls.slice(before).filter((c) => c.method === 'sendMessage').at(-1);
+  assert.ok(out, 'لازم تطلع رسالة نتيجة');
+  assert.match(out.body.text, /إجابتك (صح|غلط)/, 'حكم صريح');
+  assert.match(out.body.text, /الإجابة الصح/, 'بيقول الإجابة الصح');
 });

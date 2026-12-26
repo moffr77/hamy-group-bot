@@ -1,5 +1,6 @@
 // سؤال تلقائي كل ١٠ دقايق + سؤال بالطلب — نفس المسار الاتنين.
 import { sendMessage, answerCallback } from './tg.js';
+import { addPoints } from './store.js';
 import { all, getSettings, saveSettings } from './store.js';
 import { RIDDLES } from './humor-bank.js';
 
@@ -46,15 +47,23 @@ export async function postQuestion(env, chatId, { auto = false } = {}) {
 }
 
 /** ضغطة الزرار: بنقارن بالاختيار الصح اللي جوه الـcallback. */
+/** ضغطة الزرار: حكم صريح كرسالة في الشات + نقط لو صح (التوست لوحده كان بيضيع). */
 export async function answerQuestion(env, cb, chosen, correct) {
+  const chatId = cb.message?.chat?.id;
   const pick = Number(chosen);
   const right = Number(correct);
-  if (pick === right) {
-    await answerCallback(env, cb.id, 'صح ✅', { show_alert: false });
-    return { ok: true, correct: true };
-  }
-  await answerCallback(env, cb.id, 'غلط ❌ جرّب غيره', { show_alert: false });
-  return { ok: true, correct: false };
+  const ok = pick === right;
+  const name = String(cb.from?.first_name || 'يا صاحبي');
+  const question = String(cb.message?.text || '').split('\n').filter(Boolean).slice(1, -1).join(' ') || '';
+  const letters = ['أ', 'ب', 'ج', 'د'];
+  if (ok && chatId) await addPoints(env, chatId, cb.from.id, 5, cb.from.first_name).catch(() => {});
+  await answerCallback(env, cb.id, ok ? 'إجابتك صح ✅' : 'إجابتك غلط ❌', { show_alert: false });
+  if (!chatId) return { ok: true, correct: ok };
+  const body = ok
+    ? `✅ <b>إجابتك صح</b> · ${name}\n${question ? `<b>${question}</b>\n` : ''}الإجابة الصح: <b>${letters[right] || right + 1}</b>\n🪙 <b>5 نقط</b>`
+    : `❌ <b>إجابتك غلط</b> · ${name}\n${question ? `<b>${question}</b>\n` : ''}الإجابة الصح: <b>${letters[right] || right + 1}</b>\n🪙 مفيش نقط المرة دي`;
+  await sendMessage(env, chatId, body, { reply_markup: { inline_keyboard: [[{ text: '🧠 سؤال تاني', callback_data: 'g:quiz' }]] } });
+  return { ok: true, correct: ok };
 }
 
 /** السؤال التلقائي: جروب نشط + الإعداد مفتوح. */
