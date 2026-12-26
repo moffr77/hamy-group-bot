@@ -117,6 +117,19 @@ function withGameButtons(chatId, extra = {}) {
   return { ...extra, reply_markup: { ...kb, inline_keyboard: rows } };
 }
 
+/**
+ * نتيجة اللعبة: رسالة جديدة في الشات (مش تعديل) — التعديل على كارت اللعبة
+ * في جروبات حقيقية كان بيضيع، فالنتيجة مكانت بتوصلش. وبعدها بنشيل أزرار
+ * الكارت القديم على قد ما نقدر.
+ */
+async function postVerdict(env, chatId, cardId, verdictText, cardText, game) {
+  const sent = await send(env, chatId, verdictText, { reply_markup: againKeyboard(game) });
+  if (cardId) {
+    await editMessage(env, chatId, cardId, cardText, { reply_markup: { inline_keyboard: [] } }).catch(() => {});
+  }
+  return sent;
+}
+
 const send = (env, chatId, text, extra = {}) => sendMessage(env, chatId, text, withGameButtons(chatId, extra));
 const edit = (env, chatId, messageId, text, extra = {}) => editMessage(env, chatId, messageId, text, withGameButtons(chatId, extra));
 
@@ -446,19 +459,13 @@ async function quizAnswer(env, cb, id, index) {
       ? `\n🔥 ستريك ${ar(streak)}`
       : '';
   // من غير خطوط فاصلة ولا كلام زيادة — وزرارين يكمّل بيهم على طول
-  return edit(
+  return postVerdict(
     env,
     chatId,
     cb.message.message_id,
-    `✅ <b>صح</b> · ${escapeHtml(displayName(cb.from))}\n<b>${rtlSafe(state.q.q)}</b>\nالإجابة: <b>${state.q.options[state.q.answer]}</b>\n🪙 ${ar(total)} نقط${streakLine}`,
-    {
-      reply_markup: {
-        inline_keyboard: [
-          [{ text: '❓ سؤال تاني', callback_data: 'g:quiz' }],
-          [{ text: '🎲 غيّر اللعبة', callback_data: 'c:games' }],
-        ],
-      },
-    },
+    `✅ <b>إجابتك صح</b> · ${escapeHtml(displayName(cb.from))}\n<b>${rtlSafe(state.q.q)}</b>\nالإجابة الصح: <b>${state.q.options[state.q.answer]}</b>\n🪙 ${ar(total)} نقط${streakLine}`,
+    `🧠 <b>سؤال</b>\n${rtlSafe(state.q.q)}`,
+    'g:quiz',
   );
 }
 
@@ -1136,7 +1143,7 @@ async function trueFalseAnswer(env, cb, id, value) {
   if (picked !== state.isTrue) {
     end(chatId);
     await answerCallback(env, cb.id, 'إجابتك غلط ❌');
-    return edit(
+    return postVerdict(
       env,
       chatId,
       cb.message.message_id,
@@ -1144,13 +1151,14 @@ async function trueFalseAnswer(env, cb, id, value) {
         + `<b>${escapeHtml(state.text)}</b>\n`
         + `الجملة دي <b>${truth}</b> — والإجابة الصح <b>${truth}</b>، مش ${picked ? 'صح' : 'غلط'}.\n`
         + '🪙 مفيش نقط المرة دي',
-      { reply_markup: againKeyboard('g:tf') },
+      `✅❌ <b>صح ولا غلط</b>\n<b>${escapeHtml(state.text)}</b>`,
+      'g:tf',
     );
   }
   end(chatId);
   await award(env, chatId, cb.from.id, 5);
   await answerCallback(env, cb.id, 'إجابتك صح ✅ 5 نقط');
-  return edit(
+  return postVerdict(
     env,
     chatId,
     cb.message.message_id,
@@ -1158,7 +1166,8 @@ async function trueFalseAnswer(env, cb, id, value) {
       + `<b>${escapeHtml(state.text)}</b>\n`
       + `الجملة دي <b>${truth}</b> — وإنت قلت صح.\n`
       + '🪙 <b>5 نقط</b>',
-    { reply_markup: againKeyboard('g:tf') },
+    `✅❌ <b>صح ولا غلط</b>\n<b>${escapeHtml(state.text)}</b>`,
+    'g:tf',
   );
 }
 

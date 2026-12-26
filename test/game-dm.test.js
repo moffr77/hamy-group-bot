@@ -57,7 +57,8 @@ test('«صح ولا غلط»: الرد بيقول حكم صريح + النقط (
   arena.clear();
   const before = calls.length;
   await handleUpdate(env, press(tf[0].callback_data));
-  const edited = calls.slice(before).filter((c) => c.method === 'editMessageText').at(-1).body.text;
+  // النتيجة بقت رسالة جديدة (مش تعديل) — التعديل في جروبات حقيقية كان بيضيع
+  const edited = calls.slice(before).filter((c) => c.method === 'sendMessage').at(-1).body.text;
   assert.match(edited, /إجابتك (صح|غلط)/, 'حكم صريح على إجابة العضو');
   assert.match(edited, /الجملة دي <b>(صح|غلط)<\/b>/, 'بيقول الجملة كانت صح ولا غلط');
   assert.match(edited, /نقط|مفيش نقط/, 'وبيقول النقط');
