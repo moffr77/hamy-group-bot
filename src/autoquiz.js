@@ -1,7 +1,7 @@
 // سؤال تلقائي كل ١٠ دقايق + سؤال بالطلب — نفس المسار الاتنين.
-import { sendMessage, answerCallback } from './tg.js';
+import { sendMessage, answerCallback, editMessage } from './tg.js';
 import { addPoints } from './store.js';
-import { all, getSettings, saveSettings } from './store.js';
+import { all, first, getSettings, saveSettings, run } from './store.js';
 import { RIDDLES } from './humor-bank.js';
 
 const AR = ['أ', 'ب', 'ج', 'د'];
@@ -38,11 +38,45 @@ export function questionCard(question, { auto = false } = {}) {
   };
 }
 
+/** بيقفل كارت اللعبة القديم (يشيل زرايره) — لعبتين مفتوحين في نفس الوقت بيلخبطوا. */
+export async function closeOldCard(env, chatId) {
+  const row = await first(env, 'SELECT value FROM state WHERE key = ?', [`card:${chatId}`]).catch(() => null);
+  if (!row?.value) return;
+  try {
+    const old = JSON.parse(row.value);
+    if (old?.msgId) {
+      await editMessage(env, chatId, old.msgId, `${old.text || ''}\n\n<i>— اتقفل، فيه لعبة جديدة —</i>`, {
+        reply_markup: { inline_keyboard: [] },
+      }).catch(() => {});
+      // بنسجل الكارت المقفول عشان أي ضغطة عليه بعد كده متديش نقط.
+      const key = `closed:${chatId}`;
+      const row = await first(env, 'SELECT value FROM state WHERE key = ?', [key]).catch(() => null);
+      let ids = [];
+      try { ids = row?.value ? JSON.parse(row.value) : []; } catch { ids = []; }
+      ids.push(Number(old.msgId));
+      await run(env, "INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+        [key, JSON.stringify(ids.slice(-10)), new Date().toISOString()]).catch(() => {});
+    }
+  } catch { /* كارت قديم بايظ: مش مشكلة */ }
+  await run(env, 'DELETE FROM state WHERE key = ?', [`card:${chatId}`]).catch(() => {});
+}
+
+/** بيسجل الكارت الشغال عشان نعرف نقفله ونمنع النقط من كارت قديم. */
+export async function rememberCard(env, chatId, msgId, text, extra = {}) {
+  await run(
+    env,
+    "INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+    [`card:${chatId}`, JSON.stringify({ msgId, text, ...extra }), new Date().toISOString()],
+  ).catch(() => {});
+}
+
 export async function postQuestion(env, chatId, { auto = false } = {}) {
   const q = pickQuestion();
   if (!q) return null;
+  await closeOldCard(env, chatId);
   const card = questionCard(q, { auto });
   const res = await sendMessage(env, chatId, card.text, { reply_markup: card.reply_markup });
+  await rememberCard(env, chatId, res?.result?.message_id, card.text, { q: q.q, options: q.options, correct: q.correct, kind: 'aq' });
   return res;
 }
 
@@ -53,16 +87,33 @@ export async function answerQuestion(env, cb, chosen, correct) {
   const pick = Number(chosen);
   const right = Number(correct);
   const ok = pick === right;
-  const name = String(cb.from?.first_name || 'يا صاحبي');
-  const question = String(cb.message?.text || '').split('\n').filter(Boolean).slice(1, -1).join(' ') || '';
+  const name = String(cb.from?.first_name || 'يا صاحبي').split(' ')[0];
   const letters = ['أ', 'ب', 'ج', 'د'];
+
+  // الكارت القديم (اللي اتقفل لما نزل كارت جديد): مفيش نقط ولا حكم.
+  const row = await first(env, 'SELECT value FROM state WHERE key = ?', [`card:${chatId}`]).catch(() => null);
+  let saved = null;
+  try { saved = row?.value ? JSON.parse(row.value) : null; } catch { saved = null; }
+  const closedRow = await first(env, 'SELECT value FROM state WHERE key = ?', [`closed:${chatId}`]).catch(() => null);
+  let closed = [];
+  try { closed = closedRow?.value ? JSON.parse(closedRow.value) : []; } catch { closed = []; }
+  const stale = closed.includes(Number(cb.message?.message_id));
+  if (stale) {
+    await answerCallback(env, cb.id, 'السؤال ده اتقفل — فيه سؤال جديد فوق 👆', { show_alert: true });
+    return { ok: true, correct: false, stale: true };
+  }
+
+  const correctText = saved?.options?.[right] || '';
+  const answerLine = correctText ? `<b>${letters[right] || right + 1}) ${correctText}</b>` : `<b>${letters[right] || right + 1}</b>`;
   if (ok && chatId) await addPoints(env, chatId, cb.from.id, 5, cb.from.first_name).catch(() => {});
   await answerCallback(env, cb.id, ok ? 'إجابتك صح ✅' : 'إجابتك غلط ❌', { show_alert: false });
   if (!chatId) return { ok: true, correct: ok };
+  const question = saved?.q || '';
   const body = ok
-    ? `✅ <b>إجابتك صح</b> · ${name}\n${question ? `<b>${question}</b>\n` : ''}الإجابة الصح: <b>${letters[right] || right + 1}</b>\n🪙 <b>5 نقط</b>`
-    : `❌ <b>إجابتك غلط</b> · ${name}\n${question ? `<b>${question}</b>\n` : ''}الإجابة الصح: <b>${letters[right] || right + 1}</b>\n🪙 مفيش نقط المرة دي`;
-  await sendMessage(env, chatId, body, { reply_markup: { inline_keyboard: [[{ text: '🧠 سؤال تاني', callback_data: 'g:quiz' }]] } });
+    ? `✅ <b>إجابتك صح</b> · ${name}\n${question ? `<b>${question}</b>\n` : ''}الإجابة الصح: ${answerLine}\n🪙 <b>5 نقط</b>`
+    : `❌ <b>إجابتك غلط</b> · ${name}\n${question ? `<b>${question}</b>\n` : ''}الإجابة الصح: ${answerLine}\n🪙 مفيش نقط المرة دي`;
+  const res = await sendMessage(env, chatId, body, { reply_markup: { inline_keyboard: [[{ text: '🧠 سؤال تاني', callback_data: 'g:quiz' }]] } });
+  await rememberCard(env, chatId, res?.result?.message_id, body, { kind: 'verdict' });
   return { ok: true, correct: ok };
 }
 

@@ -12,6 +12,7 @@ import { ar, pick } from './voice.js';
 import { BANK, pickQuestion, rememberQuestion, pickUnseen } from './bank.js';
 import { askAi } from './ai.js';
 import { RULE } from './theme.js';
+import { closeOldCard, rememberCard } from './autoquiz.js';
 
 export const arena = new Map(); // chatId -> game
 // التعبير الرياضي بين رقمين في نص عربي بيتقلب في العرض (RTL) — ٢٣ + ٥٦ بتتعرض ٥٦ + ٢٣.
@@ -129,6 +130,9 @@ async function postVerdict(env, chatId, cardId, verdictText, cardText, game) {
   }
   return sent;
 }
+
+/** الاسم الأول بس في رسايل النتيجة — «محمد» أنضف من «Mohamed farag» في شات جروب. */
+const firstName = (from) => String(from?.first_name || displayName(from) || 'يا صاحبي').split(' ')[0];
 
 const send = (env, chatId, text, extra = {}) => sendMessage(env, chatId, text, withGameButtons(chatId, extra));
 const edit = (env, chatId, messageId, text, extra = {}) => editMessage(env, chatId, messageId, text, withGameButtons(chatId, extra));
@@ -1125,13 +1129,17 @@ async function startTrueFalseImpl(env, message, settings) {
   }
   const [text, isTrue] = pick(TRUE_FALSE);
   const id = Date.now().toString(36);
+  await closeOldCard(env, chatId);
   setGame(chatId, { type: 'tf', id, text, isTrue, asked: Date.now() });
-  return send(env, chatId, `✅❌ <b>صح ولا غلط</b>\n<b>${escapeHtml(text)}</b>`, {
+  const cardText = `✅❌ <b>صح ولا غلط</b>\n<b>${escapeHtml(text)}</b>`;
+  const res = await send(env, chatId, cardText, {
     reply_markup: { inline_keyboard: [[
       { text: '✅ صح', callback_data: `tf:${id}:1` },
       { text: '❌ غلط', callback_data: `tf:${id}:0` },
     ]] },
   });
+  await rememberCard(env, chatId, res?.result?.message_id, cardText, { kind: 'tf' });
+  return res;
 }
 
 async function trueFalseAnswer(env, cb, id, value) {
@@ -1147,7 +1155,7 @@ async function trueFalseAnswer(env, cb, id, value) {
       env,
       chatId,
       cb.message.message_id,
-      `❌ <b>إجابتك غلط</b> · ${escapeHtml(displayName(cb.from))}\n`
+      `❌ <b>إجابتك غلط</b> · ${escapeHtml(firstName(cb.from))}\n`
         + `<b>${escapeHtml(state.text)}</b>\n`
         + `الجملة دي <b>${truth}</b> — والإجابة الصح <b>${truth}</b>، مش ${picked ? 'صح' : 'غلط'}.\n`
         + '🪙 مفيش نقط المرة دي',
@@ -1162,7 +1170,7 @@ async function trueFalseAnswer(env, cb, id, value) {
     env,
     chatId,
     cb.message.message_id,
-    `✅ <b>إجابتك صح</b> · ${escapeHtml(displayName(cb.from))}\n`
+    `✅ <b>إجابتك صح</b> · ${escapeHtml(firstName(cb.from))}\n`
       + `<b>${escapeHtml(state.text)}</b>\n`
       + `الجملة دي <b>${truth}</b> — وإنت قلت صح.\n`
       + '🪙 <b>5 نقط</b>',

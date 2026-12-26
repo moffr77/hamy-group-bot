@@ -83,3 +83,46 @@ test('«سؤال» في الجروب: الضغط بيبعت حكم صريح كر
   assert.match(out.body.text, /إجابتك (صح|غلط)/, 'حكم صريح');
   assert.match(out.body.text, /الإجابة الصح/, 'بيقول الإجابة الصح');
 });
+
+test('«سؤال»: الإجابة الصح بالنص الكامل + الاسم الأول بس', async () => {
+  const { env, calls } = makeEnv({ owner: USER, admins: [USER] });
+  const CHAT = -5235880963;
+  await registerGroup(env, CHAT, 'اختبار Cyborg', USER);
+  await handleUpdate(env, { update_id: 1, message: { message_id: 1, date: 1, chat: { id: CHAT, type: 'supergroup', title: 'اختبار Cyborg' }, from: { id: USER, first_name: 'Mohamed', last_name: 'farag' }, text: 'سؤال' } });
+  const card = calls.filter((c) => c.method === 'sendMessage').at(-1);
+  const kb = typeof card.body.reply_markup === 'string' ? JSON.parse(card.body.reply_markup) : card.body.reply_markup;
+  const btn = kb.inline_keyboard.flat()[0];
+  const before = calls.length;
+  await handleUpdate(env, {
+    update_id: 999,
+    callback_query: { id: 'cbq2', from: { id: USER, first_name: 'Mohamed', last_name: 'farag' }, message: { message_id: 12, chat: { id: CHAT, type: 'supergroup' }, text: card.body.text }, data: btn.callback_data },
+  });
+  const out = calls.slice(before).filter((c) => c.method === 'sendMessage').at(-1);
+  assert.match(out.body.text, /الإجابة الصح: <b>[أبجد]\) .+<\/b>/, 'الإجابة الصح بنصها مش بالحرف لوحده');
+  assert.match(out.body.text, /Mohamed/, 'الاسم الأول');
+  assert.ok(!/farag/.test(out.body.text), 'من غير اسم العيلة');
+});
+
+test('كارت قديم مقفول: الضغط عليه ميديش نقط', async () => {
+  const { env, calls } = makeEnv({ owner: USER, admins: [USER] });
+  const CHAT = -5235880963;
+  await registerGroup(env, CHAT, 'اختبار Cyborg', USER);
+  const say = (t, i) => handleUpdate(env, { update_id: 100 + i, message: { message_id: 100 + i, date: 1, chat: { id: CHAT, type: 'supergroup', title: 'اختبار Cyborg' }, from: { id: USER, first_name: 'محمد' }, text: t } });
+  await say('سؤال', 1);
+  const firstCard = calls.filter((c) => c.method === 'sendMessage').at(-1);
+  const kb1 = typeof firstCard.body.reply_markup === 'string' ? JSON.parse(firstCard.body.reply_markup) : firstCard.body.reply_markup;
+  // رقم كارت السؤال الأول (من الحالة المحفوظة) قبل ما يتقفل
+  const row = env.__db ? null : null;
+  const { first: q1 } = await import('../src/store.js');
+  const saved = await q1(env, 'SELECT value FROM state WHERE key = ?', [`card:${CHAT}`]);
+  const firstMsgId = JSON.parse(saved.value).msgId;
+  await say('صح ولا غلط', 2); // كارت جديد → القديم بيتقفل
+  const before = calls.length;
+  await handleUpdate(env, {
+    update_id: 999,
+    callback_query: { id: 'cbOld', from: { id: USER, first_name: 'محمد' }, message: { message_id: firstMsgId, chat: { id: CHAT, type: 'supergroup' } }, data: kb1.inline_keyboard.flat()[0].callback_data },
+  });
+  const out = calls.slice(before);
+  const verdict = out.filter((c) => c.method === 'sendMessage').map((c) => c.body.text || '').join(' ');
+  assert.ok(!/5 نقط/.test(verdict), 'مفيش نقط من كارت قديم');
+});
