@@ -66,3 +66,17 @@ test('قفل جديد من الأدمن بيوصل لكل الأيزوليتس �
   assert.equal((await getSettings(env, chat, t0 + 1_000)).locks.links, false, 'لسه في الكاش');
   assert.equal((await getSettings(env, chat, t0 + 6_000)).locks.links, true, 'بعد 5 ثواني الكاش بيتبدّل');
 });
+
+test('تنضيف الكرون بيمسح سجل الصوت القديم وفحوص الاشتراك القديمة', async () => {
+  const { cleanup } = await import('../src/index.js');
+  const { env, db } = makeEnv();
+  const old = new Date(Date.now() - 40 * 86400000).toISOString();
+  const fresh = new Date().toISOString();
+  db.prepare('INSERT INTO voice_log (chat_id, kind, at) VALUES (?, ?, ?)').run(1, 'read', old);
+  db.prepare('INSERT INTO voice_log (chat_id, kind, at) VALUES (?, ?, ?)').run(1, 'read', fresh);
+  db.prepare('INSERT INTO sub_checks (user_id, channel, ok, at) VALUES (?, ?, 1, ?)').run(2, '3', old);
+  db.prepare('INSERT INTO sub_checks (user_id, channel, ok, at) VALUES (?, ?, 1, ?)').run(2, '4', fresh);
+  await cleanup(env);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM voice_log').get().n, 1, 'القديم اتمسح والجديد فضل');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sub_checks').get().n, 1, 'القديم اتمسح والجديد فضل');
+});

@@ -378,6 +378,10 @@ export async function cleanup(env) {
   await run(env, 'DELETE FROM whispers WHERE created_at < ?', [iso(7 * day)]);
   await run(env, 'DELETE FROM admin_log WHERE at < ?', [iso(30 * day)]);
   await run(env, 'DELETE FROM tag_queue WHERE created_at < ?', [iso(day)]);
+  // سجل الصوت وفحوص الاشتراك كانوا بيعلى للأبد: الصوت سطر لكل طلب، والفحص سطر لكل
+  // عضو×قناة. مفيش حاجة بتقرا القديم منهم — آخر سطر بس هو اللي بيفرق.
+  await run(env, 'DELETE FROM voice_log WHERE at < ?', [iso(30 * day)]);
+  await run(env, 'DELETE FROM sub_checks WHERE at < ?', [iso(7 * day)]);
   await run(env, 'DELETE FROM counters WHERE day < ?', [new Date(Date.now() - 30 * day).toISOString().slice(0, 10)]);
   await cleanupState(env).catch(() => {});
   return true;
