@@ -81,6 +81,19 @@ test('تنضيف الكرون بيمسح سجل الصوت القديم وفحو
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sub_checks').get().n, 1, 'القديم اتمسح والجديد فضل');
 });
 
+test('تنضيف الكرون بيسقّف عدّاد الأوامر عند ٩٠ يوم', async () => {
+  const { cleanup } = await import('../src/index.js');
+  const { env, db } = makeEnv();
+  const day = 86400000;
+  const dayStr = (msAgo) => new Date(Date.now() - msAgo).toISOString().slice(0, 10);
+  db.prepare('INSERT INTO cmd_stats (day, name, ok, count) VALUES (?, ?, 1, ?)').run(dayStr(120 * day), 'سؤال', 5);
+  db.prepare('INSERT INTO cmd_stats (day, name, ok, count) VALUES (?, ?, 1, ?)').run(dayStr(3 * day), 'سؤال', 7);
+  await cleanup(env);
+  const rows = db.prepare('SELECT day, count FROM cmd_stats').all();
+  assert.equal(rows.length, 1, 'سطر واحد فضل بعد التنضيف');
+  assert.equal(Number(rows[0].count), 7, 'الحديث هو اللي فضل بكامل عدده');
+});
+
 test('عدّاد الأوامر: بيعدّ الاستخدام والفشل لكل أمر', async () => {
   const { bumpCommand, commandStats } = await import('../src/store.js');
   const { env } = makeEnv();

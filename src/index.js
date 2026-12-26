@@ -400,6 +400,9 @@ export async function cleanup(env) {
   await run(env, 'DELETE FROM voice_log WHERE at < ?', [iso(30 * day)]);
   await run(env, 'DELETE FROM sub_checks WHERE at < ?', [iso(7 * day)]);
   await run(env, 'DELETE FROM counters WHERE day < ?', [new Date(Date.now() - 30 * day).toISOString().slice(0, 10)]);
+  // عدّاد الأوامر سطر لكل (يوم × أمر × نجاح/فشل) — بيكبر كل يوم للأبد. الجدول اللي
+  // بنقراه بيغطي آخر ٧ أيام بس، فـ٩٠ يوم احتياطي واسع وبيسقّف النمو.
+  await run(env, 'DELETE FROM cmd_stats WHERE day < ?', [new Date(Date.now() - 90 * day).toISOString().slice(0, 10)]);
   await cleanupState(env).catch(() => {});
   return true;
 }
