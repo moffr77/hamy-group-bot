@@ -69,11 +69,11 @@ test('الكاش: فحص واحد بس في الساعة', async () => {
   assert.equal(sent(ctx.calls, 'getChatMember').filter((c) => String(c.body.chat_id) === String(CHANNEL)).length, 2);
 });
 
-test('الجروب: عضو مش مشترك بيحاول يستخدم البوت → البوابة في الخاص بس', async () => {
-  const ctx = await scene({ subscribers: [MEMBER] });
+test('الجروب: البوابة مقفولة — غير المشترك بيستخدم البوت على طول', async () => {
+  const ctx = await scene({ subscribers: [] });
   await handleUpdate(ctx.env, msg(ctx.chat, 555, 'همسه'));
-  assert.equal(texts(ctx.calls, ctx.chat).length, 0, 'ولا رسالة في الجروب');
-  assert.match(texts(ctx.calls, 555).at(-1), /اشترك/, 'البوابة وصلت في الخاص');
+  const toUser = texts(ctx.calls, 555);
+  assert.equal(toUser.filter((t) => /اشترك/.test(t)).length, 0, 'مفيش رسالة اشتراك بسبب طلب جروب');
 });
 
 test('الجروب: الأدمن بيكمل عادي حتى لو مش مشترك', async () => {

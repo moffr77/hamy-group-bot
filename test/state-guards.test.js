@@ -78,33 +78,15 @@ const groupUse = (chat, user, text = '/start') => ({
   message: { message_id: 12, chat: { id: chat, type: 'supergroup', title: 'جروب' }, from: { id: user, first_name: 'عضو' }, text },
 });
 
-test('غير المشترك: مفيش أي رسالة في الجروب، والبوابة بتروح للخاص', async () => {
+test('الجروب: مفيش بوابة خالص — البوت بيخدم غير المشترك على طول', async () => {
   const { env, calls } = makeEnv({ owner: 1, admins: [], channel: GATE_CHANNEL, subscribers: [] });
   await addGateChannel(env, String(GATE_CHANNEL), 'قناة المصدر', 'https://t.me/source');
   const chat = uniqueChat();
-  const res = await handleUpdate(env, groupUse(chat, NOSUB));
+  const res = await handleUpdate(env, groupUse(chat, NOSUB, 'سؤال'));
   assert.equal(res.ok, true);
 
-  const toGroup = calls.filter((c) => c.method === 'sendMessage' && String(c.body.chat_id) === String(chat));
-  assert.equal(toGroup.length, 0, 'ولا رسالة واحدة في الجروب');
   const toUser = calls.filter((c) => c.method === 'sendMessage' && String(c.body.chat_id) === String(NOSUB));
-  assert.ok(toUser.length >= 1, 'البوابة وصلت في الخاص');
-  assert.match(toUser.at(-1).body.text, /اشترك/, 'نص هادي ومختصر');
-});
-
-test('لو مفيش خاص: البوت بيسكت في الجروب تمامًا', async () => {
-  const { env, calls } = makeEnv({ owner: 1, admins: [], channel: GATE_CHANNEL, subscribers: [] });
-  await addGateChannel(env, String(GATE_CHANNEL), 'قناة المصدر', 'https://t.me/source');
-  const chat = uniqueChat();
-  globalThis.__fail = { sendMessage: "Forbidden: bot can't initiate conversation with a user" };
-  try {
-    const res = await handleUpdate(env, groupUse(chat, NOSUB));
-    assert.equal(res.ok, true);
-    const toGroup = calls.filter((c) => c.method === 'sendMessage' && String(c.body.chat_id) === String(chat));
-    assert.equal(toGroup.length, 0, 'مفيش إعلان في الجروب بدل الخاص');
-  } finally {
-    globalThis.__fail = null;
-  }
+  assert.equal(toUser.filter((c) => /اشترك/.test(c.body.text || '')).length, 0, 'مفيش رسالة اشتراك للخاص بسبب طلب جروب');
 });
 
 // رسالة «الميزة مقفولة»: كانت في ذاكرة الـisolate، فإعادة التشغيل كانت بتعيدها.

@@ -222,8 +222,8 @@ export async function handleUpdate(env, update) {
       return openSurah(env, chatId, Number(parts[0]));
     }
 
-    // بوابة الاشتراك لباقي الأزرار
-    if (cq.from?.id !== ownerId) {
+    // بوابة الاشتراك لباقي الأزرار — في الخاص بس (الجروبات بتشتغل على طول).
+    if (cq.from?.id !== ownerId && cq.message?.chat?.type === 'private') {
       const sub = await isSubscribed(env, cq.from.id);
       if (sub.gate && !sub.ok) {
         await answerCallback(env, cq.id, 'اشترك في القناة الأول 🚪');
@@ -254,6 +254,7 @@ export async function handleUpdate(env, update) {
   // الخاص: صراحة مستنية، أو قايمة الأزرار
   if (message.chat.type === 'private') {
     if (!message.from?.is_bot) {
+      // البوابة في الخاص بس: محدش يستخدم البوت في الخاص غير لما يخش القنوات.
       if (message.from.id !== Number(env.OWNER_ID || 0)) {
         const sub = await isSubscribed(env, message.from.id);
         if (sub.gate && !sub.ok) {
@@ -332,23 +333,8 @@ export async function handleUpdate(env, update) {
   }
 
   // الاشتراك الإجباري: الأدمن بيكمل عادي، والباقي بيتقفل عليه استخدام البوت.
-  const gate = await getGate(env);
-  if (gate.channels.length && user.id !== Number(env.OWNER_ID || 0)) {
-    let usesBot = looksLikeBotUse(message);
-    if (!usesBot && groupQuestion(env, message)) usesBot = true;
-    if (!usesBot) {
-      const game = await first(env, 'SELECT 1 AS x FROM game_state WHERE chat_id = ?', [chatId]);
-      usesBot = Boolean(game);
-    }
-    if (usesBot) {
-      const sub = await isSubscribed(env, user.id);
-      if (sub.gate && !sub.ok && !(await isChatAdmin(env, chatId, user.id))) {
-        // في الجروب: مفيش أي رسالة. البوابة بتروح للخاص، ولو مفيش خاص بنسكت.
-        await sendGate(env, chatId, user.id, sub);
-        return { ok: true };
-      }
-    }
-  }
+  // قاعدة محمد: الجروبات بتشتغل على طول. البوابة في الخاص بس — فمفيش أي فحص
+  // اشتراك ولا رسالة اشتراك بسبب طلب جاي من جروب. (البوابة القديمة كانت هنا.)
 
   // لعبة شغالة ما تمنعش الأوامر الإدارية: الأدمن لازم يقدر يقفل الروابط أو ينذر وهو في نص لعبة.
   // الأوامر الإدارية لازم تعدّي حتى لو فيه لعبة شغالة — الأدمن بيمسك الجروب في أي وقت.
