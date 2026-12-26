@@ -178,3 +178,19 @@ test('نفس المادة بتتحدّث بدل ما تتكرر', async () => {
 test('مفيش امتحانات: رسالة بتقول إزاي يضيف', async () => {
   assert.match(examsText([]), /امتحان رياضة 15\/1/);
 });
+
+test('ليستة الجروب اسمها «امتحانات الجروب» والرد بيسجّلها كامتحان جروب', async () => {
+  const { env, chat, calls } = await setup();
+  let b = calls.length;
+  await handleUpdate(env, msg(chat, ADMIN, 'امتحان رياضة 15/1'));
+  assert.match(texts(calls, b), /امتحان الجروب/, 'الرد بيوضّح إنه امتحان الجروب');
+
+  b = calls.length;
+  await handleUpdate(env, msg(chat, MEMBER, 'الامتحانات'));
+  assert.match(texts(calls, b), /امتحانات الجروب/, 'عنوان الليستة باسم الجروب');
+  assert.doesNotMatch(texts(calls, b), /امتحاناتنا/, 'مش بيتقال إنها امتحاناتي');
+
+  // الخاص بيفضل زي ما هو: مش امتحانات جروب
+  assert.match(examsText([{ name: 'رياضة', date: '2027-01-15' }], '2026-12-22'), /امتحاناتنا/);
+  assert.doesNotMatch(examsText([{ name: 'رياضة', date: '2027-01-15' }], '2026-12-22'), /الجروب/);
+});

@@ -8,7 +8,7 @@ const fileIds = new Map(); // نوع البانر -> file_id في تيليجرا
 const bytesCache = new Map();
 
 const ADD_URL = 'https://t.me/HamyGroupBot?startgroup=true';
-const APP_URL = 'https://hamy-group-bot.moffr77.workers.dev/app';
+export const APP_URL = 'https://hamy-group-bot.moffr77.workers.dev/app';
 
 function toBytes(b64) {
   const bin = atob(b64);

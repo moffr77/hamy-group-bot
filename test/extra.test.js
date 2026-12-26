@@ -124,15 +124,40 @@ test('الكتم المؤقت: بيتحسب صح وبيتنفذ للأدمن ب�
   assert.ok(new Date(mute.until) > new Date(Date.now() + 9 * 60000));
 });
 
-test('الإعلان: بيتنشر ويتثبت', async () => {
+const APP_URL = 'https://hamy-group-bot.moffr77.workers.dev/app';
+
+test('الإعلان: كارت بصورة + زرار التطبيق، وبيتثبت', async () => {
   const { env, calls, chat } = await scene();
-  await handleUpdate(env, msg(chat, ADMIN, 'اعلن بكرة امتحان الرياضة الساعة 10'));
-  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /إعلان/);
+  await handleUpdate(env, msg(chat, ADMIN, 'اعلن التطبيق خلص — جرّبوه وقولولي رأيكم'));
+  const card = sent(calls, 'sendPhoto').at(-1);
+  assert.ok(card, 'الإعلان طلع كارت بصورة');
+  assert.match(card.body.caption, /إعلان/);
+  assert.match(card.body.caption, /التطبيق خلص/);
+  assert.equal(JSON.parse(card.body.reply_markup).inline_keyboard[0][0].url, APP_URL, 'الزرار بيفتح التطبيق');
+  assert.equal(JSON.parse(card.body.reply_markup).inline_keyboard.length, 1, 'صف واحد بس');
+  assert.equal(JSON.parse(card.body.reply_markup).inline_keyboard[0].length, 1, 'زرار واحد بس');
   assert.ok(sent(calls, 'pinChatMessage').length >= 1, 'اتثبت');
   // عضو عادي ميقدرش
-  const b = calls.length;
   await handleUpdate(env, msg(chat, MEMBER, 'اعلن انا مش أدمن'));
   assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /للأدمن/);
+});
+
+test('الإعلان: لو الصورة اترفضت ينزل نص بنفس الزرار', async () => {
+  const { env, calls, chat } = await scene();
+  globalThis.__fail = { sendPhoto: 'PHOTO_INVALID' };
+  try {
+    await handleUpdate(env, msg(chat, ADMIN, 'اعلن التطبيق جاهز'));
+  } finally {
+    globalThis.__fail = null;
+  }
+  const txt = sent(calls, 'sendMessage').at(-1);
+  assert.match(txt.body.text, /إعلان/);
+  // sendMessage بيبعت JSON فالحقل بيرجع كائن، وsendPhoto بيبعت FormData فبيرجع نص
+  const markup = typeof txt.body.reply_markup === 'string'
+    ? JSON.parse(txt.body.reply_markup)
+    : txt.body.reply_markup;
+  assert.equal(markup.inline_keyboard[0][0].url, APP_URL);
+  assert.ok(sent(calls, 'pinChatMessage').length >= 1, 'اتثبت بعد الفولباك');
 });
 
 test('التقرير الأسبوعي والإحصائيات', async () => {

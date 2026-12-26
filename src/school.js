@@ -93,19 +93,26 @@ export function parseExamCommand(text, today = cairoToday()) {
 }
 
 /** «الامتحانات» / «باقي كام» → نص جاهز. */
-export function examsText(exams = [], today = cairoToday()) {
+export function examsText(exams = [], today = cairoToday(), scope = 'self') {
   const list = (Array.isArray(exams) ? exams : [])
     .filter((e) => e && e.date)
     .map((e) => ({ ...e, days: daysUntil(e.date, today) }))
     .filter((e) => e.days !== null)
     .sort((a, b) => a.days - b.days);
 
-  if (!list.length) return 'مفيش امتحانات متسجلة. اكتب «امتحان رياضة 15/1» وأنا أعدّها.';
+  const forGroup = scope === 'group';
+  if (!list.length) {
+    return forGroup
+      ? 'مفيش امتحانات متسجلة للجروب. اكتب «امتحان رياضة 15/1» وأنا أعدّها.'
+      : 'مفيش امتحانات متسجلة. اكتب «امتحان رياضة 15/1» وأنا أعدّها.';
+  }
 
   const lines = list.map((e) => {
     if (e.days > 0) return `🔹 <b>${e.name}</b> — باقي ${ar(e.days)} يوم (${e.date})`;
     if (e.days === 0) return `🔸 <b>${e.name}</b> — النهارده! (${e.date})`;
     return `▪️ <b>${e.name}</b> — عدّى بـ ${ar(Math.abs(e.days))} يوم (${e.date})`;
   });
-  return `🗓 <b>امتحاناتنا</b>\n${lines.join('\n')}`;
+  // ليستة الجروب مشتركة بين كل الأعضاء، فبنسمّيها باسمها عشان محدش يفتكرها جدوله الشخصي.
+  const header = forGroup ? '🗓 <b>امتحانات الجروب</b>' : '🗓 <b>امتحاناتنا</b>';
+  return `${header}\n${lines.join('\n')}`;
 }

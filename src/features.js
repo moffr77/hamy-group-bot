@@ -44,7 +44,7 @@ import { matchAdminCommand, ambiguousAdminWord } from './admin-words.js';
 import { handleAiDm } from './ai.js';
 import { startConfess } from './games.js';
 import { findMedia, duration } from './media.js';
-import { bannerBytes } from './cards.js';
+import { APP_URL, bannerBytes } from './cards.js';
 import {
   handleArenaCallback,
   handleArenaMessage,
@@ -763,7 +763,7 @@ export async function handleCommand(env, message, ctx) {
 
   // عدّاد الامتحانات
   if (['الامتحانات', 'امتحانات', 'باقي كام', 'باقى كام'].includes(raw)) {
-    return sendMessage(env, chatId, examsText(settings.exams || []));
+    return sendMessage(env, chatId, examsText(settings.exams || [], undefined, 'group'));
   }
   const exam = parseExamCommand(messageText(message));
   if (exam) {
@@ -772,7 +772,12 @@ export async function handleCommand(env, message, ctx) {
     list.push(exam);
     settings.exams = list.slice(-10);
     await saveSettings(env, chatId, settings);
-    return sendMessage(env, chatId, `🗓 سجّلت <b>${escapeHtml(exam.name)}</b> — ${exam.date}\n\n${examsText(settings.exams)}`);
+    return sendMessage(
+      env,
+      chatId,
+      `🗓 سجّلت <b>${escapeHtml(exam.name)}</b> — <b>امتحان الجروب</b> · ${exam.date}\n\n`
+        + examsText(settings.exams, undefined, 'group'),
+    );
   }
 
   // جدول الحصص الأسبوعي
@@ -1057,11 +1062,16 @@ export async function handleCommand(env, message, ctx) {
     return sendTargetCard(env, chatId, target, '🔇 <b>كتم مؤقت</b>', `⏳ لمدة ${muteFor.label}`);
   }
 
+  // الإعلان: كارت بصورة + النص + زرار واحد للتطبيق. لو الصورة اترفضت (البوت مش
+  // أدمن أو الصورة مش مقبولة) ينزل نص بنفس الكابشن والزرار بدل ما الإعلان يضيع.
   const announce = raw.match(/^(?:اعلن|أعلن)\s+([\s\S]+)$/);
   if (announce) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
-    const sent = await sendMessage(env, chatId, `📢 <b>إعلان</b>\n${escapeHtml(announce[1].trim())}`);
-    const mid = sent?.result?.message_id;
+    const caption = `📢 <b>إعلان</b>\n${escapeHtml(announce[1].trim().slice(0, 900))}`;
+    const markup = { inline_keyboard: [[{ text: '🚀 افتح التطبيق', url: APP_URL }]] };
+    const photo = await sendPhoto(env, chatId, bannerBytes('main'), caption, markup);
+    const fallback = photo?.ok ? null : await sendMessage(env, chatId, caption, { reply_markup: markup });
+    const mid = photo?.ok ? photo?.result?.message_id : fallback?.result?.message_id;
     if (mid) await pinMessage(env, chatId, mid);
     return { ok: true };
   }
