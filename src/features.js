@@ -100,10 +100,8 @@ import { speakableText } from './speech-text.js';
 import { setSalahReminder, toggleSalahReminder } from './salah-reminder.js';
 import { parsePoll } from './poll.js';
 import { confessReplyStart } from './games.js';
-import { gradeMath, examsText, parseExamCommand } from './school.js';
 import { calcReply } from './calc.js';
 import { summarizeReply } from './summarize.js';
-import { parseClassCommand, parseRemoveClass, scheduleText, todayArabic, upsertClass } from './schedule.js';
 import { addGateChannel, clearGate, getGate, removeGateChannel } from './subgate.js';
 import { BANK } from './bank.js';
 import { ZAKHRAFA_HELP, decorate, isDecorable } from './zakhrafa.js';
@@ -757,57 +755,6 @@ export async function handleCommand(env, message, ctx) {
   const summary = await summarizeReply(env, message, user);
   if (summary) return sendMessage(env, chatId, summary);
 
-  // حسابات الطلبة: النسبة والمجموع
-  const math = gradeMath(raw);
-  if (math) return sendMessage(env, chatId, math);
-
-  // عدّاد الامتحانات
-  if (['الامتحانات', 'امتحانات', 'باقي كام', 'باقى كام'].includes(raw)) {
-    return sendMessage(env, chatId, examsText(settings.exams || [], undefined, 'group'));
-  }
-  const exam = parseExamCommand(messageText(message));
-  if (exam) {
-    if (exam.error) return sendMessage(env, chatId, exam.error);
-    const list = (settings.exams || []).filter((e) => e.name !== exam.name);
-    list.push(exam);
-    settings.exams = list.slice(-10);
-    await saveSettings(env, chatId, settings);
-    return sendMessage(
-      env,
-      chatId,
-      `🗓 سجّلت <b>${escapeHtml(exam.name)}</b> — <b>امتحان الجروب</b> · ${exam.date}\n\n`
-        + examsText(settings.exams, undefined, 'group'),
-    );
-  }
-
-  // جدول الحصص الأسبوعي
-  if (['جدولي', 'الجدول', 'الجدول الدراسي', 'جدول الحصص'].includes(raw)) {
-    return sendMessage(env, chatId, scheduleText(settings.classes || [], todayArabic()));
-  }
-  if (raw === 'امسح الجدول') {
-    if (!admin) return sendMessage(env, chatId, V.notAdmin());
-    settings.classes = [];
-    await saveSettings(env, chatId, settings);
-    return sendMessage(env, chatId, '🗑 مسحت الجدول كله. اكتب «حصة الأحد رياضة 9» تبدأ من جديد.');
-  }
-  const removeClass = parseRemoveClass(messageText(message));
-  if (removeClass) {
-    if (!admin) return sendMessage(env, chatId, V.notAdmin());
-    if (removeClass.error) return sendMessage(env, chatId, removeClass.error);
-    const before = (settings.classes || []).length;
-    settings.classes = (settings.classes || []).filter((c) => !(c.day === removeClass.day && c.subject === removeClass.subject));
-    await saveSettings(env, chatId, settings);
-    if (settings.classes.length === before) return sendMessage(env, chatId, 'الحصة دي مش في الجدول أصلًا.');
-    return sendMessage(env, chatId, `🗑 شلت حصة ${escapeHtml(removeClass.subject)} يوم ${removeClass.day}.\n\n${scheduleText(settings.classes, todayArabic())}`);
-  }
-  const classCmd = parseClassCommand(messageText(message));
-  if (classCmd) {
-    if (classCmd.error) return sendMessage(env, chatId, classCmd.error);
-    settings.classes = upsertClass(settings.classes || [], classCmd);
-    await saveSettings(env, chatId, settings);
-    return sendMessage(env, chatId, `✅ سجّلت <b>${escapeHtml(classCmd.subject)}</b> يوم ${classCmd.day} الساعة ${classCmd.label}.\n\n${scheduleText(settings.classes, todayArabic())}`);
-  }
-
   if (await islamicCommand(env, chatId, raw)) return true;
 
   if (['الالعاب', 'العاب', 'ألعاب', 'اللعبه', 'فتح الالعاب'].includes(raw)) {
@@ -1385,8 +1332,8 @@ export async function sendWelcome(env, chat, user, settings) {
     `${group} بقى أحلى بيك.\n\n` +
     '<b>٣ حاجات تعملهم دلوقتي</b>\n' +
     '١. اكتب «نقاطي» تعرف مكانك، و«التوب» تشوف مين في المقدمة.\n' +
-    '٢. اكتب «الالعاب» أو «سؤال» — نتسلّى شوية.\n' +
-    '٣. اكتب «الامتحانات» أو «جدولي» — أرتّبلك مذاكرتك.\n\n' +
+    '٢. اكتب «الالعاب» — إكس أو، مافيا، سلسلة، تخمين، وأكتر.\n' +
+    '٣. اكتب «سؤال» أو «فزورة» — سؤال يتنافسوا عليه.\n\n' +
     'ومحتاج تقرا حاجة؟ ردّ على أي رسالة واكتب «اقرا لي» وأنا أقراها بصوت.\n' +
     `<i>${uname}</i>`;
   const markup = {
@@ -1786,33 +1733,6 @@ export async function handlePrivate(env, message) {
   if (dmCalc) return sendMessage(env, userId, dmCalc);
   const dmSummary = await summarizeReply(env, message, user);
   if (dmSummary) return sendMessage(env, userId, dmSummary);
-  const dmMath = gradeMath(normalise(messageText(message)));
-  if (dmMath) return sendMessage(env, userId, dmMath);
-  const dmSettings = await getSettings(env, userId).catch(() => null);
-  if (['الامتحانات', 'امتحانات', 'باقي كام', 'باقى كام'].includes(dmRaw)) {
-    return sendMessage(env, userId, examsText(dmSettings?.exams || []));
-  }
-  const dmExam = parseExamCommand(messageText(message));
-  if (dmExam) {
-    if (dmExam.error) return sendMessage(env, userId, dmExam.error);
-    const settings = dmSettings || (await getSettings(env, userId));
-    const list = (settings.exams || []).filter((e) => e.name !== dmExam.name);
-    list.push(dmExam);
-    settings.exams = list.slice(-10);
-    await saveSettings(env, userId, settings);
-    return sendMessage(env, userId, `🗓 سجّلت <b>${escapeHtml(dmExam.name)}</b> — ${dmExam.date}\n\n${examsText(settings.exams)}`);
-  }
-  if (['جدولي', 'الجدول', 'الجدول الدراسي', 'جدول الحصص'].includes(dmRaw)) {
-    return sendMessage(env, userId, scheduleText(dmSettings?.classes || [], todayArabic()));
-  }
-  const dmClass = parseClassCommand(messageText(message));
-  if (dmClass) {
-    if (dmClass.error) return sendMessage(env, userId, dmClass.error);
-    const settings = dmSettings || (await getSettings(env, userId));
-    settings.classes = upsertClass(settings.classes || [], dmClass);
-    await saveSettings(env, userId, settings);
-    return sendMessage(env, userId, `✅ سجّلت <b>${escapeHtml(dmClass.subject)}</b> يوم ${dmClass.day} الساعة ${dmClass.label}.\n\n${scheduleText(settings.classes, todayArabic())}`);
-  }
   const key = menuKey(messageText(message));
 
   if (!key || START_WORDS.has(key)) return sendMainCard(env, userId);

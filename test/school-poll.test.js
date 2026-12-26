@@ -1,4 +1,4 @@
-// استفتاء حقيقي في تيليجرام + حسابات الطلبة وعدّاد الامتحانات.
+// استفتاء حقيقي في تيليجرام (تصويت وكويز).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeEnv, uniqueChat, sent } from './fake.js';
@@ -6,7 +6,6 @@ import { handleUpdate } from '../src/index.js';
 import { handlePrivate } from '../src/features.js';
 import { registerGroup, getSettings, saveSettings } from '../src/store.js';
 import { parsePoll } from '../src/poll.js';
-import { gradeMath, parseExamCommand, parseExamDate, daysUntil, examsText, cairoToday } from '../src/school.js';
 
 const OWNER = 1, ADMIN = 2, MEMBER = 21;
 let n = 0;
@@ -89,108 +88,4 @@ test('لو تيليجرام رفض الاستفتاء، البوت بيقول ا
   } finally {
     globalThis.__fail = null;
   }
-});
-
-// ---------- النسبة والمجموع ----------
-
-test('نسبة: 45 من 60 = 75٪', () => {
-  assert.match(gradeMath('نسبه 45 من 60'), /75٪/);
-  assert.match(gradeMath('نسبة ٤٥ من ٦٠'), /75٪/, 'الأرقام العربي بتتقرا');
-  assert.match(gradeMath('نسبة 30 من 60'), /50٪/);
-});
-
-test('نسبة من صفر: رسالة واضحة مش كراش', () => {
-  assert.match(gradeMath('نسبة 10 من 0'), /صفر/);
-});
-
-test('مجموع: بيجمع ويطلع المتوسط والعدد', () => {
-  const out = gradeMath('مجموع 40 50 30');
-  assert.match(out, /120/, 'المجموع');
-  assert.match(out, /40/, 'المتوسط');
-  assert.match(out, /3/, 'العدد');
-  assert.match(gradeMath('درجاتي ١٠ ٢٠'), /30/);
-});
-
-test('كلام عادي مش حساب', () => {
-  assert.equal(gradeMath('نسبة النجاح في الثانوية'), null);
-  assert.equal(gradeMath('مجموع'), null);
-});
-
-test('النسبة في الخاص كمان', async () => {
-  const { env, calls } = makeEnv({ owner: OWNER });
-  await handlePrivate(env, { chat: { id: OWNER, type: 'private' }, from: { id: OWNER, first_name: 'محمد' }, text: 'نسبة 30 من 60' });
-  assert.match(texts(calls, 0), /50٪/);
-});
-
-// ---------- الامتحانات ----------
-
-test('parseExamDate: صيغ التاريخ المختلفة', () => {
-  const today = '2026-12-22';
-  assert.equal(parseExamDate('15/1', today), '2027-01-15', 'عدّى يناير السنه دي فالسنة الجاية');
-  assert.equal(parseExamDate('25/12', today), '2026-12-25');
-  assert.equal(parseExamDate('15-1-2027', today), '2027-01-15');
-  assert.equal(parseExamDate('2027/1/15', today), '2027-01-15');
-  assert.equal(parseExamDate('١٥/١', today), '2027-01-15', 'أرقام عربي');
-  assert.equal(parseExamDate('كلام'), null);
-});
-
-test('daysUntil: بيحسب الأيام صح', () => {
-  assert.equal(daysUntil('2026-12-25', '2026-12-22'), 3);
-  assert.equal(daysUntil('2026-12-22', '2026-12-22'), 0);
-  assert.equal(daysUntil('2026-12-20', '2026-12-22'), -2);
-});
-
-test('parseExamCommand: اسم المادة والتاريخ', () => {
-  const ex = parseExamCommand('امتحان رياضة 15/1', '2026-12-22');
-  assert.deepEqual(ex, { name: 'رياضة', date: '2027-01-15' });
-  assert.ok(parseExamCommand('امتحان رياضة', '2026-12-22').error, 'من غير تاريخ');
-  assert.equal(parseExamCommand('امتحانات', '2026-12-22'), null);
-});
-
-test('«امتحان …» بيتسجل في الجروب و«الامتحانات» بتعرضه بالأيام', async () => {
-  const { env, chat, calls } = await setup();
-  const today = cairoToday();
-  const soon = new Date(Date.parse(`${today}T00:00:00Z`) + 5 * 86400000).toISOString().slice(0, 10);
-  const [, mm, dd] = soon.split('-');
-  let b = calls.length;
-  await handleUpdate(env, msg(chat, ADMIN, `امتحان فيزياء ${Number(dd)}/${Number(mm)}`));
-  assert.match(texts(calls, b), /سجّلت/);
-  const stored = (await getSettings(env, chat)).exams;
-  assert.equal(stored.length, 1);
-  assert.equal(stored[0].name, 'فيزياء');
-  assert.equal(stored[0].date, soon);
-
-  b = calls.length;
-  await handleUpdate(env, msg(chat, MEMBER, 'الامتحانات'));
-  assert.match(texts(calls, b), /فيزياء/);
-  assert.match(texts(calls, b), /5/, 'باقي ٥ أيام');
-});
-
-test('نفس المادة بتتحدّث بدل ما تتكرر', async () => {
-  const { env, chat } = await setup();
-  await handleUpdate(env, msg(chat, ADMIN, 'امتحان كيمياء 10/3'));
-  await handleUpdate(env, msg(chat, ADMIN, 'امتحان كيمياء 12/3'));
-  const stored = (await getSettings(env, chat)).exams;
-  assert.equal(stored.length, 1);
-  assert.match(stored[0].date, /-03-12$/);
-});
-
-test('مفيش امتحانات: رسالة بتقول إزاي يضيف', async () => {
-  assert.match(examsText([]), /امتحان رياضة 15\/1/);
-});
-
-test('ليستة الجروب اسمها «امتحانات الجروب» والرد بيسجّلها كامتحان جروب', async () => {
-  const { env, chat, calls } = await setup();
-  let b = calls.length;
-  await handleUpdate(env, msg(chat, ADMIN, 'امتحان رياضة 15/1'));
-  assert.match(texts(calls, b), /امتحان الجروب/, 'الرد بيوضّح إنه امتحان الجروب');
-
-  b = calls.length;
-  await handleUpdate(env, msg(chat, MEMBER, 'الامتحانات'));
-  assert.match(texts(calls, b), /امتحانات الجروب/, 'عنوان الليستة باسم الجروب');
-  assert.doesNotMatch(texts(calls, b), /امتحاناتنا/, 'مش بيتقال إنها امتحاناتي');
-
-  // الخاص بيفضل زي ما هو: مش امتحانات جروب
-  assert.match(examsText([{ name: 'رياضة', date: '2027-01-15' }], '2026-12-22'), /امتحاناتنا/);
-  assert.doesNotMatch(examsText([{ name: 'رياضة', date: '2027-01-15' }], '2026-12-22'), /الجروب/);
 });

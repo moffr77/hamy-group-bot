@@ -180,7 +180,8 @@ test('ترحيب العضو الجديد: بيقول له أول ٣ خطوات �
   assert.match(caption, /نوّرت يا عضو جديد/);
   assert.match(caption, /نقاطي/);
   assert.match(caption, /الالعاب/);
-  assert.match(caption, /الامتحانات/);
+  assert.match(caption, /سؤال/);
+  assert.ok(!/الامتحانات|جدولي/.test(caption), 'مفيش أوامر دراسة في الترحيب');
   assert.match(caption, /اقرا لي/);
   for (const bad of ['•', '🗝', '🔁', '🪢']) assert.ok(!caption.includes(bad), `مفيهوش «${bad}»`);
   const rawKb = card.body.reply_markup;
