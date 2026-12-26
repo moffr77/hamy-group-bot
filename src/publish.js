@@ -1,0 +1,95 @@
+// النشر المجدول على القناة: طابور في D1، والكرون بيبعت اللي ميعاده جه.
+// القرار من السجل مش من الذاكرة — إعادة تشغيل الوركر مش بتنشر حاجة مرتين.
+import { sendMessage } from './tg.js';
+import { all, first, run } from './store.js';
+
+const CHANNEL = '-1005890976345'; // حبر على ورق
+
+/** بيضيف بوست للطابور. dueAt = ISO، أو Date. */
+export async function enqueuePost(env, text, dueAt, { chatId = CHANNEL, key = null } = {}) {
+  const due = dueAt instanceof Date ? dueAt.toISOString() : String(dueAt);
+  const at = new Date(due);
+  if (Number.isNaN(at.getTime())) return { ok: false, error: 'تاريخ غير مفهوم' };
+  if (key) {
+    const seen = await first(env, 'SELECT id FROM posts WHERE key = ?', [key]);
+    if (seen) return { ok: true, duplicate: true, id: seen.id };
+  }
+  await run(
+    env,
+    'INSERT INTO posts (chat_id, body, key, due_at, created_at) VALUES (?, ?, ?, ?, ?)',
+    [String(chatId), String(text), key, due, new Date().toISOString()],
+  );
+  const row = await first(env, 'SELECT id FROM posts WHERE chat_id = ? AND due_at = ? ORDER BY id DESC LIMIT 1', [String(chatId), due]);
+  return { ok: true, id: row?.id || null };
+}
+
+/** البوستات اللي ميعادها جه ولسه ما اتبعتتش. */
+export async function duePosts(env, now = new Date()) {
+  return all(
+    env,
+    `SELECT id, chat_id, body FROM posts
+      WHERE sent_at IS NULL AND error IS NULL AND due_at <= ?
+      ORDER BY due_at ASC LIMIT 10`,
+    [now.toISOString()],
+  );
+}
+
+/** بيبعت اللي ميعاده جه. بيرجع [{id, ok, message_id, error}]. */
+export async function sendDue(env, now = new Date()) {
+  const rows = await duePosts(env, now);
+  const out = [];
+  for (const row of rows) {
+    const res = await sendMessage(env, row.chat_id, row.body, {
+      parse_mode: 'HTML',
+      disable_web_page_preview: true,
+    });
+    if (res?.ok) {
+      await run(env, 'UPDATE posts SET sent_at = ?, message_id = ? WHERE id = ?', [
+        new Date().toISOString(), res.result?.message_id || null, row.id,
+      ]);
+      out.push({ id: row.id, ok: true, message_id: res.result?.message_id || null });
+    } else {
+      // فشل: بنسجل السبب وبنقفل الصف عشان ما نفضلش نحاول كل دقيقة على نفس البوست.
+      await run(env, 'UPDATE posts SET error = ?, attempts = attempts + 1 WHERE id = ?', [
+        String(res?.error || 'unknown').slice(0, 200), row.id,
+      ]);
+      out.push({ id: row.id, ok: false, error: res?.error || 'unknown' });
+    }
+  }
+  return out;
+}
+
+/**
+ * تغذية يومية اختيارية من URL. المفتاح `daily_feed_url` في config:
+ * فاضي أو مش موجود = المهمة معطّلة تمامًا.
+ * شكل الـJSON: { "id": "...", "body": "...", "at": "2026-12-27T07:30:00+02:00" }
+ * أو مصفوفة من نفس الشكل.
+ */
+export async function feedTask(env) {
+  const cfg = await first(env, "SELECT value FROM config WHERE key = 'daily_feed_url'").catch(() => null);
+  const url = String(cfg?.value || '').trim();
+  if (!/^https?:\/\//i.test(url)) return { ok: true, skipped: 'off' };
+  const res = await fetch(url, { headers: { accept: 'application/json' } }).catch(() => null);
+  if (!res || !res.ok) return { ok: false, error: `feed_${res ? res.status : 'network'}` };
+  let data;
+  try { data = await res.json(); } catch { return { ok: false, error: 'feed_bad_json' }; }
+  const list = Array.isArray(data) ? data : [data];
+  let added = 0;
+  for (const item of list) {
+    if (!item?.body) continue;
+    const key = String(item.id || `${item.body.slice(0, 40)}@${item.at || ''}`);
+    const r = await enqueuePost(env, item.body, item.at || new Date().toISOString(), { key });
+    if (r.ok && !r.duplicate) added += 1;
+  }
+  return { ok: true, added };
+}
+
+/** جدولة باكدج جاهز: [{text, at}] */
+export async function enqueuePackage(env, items, { chatId = CHANNEL } = {}) {
+  const out = [];
+  for (const item of items || []) {
+    const r = await enqueuePost(env, item.text, item.at, { chatId, key: item.key || null });
+    out.push({ ...r, at: item.at });
+  }
+  return out;
+}

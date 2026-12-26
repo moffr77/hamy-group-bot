@@ -263,3 +263,19 @@ CREATE TABLE IF NOT EXISTS welcome_log (
   at         TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS welcome_log_chat ON welcome_log (chat_id, at);
+
+-- طابور النشر على القناة: القرار من السجل مش من الذاكرة، فإعادة التشغيل مش بتنشر مرتين.
+CREATE TABLE IF NOT EXISTS posts (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  chat_id    TEXT NOT NULL,
+  body       TEXT NOT NULL,
+  key        TEXT,
+  due_at     TEXT NOT NULL,
+  sent_at    TEXT,
+  message_id INTEGER,
+  error      TEXT,
+  attempts   INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS posts_key ON posts(key) WHERE key IS NOT NULL;
+CREATE INDEX IF NOT EXISTS posts_due ON posts(sent_at, due_at);

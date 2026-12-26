@@ -569,6 +569,8 @@ export default {
         when.toISOString(),
       ]).catch(() => {}),
     );
+    ctx.waitUntil(cronTask(env, 'posts', import('./publish.js').then((m) => m.sendDue(env))));
+    ctx.waitUntil(cronTask(env, 'feed', import('./publish.js').then((m) => m.feedTask(env))));
     ctx.waitUntil(cronTask(env, 'tags', drainTagQueue(env)));
     ctx.waitUntil(cronTask(env, 'reminders', drainReminders(env)));
     ctx.waitUntil(cronTask(env, 'ai_usage', cleanupAiUsage(env)));
