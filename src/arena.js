@@ -1565,7 +1565,9 @@ export async function handleArenaCallback(env, cb) {
   // أوامر الليل بتيجي من الخاص: بنلاقي اللعبة من الداتابيز ونشتغل على جروبها.
   if (chat?.type === 'private') {
     const found = await findGameWithPlayer(env, cb.from?.id);
-    if (!found) return handleArenaCallbackImpl(env, cb);
+    // ألعاب الخاص اللي ملهاش لاعبين (صح ولا غلط، كويز، فزورة…) كانت بتتنادى من غير
+    // ما نقرا حالتها من D1 — فأي ضغطة على isolate تاني كانت ترد «السؤال ده خلص».
+    if (!found) return withChat(env, chat.id, () => handleArenaCallbackImpl(env, cb));
     arena.set(found.chatId, found.state);
     const before = JSON.stringify(found.state, (k, v) => (v instanceof Set ? { __set: [...v] } : v));
     const out = await handleArenaCallbackImpl(env, { ...cb, message: { ...cb.message, chat: { ...chat, id: found.chatId, type: 'supergroup' } } });

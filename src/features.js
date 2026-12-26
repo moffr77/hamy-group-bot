@@ -1331,9 +1331,9 @@ export async function sendWelcome(env, chat, user, settings) {
     `🌿 <b>نوّرت يا ${name}</b>\n` +
     `${group} بقى أحلى بيك.\n\n` +
     '<b>٣ حاجات تعملهم دلوقتي</b>\n' +
-    '١. اكتب «نقاطي» تعرف مكانك، و«التوب» تشوف مين في المقدمة.\n' +
+    '١. اكتب «نقاطي» تعرف مكانك، و«التوب» تشوف مين قاعد على القمة.\n' +
     '٢. اكتب «الالعاب» — إكس أو، مافيا، سلسلة، تخمين، وأكتر.\n' +
-    '٣. اكتب «سؤال» أو «فزورة» — سؤال يتنافسوا عليه.\n\n' +
+    '٣. اكتب «سؤال» أو «فزورة» وورّينا شطارتك.\n\n' +
     'ومحتاج تقرا حاجة؟ ردّ على أي رسالة واكتب «اقرا لي» وأنا أقراها بصوت.\n' +
     `<i>${uname}</i>`;
   const markup = {
@@ -1733,6 +1733,15 @@ export async function handlePrivate(env, message) {
   if (dmCalc) return sendMessage(env, userId, dmCalc);
   const dmSummary = await summarizeReply(env, message, user);
   if (dmSummary) return sendMessage(env, userId, dmSummary);
+  // الزخرفة في الخاص: الكارت بيقول «اكتب: زخرفه محمد» فلازم الأمر يشتغل هنا.
+  const dmZakhrafa = messageText(message).trim().match(/^زخرف(?:ه|ة)\s+([\s\S]+)$/);
+  if (dmZakhrafa) return sendZakhrafa(env, userId, dmZakhrafa[1]);
+  if (['زخرفه', 'زخرفة', 'زخارف'].includes(dmRaw)) {
+    return sendMessage(env, userId, ZAKHRAFA_HELP, { reply_markup: { inline_keyboard: [[btn('رجوع', 'c:main')]] } });
+  }
+  // ألعاب بالاسم في الخاص — نفس أسماء الجروب.
+  if (['صح ولا غلط', 'صح وغلط', 'صح غلط'].includes(dmRaw)) return startTrueFalse(env, message, await getSettings(env, userId).catch(() => ({})));
+
   const key = menuKey(messageText(message));
 
   if (!key || START_WORDS.has(key)) return sendMainCard(env, userId);

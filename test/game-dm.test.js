@@ -1,0 +1,49 @@
+// ألعاب الخاص وأوامرها: الزخرفة لازم تشتغل بعد ما الكارت بيقولها،
+// وضغطة الزرار لازم ترد حتى لو الرسالة وصلت isolate تاني (الحالة من D1).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeEnv } from './fake.js';
+import { handleUpdate } from '../src/index.js';
+import { arena } from '../src/arena.js';
+
+const USER = 8368500979;
+let n = 0;
+const priv = (text) => ({
+  update_id: ++n,
+  message: { message_id: ++n, date: 1, chat: { id: USER, type: 'private' }, from: { id: USER, first_name: 'محمد' }, text },
+});
+const press = (data) => ({
+  update_id: ++n,
+  callback_query: {
+    id: 'cb' + (++n),
+    from: { id: USER, first_name: 'محمد' },
+    message: { message_id: 700 + n, chat: { id: USER, type: 'private' } },
+    data,
+  },
+});
+
+test('«زخرفه محمد» في الخاص بترد بالزخرفة نفسها (مش كارت رئيسي)', async () => {
+  const { env, calls } = makeEnv({ owner: USER });
+  await handleUpdate(env, priv('زخرفه محمد'));
+  const out = calls.filter((c) => c.method === 'sendMessage').map((c) => c.body.text || '').join('\n');
+  assert.match(out, /زخرفة «محمد»/, 'لازم يطلع الزخرفة');
+  assert.ok(!/الرئيسية/.test(out), 'مش الكارت الرئيسي');
+});
+
+test('«صح ولا غلط» في الخاص: اللعبة تبدأ، والزرار يرد حتى بعد ما الذاكرة تتمسح', async () => {
+  const { env, calls } = makeEnv({ owner: USER });
+  await handleUpdate(env, priv('صح ولا غلط'));
+  const start = calls.filter((c) => c.method === 'sendMessage').at(-1);
+  assert.ok(start && /صح ولا غلط/.test(start.body.text || ''), 'اللعبة بدأت');
+  const kb = typeof start.body.reply_markup === 'string' ? JSON.parse(start.body.reply_markup) : start.body.reply_markup;
+  const data = kb.inline_keyboard.flat().find((b) => String(b.callback_data).startsWith('tf:')).callback_data;
+  assert.ok(data);
+
+  // محاكاة isolate تاني: الذاكرة فاضية والحالة في D1 بس.
+  arena.clear();
+  const before = calls.length;
+  await handleUpdate(env, press(data));
+  const after = calls.slice(before);
+  const answered = after.filter((c) => c.method === 'editMessageText').map((c) => c.body.text || '').join('\n');
+  assert.match(answered, /✅|❌/, 'الزرار لازم يرد بنتيجة مش «السؤال ده خلص»');
+});
