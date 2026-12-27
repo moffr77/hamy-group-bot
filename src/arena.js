@@ -1715,6 +1715,10 @@ async function startXoImpl(env, message, settings) {
   if (pvp) {
     return send(env, chatId, `⚔️ تحدي: ${me.name} ضد ${displayName(target)}\n${xoText(state)}`, { reply_markup: xoKeyboard(state) });
   }
+  // رد على رسالة البوت أو على نفسه: مفيش خصم بشري، فنقولها صريحة بدل لوبي ساكت.
+  if (target) {
+    return send(env, chatId, `محتاج ترد على رسالة عضو عشان أتحداه — الرد على رسالتي أنا مش تحدي.\n${xoText(state)}`, { reply_markup: xoKeyboard(state) });
+  }
   return send(env, chatId, xoText(state), { reply_markup: xoKeyboard(state) });
 }
 

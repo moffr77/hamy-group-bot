@@ -59,3 +59,34 @@ test('تحدي عضوين: «تحدي» بالرد على عضو بتبدأ إك
   assert.equal(st.players.length, 2, 'لاعبين اتنين');
   assert.deepEqual(st.players.map((p) => p.id).sort(), [21, 22]);
 });
+
+test('«التوب» شغال والكويز مفتوح (أوامر القراءة مش بتتبلع)', async () => {
+  const { env, calls } = makeEnv({ owner: 1, admins: [1] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', 1);
+  await handleUpdate(env, { update_id: 1, message: { message_id: 1, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: 1, first_name: 'محمد' }, text: 'كويز' } });
+  assert.ok(arena.has(chat), 'الكويز مفتوح');
+  const before = calls.length;
+  await handleUpdate(env, { update_id: 2, message: { message_id: 2, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: 5, first_name: 'سارة' }, text: 'التوب' } });
+  const out = calls.slice(before).filter((c) => c.method === 'sendMessage').map((c) => c.body.text || '').join('\n');
+  assert.ok(!/بالأزرار اللي فوق/.test(out), 'مش بيقول اللعبة بالأزرار');
+  assert.match(out, /توب|مفيش حد سجّل/, 'التوب رد');
+});
+
+test('«تحدي» بالرد على رسالة البوت بيقول إن الرد على البوت مش تحدي', async () => {
+  const { env, calls } = makeEnv({ owner: 1, admins: [1] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', 1);
+  const before = calls.length;
+  await handleUpdate(env, {
+    update_id: 1,
+    message: {
+      message_id: 1, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' },
+      from: { id: 21, first_name: 'محمد' },
+      reply_to_message: { message_id: 2, date: 1, chat: { id: chat, type: 'supergroup' }, from: { id: 9108489251, first_name: 'Cyborg', is_bot: true }, text: 'توب الأسبوع' },
+      text: 'تحدي',
+    },
+  });
+  const out = calls.slice(before).filter((c) => c.method === 'sendMessage').map((c) => c.body.text || '').join('\n');
+  assert.match(out, /رد على رسالة عضو/, 'بيشرح إن الرد على البوت مش تحدي');
+});

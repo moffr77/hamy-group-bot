@@ -361,7 +361,11 @@ export async function handleUpdate(env, update) {
     !message.from.is_bot &&
     isModerationWord(messageText(message)) &&
     (await isChatAdmin(env, chatId, message.from.id));
-  if (!adminWhileGame && (await handleArenaMessage(env, message))) return { ok: true };
+  // 2026-12-27 · أوامر القراءة بتعدّي حتى في نص لعبة (توب/نقاطي/توب عام/جروباتي).
+  // المنع بيتسيب للأوامر اللي بتفتح لعبة جديدة.
+  const READ_ONLY_WHILE_GAME = ['التوب', 'توب', 'توب عام', 'التوب العام', 'توب الاسبوع', 'نقاطي', 'نقطي', 'معلوماتي', 'جروباتي'];
+  const readOnly = READ_ONLY_WHILE_GAME.includes(normalise(messageText(message)).trim());
+  if (!adminWhileGame && !readOnly && (await handleArenaMessage(env, message))) return { ok: true };
   if (await handleFileMessage(env, message, { settings })) return { ok: true };
 
 
