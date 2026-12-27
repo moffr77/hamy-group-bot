@@ -201,12 +201,22 @@ async function adminTarget(env, message) {
   // @يوزر مكتوب في الأمر — بنجيب الآيدي من الأعضاء اللي البوت شافهم
   const tag = (text.match(/@([A-Za-z0-9_]{4,32})/) || [])[1];
   if (tag) {
+    const handle = tag.toLowerCase();
     const row = await first(
       env,
       'SELECT user_id, first_name, username FROM members WHERE chat_id = ? AND lower(username) = ?',
-      [message.chat.id, tag.toLowerCase()],
+      [message.chat.id, handle],
     ).catch(() => null);
     if (row?.user_id) return { id: row.user_id, first_name: row.first_name || null, username: row.username || null };
+    // 2026-12-27 · تليجرام مش بيسمح بالبحث باليوزر، فبندور في كل الأعضاء اللي
+    // البوت شافهم في أي جروب تاني — نفس البوت، نفس البيانات.
+    const anywhere = await first(
+      env,
+      'SELECT user_id, first_name, username FROM members WHERE lower(username) = ? ORDER BY last_seen DESC LIMIT 1',
+      [handle],
+    ).catch(() => null);
+    if (anywhere?.user_id) return { id: anywhere.user_id, first_name: anywhere.first_name || null, username: anywhere.username || null };
+    return null;
   }
 
   // آيدي رقمي مكتوب في الأمر
@@ -1135,8 +1145,8 @@ export async function handleCommand(env, message, ctx) {
   const muteFor = parseMuteDuration(raw);
   if (muteFor) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
-    const target = message.reply_to_message?.from;
-    if (!target) return sendMessage(env, chatId, 'ردّ على العضو اللي عايز تكتمه مؤقتًا.');
+    const target = await adminTarget(env, message);
+    if (!target) return sendMessage(env, chatId, 'مين العضو؟ ردّ على رسالته، أو اكتب @اليوزر، أو الآيدي.');
     if (!(await botCanRestrict(env, chatId))) return sendMessage(env, chatId, BOT_NOT_ADMIN);
     const res = await temporaryMute(env, chatId, target.id, muteFor.until);
     if (!res?.ok) return sendMessage(env, chatId, adminFail('كتم مؤقت', displayName(target), res));
@@ -1178,7 +1188,16 @@ export async function handleCommand(env, message, ctx) {
       return sendMessage(env, chatId, adminAction === 'pin' ? '📌 ثبتّها.' : '📌 شلت التثبيت.');
     }
     const target = await adminTarget(env, message);
-    if (!target) return sendMessage(env, chatId, 'مين العضو؟ ردّ على رسالته، أو اكتب @اليوزر، أو الآيدي.');
+    if (!target) {
+      const asked = (messageText(message).match(/@([A-Za-z0-9_]{4,32})/) || [])[1];
+      return sendMessage(
+        env,
+        chatId,
+        asked
+          ? `مش لاقي <b>@${escapeHtml(asked)}</b> في اللي البوت شافهم — ردّ على رسالته أو اكتب الآيدي.`
+          : 'مين العضو؟ ردّ على رسالته، أو اكتب @اليوزر، أو الآيدي.',
+      );
+    }
     if (!(await botCanRestrict(env, chatId, adminAction === 'promote' || adminAction === 'demote'))) {
       return sendMessage(env, chatId, BOT_NOT_ADMIN);
     }

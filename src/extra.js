@@ -113,6 +113,9 @@ export function parseReminder(raw) {
   const m = text.match(/^فكرني\s+(?:بعد\s+)?(\d+)\s*(ثانيه|ثواني|دقيقه|دقايق|دقيقتين|ساعه|ساعات|يوم|يومين)?\s*(?:بـ?|على|عن)?\s*(.+)$/);
   if (!m) return null;
   const amount = Number(m[1]);
+  // 2026-12-27 · رقم كبير من غير وحدة = آيدي عضو مش مدة. «كتم 5550001» كان
+  // بيتقري كـ5550001 دقيقة بدل ما يكتم العضو صاحب الآيدي.
+  if (!m[2] && amount > 1440) return null;
   const unit = UNIT[m[2] || 'دقيقه'] || 60000;
   const body = (m[3] || '').trim();
   if (!body) return null;
@@ -205,6 +208,9 @@ export function parseMuteDuration(raw) {
   const m = normalise(String(raw || '')).match(/(?:اكتم|كتم)\s+(\d+)\s*(ثانيه|ثواني|دقيقه|دقايق|ساعه|ساعات|يوم)?/);
   if (!m) return null;
   const amount = Number(m[1]);
+  // 2026-12-27 · رقم كبير من غير وحدة = آيدي عضو مش مدة. «كتم 5550001» كان
+  // بيتقري كـ5550001 دقيقة بدل ما يكتم العضو صاحب الآيدي.
+  if (!m[2] && amount > 1440) return null;
   const unit = UNIT[m[2] || 'دقيقه'] || 60000;
   return { until: new Date(Date.now() + Math.min(amount * unit, 30 * 86400000)).toISOString(), label: `${ar(amount)} ${m[2] || 'دقيقه'}` };
 }

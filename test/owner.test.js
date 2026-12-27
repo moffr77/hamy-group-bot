@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeEnv, uniqueChat } from './fake.js';
 import { handleUpdate } from '../src/index.js';
-import { registerGroup } from '../src/store.js';
+import { registerGroup, run } from '../src/store.js';
 import { isOwner } from '../src/owner.js';
 
 const OWNER = 8368500979;
@@ -66,4 +66,34 @@ test('أوامر السلاش الإنجليزية بتشتغل زي العرب�
   });
   const out = calls.slice(before).map((c) => c.body.text || c.body.caption || '').join('\n');
   assert.match(out, /إنذار|انذار/, '/warn بيعمل إنذار زي «انذار»');
+});
+
+test('تحديد العضو بالآيدي الرقمي بيشتغل (كان بيتقري كمدة كتم)', async () => {
+  const { env, calls } = makeEnv({ owner: 1, admins: [] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', 1);
+  const before = calls.length;
+  await handleUpdate(env, {
+    update_id: 5,
+    message: { message_id: 5, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: OWNER, first_name: 'محمد' }, text: 'كتم 5550001' },
+  });
+  const mute = calls.slice(before).find((c) => c.method === 'restrictChatMember');
+  assert.ok(mute, 'الكتم اتنفذ على الآيدي');
+  assert.equal(mute.body.user_id, 5550001);
+});
+
+test('تحديد العضو باليوزر من جروب تاني (كاش عام)', async () => {
+  const { env, calls } = makeEnv({ owner: 1, admins: [] });
+  const other = uniqueChat();
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', 1);
+  await run(env, 'INSERT INTO members (chat_id, user_id, first_name, username, last_seen) VALUES (?, ?, ?, ?, ?)', [other, 7770001, 'سارة', 'Jgjcvjva', new Date().toISOString()]);
+  const before = calls.length;
+  await handleUpdate(env, {
+    update_id: 6,
+    message: { message_id: 6, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: OWNER, first_name: 'محمد' }, text: 'كتم @Jgjcvjva' },
+  });
+  const mute = calls.slice(before).find((c) => c.method === 'restrictChatMember');
+  assert.ok(mute, 'لاقاه من الكاش العام');
+  assert.equal(mute.body.user_id, 7770001);
 });
