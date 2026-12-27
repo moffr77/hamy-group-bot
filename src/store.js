@@ -38,6 +38,9 @@ export function defaultSettings() {
     // 2026-12-27 · ١٠ جولات في الجلسة: اقتراحي — ١٠ أسئلة طويلة كفاية تبقى لعبة،
     // وقصيرة كفاية الناس تخلصها وتشوف نتيجتها. من اللوحة: «عدد الجولات 10».
     game_rounds: 10,
+    // 2026-12-27 · XP من الرسايل: ١ لكل رسالة، سقف ١٠ في اليوم، وكولداون ٦٠ ثانية.
+    // السبب (قرار main): لو الشات بيدي قد الكويز، محدش هيلعب كويز — فالشات ترickle بس.
+    xp: { per_message: 1, daily_cap: 10, cooldown_sec: 60 },
     points: { enabled: true },
     tags: { min_role: 'creator' },
     quran: { enabled: true },

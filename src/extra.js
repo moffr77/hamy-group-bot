@@ -240,3 +240,43 @@ export async function topMembersWeek(env, chatId, limit = 10, now = new Date()) 
     [chatId, since, limit],
   );
 }
+
+/**
+ * نقط من الرسايل العادية — بسقف يومي وكولداون.
+ * 2026-12-27: الكولداون في ذاكرة الـisolate (زي maybeTouch) عشان المسار العادي
+ * مايلمسش D1 لكل رسالة؛ والكتابة بتحصل مرة كل cooldown على الأكثر للعضو.
+ */
+const xpGate = new Map();
+
+export async function awardMessageXp(env, chatId, user, settings) {
+  if (!user || user.is_bot) return null;
+  const cfg = settings?.xp || {};
+  const per = Number(cfg.per_message ?? 1);
+  const cap = Number(cfg.daily_cap ?? 10);
+  const cooldown = Number(cfg.cooldown_sec ?? 60) * 1000;
+  if (per <= 0 || cap <= 0) return null;
+  const key = `${chatId}:${user.id}`;
+  const now = Date.now();
+  if (now - (xpGate.get(key) || 0) < cooldown) return null;
+  xpGate.set(key, now);
+  if (xpGate.size > 5000) xpGate.clear();
+
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
+  const stateKey = `xp:${chatId}:${user.id}:${day}`;
+  const before = await first(env, 'SELECT value FROM state WHERE key = ?', [stateKey]).catch(() => null);
+  const used = Number(before?.value || 0);
+  if (used >= cap) return null;
+
+  await run(
+    env,
+    'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+    [stateKey, String(used + 1), new Date().toISOString()],
+  ).catch(() => {});
+
+  const prevPoints = Number((await first(env, 'SELECT points FROM members WHERE chat_id = ? AND user_id = ?', [chatId, user.id]).catch(() => null))?.points || 0);
+  await addPoints(env, chatId, user.id, per, user.first_name || '').catch(() => {});
+  const newPoints = prevPoints + per;
+  const beforeRank = rankOf(prevPoints);
+  const afterRank = rankOf(newPoints);
+  return { points: newPoints, leveled: afterRank.name !== beforeRank.name, rank: afterRank, before: beforeRank };
+}
