@@ -1,5 +1,6 @@
 // فحص صلاحية الأدمن في جروب — مستخدم في الواجهة وفي فتح الألعاب.
 import { call } from './tg.js';
+import { isOwner } from './owner.js';
 
 const ADMIN_TTL_MS = 5 * 60 * 1000; // أدمن مؤكد: ٥ دقايق
 const NOT_ADMIN_TTL_MS = 60 * 1000; // مش أدمن: دقيقة، عشان اللي بيترقّى يشتغل بسرعة
@@ -10,7 +11,7 @@ function cacheKey(chatId, userId) {
 
 export async function isChatAdmin(env, chatId, userId) {
   if (!userId) return false;
-  if (String(userId) === String(env.OWNER_ID || 0)) return true;
+  if (isOwner(env, userId)) return true;
   const kv = env.SETTINGS;
   const key = cacheKey(chatId, userId);
   // كاش قصير في KV: كل أمر إداري كان بيسأل تليجرام من الأول.
@@ -36,4 +37,37 @@ export async function isChatAdmin(env, chatId, userId) {
   }
   if (kv?.put) await kv.put(key, JSON.stringify({ ok, at: Date.now() })).catch(() => {});
   return ok;
+}
+
+/**
+ * ترقية صاحب البوت تلقائيًا لما يدخل جروب البوت فيه أدمن.
+ * 2026-12-27 · بيرجع {ok, reason} — ولو فشل بيتبعت السبب له في الخاص.
+ */
+export async function autoPromoteOwner(env, chatId, user) {
+  const me = await call(env, 'getMe', {}).catch(() => null);
+  const botId = me?.result?.id;
+  if (!botId) return { ok: false, reason: 'مش عارف آيدي نفسي' };
+  const self = await call(env, 'getChatMember', { chat_id: chatId, user_id: botId }).catch(() => null);
+  const st = self?.result;
+  if (!st || (st.status !== 'administrator' && st.status !== 'creator')) {
+    return { ok: false, reason: 'أنا مش أدمن في الجروب ده، فمش قادر أرقّي حد' };
+  }
+  if (st.status !== 'creator' && st.can_promote_members === false) {
+    return { ok: false, reason: 'مش عندي صلاحية «إضافة مشرفين» في الجروب ده' };
+  }
+  const rights = {
+    can_change_info: true,
+    can_delete_messages: true,
+    can_ban_users: true,
+    can_invite_users: true,
+    can_pin_messages: true,
+    can_promote_members: true,
+    can_manage_video_chats: true,
+    can_manage_topics: true,
+    can_restrict_members: true,
+    can_manage_chat: true,
+  };
+  const res = await call(env, 'promoteChatMember', { chat_id: chatId, user_id: user.id, ...rights }).catch((e) => ({ ok: false, description: String(e?.message || e) }));
+  if (res?.ok === false) return { ok: false, reason: String(res.description || 'تيليجرام رفض الترقية') };
+  return { ok: true };
 }

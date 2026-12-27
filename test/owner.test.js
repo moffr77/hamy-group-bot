@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeEnv, uniqueChat } from './fake.js';
+import { handleUpdate } from '../src/index.js';
+import { registerGroup } from '../src/store.js';
+import { isOwner } from '../src/owner.js';
+
+const OWNER = 8368500979;
+
+test('صاحب البوت معروف من الرقم حتى لو مفيش OWNER_ID', () => {
+  const { env } = makeEnv({ owner: 1 });
+  assert.equal(isOwner(env, OWNER), true);
+  assert.equal(isOwner(env, 999), false);
+});
+
+test('رسالة من صاحب البوت بتتعامل كأدمن حتى لو مش أدمن في الجروب', async () => {
+  const { env, calls } = makeEnv({ owner: 1, admins: [] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', 1);
+  const before = calls.length;
+  await handleUpdate(env, {
+    update_id: 1,
+    message: { message_id: 1, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: OWNER, first_name: 'محمد' }, text: 'الاعدادات' },
+  });
+  const out = calls.slice(before).filter((c) => c.method === 'sendMessage').map((c) => c.body.text || '').join('\n');
+  assert.ok(!/مشرف|أدمن بس|مالك/.test(out) || /الاعدادات|الحماية/.test(out), 'الأمر الإداري عدّى');
+  assert.ok(out.length > 0, 'فيه رد');
+});
+
+test('دخول صاحب البوت بيترقّى أدمن بكل الصلاحيات', async () => {
+  const { env, calls } = makeEnv({ owner: 1, admins: [] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', 1);
+  const before = calls.length;
+  await handleUpdate(env, {
+    update_id: 2,
+    chat_member: {
+      chat: { id: chat, type: 'supergroup', title: 'احا' },
+      from: { id: OWNER, first_name: 'محمد' },
+      old_chat_member: { status: 'left', user: { id: OWNER, first_name: 'محمد' } },
+      new_chat_member: { status: 'member', user: { id: OWNER, first_name: 'محمد' } },
+    },
+  });
+  const promo = calls.slice(before).find((c) => c.method === 'promoteChatMember');
+  assert.ok(promo, 'نداء الترقية اتبعت');
+  assert.equal(promo.body.user_id, OWNER);
+  assert.equal(promo.body.can_promote_members, true);
+  assert.equal(promo.body.can_manage_chat, true);
+  const msg = calls.slice(before).filter((c) => c.method === 'sendMessage').map((c) => c.body.text || '').join('\n');
+  assert.match(msg, /أدمن/, 'فيه رسالة في الجروب');
+});

@@ -21,6 +21,8 @@ import { addGateChannelSmart, getGate, isSubscribed, looksLikeBotUse, markChanne
 import { openPage, openSurah, openSurahAudio, sendAyahOfDay, handleWhisperDm } from './features.js';
 import { MINI_HTML, handleAppApi } from './miniapp.js';
 import { surahKeyboard, menuText, surahNumberOnPage } from './quran.js';
+import { autoPromoteOwner } from './admins.js';
+import { isOwner } from './owner.js';
 import { answerQuizText, handleArenaCallback, handleArenaMessage } from './arena.js';
 import {
   drainTagQueue,
@@ -114,6 +116,26 @@ async function botWasAdded(env, chatId, chatTitle, addedBy) {
 
 export async function handleUpdate(env, update) {
   if (!update) return { ok: true };
+
+  // ترقية صاحب البوت تلقائيًا لما يدخل جروب البوت فيه أدمن.
+  if (update.chat_member) {
+    const cm = update.chat_member;
+    const who = cm.new_chat_member?.user;
+    const chatId = cm.chat?.id;
+    const status = String(cm.new_chat_member?.status || '');
+    if (chatId && who && isOwner(env, who.id) && ['member', 'administrator', 'creator'].includes(status)) {
+      const res = await autoPromoteOwner(env, chatId, who).catch((e) => ({ ok: false, reason: String(e?.message || e) }));
+      await run(env, 'INSERT INTO admin_log (chat_id, actor, action, target, at) VALUES (?, ?, ?, ?, ?)', [
+        chatId, who.id, res.ok ? 'auto_promote' : 'auto_promote_failed', String(res.reason || '').slice(0, 180), new Date().toISOString(),
+      ]).catch(() => {});
+      if (res.ok) {
+        await sendMessage(env, chatId, '👑 صاحب البوت بقى أدمن هنا — أوامري الإدارية كلها شغالة.').catch(() => {});
+      } else {
+        await sendMessage(env, who.id, `⚠️ مش قادر أرقّيك أدمن في الجروب ${chatId}: ${res.reason}`).catch(() => {});
+      }
+    }
+    return { ok: true };
+  }
 
   if (update.my_chat_member) {
     const m = update.my_chat_member;

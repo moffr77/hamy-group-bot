@@ -66,6 +66,7 @@ import {
   startXo,
   startAhkam,
 } from './arena.js';
+import { isOwner } from './owner.js';
 import { CARD, PRIVATE_QUICK, addButton, backButton, editCard, groupsCard, sendCard } from './cards.js';
 import { card as themed, btn, backRow, pairs } from './theme.js';
 import {
@@ -693,10 +694,10 @@ export async function handleCommand(env, message, ctx) {
 
   const settings = await getSettings(env, chatId);
   const role = await roleOf(env, chatId, user.id);
-  const admin = isAdminRole(role) || user.id === Number(env.OWNER_ID || 0);
+  const admin = isAdminRole(role) || isOwner(env, user.id);
 
   // قنوات الاشتراك الإجباري — للمالك بس.
-  if (user.id === Number(env.OWNER_ID || 0)) {
+  if (isOwner(env, user.id)) {
     const subCmd = raw.match(/^(?:قنوات الاشتراك|قناة الاشتراك|قناه الاشتراك)\s*(.*)$/);
     if (subCmd) {
       const value = subCmd[1].trim();
