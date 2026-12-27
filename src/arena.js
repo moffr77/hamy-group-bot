@@ -425,7 +425,8 @@ async function startQuizImpl(env, message, settings, category = null) {
   }
   const q = await pickQuestion(env, chatId, category);
   const id = Date.now().toString(36);
-  setGame(chatId, { type: 'quiz', id, q, asked: Date.now() });
+  const timer = Number(settings?.game_timers?.quiz ?? 30);
+  setGame(chatId, { type: 'quiz', id, q, asked: Date.now(), deadline: timer > 0 ? Date.now() + timer * 1000 : 0 });
   await rememberQuestion(env, chatId, q);
   return send(
     env,
@@ -1130,7 +1131,8 @@ async function startTrueFalseImpl(env, message, settings) {
   const [text, isTrue] = pick(TRUE_FALSE);
   const id = Date.now().toString(36);
   await closeOldCard(env, chatId);
-  setGame(chatId, { type: 'tf', id, text, isTrue, asked: Date.now() });
+  const tfTimer = Number(settings?.game_timers?.tf ?? 20);
+  setGame(chatId, { type: 'tf', id, text, isTrue, asked: Date.now(), deadline: tfTimer > 0 ? Date.now() + tfTimer * 1000 : 0 });
   const cardText = `✅❌ <b>صح ولا غلط</b>\n<b>${escapeHtml(text)}</b>`;
   const res = await send(env, chatId, cardText, {
     reply_markup: { inline_keyboard: [[

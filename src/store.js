@@ -32,6 +32,9 @@ export function defaultSettings() {
     gate: { enabled: false },
     whisper: { enabled: true }, // كل المميزات مفتوحة افتراضي — الأدمن يقدر يقفلها
     games: { enabled: true },
+    // 2026-12-27 · تايمر لكل لعبة على حدة: السؤال ٣٠ ثانية، صح/غلط ٢٠،
+    // وتحدي السرعة ١٥ (لعبة سرعة أصلًا). اقتراحي، وكل رقم بيتظبط من الجروب.
+    game_timers: { quiz: 30, tf: 20, fast: 15 },
     points: { enabled: true },
     tags: { min_role: 'creator' },
     quran: { enabled: true },

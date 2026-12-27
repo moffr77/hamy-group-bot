@@ -592,6 +592,8 @@ export default {
       ctx.waitUntil(cronTask(env, 'feed', import('./publish.js').then((m) => m.feedTask(env))));
       // الأسئلة اللي وقتها خلص: بنقفلها ونكتب الإجابة الصح.
       ctx.waitUntil(cronTask(env, 'quiz_timeout', import('./autoquiz.js').then((m) => m.closeExpiredCards(env))));
+      // نفس الحكاية لألعاب الأرينا اللي ليها تايمر (سؤال / صح-غلط).
+      ctx.waitUntil(cronTask(env, 'game_timeout', import('./gamestate.js').then((m) => m.gameTimeout(env))));
       return;
     }
     ctx.waitUntil(cronTask(env, 'posts', import('./publish.js').then((m) => m.sendDue(env))));

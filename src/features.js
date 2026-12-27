@@ -945,6 +945,27 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, `✅ عقوبة التكرار بقت <b>${PENALTY_LABELS[action] || word}</b>.`);
   }
 
+  // 2026-12-27 · وقت كل لعبة من الجروب: «وقت اللعبة سؤال 30» / «وقت اللعبة صح غلط 20»
+  if (raw.startsWith('وقت اللعبة') || raw.startsWith('وقت اللعبه')) {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    const timers = { ...(settings.game_timers || { quiz: 30, tf: 20, fast: 15 }) };
+    const nums = (raw.match(/\d+/g) || []).map(Number);
+    const wantsQuiz = /سؤال|كويز|quiz/.test(raw);
+    const wantsTf = /صح|غلط|tf/.test(raw);
+    const wantsFast = /سرعة|سريع|fast/.test(raw);
+    const key = wantsTf ? 'tf' : wantsFast ? 'fast' : 'quiz';
+    if (!nums.length) {
+      return sendMessage(env, chatId, `⏱ وقت الألعاب: سؤال <b>${ar(timers.quiz || 0)}</b>ث · صح/غلط <b>${ar(timers.tf || 0)}</b>ث · سرعة <b>${ar(timers.fast || 0)}</b>ث\nللتغيير: <code>وقت اللعبة سؤال 30</code>`);
+    }
+    const secs = nums[0];
+    if (secs < 0 || secs > 300) return sendMessage(env, chatId, 'الوقت من ٠ لـ٣٠٠ ثانية. ٠ = من غير تايمر.');
+    timers[key] = secs;
+    settings.game_timers = timers;
+    await saveSettings(env, chatId, settings);
+    const label = key === 'tf' ? 'صح/غلط' : key === 'fast' ? 'تحدي السرعة' : 'السؤال';
+    return sendMessage(env, chatId, secs ? `✅ وقت ${label} بقى <b>${ar(secs)}</b> ثانية.` : `✅ ${label} بقى من غير تايمر.`);
+  }
+
   if (raw === 'انذار' && message.reply_to_message) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
     const res = await warnMember(env, chatId, message.reply_to_message.from, settings);

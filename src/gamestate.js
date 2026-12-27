@@ -1,5 +1,7 @@
 // حالة الألعاب في D1 بدل ذاكرة الوركر: بتفضل بعد أي إعادة تشغيل، وبتتقرا في كل isolate.
 import { first, run, all } from './store.js';
+import { sendMessage } from './tg.js';
+import { escapeHtml } from './text.js';
 
 const TTL_MS = 6 * 60 * 60 * 1000; // لعبة مسيبة 6 ساعات = زومبي
 
@@ -94,4 +96,32 @@ export async function findGameWithPlayer(env, userId) {
     if (state?.players?.some((p) => p.id === userId)) return { chatId: row.chat_id, state, version: Number(row.version) || 0 };
   }
   return null;
+}
+
+/**
+ * الأسئلة اللي وقتها خلص: بيقفلها ويكتب الإجابة الصح.
+ * 2026-12-27 · التايمر لكل لعبة من settings.game_timers، والافتراضي ٣٠ ثانية للسؤال.
+ */
+export async function gameTimeout(env, now = Date.now()) {
+  const rows = await all(env, 'SELECT chat_id, game, json FROM game_state', []).catch(() => []);
+  let closed = 0;
+  for (const row of rows) {
+    let state = null;
+    try { state = JSON.parse(row.json); } catch { continue; }
+    const deadline = Number(state?.deadline || 0);
+    if (!deadline || now < deadline) continue;
+    if (state.type === 'quiz' && state.q) {
+      const right = Number(state.q.answer);
+      const answer = Array.isArray(state.q.options) ? state.q.options[right] : '';
+      await sendMessage(env, row.chat_id, `⏱ الوقت خلص — الإجابة الصح: <b>${escapeHtml(String(answer || ''))}</b>`).catch(() => {});
+    } else if (state.type === 'tf') {
+      const answer = state.q ? (state.q.ok ? 'صح' : 'غلط') : '';
+      if (answer) await sendMessage(env, row.chat_id, `⏱ الوقت خلص — الجملة كانت <b>${answer}</b>`).catch(() => {});
+    } else {
+      continue;
+    }
+    await run(env, 'DELETE FROM game_state WHERE chat_id = ?', [row.chat_id]).catch(() => {});
+    closed += 1;
+  }
+  return closed;
 }

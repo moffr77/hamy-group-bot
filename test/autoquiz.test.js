@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeEnv, uniqueChat, sent, textOf } from './fake.js';
 import { handleUpdate } from '../src/index.js';
-import { registerGroup, getSettings, saveSettings, run } from '../src/store.js';
+import { registerGroup, getSettings, saveSettings, run, first } from '../src/store.js';
+import { gameTimeout } from '../src/gamestate.js';
 import { pickQuestion, questionCard } from '../src/autoquiz.js';
 
 const OWNER = 1;
@@ -175,4 +176,28 @@ test('ضابط: نفس السرعة من غير كويز = كتم (يعني ال
   }
   const mutes = calls.slice(before).filter((c) => ['restrictChatMember', 'banChatMember', 'kickChatMember'].includes(c.method));
   assert.ok(mutes.length > 0, 'التكرار من غير كويز لازم يتعاقب');
+});
+
+test('تايمر اللعبة: السؤال اللي وقته خلص بيتقفل والإجابة الصح بتتكتب', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER, admins: [OWNER] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', OWNER);
+  const state = {
+    type: 'quiz',
+    id: 'x1',
+    q: { cat: 'ثقافة', q: 'عاصمة مصر؟', options: ['القاهرة', 'أسوان', 'جدة', 'الرياض'], answer: 0 },
+    asked: Date.now() - 60_000,
+    deadline: Date.now() - 1_000,
+  };
+  await run(env, 'INSERT INTO game_state (chat_id, game, json, updated_at) VALUES (?, ?, ?, ?)', [
+    chat, 'quiz', JSON.stringify(state), new Date().toISOString(),
+  ]);
+  const before = calls.length;
+  const closed = await gameTimeout(env);
+  assert.equal(closed, 1);
+  const text = sent(calls.slice(before), 'sendMessage').at(-1).body.text;
+  assert.match(text, /الوقت خلص/);
+  assert.match(text, /القاهرة/);
+  const left = await first(env, 'SELECT chat_id FROM game_state WHERE chat_id = ?', [chat]);
+  assert.equal(left, null, 'اللعبة اتشالت بعد الإغلاق');
 });
