@@ -21,7 +21,7 @@ import { addGateChannelSmart, getGate, isSubscribed, looksLikeBotUse, markChanne
 import { openPage, openSurah, openSurahAudio, sendAyahOfDay, handleWhisperDm } from './features.js';
 import { MINI_HTML, handleAppApi } from './miniapp.js';
 import { surahKeyboard, menuText, surahNumberOnPage } from './quran.js';
-import { handleArenaCallback, handleArenaMessage } from './arena.js';
+import { answerQuizText, handleArenaCallback, handleArenaMessage } from './arena.js';
 import {
   drainTagQueue,
   handlePrivate,
@@ -346,6 +346,9 @@ export async function handleUpdate(env, update) {
       return { ok: true };
     }
   }
+
+  // إجابة كويز بالكتابة بدل الزرار — قبل أي معالجة تانية.
+  if (await answerQuizText(env, message).catch(() => false)) return { ok: true };
 
   // الاشتراك الإجباري: الأدمن بيكمل عادي، والباقي بيتقفل عليه استخدام البوت.
   // قاعدة محمد: الجروبات بتشتغل على طول. البوابة في الخاص بس — فمفيش أي فحص

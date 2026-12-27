@@ -23,7 +23,9 @@ export function parsePoll(text) {
   if (!kind) return null;
 
   const body = firstSpace === -1 ? '' : original.slice(firstSpace + 1).trim();
-  if (!body) return { error: POLL_USAGE };
+  // 2026-12-27 · «كويز» لوحدها = ابدأ لعبة الكويز، مش استفتاء ناقص.
+  // الاستفتاء محتاج سؤال واختيارات، فمن غيرهم الكلمة بتعدّي للعبة.
+  if (!body) return kind === 'quiz' ? null : { error: POLL_USAGE };
 
   const parts = body.split(/[|｜]/).map((p) => p.trim()).filter(Boolean);
   if (parts.length < MIN_OPTIONS + 1) return { error: POLL_USAGE };

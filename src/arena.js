@@ -1959,3 +1959,65 @@ export async function chainWord(env, message, state) {
   }
   return true;
 }
+
+/** تطبيع عربي بسيط: تشكيل وتطويل، وأ/إ/آ ← ا، ة ← ه، ى ← ي. */
+export function normaliseArabic(text) {
+  return String(text || '')
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * إجابة بالكتابة على سؤال كويز شغال — 2026-12-27: الطالب بيكتب «القاهرة»
+ * أو «أ» بدل ما يدوس زرار. مطابقة متطابقة بعد التطبيع، مش تقريبية.
+ */
+export async function answerQuizText(env, message) {
+  const chatId = message?.chat?.id;
+  if (!chatId) return false;
+  // 2026-12-27 · صفر تكلفة على المسار العادي: لو مفيش لعبة في ذاكرة الـisolate
+  // مفيش قراءة من D1 لكل رسالة. (الزرار هو المسار الأساسي دايمًا.)
+  if (!arena.has(chatId)) return false;
+  const text = normaliseArabic(message.text);
+  if (!text || text.length > 60) return false;
+  return withChat(env, chatId, async () => {
+    const state = arena.get(chatId);
+    if (!state || state.type !== 'quiz' || !state.q) return false;
+    const letters = { ا: 0, ب: 1, ج: 2, د: 3 };
+    let idx = -1;
+    if (text.length === 1 && letters[text] !== undefined) idx = letters[text];
+    else idx = state.q.options.map(normaliseArabic).findIndex((o) => o === text);
+    if (idx < 0) return false;
+    if (idx !== Number(state.q.answer)) {
+      await resetStreak(env, chatId, message.from.id);
+      await send(env, chatId, `❌ غلط يا ${escapeHtml(displayName(message.from))}، جرّب تاني.`);
+      return true;
+    }
+    end(chatId);
+    const streak = await bumpStreak(env, chatId, message.from.id);
+    const bonus = quizBonus(streak);
+    const total = QUIZ_BASE + bonus;
+    await award(env, chatId, message.from.id, total);
+    const sess = await loadQuizSession(env, chatId);
+    let finalLine = '';
+    if (sess) {
+      sess.score = Number(sess.score || 0) + total;
+      if (Number(sess.round) >= Number(sess.total)) {
+        await clearQuizSession(env, chatId);
+        finalLine = `\n\n🏁 <b>خلصت ${ar(sess.total)} أسئلة</b> · مجموعك <b>${ar(sess.score)}</b> نقط`;
+      } else {
+        sess.round = Number(sess.round) + 1;
+        await saveQuizSession(env, chatId, sess);
+      }
+    }
+    await send(
+      env,
+      chatId,
+      `✅ <b>إجابتك صح</b> · ${escapeHtml(displayName(message.from))}\n<b>${rtlSafe(state.q.q)}</b>\nالإجابة الصح: <b>${state.q.options[state.q.answer]}</b>\n🪙 ${ar(total)} نقط${finalLine}\n\n<i>اكتب «كويز» لسؤال جديد</i>`,
+    );
+    return true;
+  });
+}
