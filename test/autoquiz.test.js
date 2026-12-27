@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeEnv, uniqueChat, sent, textOf } from './fake.js';
 import { handleUpdate } from '../src/index.js';
-import { registerGroup, getSettings, saveSettings } from '../src/store.js';
+import { registerGroup, getSettings, saveSettings, run } from '../src/store.js';
 import { pickQuestion, questionCard } from '../src/autoquiz.js';
 
 const OWNER = 1;
@@ -128,4 +128,51 @@ test('لعبة الإيموجي: ٤ اختيارات والزرار الصح ب�
     callback_query: { id: 'e1', from: { id: 4242, first_name: 'سارة' }, data: `eg:${correct}:${correct}`, message: { message_id: 4, chat: { id: chat, type: 'supergroup' } } },
   });
   assert.match(sent(calls, 'answerCallbackQuery').at(-1).body.text, /صح/);
+});
+
+test('إجابة الكويز مش سبام: ٣ طلبة بيجاوبوا ورا بعض بسرعة محدش بيتكتم', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER, admins: [OWNER] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', OWNER);
+  // قفل التكرار مفتوح
+  const st = await getSettings(env, chat);
+  await saveSettings(env, chat, { ...st, locks: { ...st.locks, flood: true }, flood: { max: 3, window: 10, action: 'mute' } });
+  // سؤال شغال
+  await handleUpdate(env, {
+    update_id: 1,
+    message: { message_id: 1, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: OWNER, first_name: 'محمد' }, text: 'سؤال' },
+  });
+  const before = calls.length;
+  // ٣ طلبة × ٣ رسايل إجابة سريعة
+  let n = 100;
+  for (const student of [7001, 7002, 7003]) {
+    for (let i = 0; i < 3; i += 1) {
+      n += 1;
+      await handleUpdate(env, {
+        update_id: n,
+        message: { message_id: n, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: student, first_name: 'طالب' }, text: 'أ' },
+      });
+    }
+  }
+  const mutes = calls.slice(before).filter((c) => ['restrictChatMember', 'banChatMember', 'kickChatMember'].includes(c.method));
+  assert.equal(mutes.length, 0, 'ولا واحد اتكتم — إجابة الكويز مش سبام');
+});
+
+test('ضابط: نفس السرعة من غير كويز = كتم (يعني الاستثناء شغال مش العدّاد واقف)', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER, admins: [OWNER] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', OWNER);
+  const st = await getSettings(env, chat);
+  await saveSettings(env, chat, { ...st, locks: { ...st.locks, flood: true }, flood: { max: 3, window: 10, action: 'mute' } });
+  const before = calls.length;
+  let n = 500;
+  for (let i = 0; i < 6; i += 1) {
+    n += 1;
+    await handleUpdate(env, {
+      update_id: n,
+      message: { message_id: n, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: 7009, first_name: 'سبامر' }, text: 'نفس الرسالة' },
+    });
+  }
+  const mutes = calls.slice(before).filter((c) => ['restrictChatMember', 'banChatMember', 'kickChatMember'].includes(c.method));
+  assert.ok(mutes.length > 0, 'التكرار من غير كويز لازم يتعاقب');
 });

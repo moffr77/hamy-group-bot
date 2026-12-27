@@ -22,8 +22,12 @@ export function defaultSettings() {
       edited: false,
     },
     penalty: 'delete', // delete | warn | mute | kick | ban
+    // 2026-12-27 · كتم مش طرد: قرار محمد — الطرد في جروب طلبة قاسي واللي بيخرج مش بيرجع.
     warn_limit: 3,
-    warn_action: 'kick',
+    warn_action: 'mute',
+    // 2026-12-27 · ٨ رسائل في ١٠ ثواني: اقتراحي، مرفوع من ٥ لأن جروب الطلبة بيكتب
+    // بسرعة في وسط الكويز. بيتمسح لو طلع بيضر، وكل قيمة من اللوحة.
+    flood: { max: 8, window: 10, action: 'mute', mute_minutes: 5 },
     welcome: { enabled: true, text: 'أهلًا {NAME} في {GROUP} 🌿' },
     gate: { enabled: false },
     whisper: { enabled: true }, // كل المميزات مفتوحة افتراضي — الأدمن يقدر يقفلها

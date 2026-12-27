@@ -68,11 +68,23 @@ test('violationsFor catches photos, stickers and gifs separately', () => {
   assert.equal(violationsFor({ animation: {} }, settings)[0].type, 'gifs');
 });
 
-test('flood fires on the sixth message inside the window', () => {
+test('flood fires after the default limit (8) inside the window', () => {
   resetFlood();
   const key = 'chat:user:text:hi';
-  for (let i = 0; i < 5; i += 1) assert.equal(isFlooding(key, 1000 + i), false);
-  assert.equal(isFlooding(key, 1005), true);
+  for (let i = 0; i < 8; i += 1) assert.equal(isFlooding(key, 1000 + i), false);
+  assert.equal(isFlooding(key, 1009), true);
+});
+
+test('flood limit comes from settings, not from the code', () => {
+  resetFlood();
+  const key = 'chat:user:text:hi2';
+  for (let i = 0; i < 3; i += 1) assert.equal(isFlooding(key, 1000 + i, { max: 3 }), false);
+  assert.equal(isFlooding(key, 1004, { max: 3 }), true);
+  resetFlood();
+  const slow = 'chat:user:text:hi3';
+  // نافذة أوسع: نفس عدد الرسايل ميشتعلش
+  // رسالة كل ثانيتين ونافذة ٥ ثواني: عمرها ما تعدّي ٣ في النافذة
+  for (let i = 0; i < 6; i += 1) assert.equal(isFlooding(slow, 1000 + i * 2000, { max: 3, windowMs: 5000 }), false);
 });
 
 test('floodKey ignores decorations so a repeated message is still the same message', () => {

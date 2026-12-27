@@ -16,6 +16,7 @@ import { drainReminders } from './extra.js';
 import { aiProvider, cleanupAiUsage, groupQuestion, handleAiGroup, handleMemoryCommand, handleReaction } from './ai.js';
 import { autoVoice, handleVoiceRequest, warnVoice } from './tts.js';
 import { handleGroupHumor } from './ai.js';
+import { isQuizAnswer } from './autoquiz.js';
 import { addGateChannelSmart, getGate, isSubscribed, looksLikeBotUse, markChannelSeen, recheckGate, sendGate } from './subgate.js';
 import { openPage, openSurah, openSurahAudio, sendAyahOfDay, handleWhisperDm } from './features.js';
 import { MINI_HTML, handleAppApi } from './miniapp.js';
@@ -311,11 +312,25 @@ export async function handleUpdate(env, update) {
     return { ok: true };
   }
 
-  const flooding = settings.locks?.flood ? isFlooding(floodKey(message)) : false;
+  const floodCfg = settings.flood || {};
+  let flooding = false;
+  if (settings.locks?.flood) {
+    flooding = isFlooding(floodKey(message), Date.now(), {
+      max: Number(floodCfg.max) || 8,
+      windowMs: (Number(floodCfg.window) || 10) * 1000,
+    });
+    // إجابة كويز مش سبام: لو العدّاد اشتعل، بنبص الأول هل دي إجابة سؤال شغال.
+    if (flooding) {
+      const quizAnswer = await isQuizAnswer(env, chatId, messageText(message)).catch(() => false);
+      if (quizAnswer) flooding = false; // الكويز مش سبام — ولا عدّاد ولا عقوبة
+    }
+  }
   const violations = violationsFor(message, settings, { flood: flooding });
   if (violations.length) {
     const violation = violations[0];
-    const steps = await punish(env, message, settings, violation, { actor: user.id });
+    // عقوبة التكرار من الإعدادات، والباقي على penalty العام.
+    const effective = violation.type === 'flood' && floodCfg.action ? { ...settings, penalty: floodCfg.action } : settings;
+    const steps = await punish(env, message, effective, violation, { actor: user.id });
     await announce(env, chatId, violationNote(violation, user, settings));
     if (steps && ['mute', 'kick', 'ban'].includes(String(steps.kind || steps.action || ''))) {
       await warnVoice(env, chatId).catch(() => {});

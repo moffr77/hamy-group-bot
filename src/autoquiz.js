@@ -210,3 +210,23 @@ export async function toggleAutoQuiz(env, chatId) {
   await saveSettings(env, chatId, settings);
   return !on;
 }
+
+/**
+ * هل الرسالة دي إجابة على سؤال شغال؟ بنستخدمها عشان إجابة الكويز تتعفى من
+ * عدّاد التكرار — ٣ طلبة بيجاوبوا ورا بعض مش سبام.
+ * بتتنادى بس لما العدّاد يوصل للحد، فمفيش قراءة زيادة في المسار العادي.
+ */
+export async function isQuizAnswer(env, chatId, text) {
+  const clean = String(text || '').trim();
+  if (!clean || clean.length > 60) return false;
+  const row = await first(env, 'SELECT value FROM state WHERE key = ?', [`card:${chatId}`]).catch(() => null);
+  if (!row?.value) return false;
+  let card = null;
+  try { card = JSON.parse(row.value); } catch { return false; }
+  if (!card || card.answeredBy) return false;
+  if (card.expiresAt && Date.now() > Number(card.expiresAt)) return false;
+  const letters = ['أ', 'ا', 'ب', 'ج', 'د'];
+  if (letters.includes(clean)) return true;
+  const options = Array.isArray(card.options) ? card.options : [];
+  return options.some((o) => String(o || '').trim() === clean);
+}

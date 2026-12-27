@@ -6,8 +6,10 @@ import { violationNote as voiceViolation } from './voice.js';
 
 // Flood window kept in isolate memory: cheap, and a missed window is not dangerous.
 const recent = new Map(); // key -> [timestamps]
+// 2026-12-27 · الاحتياطي لو الإعدادات مش موجودة: ٨ في ١٠ ثواني — نفس افتراضي
+// settings.flood، والفرق إن ده آخر خط دفاع في الكود مش القيمة اللي بيتحكم بيها.
 const FLOOD_WINDOW_MS = 10_000;
-const FLOOD_MAX = 5;
+const FLOOD_MAX = 8;
 
 // النافذة السريعة في الذاكرة (رخيصة، وضياعها مش خطر)، والعدّاد والإنذار في D1:
 // كتابة واحدة لكل عضو كل 5 ثواني بالكتير، عشان ميزانية الكتابة تفضل للعقوبات نفسها.
@@ -48,12 +50,14 @@ export async function recordFlood(env, chatId, userId, { now = Date.now(), viola
   return true;
 }
 
-export function isFlooding(key, now = Date.now()) {
-  const list = (recent.get(key) || []).filter((t) => now - t < FLOOD_WINDOW_MS);
+export function isFlooding(key, now = Date.now(), { max = FLOOD_MAX, windowMs = FLOOD_WINDOW_MS } = {}) {
+  const limit = Number(max) > 0 ? Number(max) : FLOOD_MAX;
+  const span = Number(windowMs) > 0 ? Number(windowMs) : FLOOD_WINDOW_MS;
+  const list = (recent.get(key) || []).filter((t) => now - t < span);
   list.push(now);
   recent.set(key, list);
   if (recent.size > 5000) recent.clear(); // bound memory on a busy isolate
-  return list.length > FLOOD_MAX;
+  return list.length > limit;
 }
 
 /**

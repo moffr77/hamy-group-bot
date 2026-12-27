@@ -916,6 +916,35 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, V.warnLimit(n, PENALTY_LABELS[settings.warn_action] || settings.warn_action));
   }
 
+  // 2026-12-27 · حدود التكرار من الإعدادات: ٨ رسائل في ١٠ ثواني افتراضيًا،
+  // وقابلة للتغيير من الجروب من غير كود. إجابة الكويز مستثناة دايمًا.
+  if (raw.startsWith('حد التكرار') || raw === 'التكرار') {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    const cfg = settings.flood || {};
+    const nums = (raw.match(/\d+/g) || []).map(Number);
+    if (!nums.length) {
+      return sendMessage(env, chatId, `🌊 التكرار: <b>${ar(cfg.max || 8)}</b> رسالة في <b>${ar(cfg.window || 10)}</b> ثانية · العقوبة: <b>${PENALTY_LABELS[cfg.action || 'mute'] || cfg.action || 'كتم'}</b>\nللتغيير: <code>حد التكرار 8 في 10</code>`);
+    }
+    const max = nums[0];
+    const win = nums[1] || cfg.window || 10;
+    if (!max || max < 3 || max > 30) return sendMessage(env, chatId, 'الحد من ٣ لـ٣٠ رسالة. مثال: حد التكرار 8 في 10');
+    if (win < 3 || win > 120) return sendMessage(env, chatId, 'المدة من ٣ لـ١٢٠ ثانية. مثال: حد التكرار 8 في 10');
+    settings.flood = { ...cfg, max, window: win };
+    await saveSettings(env, chatId, settings);
+    return sendMessage(env, chatId, `✅ التكرار بقى <b>${ar(max)}</b> رسالة في <b>${ar(win)}</b> ثانية. إجابة الكويز مش بتتحسب.`);
+  }
+
+  if (raw.startsWith('عقوبة التكرار')) {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    const map = { كتم: 'mute', حظر: 'ban', تحذير: 'warn', مسح: 'delete', طرد: 'kick' };
+    const word = raw.replace('عقوبة التكرار', '').trim();
+    const action = map[word];
+    if (!action) return sendMessage(env, chatId, 'اختار: كتم · حظر · تحذير · مسح · طرد. مثال: عقوبة التكرار كتم');
+    settings.flood = { ...(settings.flood || {}), action };
+    await saveSettings(env, chatId, settings);
+    return sendMessage(env, chatId, `✅ عقوبة التكرار بقت <b>${PENALTY_LABELS[action] || word}</b>.`);
+  }
+
   if (raw === 'انذار' && message.reply_to_message) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
     const res = await warnMember(env, chatId, message.reply_to_message.from, settings);
