@@ -1,6 +1,7 @@
 // واجهة Cyborg جوه تيليجرام (Mini App): صفحة واحدة أسود وذهبي، والتحقق من initData على الوركر.
 // مفيش أي مفتاح في المتصفح، والصلاحيات بتتأكد من تيليجرام نفسها.
 
+import { isOwner } from './owner.js';
 import { call } from './tg.js';
 import { getSettings, saveSettings, all, first, run } from './store.js';
 import { PRESETS, LOCK_LABELS, PENALTY_LABELS, PENALTIES } from './panel.js';
@@ -79,7 +80,7 @@ async function memberCount(env, chatId) {
 }
 
 async function isAdminOf(env, chatId, userId) {
-  if (String(userId) === String(env.OWNER_ID || 0)) return true;
+  if (isOwner(env, userId)) return true;
   const res = await call(env, 'getChatMember', { chat_id: chatId, user_id: userId });
   const status = res?.result?.status;
   return status === 'creator' || status === 'administrator';

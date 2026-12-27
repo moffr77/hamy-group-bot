@@ -6,6 +6,7 @@ import { all, first, getSettings, groupCount, run, saveSettings } from './store.
 import { escapeHtml } from './text.js';
 import { card, btn, backRow, pairs, shortName } from './theme.js';
 import { ar } from './voice.js';
+import { isOwner } from './owner.js';
 
 const LINE = '——————————';
 const PAGE = 12; // كام جروب في الصفحة الواحدة
@@ -112,6 +113,8 @@ export function isPanelWord(key) {
 
 export async function canManage(env, chatId, userId) {
   if (String(userId) === String(env.OWNER_ID || 0)) return true;
+  // 2026-12-28 · صاحب البوت أدمن في اللوحة كمان.
+  if (isOwner(env, userId)) return true;
   const res = await getChatMember(env, chatId, userId);
   const status = res?.result?.status;
   return status === 'creator' || status === 'administrator';
