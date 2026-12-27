@@ -97,3 +97,43 @@ test('تحديد العضو باليوزر من جروب تاني (كاش عام
   assert.ok(mute, 'لاقاه من الكاش العام');
   assert.equal(mute.body.user_id, 7770001);
 });
+
+test('صاحب البوت محمي: البوت مبيحظروش ومبيكتموش', async () => {
+  const { env, calls } = makeEnv({ owner: 1, admins: [] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', 1);
+  const before = calls.length;
+  await handleUpdate(env, {
+    update_id: 7,
+    message: {
+      message_id: 7, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' },
+      from: { id: 42, first_name: 'مشرف' },
+      reply_to_message: { message_id: 8, date: 1, chat: { id: chat, type: 'supergroup' }, from: { id: OWNER, first_name: 'محمد' }, text: 'أنا' },
+      text: 'حظر',
+    },
+  });
+  const banned = calls.slice(before).find((c) => ['banChatMember', 'restrictChatMember', 'kickChatMember'].includes(c.method));
+  assert.equal(banned, undefined, 'مفيش حظر ولا كتم على صاحب البوت');
+});
+
+test('لو صاحب البوت اتحظر: البوت بيفك الحظر ويبعتله لينك', async () => {
+  const { env, calls } = makeEnv({ owner: 1, admins: [] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', 1);
+  const before = calls.length;
+  await handleUpdate(env, {
+    update_id: 8,
+    chat_member: {
+      chat: { id: chat, type: 'supergroup', title: 'احا' },
+      from: { id: 555, first_name: 'مشرف' },
+      old_chat_member: { status: 'member', user: { id: OWNER, first_name: 'محمد' } },
+      new_chat_member: { status: 'kicked', user: { id: OWNER, first_name: 'محمد' } },
+    },
+  });
+  const unban = calls.slice(before).find((c) => c.method === 'unbanChatMember');
+  assert.ok(unban, 'فك الحظر');
+  assert.equal(unban.body.only_if_banned, true);
+  const dm = calls.slice(before).find((c) => c.method === 'sendMessage' && String(c.body.chat_id) === String(OWNER));
+  assert.ok(dm, 'بعتله في الخاص');
+  assert.match(String(dm.body.text), /فكيت الحظر|لينك/);
+});

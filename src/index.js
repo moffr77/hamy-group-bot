@@ -123,6 +123,24 @@ export async function handleUpdate(env, update) {
     const who = cm.new_chat_member?.user;
     const chatId = cm.chat?.id;
     const status = String(cm.new_chat_member?.status || '');
+    // 2026-12-28 · لو صاحب البوت اتحظر: نفك الحظر فورًا ونبعتله لينك دعوة في الخاص.
+    // (تليجرام مش بيسمح للبوت يضيف عضو بنفسه — أقصى حاجة فك الحظر + لينك.)
+    if (chatId && who && isOwner(env, who.id) && status === 'kicked') {
+      await call(env, 'unbanChatMember', { chat_id: chatId, user_id: who.id, only_if_banned: true }).catch(() => null);
+      const info = await call(env, 'getChat', { chat_id: chatId }).catch(() => null);
+      const title = info?.result?.title || String(chatId);
+      let link = info?.result?.invite_link || '';
+      if (!link) {
+        const inv = await call(env, 'exportChatInviteLink', { chat_id: chatId }).catch(() => null);
+        if (inv?.ok) link = inv.result;
+      }
+      const by = cm.from?.id && cm.from.id !== who.id ? ` — اللي عمله: ${cm.from.first_name || cm.from.id}` : '';
+      await sendMessage(env, who.id, `⚠️ اتحظرت من «${title}»${by}\nفكيت الحظر. لينك الرجوع: ${link || 'مش قادر أعملك لينك — اتأكد إني أدمن وعندي «دعوة أعضاء».'}`).catch(() => {});
+      await run(env, 'INSERT INTO admin_log (chat_id, actor, action, target, at) VALUES (?, ?, ?, ?, ?)', [
+        chatId, cm.from?.id || 0, 'owner_kicked', `${who.id}${by}`, new Date().toISOString(),
+      ]).catch(() => {});
+      return { ok: true };
+    }
     if (chatId && who && isOwner(env, who.id) && ['member', 'administrator', 'creator'].includes(status)) {
       const res = await autoPromoteOwner(env, chatId, who).catch((e) => ({ ok: false, reason: String(e?.message || e) }));
       await run(env, 'INSERT INTO admin_log (chat_id, actor, action, target, at) VALUES (?, ?, ?, ?, ?)', [

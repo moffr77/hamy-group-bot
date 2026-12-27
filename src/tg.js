@@ -1,3 +1,4 @@
+import { isOwner } from './owner.js';
 // Telegram Bot API client — thin, no dependencies.
 const BASE = 'https://api.telegram.org';
 
@@ -97,11 +98,13 @@ export const deleteMessage = (env, chat_id, message_id) =>
 export const answerCallback = (env, id, text) =>
   call(env, 'answerCallbackQuery', { callback_query_id: id, text }).catch(() => ({ ok: true }));
 
+// 2026-12-28 · حماية صريحة: البوت عمره ما يكتم/يحظر/يطرد صاحب البوت أو نفسه،
+// حتى لو أمر أو فلتر تلقائي حاول.
 export const restrictMember = (env, chat_id, user_id, permissions) =>
-  call(env, 'restrictChatMember', { chat_id, user_id, permissions });
+  (isOwner(env, user_id) ? Promise.resolve({ ok: false, description: 'صاحب البوت محمي' }) : call(env, 'restrictChatMember', { chat_id, user_id, permissions }));
 
 export const banMember = (env, chat_id, user_id) =>
-  call(env, 'banChatMember', { chat_id, user_id });
+  (isOwner(env, user_id) ? Promise.resolve({ ok: false, description: 'صاحب البوت محمي' }) : call(env, 'banChatMember', { chat_id, user_id }));
 
 export const unbanMember = (env, chat_id, user_id) =>
   call(env, 'unbanChatMember', { chat_id, user_id, only_if_banned: true });
