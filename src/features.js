@@ -1032,7 +1032,10 @@ export async function handleCommand(env, message, ctx) {
     }
     // 2026-12-27 · بادج أول ٣ في الأسبوع — من غير جدول جديد، بيتحسب مع اللوحة.
     const medals = ['🥇', '🥈', '🥉'];
-    const weekLines = week.map((r, i) => `${medals[i] || ar(i + 1) + '.'} ${escapeHtml(r.first_name || 'لاعب')} — ${ar(r.points)} نقط`);
+    const weekLines = week.map((r, i) => {
+      const rank = rankOf(Number(r.points));
+      return `${medals[i] || ar(i + 1) + '.'} ${rank.emoji} ${escapeHtml(r.first_name || 'لاعب')} — ${ar(r.points)} نقط`;
+    });
     return sendMessage(env, chatId, `<b>توب الأسبوع</b>\n${weekLines.join('\n')}\n\n<i>الأسبوع بيبدأ السبت · «توب عام» لكل الوقت</i>`);
   }
 

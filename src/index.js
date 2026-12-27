@@ -12,7 +12,7 @@ import { handlePanelCallback, handlePanelText } from './panel.js';
 import { runDaily } from './daily.js';
 import { isChatAdmin } from './admins.js';
 import { expireGames, expireGameLog } from './gamestate.js';
-import { drainReminders } from './extra.js';
+import { awardMessageXp, drainReminders } from './extra.js';
 import { aiProvider, cleanupAiUsage, groupQuestion, handleAiGroup, handleMemoryCommand, handleReaction } from './ai.js';
 import { autoVoice, handleVoiceRequest, warnVoice } from './tts.js';
 import { handleGroupHumor } from './ai.js';
@@ -384,6 +384,19 @@ export async function handleUpdate(env, update) {
   }
   if (handled && cmdKey) await bumpCommand(env, cmdKey, true).catch(() => {});
   if (handled) return { ok: true };
+
+  // رسالة عادية (مش أمر): نقط XP بسقف يومي وكولداون، وإشعار ترقية مرة واحدة.
+  awardMessageXp(env, chatId, user, settings)
+    .then(async (res) => {
+      if (!res?.leveled) return;
+      const key = `lvl:${chatId}:${user.id}`;
+      const row = await first(env, 'SELECT value FROM state WHERE key = ?', [key]).catch(() => null);
+      if (row?.value === res.rank.name) return;
+      await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [key, res.rank.name, new Date().toISOString()]).catch(() => {});
+      await announce(env, chatId, `🎉 ${displayName(user)} وصل ${res.rank.emoji} ${res.rank.name}`).catch(() => {});
+    })
+    .catch(() => {});
+
   if (await handleVoiceRequest(env, message)) return { ok: true };
   if (await handleGroupHumor(env, message)) return { ok: true };
   await autoVoice(env, message).catch(() => {});
