@@ -13,6 +13,7 @@ import { runDaily } from './daily.js';
 import { isChatAdmin } from './admins.js';
 import { expireGames, expireGameLog } from './gamestate.js';
 import { awardMessageXp, drainReminders } from './extra.js';
+import { fillWhisper } from './features.js';
 import { aiProvider, cleanupAiUsage, groupQuestion, handleAiGroup, handleMemoryCommand, handleReaction } from './ai.js';
 import { autoVoice, handleVoiceRequest, warnVoice } from './tts.js';
 import { handleGroupHumor } from './ai.js';
@@ -388,6 +389,17 @@ export async function handleUpdate(env, update) {
     if (['توب', 'نقاطي', 'همسه', 'اهمس', 'تاك للكل', 'تاج للكل', '@all'].includes(raw)) {
       await announce(env, chatId, 'مشغول شوية دلوقتي يا جماعة، الألعاب والنقط راجعة بعد شوية.');
       return { ok: true };
+    }
+  }
+
+  // رد على برومبت الهمسة (force_reply): النص ده هو الهمسة نفسها.
+  if (message.from && !message.from.is_bot && message.text) {
+    const pendKey = `wpend:${chatId}:${message.from.id}`;
+    const pend = await first(env, 'SELECT value FROM state WHERE key = ?', [pendKey]).catch(() => null);
+    if (pend?.value) {
+      await run(env, 'DELETE FROM state WHERE key = ?', [pendKey]).catch(() => {});
+      const filled = await fillWhisper(env, message, pend.value).catch(() => false);
+      if (filled) return { ok: true };
     }
   }
 

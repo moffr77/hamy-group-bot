@@ -328,6 +328,7 @@ const GAME_BUTTONS = [
   ['🚩 أعلام', 'g:flag'],
   ['🌍 عواصم', 'g:capital'],
   ['🎯 خمّن الإيموجي', 'g:emoji'],
+  ['⚖️ أحكام', 'g:ahkam'],
 ];
 
 const LOCK_EMOJI = {
@@ -493,6 +494,7 @@ export async function handleCallback(env, cb, ctx) {
       quiz: startQuiz, ludo: startLudo, domino: startDomino, mafia: startMafia,
       password: startPassword, describe: startDescribe, xo: startXo, chain: startChain,
       tf: startTrueFalse, proverb: startProverb, flag: startFlag, capital: startCapital,
+      ahkam: startAhkam,
     };
     if (kind === 'emoji') {
       await answerCallback(env, cb.id, 'يلا بينا 🎯');
@@ -1426,6 +1428,15 @@ export async function beginWhisper(env, message, settings) {
     [id, chatId, message.from.id, target.id, inline || DRAFT, name, new Date().toISOString()],
   );
   if (inline) return postWhisperCard(env, chatId, id, name);
+  // 2026-12-28 · بدل ما نبعته للخاص: force_reply في نفس الجروب — تليجرام بيفتح
+  // له خانة كتابة فورًا، والرد بيوصل مربوط بالبرومبت.
+  await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [
+    `wpend:${chatId}:${message.from.id}`, id, new Date().toISOString(),
+  ]).catch(() => {});
+  return sendMessage(env, chatId, `✍️ ${escapeHtml(name)} — اكتب همستك هنا في الرد ده:`, {
+    reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true },
+    reply_markup: { force_reply: true, selective: true, input_field_placeholder: 'اكتب الهمسة…' },
+  });
   const dm = await sendMessage(env, message.from.id, G.whisperAsk(escapeHtml(name)));
   if (!dm.ok) {
     await run(env, 'DELETE FROM whispers WHERE id = ?', [id]);
@@ -1470,7 +1481,8 @@ export async function openWhisper(env, cb, id) {
     await answerCallback(env, cb.id, G.whisperNotYours());
     return { ok: true };
   }
-  if (row.opened_at) {
+  // 2026-12-28 · همسة على النفس: المُرسِل هو المستهدف، فمتتقفلش عليه.
+  if (row.opened_at && Number(row.from_id) !== Number(row.to_id)) {
     await answerCallback(env, cb.id, 'الهمسة دي اتفتحت خلاص.');
     return { ok: true };
   }
@@ -1968,4 +1980,15 @@ export async function handlePrivate(env, message) {
   const card = CARD[route];
   if (card) return sendCard(env, userId, card());
   return sendMainCard(env, userId);
+}
+
+/** بياخد نص الرد على برومبت الهمسة ويحطه في الهمسة وينشر الكارت. */
+export async function fillWhisper(env, message, id) {
+  const row = await first(env, 'SELECT * FROM whispers WHERE id = ?', [id]).catch(() => null);
+  if (!row || Number(row.from_id) !== Number(message.from.id)) return false;
+  const body = String(messageText(message) || '').trim().slice(0, 1000);
+  if (!body) return false;
+  await run(env, 'UPDATE whispers SET body = ? WHERE id = ?', [body, id]).catch(() => {});
+  await postWhisperCard(env, message.chat.id, id, row.to_name || 'العضو');
+  return true;
 }

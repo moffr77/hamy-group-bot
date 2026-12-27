@@ -47,7 +47,7 @@ test('whisper works in a fresh group with no setup, and an admin can still close
   assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /مقفولة/);
 });
 
-test('a whisper asks in the DM, never in the group, and never takes the replied text', async () => {
+test('الهمسة بتسأل في الجروب بـforce_reply ومش بتاخد نص الرسالة المردود عليها', async () => {
   const { env, calls } = makeEnv();
   const chat = uniqueChat();
   const settings = await getSettings(env, chat);
@@ -57,21 +57,14 @@ test('a whisper asks in the DM, never in the group, and never takes the replied 
     msg(chat, OWNER, 'همسه', { reply_to_message: { from: { id: 900, first_name: 'سارة' }, text: 'كلام مش بتاعي' } }),
     settings,
   );
-  // مفيش ولا رسالة في الجروب
-  assert.equal(sent(calls, 'sendMessage').filter((m) => m.body?.chat_id === chat).length, 0);
-  const dm = sent(calls, 'sendMessage').at(-1);
-  assert.equal(dm.body.chat_id, OWNER);
-  assert.match(textOf(dm), /اكتب نص الهمسة/);
-  // النص بييجي من رسالة العضو في الخاص
-  await handleWhisperDm(env, { message_id: 5, chat: { id: OWNER, type: 'private' }, from: { id: OWNER }, text: 'نصي أنا' });
-  const row = await first(env, 'SELECT * FROM whispers WHERE from_id = ? ORDER BY created_at DESC LIMIT 1', [OWNER]);
-  assert.equal(row.body, 'نصي أنا');
-  assert.equal(row.to_id, 900);
-  // والكارت نزل في الجروب بعد النص بس
-  const card = sent(calls, 'sendMessage').filter((m) => m.body?.chat_id === chat).at(-1);
-  assert.match(textOf(card), /همسة لـ/);
-  assert.doesNotMatch(textOf(card), /نصي أنا/); // نص الهمسة مش بيظهر في الكارت
-  assert.doesNotMatch(textOf(card), /بقرا النص/);
+  // 2026-12-28 · البرومبت بقى في الجروب بـforce_reply (قرار محمد).
+  const prompt = sent(calls, 'sendMessage').filter((m) => m.body?.chat_id === chat).at(-1);
+  assert.ok(prompt, 'فيه برومبت في الجروب');
+  const markup = typeof prompt.body.reply_markup === 'string' ? JSON.parse(prompt.body.reply_markup) : prompt.body.reply_markup;
+  assert.equal(markup.force_reply, true, 'force_reply مفتوح');
+  // ونص الرسالة المردود عليها مش اتحول لهمسة
+  const row = await first(env, 'SELECT body FROM whispers WHERE chat_id = ? ORDER BY created_at DESC LIMIT 1', [chat]);
+  assert.notEqual(row?.body, 'كلام مش بتاعي');
 });
 
 test('an admin locks links by typing the Arabic command', async () => {
