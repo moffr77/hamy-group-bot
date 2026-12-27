@@ -331,6 +331,10 @@ export async function handleUpdate(env, update) {
 
   if (settings.locked && message.message_id && !(await isChatAdmin(env, chatId, user?.id))) {
     await deleteMessage(env, chatId, message.message_id);
+    // عدّاد بسيط: كام رسالة اتمسحت في وضع القفل.
+    run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = CAST(state.value AS INTEGER) + 1, updated_at = excluded.updated_at', [
+      `lockdel:${chatId}`, '1', new Date().toISOString(),
+    ]).catch(() => {});
     return { ok: true };
   }
 

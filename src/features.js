@@ -66,7 +66,7 @@ import {
   startXo,
   startAhkam,
 } from './arena.js';
-import { isOwner } from './owner.js';
+import { isOwner, primaryOwnerId } from './owner.js';
 import { CARD, PRIVATE_QUICK, addButton, backButton, editCard, groupsCard, sendCard } from './cards.js';
 import { card as themed, btn, backRow, pairs } from './theme.js';
 import {
@@ -119,6 +119,8 @@ export const HELP_TEXT = themed({
 
 export async function roleOf(env, chatId, userId) {
   if (!userId) return 'member';
+  // 2026-12-28 · صاحب البوت أدمن دايمًا، من غير سؤال لتليجرام.
+  if (isOwner(env, userId)) return 'creator';
   const kv = env.SETTINGS;
   const key = `role:${chatId}:${userId}`;
   if (kv?.get) {
@@ -895,18 +897,27 @@ export async function handleCommand(env, message, ctx) {
       settings.locked_at = new Date().toISOString();
       settings.locked = true;
       await saveSettings(env, chatId, settings);
-      const res = await setChatPermissions(env, chatId, false);
-      if (res && res.ok === false) return sendMessage(env, chatId, 'مش عارف أقفل الجروب — اتأكد إني مشرف وصلاحيتي «تقييد الأعضاء» شغالة.');
-      return sendMessage(env, chatId, '🔒 الجروب مقفول. الأدمن بس اللي يقدر يكتب دلوقتي.');
+      // 2026-12-28 · قرار محمد: القفل مش بيلمس إعدادات تليجرام خالص.
+      // البوت هو اللي بيمسح رسايل غير الأدمن، فصاحب البوت بيكتب عادي.
+      // (مسار setChatPermissions سايبه في الكود تحت للاستخدام بعدين، مش افتراضي.)
+      const botId = 9108489251;
+      const self = await getChatMember(env, chatId, botId).catch(() => null);
+      const me = self?.result;
+      const canDelete = me && (me.status === 'creator' || (me.status === 'administrator' && me.can_delete_messages !== false));
+      if (!canDelete) {
+        await sendMessage(env, primaryOwnerId(env), `⚠️ الدردشة اتقفلت في الجروب ${chatId}، بس أنا مش أدمن أو مش عندي «حذف الرسايل» — فمش هقدر أمسح رسايل غير الأدمن.`).catch(() => {});
+      }
+      await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = ?, updated_at = excluded.updated_at', [`lockdel:${chatId}`, '0', new Date().toISOString(), '0']).catch(() => {});
+      return sendMessage(env, chatId, '🔒 الدردشة مقفولة — الرسايل بتتمسح. الأدمن بس اللي بيكتب.');
     }
     const snap = settings.locked_perms || null;
     settings.locked = false;
     delete settings.locked_perms;
     delete settings.locked_at;
     await saveSettings(env, chatId, settings);
-    const res = await restoreChatPermissions(env, chatId, snap);
-    if (res && res.ok === false) return sendMessage(env, chatId, 'فتحت الجروب في البوت، بس تيليجرام رفض رجوع الصلاحيات — اتأكد إني مشرف.');
-    return sendMessage(env, chatId, '🔓 الجروب مفتوح تاني. اتفضلوا اتكلموا.');
+    // 2026-12-28 · الفتح بقى وقف المسح بس — مفيش رجوع صلاحيات لأننا مالمسناهاش.
+    void snap;
+    return sendMessage(env, chatId, '🔓 الدردشة اتفتحت — الرسايل مش بتتمسح خلاص. اتفضلوا اتكلموا.');
   }
 
   if (raw === 'قفل الكل' || raw === 'فتح الكل') {
