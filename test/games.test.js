@@ -90,3 +90,36 @@ test('«تحدي» بالرد على رسالة البوت بيقول إن ال�
   const out = calls.slice(before).filter((c) => c.method === 'sendMessage').map((c) => c.body.text || '').join('\n');
   assert.match(out, /رد على رسالة عضو/, 'بيشرح إن الرد على البوت مش تحدي');
 });
+
+test('أحكام: فتح، تسجيل، واختيار حاكم ومحكوم عشوائي', async () => {
+  const { env, calls } = makeEnv({ owner: 1, admins: [1] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', 1);
+  const say = (id, name, text) => handleUpdate(env, { update_id: id, message: { message_id: id, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id, first_name: name }, text } });
+  await say(1, 'محمد', 'أحكام');
+  assert.equal(arena.get(chat).type, 'ahkam');
+  await say(2, 'سارة', 'أنا');
+  await say(3, 'أحمد', 'أنا');
+  await say(2, 'سارة', 'أنا'); // تكرار
+  assert.equal(arena.get(chat).players.length, 2, 'مفيش تسجيل مكرر');
+  const before = calls.length;
+  await say(9, 'غريب', 'ابدا الحكم'); // مش اللي فتحها
+  assert.match(calls.slice(before).filter((c) => c.method === 'sendMessage').at(-1).body.text, /اللي فتح اللعبة/);
+  const before2 = calls.length;
+  await say(1, 'محمد', 'ابدا الحكم');
+  const out = calls.slice(before2).filter((c) => c.method === 'sendMessage').at(-1).body.text;
+  assert.match(out, /الحاكم/);
+  assert.match(out, /المحكوم عليه/);
+  assert.equal(arena.get(chat).round, 1);
+});
+
+test('أحكام: أقل من لاعبين مفيش حكم', async () => {
+  const { env, calls } = makeEnv({ owner: 1, admins: [1] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', 1);
+  await handleUpdate(env, { update_id: 1, message: { message_id: 1, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: 1, first_name: 'محمد' }, text: 'احكام' } });
+  await handleUpdate(env, { update_id: 2, message: { message_id: 2, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: 2, first_name: 'سارة' }, text: 'أنا' } });
+  const before = calls.length;
+  await handleUpdate(env, { update_id: 3, message: { message_id: 3, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: 1, first_name: 'محمد' }, text: 'ابدا الحكم' } });
+  assert.match(calls.slice(before).filter((c) => c.method === 'sendMessage').at(-1).body.text, /اتنين على الأقل/);
+});

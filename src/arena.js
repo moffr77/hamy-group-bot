@@ -1353,6 +1353,8 @@ async function handleArenaMessageImpl(env, message) {
     return true;
   }
 
+  if (state.type === 'ahkam') return ahkamMessage(env, message, state, text);
+
   if (state.type === 'chain' && state.started) return chainWord(env, message, state);
 
   if (state.type === 'num') {
@@ -1632,6 +1634,7 @@ export const startCapital = (env, message, settings) => withChat(env, message.ch
 export const startPassword = (env, message, settings) => withChat(env, message.chat.id, () => startPasswordImpl(env, message, settings));
 export const startDescribe = (env, message, settings) => withChat(env, message.chat.id, () => startDescribeImpl(env, message, settings));
 
+export const startAhkam = (env, message, settings) => withChat(env, message.chat.id, () => startAhkamImpl(env, message, settings));
 export const handleArenaMessage = (env, message) => withChat(env, message.chat?.id, () => handleArenaMessageImpl(env, message));
 export async function handleArenaCallback(env, cb) {
   const chat = cb.message?.chat;
@@ -2031,4 +2034,76 @@ export async function answerQuizText(env, message) {
     );
     return true;
   });
+}
+
+/**
+ * لعبة «أحكام» — 2026-12-27: حد يكتب «أحكام»، الناس تكتب «أنا»، واللي فتحها
+ * يكتب «ابدا الحكم» والبوت يختار حاكم ومحكوم عشوائي. كل جولة اختيار جديد.
+ */
+async function startAhkamImpl(env, message, settings) {
+  const chatId = message.chat.id;
+  if (!(await gamesAllowed(env, message, settings))) return;
+  if (arena.has(chatId)) {
+    if (isPrivateChat(chatId)) end(chatId);
+    else return send(env, chatId, LIVE.busy());
+  }
+  setGame(chatId, {
+    type: 'ahkam',
+    host: message.from.id,
+    hostName: displayName(message.from),
+    players: [],
+    round: 0,
+    started: false,
+    deadline: Date.now() + 10 * 60 * 1000,
+  });
+  await logGame(env, chatId, 'ahkam', 'open', { actor: message.from.id });
+  return send(
+    env,
+    chatId,
+    `⚖️ <b>أحكام</b>\n${escapeHtml(displayName(message.from))} فتح اللعبة.\nاكتبوا <b>أنا</b> عشان تدخلوا، ولما تخلصوا اكتبوا <b>ابدا الحكم</b>.`,
+  );
+}
+
+async function ahkamMessage(env, message, state, text) {
+  const chatId = message.chat.id;
+  const userId = message.from.id;
+  const name = displayName(message.from);
+
+  if (text === 'الغاء') {
+    end(chatId);
+    await send(env, chatId, 'تمام، قفلت لعبة الأحكام.');
+    return true;
+  }
+
+  if (text === 'انا') {
+    if (state.started) return send(env, chatId, 'الجولة بدأت خلاص — استنوا الجولة الجاية.').then(() => true);
+    if (state.players.some((p) => p.id === userId)) return send(env, chatId, `${escapeHtml(name)} إنت مسجل خلاص.`).then(() => true);
+    state.players.push({ id: userId, name });
+    await logGame(env, chatId, 'ahkam', 'join', { actor: userId });
+    return send(env, chatId, `✅ ${escapeHtml(name)} دخل — العدد بقى ${ar(state.players.length)}.`).then(() => true);
+  }
+
+  if (text === 'ابدا الحكم' || text === 'ابدأ الحكم') {
+    if (userId !== state.host) return send(env, chatId, 'اللي فتح اللعبة بس هو اللي يبدأ الحكم.').then(() => true);
+    if (state.players.length < 2) return send(env, chatId, `محتاج لاعبين اتنين على الأقل — دلوقتي ${ar(state.players.length)}.`).then(() => true);
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const judge = pick(state.players);
+    const others = state.players.filter((p) => p.id !== judge.id);
+    const judged = pick(others);
+    state.round = Number(state.round || 0) + 1;
+    state.started = true;
+    state.current = { judge: judge.id, judged: judged.id };
+    state.deadline = Date.now() + 10 * 60 * 1000;
+    await logGame(env, chatId, 'ahkam', 'round', { actor: userId, detail: `${judge.id}>${judged.id}` });
+    return send(
+      env,
+      chatId,
+      `⚖️ <b>الجولة ${ar(state.round)}</b>\n👑 الحاكم: <b>${escapeHtml(judge.name)}</b>\n🎯 المحكوم عليه: <b>${escapeHtml(judged.name)}</b>\n\n${escapeHtml(judge.name)} احكم عليه، ولما تخلص اكتبوا <b>ابدا الحكم</b> تاني لجولة جديدة.`,
+    ).then(() => {
+      state.started = false;
+      return true;
+    });
+  }
+
+  return false;
 }

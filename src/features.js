@@ -64,6 +64,7 @@ import {
   startQuiz,
   startRps,
   startXo,
+  startAhkam,
 } from './arena.js';
 import { CARD, PRIVATE_QUICK, addButton, backButton, editCard, groupsCard, sendCard } from './cards.js';
 import { card as themed, btn, backRow, pairs } from './theme.js';
@@ -807,6 +808,7 @@ export async function handleCommand(env, message, ctx) {
   if (['حجر ورقه مقص', 'حجر ورقة مقص', 'rps'].includes(raw)) return startRps(env, message, settings);
   if (['خمن الرقم', 'خمن رقم', 'رقم'].includes(raw)) return startNumGuess(env, message, settings);
   if (['لودو', 'ludo'].includes(raw)) return startLudo(env, message, settings);
+  if (['احكام', 'أحكام'].includes(raw)) return startAhkam(env, message, settings);
   if (['اكس او', 'إكس أو', 'xo'].includes(raw)) return startXo(env, message, settings);
   // تحدي عضوين بالرد على حد — إكس أو بين الاتنين على طول.
   if (raw === 'تحدي' && message.reply_to_message) return startXo(env, message, settings);
