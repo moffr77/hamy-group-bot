@@ -106,27 +106,43 @@ export async function isSubscribed(env, userId, { force = false } = {}) {
   if (!channels.length) return { gate: false, ok: true, missing: [] };
   const cached = await all(env, 'SELECT channel, ok, at FROM sub_checks WHERE user_id = ?', [userId]);
   const byChannel = new Map(cached.map((r) => [String(r.channel), r]));
-  const missing = [];
+  // الحالة معروفة من الكاش لكل قناة؛ اللي محتاج سؤال بيتسأل مرة واحدة، وكل القنوات بالتوازي.
+  const state = new Map();
+  const toCheck = [];
   for (const ch of channels) {
     const row = byChannel.get(ch.id);
     const age = row ? Date.now() - Date.parse(row.at) : Infinity;
     if (!force && row && age < (row.ok ? CACHE_MS : ERROR_CACHE_MS)) {
-      if (!row.ok) missing.push(ch);
+      state.set(ch.id, Boolean(row.ok));
       continue;
     }
-    const res = await askTelegram(env, ch.id, userId);
-    await run(
-      env,
-      'INSERT INTO sub_checks (user_id, channel, ok, at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, channel) DO UPDATE SET ok = excluded.ok, at = excluded.at',
-      [userId, ch.id, res.ok ? 1 : 0, new Date().toISOString()],
-    );
-    if (res.error) {
-      await run(env, 'INSERT INTO admin_log (chat_id, actor, action, target, at) VALUES (?, ?, ?, ?, ?)', [
-        0, 0, 'gate_error', `${ch.id}: ${res.error}`.slice(0, 180), new Date().toISOString(),
-      ]);
-    }
-    if (!res.ok) missing.push(ch);
+    toCheck.push(ch);
   }
+  if (toCheck.length) {
+    const results = await Promise.all(
+      toCheck.map((ch) => askTelegram(env, ch.id, userId).then((res) => ({ ch, res })).catch((e) => ({ ch, res: { ok: true, error: String(e?.message || e || 'error') } }))),
+    );
+    await Promise.all(
+      results.map(({ ch, res }) =>
+        run(
+          env,
+          'INSERT INTO sub_checks (user_id, channel, ok, at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, channel) DO UPDATE SET ok = excluded.ok, at = excluded.at',
+          [userId, ch.id, res.ok ? 1 : 0, new Date().toISOString()],
+        ).catch(() => {}),
+      ),
+    );
+    await Promise.all(
+      results
+        .filter(({ res }) => res.error)
+        .map(({ ch, res }) =>
+          run(env, 'INSERT INTO admin_log (chat_id, actor, action, target, at) VALUES (?, ?, ?, ?, ?)', [
+            0, 0, 'gate_error', `${ch.id}: ${res.error}`.slice(0, 180), new Date().toISOString(),
+          ]).catch(() => {}),
+        ),
+    );
+    for (const { ch, res } of results) state.set(ch.id, Boolean(res.ok));
+  }
+  const missing = channels.filter((ch) => state.get(ch.id) === false);
   return { gate: true, ok: missing.length === 0, missing, channels };
 }
 
