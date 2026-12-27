@@ -1028,7 +1028,9 @@ export async function handleCommand(env, message, ctx) {
     if (!week.length) {
       return sendMessage(env, chatId, 'مفيش حد سجّل نقط الأسبوع ده لسه — أول لعبة أو سؤال صح واسمك يبقى فوق 👆');
     }
-    const weekLines = week.map((r, i) => `${ar(i + 1)}. ${escapeHtml(r.first_name || 'لاعب')} — ${ar(r.points)} نقط`);
+    // 2026-12-27 · بادج أول ٣ في الأسبوع — من غير جدول جديد، بيتحسب مع اللوحة.
+    const medals = ['🥇', '🥈', '🥉'];
+    const weekLines = week.map((r, i) => `${medals[i] || ar(i + 1) + '.'} ${escapeHtml(r.first_name || 'لاعب')} — ${ar(r.points)} نقط`);
     return sendMessage(env, chatId, `<b>توب الأسبوع</b>\n${weekLines.join('\n')}\n\n<i>الأسبوع بيبدأ السبت · «توب عام» لكل الوقت</i>`);
   }
 

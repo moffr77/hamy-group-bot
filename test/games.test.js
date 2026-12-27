@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeEnv, uniqueChat, sent } from './fake.js';
 import { handleUpdate } from '../src/index.js';
-import { registerGroup } from '../src/store.js';
+import { registerGroup, run } from '../src/store.js';
 import { arena } from '../src/arena.js';
 
 test('إجابة الكويز بالكتابة بتتحسب زي الزرار', async () => {
@@ -17,4 +17,22 @@ test('إجابة الكويز بالكتابة بتتحسب زي الزرار', 
   await handleUpdate(env, { update_id: 2, message: { message_id: 2, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: 77, first_name: 'سارة' }, text: right } });
   const out = sent(calls.slice(before), 'sendMessage').map((c) => c.body.text).join('\n');
   assert.match(out, /إجابتك صح/, 'الكتابة بتتحسب إجابة');
+});
+
+test('توب الأسبوع بيدّي بادج لأول ٣ بس', async () => {
+  const { env, calls } = makeEnv({ owner: 1, admins: [1] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', 1);
+  const at = new Date().toISOString();
+  for (const [id, name, pts] of [[11, 'أول', 50], [12, 'تاني', 30], [13, 'تالت', 20], [14, 'رابع', 5]]) {
+    await run(env, 'INSERT INTO points_log (chat_id, user_id, first_name, amount, at) VALUES (?, ?, ?, ?, ?)', [chat, id, name, pts, at]);
+  }
+  const before = calls.length;
+  await handleUpdate(env, { update_id: 1, message: { message_id: 1, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: 1, first_name: 'محمد' }, text: 'التوب' } });
+  const msgs = calls.slice(before).filter((c) => c.method === 'sendMessage').map((c) => c.body.text || '');
+  const out = msgs.at(-1) || '';
+  assert.match(out, /🥇/);
+  assert.match(out, /🥈/);
+  assert.match(out, /🥉/);
+  assert.equal((out.match(/🥇|🥈|🥉/gu) || []).length, 3, 'تلات بادجات بس');
 });
