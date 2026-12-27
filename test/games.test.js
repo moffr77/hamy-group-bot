@@ -123,3 +123,22 @@ test('أحكام: أقل من لاعبين مفيش حكم', async () => {
   await handleUpdate(env, { update_id: 3, message: { message_id: 3, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: 1, first_name: 'محمد' }, text: 'ابدا الحكم' } });
   assert.match(calls.slice(before).filter((c) => c.method === 'sendMessage').at(-1).body.text, /اتنين على الأقل/);
 });
+
+test('كارت العضو بيبان فيه الرتبة', async () => {
+  const { env, calls } = makeEnv({ owner: 1, admins: [1] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', 1);
+  await run(env, 'INSERT INTO members (chat_id, user_id, first_name, points, last_seen) VALUES (?, ?, ?, ?, ?)', [chat, 33, 'سارة', 120, 1]);
+  const before = calls.length;
+  await handleUpdate(env, {
+    update_id: 1,
+    message: {
+      message_id: 1, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' },
+      from: { id: 1, first_name: 'محمد' },
+      reply_to_message: { message_id: 2, date: 1, chat: { id: chat, type: 'supergroup' }, from: { id: 33, first_name: 'سارة' }, text: 'أنا' },
+      text: 'كارت',
+    },
+  });
+  const out = calls.slice(before).filter((c) => ['sendMessage', 'sendPhoto'].includes(c.method)).map((c) => c.body.caption || c.body.text || '').join('\n');
+  assert.match(out, /⚡|نشيط/, 'الرتبة ظاهرة في الكارت');
+});

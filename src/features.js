@@ -993,7 +993,11 @@ export async function handleCommand(env, message, ctx) {
     if (target.is_bot) return sendMessage(env, chatId, 'ده بوت مش عضو.');
     const warns = await warningsFor(env, chatId, target.id);
     const row = await first(env, 'SELECT points FROM members WHERE chat_id = ? AND user_id = ?', [chatId, target.id]);
-    const detail = `⚠️ التحذيرات: ${ar(warns)} من ${ar(settings.warn_limit || 3)}\n🏆 النقط: ${ar(row?.points || 0)}`;
+    // 2026-12-27 · الرتبة جنب النقط في كارت العضو (زي «نقاطي» بالظبط).
+    const points = Number(row?.points || 0);
+    const rank = rankOf(points);
+    const toNext = rank.next ? ` · فاضل ${ar(rank.toNext)} على ${rank.next.emoji} ${rank.next.name}` : '';
+    const detail = `⚠️ التحذيرات: ${ar(warns)} من ${ar(settings.warn_limit || 3)}\n🏆 النقط: ${ar(points)}\n${rank.emoji} ${rank.name}${toNext}`;
     return sendTargetCard(env, chatId, target, '👤 <b>كارت العضو</b>', detail);
   }
 
