@@ -569,6 +569,16 @@ export default {
         when.toISOString(),
       ]).catch(() => {}),
     );
+    // كرون الدقيقة الواحدة للنشر المجدول بس — باقي المهام كل ١٠ دقايق.
+    // من غير الفصل ده، كل مهمة كانت بتتنفذ مرتين في الدقيقة اللي بتوافق الاتنين
+    // (زي السؤال التلقائي اللي نزل مرتين في نفس الدقيقة).
+    if (event.cron === '* * * * *') {
+      ctx.waitUntil(cronTask(env, 'posts', import('./publish.js').then((m) => m.sendDue(env))));
+      ctx.waitUntil(cronTask(env, 'feed', import('./publish.js').then((m) => m.feedTask(env))));
+      // الأسئلة اللي وقتها خلص: بنقفلها ونكتب الإجابة الصح.
+      ctx.waitUntil(cronTask(env, 'quiz_timeout', import('./autoquiz.js').then((m) => m.closeExpiredCards(env))));
+      return;
+    }
     ctx.waitUntil(cronTask(env, 'posts', import('./publish.js').then((m) => m.sendDue(env))));
     ctx.waitUntil(cronTask(env, 'feed', import('./publish.js').then((m) => m.feedTask(env))));
     ctx.waitUntil(cronTask(env, 'tags', drainTagQueue(env)));

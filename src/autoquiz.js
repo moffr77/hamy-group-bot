@@ -76,49 +76,120 @@ export async function postQuestion(env, chatId, { auto = false } = {}) {
   await closeOldCard(env, chatId);
   const card = questionCard(q, { auto });
   const res = await sendMessage(env, chatId, card.text, { reply_markup: card.reply_markup });
-  await rememberCard(env, chatId, res?.result?.message_id, card.text, { q: q.q, options: q.options, correct: q.correct, kind: 'aq' });
+  // مؤقت ٦٠ ثانية في الخاص والجروب. في الجروب أول إجابة صح بتقفل السؤال فورًا،
+  // والمؤقت بيفضل له لزوم: بيقفل السؤال لو محدش جاوب صح.
+  const isPrivate = Number(chatId) > 0;
+  await rememberCard(env, chatId, res?.result?.message_id, card.text, {
+    q: q.q, options: q.options, correct: q.correct, kind: 'aq',
+    expiresAt: Date.now() + 60 * 1000,
+  });
   return res;
 }
 
 /** ضغطة الزرار: بنقارن بالاختيار الصح اللي جوه الـcallback. */
 /** ضغطة الزرار: حكم صريح كرسالة في الشات + نقط لو صح (التوست لوحده كان بيضيع). */
+/** بيقفل الأسئلة اللي وقتها خلص من غير إجابة صح، ويكتب الإجابة الصح. */
+export async function closeExpiredCards(env, now = Date.now()) {
+  const rows = await all(env, "SELECT key, value FROM state WHERE key LIKE 'card:%'").catch(() => []);
+  let closedCount = 0;
+  for (const row of rows) {
+    let card = null;
+    try { card = JSON.parse(row.value); } catch { continue; }
+    if (!card || card.kind !== 'aq' || card.answeredBy || !card.expiresAt) continue;
+    if (now < Number(card.expiresAt)) continue;
+    const chatId = row.key.slice(5);
+    const letters = ['أ', 'ب', 'ج', 'د'];
+    const right = Number(card.correct);
+    const text = card.options?.[right] || '';
+    const answerLine = text ? `<b>${letters[right] || right + 1}) ${text}</b>` : `<b>${letters[right] || right + 1}</b>`;
+    const wrong = Number(card.wrong || 0);
+    const head = wrong
+      ? `⏱ <b>الوقت خلص</b> — محدش جاوب صح (${wrong} إجابة غلط)`
+      : '⏱ <b>الوقت خلص</b> — محدش جاوب';
+    await sendMessage(env, chatId, `${head}\n${card.q ? `<b>${card.q}</b>\n` : ''}الإجابة الصح: ${answerLine}`).catch(() => {});
+    if (card.msgId) {
+      await editMessage(env, chatId, card.msgId, `${card.text || card.q}\n\n<i>— الوقت خلص —</i>`, { reply_markup: { inline_keyboard: [] } }).catch(() => {});
+    }
+    card.answeredBy = -1; // مقفول من غير إجابة
+    card.answeredByName = 'الوقت';
+    await run(env, 'UPDATE state SET value = ?, updated_at = ? WHERE key = ?', [JSON.stringify(card), new Date().toISOString(), row.key]).catch(() => {});
+    closedCount += 1;
+  }
+  return closedCount;
+}
+
 export async function answerQuestion(env, cb, chosen, correct) {
   const chatId = cb.message?.chat?.id;
+  const isPrivate = cb.message?.chat?.type === 'private' || Number(chatId) > 0;
   const pick = Number(chosen);
   const right = Number(correct);
   const ok = pick === right;
   const name = String(cb.from?.first_name || 'يا صاحبي').split(' ')[0];
   const letters = ['أ', 'ب', 'ج', 'د'];
 
-  // الكارت القديم (اللي اتقفل لما نزل كارت جديد): مفيش نقط ولا حكم.
   const row = await first(env, 'SELECT value FROM state WHERE key = ?', [`card:${chatId}`]).catch(() => null);
   let saved = null;
   try { saved = row?.value ? JSON.parse(row.value) : null; } catch { saved = null; }
   const closedRow = await first(env, 'SELECT value FROM state WHERE key = ?', [`closed:${chatId}`]).catch(() => null);
   let closed = [];
   try { closed = closedRow?.value ? JSON.parse(closedRow.value) : []; } catch { closed = []; }
-  const stale = closed.includes(Number(cb.message?.message_id));
-  if (stale) {
+
+  if (closed.includes(Number(cb.message?.message_id))) {
     await answerCallback(env, cb.id, 'السؤال ده اتقفل — فيه سؤال جديد فوق 👆', { show_alert: true });
     return { ok: true, correct: false, stale: true };
+  }
+  // الجروب: أول واحد يجيب صح بيقفل السؤال. اللي بعده بياخد «خلص».
+  if (saved?.answeredBy) {
+    await answerCallback(env, cb.id, `السؤال خلص — ${saved.answeredByName || 'حد'} جاوب صح`, { show_alert: true });
+    return { ok: true, correct: false, taken: true };
+  }
+  // الخاص: مؤقت ٦٠ ثانية.
+  if (saved?.expiresAt && Date.now() > Number(saved.expiresAt)) {
+    await answerCallback(env, cb.id, 'الوقت خلص ⏱ السؤال ده اتقفل بعد ٦٠ ثانية', { show_alert: true });
+    return { ok: true, correct: false, expired: true };
   }
 
   const correctText = saved?.options?.[right] || '';
   const answerLine = correctText ? `<b>${letters[right] || right + 1}) ${correctText}</b>` : `<b>${letters[right] || right + 1}</b>`;
-  if (ok && chatId) await addPoints(env, chatId, cb.from.id, 5, cb.from.first_name).catch(() => {});
-  await answerCallback(env, cb.id, ok ? 'إجابتك صح ✅' : 'إجابتك غلط ❌', { show_alert: false });
-  if (!chatId) return { ok: true, correct: ok };
   const question = saved?.q || '';
-  const body = ok
-    ? `✅ <b>إجابتك صح</b> · ${name}\n${question ? `<b>${question}</b>\n` : ''}الإجابة الصح: ${answerLine}\n🪙 <b>5 نقط</b>`
-    : `❌ <b>إجابتك غلط</b> · ${name}\n${question ? `<b>${question}</b>\n` : ''}الإجابة الصح: ${answerLine}\n🪙 مفيش نقط المرة دي`;
+
+  if (!ok) {
+    // إجابة غلط مابتقفلش السؤال — اللي بعده لسه بيحاول، وبنعدّها عشان
+    // رسالة «محدش جاوب صح» تبقى دقيقة.
+    if (saved) {
+      saved.wrong = Number(saved.wrong || 0) + 1;
+      await run(env, 'UPDATE state SET value = ?, updated_at = ? WHERE key = ?', [JSON.stringify(saved), new Date().toISOString(), `card:${chatId}`]).catch(() => {});
+    }
+    await answerCallback(env, cb.id, 'إجابتك غلط ❌ جرّب تاني', { show_alert: false });
+    if (chatId) {
+      const body = `❌ <b>إجابتك غلط</b> · ${name}\n${question ? `<b>${question}</b>\n` : ''}السؤال لسه مفتوح — جرّب تاني.`;
+      await sendMessage(env, chatId, body);
+    }
+    return { ok: true, correct: false };
+  }
+
+  // إجابة صح: نقاط + قفل السؤال فورًا.
+  if (chatId) await addPoints(env, chatId, cb.from.id, 5, cb.from.first_name).catch(() => {});
+  await answerCallback(env, cb.id, 'إجابتك صح ✅ 5 نقط', { show_alert: false });
+  if (!chatId) return { ok: true, correct: true };
+  const body = `✅ <b>إجابتك صح</b> · ${name}\n${question ? `<b>${question}</b>\n` : ''}الإجابة الصح: ${answerLine}\n🪙 <b>5 نقط</b>`;
   const res = await sendMessage(env, chatId, body, { reply_markup: { inline_keyboard: [[{ text: '🧠 سؤال تاني', callback_data: 'g:quiz' }]] } });
-  await rememberCard(env, chatId, res?.result?.message_id, body, { kind: 'verdict' });
-  return { ok: true, correct: ok };
+  await rememberCard(env, chatId, res?.result?.message_id, body, { kind: 'verdict', answeredBy: cb.from.id, answeredByName: name });
+  // الكارت الأصلي بيتقفل: زرايره بتتشال عشان محدش ياخد نقط تاني.
+  if (saved?.msgId && cb.message?.message_id) {
+    await editMessage(env, chatId, cb.message.message_id, `${cb.message.text || question}\n\n<i>— اتقفل: ${name} جاوب صح —</i>`, {
+      reply_markup: { inline_keyboard: [] },
+    }).catch(() => {});
+  }
+  return { ok: true, correct: true };
 }
 
 /** السؤال التلقائي: جروب نشط + الإعداد مفتوح. */
 export async function runAutoQuiz(env) {
+  // حارس ضد التكرار: لو سؤال نزل خلال آخر ٩ دقايق، مفيش سؤال جديد.
+  const last = await first(env, "SELECT value FROM config WHERE key = 'autoquiz:last'").catch(() => null);
+  if (last?.value && Date.now() - Date.parse(last.value) < 9 * 60 * 1000) return 0;
+  await run(env, "INSERT INTO config (key, value) VALUES ('autoquiz:last', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [new Date().toISOString()]).catch(() => {});
   const groups = await all(env, 'SELECT chat_id FROM groups WHERE active = 1 LIMIT 20');
   let sent = 0;
   for (const g of groups) {

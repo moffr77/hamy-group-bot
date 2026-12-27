@@ -41,19 +41,29 @@ test('أمر «سؤال» بيبعت فزورة بأزرار', async () => {
 });
 
 test('الزرار الصح بيرد «صح» والغلط «غلط»', async () => {
-  const { env, calls } = makeEnv({ owner: OWNER });
-  const chat = uniqueChat();
-  await registerGroup(env, chat, 'احا', OWNER);
-  await handleUpdate(env, {
-    update_id: 2,
-    callback_query: { id: 'c1', from: { id: 4242, first_name: 'سارة' }, data: 'aq:2:2', message: { message_id: 9, chat: { id: chat, type: 'supergroup' } } },
-  });
-  assert.match(sent(calls, 'answerCallbackQuery').at(-1).body.text, /صح/);
-  await handleUpdate(env, {
-    update_id: 3,
-    callback_query: { id: 'c2', from: { id: 4242, first_name: 'سارة' }, data: 'aq:0:2', message: { message_id: 9, chat: { id: chat, type: 'supergroup' } } },
-  });
-  assert.match(sent(calls, 'answerCallbackQuery').at(-1).body.text, /غلط/);
+  // صح: شات نضيف
+  {
+    const { env, calls } = makeEnv({ owner: OWNER });
+    const chat = uniqueChat();
+    await registerGroup(env, chat, 'احا', OWNER);
+    await handleUpdate(env, {
+      update_id: 2,
+      callback_query: { id: 'c1', from: { id: 4242, first_name: 'سارة' }, data: 'aq:2:2', message: { message_id: 9, chat: { id: chat, type: 'supergroup' } } },
+    });
+    assert.match(sent(calls, 'answerCallbackQuery').at(-1).body.text, /صح/);
+  }
+  // غلط: شات تاني — إجابة غلط مابتقفلش السؤال
+  {
+    const { env, calls } = makeEnv({ owner: OWNER });
+    const chat = uniqueChat();
+    await registerGroup(env, chat, 'احا', OWNER);
+    await handleUpdate(env, {
+      update_id: 3,
+      callback_query: { id: 'c2', from: { id: 4242, first_name: 'سارة' }, data: 'aq:0:2', message: { message_id: 9, chat: { id: chat, type: 'supergroup' } } },
+    });
+    assert.match(sent(calls, 'answerCallbackQuery').at(-1).body.text, /غلط/);
+    assert.match(sent(calls, 'sendMessage').at(-1).body.text, /لسه مفتوح/);
+  }
 });
 
 test('السؤال التلقائي: بيتبعت للجروب النشط ومبيتبعتش لو مقفول', async () => {
