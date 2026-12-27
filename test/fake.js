@@ -110,7 +110,11 @@ export function makeEnv({ maxGroups = 70, owner = 1, admins = [], channel = null
     DEGRADE_AT: '0.8',
     OWNER_ID: String(owner),
     SETUP_KEY: 'setup-key',
-    DB: { prepare },
+    DB: {
+      prepare,
+      // زي D1 الحقيقي: مجموعة كتابات في رحلة واحدة.
+      batch: async (stmts) => Promise.all(stmts.map((st) => st.run())),
+    },
     SETTINGS: {
       get: async (key, type) => {
         const value = kv.get(key);

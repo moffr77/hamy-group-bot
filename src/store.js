@@ -241,17 +241,21 @@ export async function touchMember(env, chatId, user) {
 export const MAX_POINTS = 2000000; // سقف النقط لكل عضو
 
 export async function addPoints(env, chatId, userId, amount, firstName = null) {
-  if (Number(amount)) {
-    await run(env, 'INSERT INTO points_log (chat_id, user_id, first_name, amount, at) VALUES (?, ?, ?, ?, ?)', [
-      chatId, userId, firstName, Number(amount), new Date().toISOString(),
-    ]);
-  }
-  await run(
-    env,
+  const now = new Date().toISOString();
+  const logStmt = Number(amount)
+    ? env.DB.prepare('INSERT INTO points_log (chat_id, user_id, first_name, amount, at) VALUES (?, ?, ?, ?, ?)').bind(chatId, userId, firstName, Number(amount), now)
+    : null;
+  const memberStmt = env.DB.prepare(
     `INSERT INTO members (chat_id, user_id, points, last_seen) VALUES (?, ?, MIN(?, ?), ?)
      ON CONFLICT(chat_id, user_id) DO UPDATE SET points = MIN(points + excluded.points, ?)`,
-    [chatId, userId, Number(amount) || 0, MAX_POINTS, new Date().toISOString(), MAX_POINTS],
-  );
+  ).bind(chatId, userId, Number(amount) || 0, MAX_POINTS, now, MAX_POINTS);
+  // كتابتين في رحلة واحدة لما D1 يدعم batch، وإلا واحدة ورا التانية زي الأول.
+  if (typeof env.DB.batch === 'function') {
+    await env.DB.batch(logStmt ? [logStmt, memberStmt] : [memberStmt]);
+    return;
+  }
+  if (logStmt) await logStmt.run();
+  await memberStmt.run();
 }
 
 /** بيزوّد ستريك اللاعب ويرجّع الجديد (إجابات صح على التوالي). */

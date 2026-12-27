@@ -127,12 +127,13 @@ export async function answerQuestion(env, cb, chosen, correct) {
   const name = String(cb.from?.first_name || 'يا صاحبي').split(' ')[0];
   const letters = ['أ', 'ب', 'ج', 'د'];
 
-  const row = await first(env, 'SELECT value FROM state WHERE key = ?', [`card:${chatId}`]).catch(() => null);
+  // استعلام واحد للاتنين (الكارت والمقفولين) بدل رحلتين لـD1.
+  const stateRows = await all(env, 'SELECT key, value FROM state WHERE key IN (?, ?)', [`card:${chatId}`, `closed:${chatId}`]).catch(() => []);
+  const stateMap = new Map((stateRows || []).map((r) => [String(r.key), r.value]));
   let saved = null;
-  try { saved = row?.value ? JSON.parse(row.value) : null; } catch { saved = null; }
-  const closedRow = await first(env, 'SELECT value FROM state WHERE key = ?', [`closed:${chatId}`]).catch(() => null);
+  try { saved = stateMap.get(`card:${chatId}`) ? JSON.parse(stateMap.get(`card:${chatId}`)) : null; } catch { saved = null; }
   let closed = [];
-  try { closed = closedRow?.value ? JSON.parse(closedRow.value) : []; } catch { closed = []; }
+  try { closed = stateMap.get(`closed:${chatId}`) ? JSON.parse(stateMap.get(`closed:${chatId}`)) : []; } catch { closed = []; }
 
   if (closed.includes(Number(cb.message?.message_id))) {
     await answerCallback(env, cb.id, 'السؤال ده اتقفل — فيه سؤال جديد فوق 👆', { show_alert: true });
