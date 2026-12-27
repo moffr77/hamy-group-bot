@@ -36,3 +36,26 @@ test('توب الأسبوع بيدّي بادج لأول ٣ بس', async () => {
   assert.match(out, /🥉/);
   assert.equal((out.match(/🥇|🥈|🥉/gu) || []).length, 3, 'تلات بادجات بس');
 });
+
+test('تحدي عضوين: «تحدي» بالرد على عضو بتبدأ إكس أو بينهم على طول', async () => {
+  const { env, calls } = makeEnv({ owner: 1, admins: [1] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', 1);
+  const before = calls.length;
+  await handleUpdate(env, {
+    update_id: 1,
+    message: {
+      message_id: 1, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' },
+      from: { id: 21, first_name: 'محمد' },
+      reply_to_message: { message_id: 2, date: 1, chat: { id: chat, type: 'supergroup' }, from: { id: 22, first_name: 'سارة' }, text: 'أنا' },
+      text: 'تحدي',
+    },
+  });
+  const out = calls.slice(before).filter((c) => c.method === 'sendMessage').map((c) => c.body.text || '').join('\n');
+  assert.match(out, /تحدي/);
+  const st = arena.get(chat);
+  assert.equal(st.type, 'xo');
+  assert.equal(st.started, true, 'اللعبة بدأت على طول');
+  assert.equal(st.players.length, 2, 'لاعبين اتنين');
+  assert.deepEqual(st.players.map((p) => p.id).sort(), [21, 22]);
+});

@@ -1695,18 +1695,25 @@ async function startXoImpl(env, message, settings) {
   const solo = isPrivateChat(chatId);
   const me = { id: message.from.id, name: displayName(message.from), mark: '❌' };
   const bot = { id: BOT_ID, name: BOT_NAME, mark: '⭕', bot: true };
+  // 2026-12-27 · تحدي عضوين: لو الأمر بالرد على عضو (أو «تحدي @user») اللعبة
+  // بتبدأ بين الاتنين على طول بدل ما نستنى حد يدوس «انضم».
+  const target = message.reply_to_message?.from;
+  const pvp = Boolean(target && !target.is_bot && target.id !== message.from.id);
   setGame(chatId, {
     type: 'xo',
-    players: solo ? [me, bot] : [],
+    players: solo ? [me, bot] : pvp ? [me, { id: target.id, name: displayName(target), mark: '⭕' }] : [],
     turn: 0,
     board: Array(9).fill(''),
-    started: solo,
+    started: solo || pvp,
     host: message.from.id,
     level: solo ? await botLevel(env, message.from.id, 'xo') : 'mid',
   });
   const state = arena.get(chatId);
   if (solo) {
     return send(env, chatId, `${xoText(state)}\n${pick(BOT_TAUNTS.start)}`, { reply_markup: xoKeyboard(state) });
+  }
+  if (pvp) {
+    return send(env, chatId, `⚔️ تحدي: ${me.name} ضد ${displayName(target)}\n${xoText(state)}`, { reply_markup: xoKeyboard(state) });
   }
   return send(env, chatId, xoText(state), { reply_markup: xoKeyboard(state) });
 }
