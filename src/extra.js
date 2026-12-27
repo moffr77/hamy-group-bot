@@ -212,3 +212,31 @@ export function parseMuteDuration(raw) {
 export async function temporaryMute(env, chatId, userId, until) {
   return mute(env, chatId, userId, 'delete', until);
 }
+
+/**
+ * بداية الأسبوع بتوقيت القاهرة (السبت ٠٠:٠٠) — الترتيب الأسبوعي بيمشي عليها.
+ * 2026-12-27 · أسبوع القاهرة مش UTC: الفرق ساعتين (أو ٣ في التوقيت الصيفي)،
+ * ولو حسبناها UTC الأسبوع بيتقسم غلط على اللي بيلعبوا بعد نص الليل.
+ */
+export function weekStartIso(now = new Date()) {
+  const offset = Date.parse(now.toLocaleString('en-US', { timeZone: 'Africa/Cairo' })) - Date.parse(now.toLocaleString('en-US', { timeZone: 'UTC' }));
+  const cairo = new Date(now.getTime() + offset);
+  const daysSinceSaturday = (cairo.getUTCDay() + 1) % 7;
+  const startLocal = Date.UTC(cairo.getUTCFullYear(), cairo.getUTCMonth(), cairo.getUTCDate()) - daysSinceSaturday * 86400000;
+  return new Date(startLocal - offset).toISOString();
+}
+
+/** توب الأسبوع: صافي اللي اتكسب من بداية الأسبوع — الشراء من المتجر بيتخصم زي ما بيحصل في الرصيد. */
+export async function topMembersWeek(env, chatId, limit = 10, now = new Date()) {
+  const since = weekStartIso(now);
+  return all(
+    env,
+    `SELECT user_id, MAX(first_name) AS first_name, SUM(amount) AS points
+       FROM points_log
+      WHERE chat_id = ? AND at >= ?
+      GROUP BY user_id
+      ORDER BY points DESC
+      LIMIT ?`,
+    [chatId, since, limit],
+  );
+}

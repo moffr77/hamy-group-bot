@@ -85,7 +85,7 @@ test('توب النقط بيبان فيه رتبة كل عضو', async () => {
   await run(env, 'INSERT INTO points_log (chat_id, user_id, first_name, amount, at) VALUES (?, ?, ?, ?, ?)', [chat, MEMBER, 'متفوق', 400, at]);
   await run(env, 'INSERT INTO points_log (chat_id, user_id, first_name, amount, at) VALUES (?, ?, ?, ?, ?)', [chat, OTHER, 'جديد', 5, at]);
   const before = calls.length;
-  await handleUpdate(env, msg(chat, MEMBER, 'توب'));
+  await handleUpdate(env, msg(chat, MEMBER, 'توب عام'));
   const out = sent(calls.slice(before), 'sendMessage').map((c) => c.body.text).join('\n');
   // الاسم بقى من members (الاسم الحالي للعضو) — touchMember بيكتب اسم المرسل،
   // فالمتوقع هنا اسم العضو الحالي مش الاسم اللي اتسجل في السجل القديم.

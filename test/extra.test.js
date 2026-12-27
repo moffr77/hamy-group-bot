@@ -45,7 +45,7 @@ test('توب النقط بيقرا الرصيد الحالي مش مجموع ا�
   const { env, calls, chat } = await scene();
   await addPoints(env, chat, MEMBER, 100, 'سارة');
   await addPoints(env, chat, 88, 40, 'أحمد');
-  await handleUpdate(env, msg(chat, MEMBER, 'توب الاسبوع'));
+  await handleUpdate(env, msg(chat, MEMBER, 'توب عام'));
   const out = textOf(sent(calls, 'sendMessage').at(-1));
   assert.match(out, /توب النقط/);
   assert.match(out, /100/);

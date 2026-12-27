@@ -93,7 +93,7 @@ import {
   searchAyahs,
 } from './quran.js';
 import { buildAyahCard } from './ayahcard.js';
-import { addReminder, buyItem, groupStats, parseMuteDuration, parseReminder, quoteCard, rankLine, rankOf, shopCard, statsCard, temporaryMute, weeklyReport, zikrOf } from './extra.js';
+import { addReminder, buyItem, groupStats, topMembersWeek, parseMuteDuration, parseReminder, quoteCard, rankLine, rankOf, shopCard, statsCard, temporaryMute, weeklyReport, zikrOf } from './extra.js';
 import { answerQuestion, postQuestion, toggleAutoQuiz } from './autoquiz.js';
 import { answerEmoji, postEmojiGame } from './emoji-game.js';
 import { speakableText } from './speech-text.js';
@@ -1000,7 +1000,28 @@ export async function handleCommand(env, message, ctx) {
   }
 
   // اختصارات بيكتبها الناس في الجروب
+  if (raw === 'توب عام' || raw === 'التوب العام') {
+    const rows = await topMembers(env, chatId, 10);
+    if (!rows.length) return sendMessage(env, chatId, 'مفيش نقاط لسه — العبوا واتفاعلوا.');
+    const lines = rows.map((r, i) => {
+      const rank = rankOf(Number(r.points));
+      return `${ar(i + 1)}. ${escapeHtml(r.first_name || 'لاعب')} — ${ar(r.points)} · ${rank.emoji} ${rank.name}`;
+    });
+    return sendMessage(env, chatId, `<b>توب النقط — من الأول</b>\n${lines.join('\n')}`);
+  }
+
   if (['التوب', 'توب', 'توب الاسبوع'].includes(raw)) {
+    // 2026-12-27 · الافتراضي بقى الأسبوع: الترتيب العام بيموت لما حد يسبق بآلاف،
+    // والعضو الجديد لازم يقدر ينافس. «توب عام» بيعرض الكلي.
+    const week = await topMembersWeek(env, chatId, 10);
+    if (!week.length) {
+      return sendMessage(env, chatId, 'مفيش حد سجّل نقط الأسبوع ده لسه — أول لعبة أو سؤال صح واسمك يبقى فوق 👆');
+    }
+    const weekLines = week.map((r, i) => `${ar(i + 1)}. ${escapeHtml(r.first_name || 'لاعب')} — ${ar(r.points)} نقط`);
+    return sendMessage(env, chatId, `<b>توب الأسبوع</b>\n${weekLines.join('\n')}\n\n<i>الأسبوع بيبدأ السبت · «توب عام» لكل الوقت</i>`);
+  }
+
+  if (false) {
     // اللوحة بتقرا الرصيد الحالي (members.points) مش مجموع السجل — عشان اللي بيشتري
     // من المتجر يبان برصيده الفعلي، مش بنقطه القديمة قبل الخصم.
     const rows = await topMembers(env, chatId, 10);
