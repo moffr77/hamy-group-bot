@@ -415,6 +415,23 @@ function quizBonus(streak) {
   return 0;
 }
 
+/** جلسة كويز: الجولة الحالية ومجموع النقط — عشان اللعبة تبقى ١٠ أسئلة بنتيجة. */
+async function loadQuizSession(env, chatId) {
+  const row = await first(env, 'SELECT value FROM state WHERE key = ?', [`quizsess:${chatId}`]).catch(() => null);
+  if (!row?.value) return null;
+  try { return JSON.parse(row.value); } catch { return null; }
+}
+
+async function saveQuizSession(env, chatId, session) {
+  await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [
+    `quizsess:${chatId}`, JSON.stringify(session), new Date().toISOString(),
+  ]).catch(() => {});
+}
+
+async function clearQuizSession(env, chatId) {
+  await run(env, 'DELETE FROM state WHERE key = ?', [`quizsess:${chatId}`]).catch(() => {});
+}
+
 async function startQuizImpl(env, message, settings, category = null) {
   const chatId = message.chat.id;
   if (!(await gamesAllowed(env, message, settings))) return;
@@ -425,13 +442,20 @@ async function startQuizImpl(env, message, settings, category = null) {
   }
   const q = await pickQuestion(env, chatId, category);
   const id = Date.now().toString(36);
+  const totalRounds = Math.max(1, Number(settings?.game_rounds ?? 10));
+  let session = await loadQuizSession(env, chatId);
+  if (!session || session.round > session.total) {
+    session = { round: 1, total: totalRounds, score: 0, at: Date.now() };
+    await saveQuizSession(env, chatId, session);
+  }
+  const roundLine = `\n<i>جولة ${ar(session.round)} من ${ar(session.total)} · مجموعك ${ar(session.score)}</i>`;
   const timer = Number(settings?.game_timers?.quiz ?? 30);
   setGame(chatId, { type: 'quiz', id, q, asked: Date.now(), deadline: timer > 0 ? Date.now() + timer * 1000 : 0 });
   await rememberQuestion(env, chatId, q);
   return send(
     env,
     chatId,
-    `❓ <b>${q.cat}</b>\n<b>${rtlSafe(q.q)}</b>`,
+    `❓ <b>${q.cat}</b>\n<b>${rtlSafe(q.q)}</b>${roundLine}`,
     // اختيارين في السطر: أزرار أوسع وأسهل في الضغط من أربعة مضغوطين
     {
       reply_markup: {
@@ -458,6 +482,19 @@ async function quizAnswer(env, cb, id, index) {
   const total = QUIZ_BASE + bonus;
   await award(env, chatId, cb.from.id, total);
   await answerCallback(env, cb.id, `صح 🎉 ${ar(total)} نقط`);
+  // نتيجة الجلسة: بعد آخر جولة بنقفل ونطلع النتيجة النهائية بدل سؤال جديد.
+  const sess = await loadQuizSession(env, chatId);
+  let finalLine = '';
+  if (sess) {
+    sess.score = Number(sess.score || 0) + total;
+    if (Number(sess.round) >= Number(sess.total)) {
+      await clearQuizSession(env, chatId);
+      finalLine = `\n\n🏁 <b>خلصت ${ar(sess.total)} أسئلة</b> · مجموعك <b>${ar(sess.score)}</b> نقط\n<i>اكتب «كويز» تبدأ جولة جديدة</i>`;
+    } else {
+      sess.round = Number(sess.round) + 1;
+      await saveQuizSession(env, chatId, sess);
+    }
+  }
   const streakLine = bonus
     ? `\n🔥 ستريك ${ar(streak)} · بونص ${ar(bonus)} نقط زيادة`
     : streak > 1
@@ -468,7 +505,7 @@ async function quizAnswer(env, cb, id, index) {
     env,
     chatId,
     cb.message.message_id,
-    `✅ <b>إجابتك صح</b> · ${escapeHtml(displayName(cb.from))}\n<b>${rtlSafe(state.q.q)}</b>\nالإجابة الصح: <b>${state.q.options[state.q.answer]}</b>\n🪙 ${ar(total)} نقط${streakLine}`,
+    `✅ <b>إجابتك صح</b> · ${escapeHtml(displayName(cb.from))}\n<b>${rtlSafe(state.q.q)}</b>\nالإجابة الصح: <b>${state.q.options[state.q.answer]}</b>\n🪙 ${ar(total)} نقط${streakLine}${finalLine}`,
     `🧠 <b>سؤال</b>\n${rtlSafe(state.q.q)}`,
     'g:quiz',
   );

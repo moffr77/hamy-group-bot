@@ -945,6 +945,17 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, `✅ عقوبة التكرار بقت <b>${PENALTY_LABELS[action] || word}</b>.`);
   }
 
+  // 2026-12-27 · عدد جولات الكويز: افتراضي ١٠، وبيتغير من الجروب.
+  if (raw.startsWith('عدد الجولات')) {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    const n = Number((raw.match(/\d+/) || [])[0]);
+    if (!n) return sendMessage(env, chatId, `عدد الجولات دلوقتي <b>${ar(settings.game_rounds || 10)}</b>. للتغيير: <code>عدد الجولات 10</code>`);
+    if (n < 3 || n > 50) return sendMessage(env, chatId, 'العدد من ٣ لـ٥٠ جولة.');
+    settings.game_rounds = n;
+    await saveSettings(env, chatId, settings);
+    return sendMessage(env, chatId, `✅ الكويز بقى <b>${ar(n)}</b> جولة، وفي الآخر نتيجة نهائية.`);
+  }
+
   // 2026-12-27 · وقت كل لعبة من الجروب: «وقت اللعبة سؤال 30» / «وقت اللعبة صح غلط 20»
   if (raw.startsWith('وقت اللعبة') || raw.startsWith('وقت اللعبه')) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());

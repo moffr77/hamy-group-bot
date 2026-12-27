@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# تجربة حيّة على جروب الاختبار بس. محتاج BOT_TOKEN في البيئة (مش في الريبو).
-# الاستخدام: BOT_TOKEN=... ./scripts/smoke-test.sh
+# تجربة حيّة على جروب الاختبار بس.
+# التوكن بيتقرا من ملف — مش من سطر الأمر عشان ميبانش في ps ولا في الهيستوري.
+# الاستخدام: ./scripts/smoke-test.sh [/path/to/token-file]   (الافتراضي: ./.bot-token)
 set -euo pipefail
-: "${BOT_TOKEN:?لازم BOT_TOKEN في البيئة}"
+TOKEN_FILE="${1:-./.bot-token}"
+[ -f "$TOKEN_FILE" ] || { echo "مفيش ملف توكن: $TOKEN_FILE"; exit 1; }
+BOT_TOKEN="$(tr -d '[:space:]' < "$TOKEN_FILE")"
 CHAT="${CHAT:--5235880963}"   # جروب الاختبار
 API="https://api.telegram.org/bot${BOT_TOKEN}"
 send() { curl -sS -X POST "$API/sendMessage" -d "chat_id=${CHAT}" --data-urlencode "text=$1" | jq -r '.ok'; }
