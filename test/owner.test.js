@@ -49,3 +49,21 @@ test('دخول صاحب البوت بيترقّى أدمن بكل الصلاحي
   const msg = calls.slice(before).filter((c) => c.method === 'sendMessage').map((c) => c.body.text || '').join('\n');
   assert.match(msg, /أدمن/, 'فيه رسالة في الجروب');
 });
+
+test('أوامر السلاش الإنجليزية بتشتغل زي العربي (صاحب البوت)', async () => {
+  const { env, calls } = makeEnv({ owner: 1, admins: [] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', 1);
+  const before = calls.length;
+  await handleUpdate(env, {
+    update_id: 3,
+    message: {
+      message_id: 3, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' },
+      from: { id: OWNER, first_name: 'محمد' },
+      reply_to_message: { message_id: 4, date: 1, chat: { id: chat, type: 'supergroup' }, from: { id: 777, first_name: 'سبامر' }, text: 'سبام' },
+      text: '/warn',
+    },
+  });
+  const out = calls.slice(before).map((c) => c.body.text || c.body.caption || '').join('\n');
+  assert.match(out, /إنذار|انذار/, '/warn بيعمل إنذار زي «انذار»');
+});

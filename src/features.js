@@ -688,7 +688,12 @@ export async function sendZakhrafa(env, chatId, text) {
 
 export async function handleCommand(env, message, ctx) {
   // الناس بتكتب علامات ترقيم في الآخر («الاعدادات؟» · «سؤال!») — بنشيلها قبل مطابقة الأوامر
-  const raw = normalise(messageText(message)).replace(/^\//, '').replace(/^[«»"'\[\]()]+/, '').replace(/[!؟?.,،؛;:…]+$/, '').trim(); // الناس بتكتب /اكس او كمان
+  const rawBase = normalise(messageText(message)).replace(/^\//, '');
+  // 2026-12-27 · أسماء سلاش إنجليزية للأوامر الإدارية — نفس المنطق العربي بالظبط.
+  const SLASH_LATIN = { kick: 'طرد', ban: 'حظر', mute: 'كتم', warn: 'انذار', delete: 'مسح' };
+  const firstWord = String(rawBase.split(/\s+/)[0] || '').toLowerCase();
+  const raw = (SLASH_LATIN[firstWord] ? rawBase.replace(/^\S+/, SLASH_LATIN[firstWord]) : rawBase)
+    .replace(/^[«»"'\[\]()]+/, '').replace(/[!؟?.,،؛;:…]+$/, '').trim(); // الناس بتكتب /اكس او كمان
   const chatId = message.chat.id;
   const user = message.from || {};
 
