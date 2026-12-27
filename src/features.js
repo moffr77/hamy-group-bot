@@ -117,12 +117,25 @@ export const HELP_TEXT = themed({
 
 export async function roleOf(env, chatId, userId) {
   if (!userId) return 'member';
+  const kv = env.SETTINGS;
+  const key = `role:${chatId}:${userId}`;
+  if (kv?.get) {
+    try {
+      const raw = await kv.get(key);
+      if (raw) {
+        const hit = JSON.parse(raw);
+        const ttl = hit.role === 'creator' || hit.role === 'admin' ? 5 * 60 * 1000 : 60 * 1000;
+        if (hit && typeof hit.at === 'number' && Date.now() - hit.at < ttl) return hit.role;
+      }
+    } catch {
+      /* كاش بايظ = نسأل تليجرام */
+    }
+  }
   const res = await getChatMember(env, chatId, userId);
   const status = res?.result?.status;
-  if (status === 'creator') return 'creator';
-  if (status === 'administrator') return 'admin';
-  if (status === 'member') return 'member';
-  return 'other';
+  const role = status === 'creator' ? 'creator' : status === 'administrator' ? 'admin' : status === 'member' ? 'member' : 'other';
+  if (kv?.put) await kv.put(key, JSON.stringify({ role, at: Date.now() })).catch(() => {});
+  return role;
 }
 
 export function isAdminRole(role) {
@@ -140,6 +153,26 @@ const BOT_NOT_ADMIN = 'مش قادر أنفّذ — لازم أكون مشرف �
 /** البوت لازم يكون أدمن بصلاحية تقييد الأعضاء — مش بنحاول ونسيب تيليجرام يرفض. */
 let cachedBotId = null;
 async function botCanRestrict(env, chatId, needPromote = false) {
+  const kv = env.SETTINGS;
+  const ckey = `botperm:${chatId}:${needPromote ? 1 : 0}`;
+  if (kv?.get) {
+    try {
+      const raw = await kv.get(ckey);
+      if (raw) {
+        const hit = JSON.parse(raw);
+        const ttl = hit.ok ? 5 * 60 * 1000 : 60 * 1000; // لو مش أدمن: دقيقة، عشان الرفع يبان بسرعة
+        if (hit && typeof hit.at === 'number' && Date.now() - hit.at < ttl) return Boolean(hit.ok);
+      }
+    } catch {
+      /* كاش بايظ = نسأل تليجرام */
+    }
+  }
+  const verdict = await botCanRestrictRaw(env, chatId, needPromote);
+  if (kv?.put) await kv.put(ckey, JSON.stringify({ ok: verdict, at: Date.now() })).catch(() => {});
+  return verdict;
+}
+
+async function botCanRestrictRaw(env, chatId, needPromote = false) {
   if (!cachedBotId) {
     const me = await getMe(env).catch(() => null);
     cachedBotId = me?.result?.id || null;
