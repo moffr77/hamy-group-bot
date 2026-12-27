@@ -282,7 +282,7 @@ const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : 
 if (tg) { try { tg.ready(); tg.expand(); tg.setHeaderColor('#08080a'); tg.setBackgroundColor('#08080a'); } catch (e) {} }
 const state = { tab: 'home', data: null, group: null };
 const LOCK_NAMES = { links:'الروابط', forwards:'التوجيه', mentions:'المنشن', words:'الكلام الوسخ', flood:'التكرار', media:'الصور والفيديو', stickers:'الملصقات', gifs:'المتحركة', edited:'تعديل الرسائل' };
-const FEATURE_NAMES = { welcome:'👋 الترحيب', gate:'🚪 بوابة الانضمام', whisper:'🤫 الهمسة', games:'🎮 الألعاب', points:'🏆 النقاط', quran:'📖 القرآن', zakhrafa:'✨ الزخرفة' };
+const FEATURE_NAMES = { welcome:'👋 الترحيب', gate:'🚪 تحقق الانضمام', whisper:'🤫 الهمسة', games:'🎮 الألعاب', points:'🏆 النقاط', quran:'📖 القرآن', zakhrafa:'✨ الزخرفة' };
 const PEN = { delete:'مسح بس', warn:'إنذار', mute:'كتم', kick:'طرد', ban:'حظر' };
 const GAMES = [['🪢','المشنقة','hangman'],['✊','حجر ورقة مقص','rps'],['🔢','خمّن الرقم','num'],['⚡','تحدي سريع','fast'],['❓','أسئلة ثقافية','quiz'],['🎲','لودو','ludo'],['🧱','دومينو','domino'],['🕵️','مافيا','mafia'],['🔑','كلمة السر','password'],['🎯','اوصف وخمن','describe'],['❌','إكس أو','xo'],['🔗','سلسلة الكلمات','chain']];
 

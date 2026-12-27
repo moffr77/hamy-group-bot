@@ -45,7 +45,7 @@ const SHORT = {
 
 const FEATURE_SHORT = {
   welcome: '👋 ترحيب',
-  gate: '🚪 بوابة',
+  gate: '🚪 تحقق الانضمام',
   whisper: '🤫 همسة',
   games: '🎮 ألعاب',
   points: '🏆 نقط',
@@ -58,7 +58,7 @@ const TAG_LABELS = { creator: 'المالك بس', admin: 'المشرفين', al
 
 const FEATURES = [
   ['welcome', '👋 الترحيب'],
-  ['gate', '🚪 بوابة الانضمام'],
+  ['gate', '🚪 تحقق الانضمام'],
   ['whisper', '🤫 الهمسة'],
   ['games', '🎮 الألعاب'],
   ['points', '🏆 النقاط'],
