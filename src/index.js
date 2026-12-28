@@ -671,7 +671,9 @@ export default {
       const saved = await first(env, "SELECT value FROM config WHERE key = 'diag:key'").catch(() => null);
       const key = String(saved?.value || '');
       if (!key || url.searchParams.get('key') !== key) return new Response('forbidden', { status: 403 });
-      const CHAT = -5235880963; // «اختبار Cyborg» — جروب الاختبار بس
+      // جروب الاختبار بس: القيمة من config (probe:chat) وإلا الآيدي القديم.
+      const cfgChat = await first(env, "SELECT value FROM config WHERE key = 'probe:chat'").catch(() => null);
+      const CHAT = Number(cfgChat?.value || -5235880963);
       const action = String(url.searchParams.get('action') || '');
       const { logMessage: logIt, purgeMessages } = await import('./purge.js');
       const { sendMyRank } = await import('./features.js');
