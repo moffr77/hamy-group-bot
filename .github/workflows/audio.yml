@@ -63,7 +63,8 @@ jobs:
                   done = {'id': rid, 'ok': True, 'url': asset['browser_download_url'],
                           'size': size, 'seconds': round(time.time() - started, 1)}
               except Exception as e:
-                  done = {'id': rid, 'ok': False, 'error': str(e)[:200]}
+                  tail = (getattr(e, 'stderr', '') or getattr(e, 'output', '') or '')[-400:]
+                  done = {'id': rid, 'ok': False, 'error': str(e)[:160], 'log': str(tail)}
               pathlib.Path(f'audio-done/{rid}.json').write_text(json.dumps(done, ensure_ascii=False))
               f.unlink()
               print('done', rid, done.get('ok'), done.get('size'), done.get('error', ''))
