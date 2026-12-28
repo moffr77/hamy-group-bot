@@ -20,9 +20,7 @@ for (const file of FILES) {
   }
   // أي راوت مش معروف لازم يكون متسجل في القايمة المسموحة
   const routes = [...text.matchAll(/url\.pathname\s*===\s*'([^']+)'/g)].map((m) => m[1]);
-  // /ai-probe: راوت مؤقت اتوافق عليه من main (POST · مفتاح من الداتابيز · جروب الاختبار من
-  // config · سقف ٥٠/يوم · مش بيبعت تيليجرام) — يتشال في نفس اليوم بعد مقارنة الـprompt.
-  const allowed = new Set(['/app', '/app/', '/app/api', '/health', '/status', '/diag', '/setup', '/ai-probe', '/']);
+  const allowed = new Set(['/app', '/app/', '/app/api', '/health', '/status', '/diag', '/setup', '/']);
   for (const route of routes) {
     if (!allowed.has(route)) {
       console.error(`✖ ${file}: راوت غير متوقع «${route}» — راجعه قبل النشر.`);

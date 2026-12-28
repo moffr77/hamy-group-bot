@@ -16,7 +16,7 @@ import { isChatAdmin } from './admins.js';
 import { expireGames, expireGameLog } from './gamestate.js';
 import { awardMessageXp, drainReminders } from './extra.js';
 import { fillWhisper } from './features.js';
-import { aiProvider, cleanupAiUsage, groupQuestion, handleAiGroup, handleMemoryCommand, handleReaction, probeModel } from './ai.js';
+import { aiProvider, cleanupAiUsage, groupQuestion, handleAiGroup, handleMemoryCommand, handleReaction } from './ai.js';
 import { autoVoice, handleVoiceRequest, warnVoice } from './tts.js';
 import { handleGroupHumor } from './ai.js';
 import { handleBotRequest } from './requests.js';
@@ -639,27 +639,6 @@ export default {
 
     // فحص تشخيصي للقراءة بس: البوت شايف نفسه إيه في قناة/جروب، والويب هوك مسجل ولا لأ.
     // المفتاح في config (مش في الكود) عشان الراوت ميبقاش مفتوح لأي حد، ومفيش أي رسالة بتطلع منه.
-    // 2026-12-28 · راوت مؤقت للمقارنة بين نسختين الـprompt. POST بس، مفتاح من الداتابيز،
-    // جروب الاختبار من config مش من الطلب، سقف ٥٠ في اليوم، وبيرجّع نص — مش بيبعت تيليجرام.
-    if (url.pathname === '/ai-probe') {
-      if (request.method !== 'POST') return new Response('post only', { status: 405 });
-      const saved = await first(env, "SELECT value FROM config WHERE key = 'diag:key'").catch(() => null);
-      const key = String(saved?.value || '');
-      let body = {};
-      try { body = await request.json(); } catch { body = {}; }
-      if (!key || String(body.key || '') !== key) return new Response('forbidden', { status: 403 });
-      const allowed = await first(env, "SELECT value FROM config WHERE key = 'probe:chat'").catch(() => null);
-      const testChat = String(allowed?.value || '');
-      if (!testChat || String(body.chat_id || testChat) !== testChat) return new Response('forbidden', { status: 403 });
-      const dayKey = `aiprobe:${new Date().toISOString().slice(0, 10)}`;
-      const usedRow = await first(env, 'SELECT value FROM state WHERE key = ?', [dayKey]).catch(() => null);
-      const used = Number(usedRow?.value || 0);
-      if (used >= 100) return new Response(JSON.stringify({ ok: false, error: 'cap' }), { status: 429, headers: { 'content-type': 'application/json' } });
-      await run(env, `INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, [dayKey, String(used + 1), new Date().toISOString()]).catch(() => {});
-      const out = await probeModel(env, { text: String(body.text || '').slice(0, 400), variant: body.variant === 'new' ? 'new' : 'old' });
-      return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json' } });
-    }
-
     if (url.pathname === '/diag') {
       const saved = await first(env, "SELECT value FROM config WHERE key = 'diag:key'").catch(() => null);
       const key = String(saved?.value || '');
