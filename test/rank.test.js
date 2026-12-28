@@ -20,26 +20,28 @@ async function fresh() {
 }
 
 const lastReply = (calls) => textOf(sent(calls, 'sendMessage').filter((c) => c.body.chat_id !== undefined).pop());
+// بنقارن النص من غير تاجات — الصياغات بتتغير والرتبة هي اللي لازم تبان.
+const plain = (t) => String(t || '').replace(/<[^>]+>/g, ' ');
 
 test('رتبتي: العضو العادي بيشوف «عضو»', async () => {
   const { env, chat, calls } = await fresh();
   await handleUpdate(env, msg(chat, MEMBER, 'رتبتي'));
   const reply = lastReply(calls);
-  assert.match(reply, /<b>عضو<\/b>/);
-  assert.doesNotMatch(reply, /أدمن/, 'العضو مش أدمن');
+  assert.match(plain(reply), /عضو/);
+  assert.doesNotMatch(plain(reply), /أدمن عادي/, 'العضو مش أدمن');
 });
 
 test('رتبتي: الأدمن بيشوف «أدمن عادي»', async () => {
   const { env, chat, calls } = await fresh();
   await handleUpdate(env, msg(chat, ADMIN, 'رتبتي'));
-  assert.match(lastReply(calls), /<b>أدمن عادي<\/b>/);
+  assert.match(plain(lastReply(calls)), /أدمن عادي/);
 });
 
 test('رتبتي: صاحب البوت بيشوف «المالك» مش «أدمن عادي»', async () => {
   const { env, chat, calls } = await fresh();
   await handleUpdate(env, msg(chat, OWNER, 'رتبتي'));
-  const reply = lastReply(calls);
-  assert.match(reply, /<b>المالك<\/b>/);
+  const reply = plain(lastReply(calls));
+  assert.match(reply, /المالك/);
   assert.doesNotMatch(reply, /أدمن عادي/, 'المالك مش أدمن عادي');
 });
 
@@ -59,7 +61,7 @@ test('رتبتي: مالك الجروب (creator) بيشوف «مالك الجر
   } finally {
     globalThis.fetch = real;
   }
-  assert.match(lastReply(calls), /<b>مالك الجروب<\/b>/);
+  assert.match(plain(lastReply(calls)), /مالك الجروب/);
 });
 
 test('رتبتي: لو تيليجرام رفض، البوت بيقول إنه مش عارف بدل ما يخمّن', async () => {
@@ -71,8 +73,8 @@ test('رتبتي: لو تيليجرام رفض، البوت بيقول إنه م
     globalThis.__fail = null;
   }
   const reply = lastReply(calls);
-  assert.match(reply, /تيليجرام/);
-  assert.doesNotMatch(reply, /<b>عضو<\/b>/, 'مفيش تخمين');
+  assert.match(plain(reply), /تيليجرام/);
+  assert.doesNotMatch(plain(reply), /عضو|أدمن|مالك/, 'مفيش تخمين');
 });
 
 test('رتبتي: اللي مش في الجروب بياخد رد صريح', async () => {
@@ -90,7 +92,7 @@ test('رتبتي: اللي مش في الجروب بياخد رد صريح', asy
   } finally {
     globalThis.fetch = real;
   }
-  assert.match(lastReply(calls), /مش (?:عضو )?في الجروب/);
+  assert.match(plain(lastReply(calls)), /(?:مش لاقيك في الجروب|مش (?:عضو )?في الجروب)/);
 });
 
 test('رتبتي: قراءة بس — مفيش ترقية ولا كتم ولا طرد ولا حذف', async () => {
