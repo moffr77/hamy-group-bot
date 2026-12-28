@@ -1318,14 +1318,14 @@ export async function handleCommand(env, message, ctx) {
     const target = await adminTarget(env, message);
     if (!target) {
       const asked = (messageText(message).match(/@([A-Za-z0-9_]{4,32})/) || [])[1];
-      // 2026-12-28 · التنبيه للخاص: رسالة «فشل/مين العضو» في جروب كبير بتفضح اللي بيحاول.
-      return { ok: true }; // مفيش هدف = سكوت تام (قرار محمد) — مفيش رسالة ولا في الخاص
+      // 2026-12-28 · لو مفيش هدف ولا يوزرنيم: سكوت تام (قرار محمد).
+      if (!asked) return { ok: true };
+      // لو فيه يوزرنيم صريح ومش لاقينه: بنقول لصاحب الأمر في الخاص بدل السكوت —
+      // السكوت هنا بيخلي الأدمن يفتكر البوت باظ. الجروب نفسه مش بيشوف حاجة.
       return sendMessage(
         env,
         user.id,
-        asked
-          ? `مش لاقي <b>@${escapeHtml(asked)}</b> في اللي البوت شافهم — ردّ على رسالته أو اكتب الآيدي.`
-          : 'مين العضو؟ ردّ على رسالته، أو اكتب @اليوزر، أو الآيدي.',
+        `مش لاقي <b>@${escapeHtml(asked)}</b> — اعملي رد على رسالة منه واكتب الأمر، أو ابعت الآيدي.`,
       );
     }
     if (!(await botCanRestrict(env, chatId, adminAction === 'promote' || adminAction === 'demote'))) {

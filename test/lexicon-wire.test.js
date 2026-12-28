@@ -103,7 +103,8 @@ test('كتم @يوزر تيليجرام نفسه مش عارفه → سكوت، 
     const b = calls.length;
     await handleUpdate(env, msg(chat, OWNER, 'كتم @ghost_user_xyz'));
     assert.deepEqual(sent(calls.slice(b), 'restrictChatMember'), [], 'مفيش تقييد');
-    assert.deepEqual(sent(calls.slice(b), 'sendMessage'), [], 'ومفيش رسالة كمان');
+    const inGroup = sent(calls.slice(b), 'sendMessage').filter((c) => String(c.body.chat_id) === String(chat));
+    assert.deepEqual(inGroup, [], 'الجروب مش بيشوف حاجة');
   } finally {
     restore();
   }
@@ -130,4 +131,38 @@ test('شتيمة للبوت → رد مش مدح، والكلام الحقيقي
   assert.equal(moodOf('إيه الحلاوة دي'), 'mock', 'كلمة من معجم محمد بتحدد الفئة');
   assert.equal(moodOf('راحت عليه'), 'fail');
   assert.equal(replyTo('هو انت ازاي شغال'), null, 'سؤال جد مفيش له رد جاهز');
+});
+
+test('يوزرنيم مش موجود في أي مصدر → رسالة توضيح في الخاص، ومفيش كتم', async () => {
+  const { env, chat, calls } = await setup();
+  const restore = stubTelegram(calls, {
+    getChatAdministrators: () => [],
+    getChat: () => ({ id: '-100999', type: 'supergroup', title: 'جروب' }),
+  });
+  try {
+    const b = calls.length;
+    await handleUpdate(env, msg(chat, OWNER, 'كتم @MADMAD_MIDO'));
+    assert.deepEqual(sent(calls.slice(b), 'restrictChatMember'), [], 'مفيش تقييد');
+    const dms = sent(calls.slice(b), 'sendMessage').filter((c) => String(c.body.chat_id) === String(OWNER));
+    assert.equal(dms.length, 1, 'رسالة توضيح واحدة في الخاص');
+    assert.match(textOf(dms[0]), /MADMAD_MIDO/);
+    const inGroup = sent(calls.slice(b), 'sendMessage').filter((c) => String(c.body.chat_id) === String(chat));
+    assert.deepEqual(inGroup, [], 'الجروب مش بيشوف حاجة');
+  } finally {
+    restore();
+  }
+});
+
+test('عضو كتب رسالة → كتم @يوزره وبعدها الغاء الكتم بيشتغلوا', async () => {
+  const { env, chat, calls } = await setup();
+  const MEMBER_ID = 8222029829;
+  await handleUpdate(env, { update_id: 1, message: { message_id: 2, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: MEMBER_ID, first_name: 'ميدو', username: 'MADMAD_MIDO' }, text: 'السلام عليكم' } });
+  let b = calls.length;
+  await handleUpdate(env, msg(chat, OWNER, 'كتم @MADMAD_MIDO'));
+  assert.deepEqual(sent(calls.slice(b), 'restrictChatMember').map((c) => c.body.user_id), [MEMBER_ID], 'اتكتم من الخريطة');
+  b = calls.length;
+  await handleUpdate(env, msg(chat, OWNER, 'الغاء كتم @MADMAD_MIDO'));
+  const restricted = sent(calls.slice(b), 'restrictChatMember');
+  assert.ok(restricted.length >= 1, 'نداء فك الكتم اتبعت');
+  assert.equal(restricted[0].body.user_id, MEMBER_ID);
 });
