@@ -1,40 +1,43 @@
 # تقرير «يوت» — كوكيز + PO token
-IP: 64.236.201.38
+IP: 130.131.239.171
 yt-dlp: 2026.12.22.232701
 deno: deno 2.9.10 (stable, release, x86_64-unknown-linux-gnu)
-cookies: yes (17 entries)
+cookies: yes (21 entries)
 
-## 1 | تاملي معاك عمرو دياب | web_safari | rc=1 | size=0 | BOT
+## 1 | تاملي معاك عمرو دياب | web_safari | rc=1 | size=0 | OTHER
 [debug] Command-line config: ['-v', '-f', 'bestaudio[ext=m4a]/bestaudio', '--no-playlist', '--max-filesize', '40M', '--js-runtimes', 'deno', '--cookies', '/home/runner/work/_temp/cookies.txt', '--extractor-args', 'youtub
-[debug] [youtube] EgmXTmj62ic: web_safari player response playability status: LOGIN_REQUIRED
-[debug] [youtube] EgmXTmj62ic: tv_samsung player response playability status: LOGIN_REQUIRED
-[debug] [youtube] EgmXTmj62ic: visionos player response playability status: LOGIN_REQUIRED
+WARNING: skipping cookie file entry due to invalid length 1: 'SI5jJJT-sp0076\n'
+WARNING: skipping cookie file entry due to invalid length 1: 'ogs.google.com FALSE / TRUE 1801090718 OTZ 8936579_48_48_171240_44_319500\n'
+WARNING: skipping cookie file entry due to invalid length 1: '.google.com TRUE / FALSE 1814050797 SEARCH_SAMESITE CgQIz6IB\n'
 
-## 2 | تاملي معاك عمرو دياب | mweb_pot | rc=1 | size=0 | BOT
+## 2 | تاملي معاك عمرو دياب | mweb_pot | rc=1 | size=0 | OTHER
 [debug] Command-line config: ['-v', '-f', 'bestaudio[ext=m4a]/bestaudio', '--no-playlist', '--max-filesize', '40M', '--js-runtimes', 'deno', '--cookies', '/home/runner/work/_temp/cookies.txt', '--extractor-args', 'youtub
-[debug] [youtube] EgmXTmj62ic: mweb player response playability status: LOGIN_REQUIRED
-ERROR: [youtube] EgmXTmj62ic: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i
+WARNING: skipping cookie file entry due to invalid length 1: 'SI5jJJT-sp0076\n'
+WARNING: skipping cookie file entry due to invalid length 1: 'ogs.google.com FALSE / TRUE 1801090718 OTZ 8936579_48_48_171240_44_319500\n'
+WARNING: skipping cookie file entry due to invalid length 1: '.google.com TRUE / FALSE 1814050797 SEARCH_SAMESITE CgQIz6IB\n'
 
-## 3 | محمد حماقي بشرة خير | web_safari | rc=1 | size=0 | BOT
+## 3 | محمد حماقي بشرة خير | web_safari | rc=1 | size=0 | OTHER
 [debug] Command-line config: ['-v', '-f', 'bestaudio[ext=m4a]/bestaudio', '--no-playlist', '--max-filesize', '40M', '--js-runtimes', 'deno', '--cookies', '/home/runner/work/_temp/cookies.txt', '--extractor-args', 'youtub
-[debug] [youtube] QUBvVTNRp4Q: web_safari player response playability status: LOGIN_REQUIRED
-[debug] [youtube] QUBvVTNRp4Q: tv_samsung player response playability status: LOGIN_REQUIRED
-[debug] [youtube] QUBvVTNRp4Q: visionos player response playability status: LOGIN_REQUIRED
+WARNING: skipping cookie file entry due to invalid length 1: 'SI5jJJT-sp0076\n'
+WARNING: skipping cookie file entry due to invalid length 1: 'ogs.google.com FALSE / TRUE 1801090718 OTZ 8936579_48_48_171240_44_319500\n'
+WARNING: skipping cookie file entry due to invalid length 1: '.google.com TRUE / FALSE 1814050797 SEARCH_SAMESITE CgQIz6IB\n'
 
-## 4 | محمد حماقي بشرة خير | mweb_pot | rc=1 | size=0 | BOT
+## 4 | محمد حماقي بشرة خير | mweb_pot | rc=1 | size=0 | OTHER
 [debug] Command-line config: ['-v', '-f', 'bestaudio[ext=m4a]/bestaudio', '--no-playlist', '--max-filesize', '40M', '--js-runtimes', 'deno', '--cookies', '/home/runner/work/_temp/cookies.txt', '--extractor-args', 'youtub
-[debug] [youtube] QUBvVTNRp4Q: mweb player response playability status: LOGIN_REQUIRED
-ERROR: [youtube] QUBvVTNRp4Q: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i
+WARNING: skipping cookie file entry due to invalid length 1: 'SI5jJJT-sp0076\n'
+WARNING: skipping cookie file entry due to invalid length 1: 'ogs.google.com FALSE / TRUE 1801090718 OTZ 8936579_48_48_171240_44_319500\n'
+WARNING: skipping cookie file entry due to invalid length 1: '.google.com TRUE / FALSE 1814050797 SEARCH_SAMESITE CgQIz6IB\n'
 
-## 5 | عمرو دياب نور العين | web_safari | rc=1 | size=0 | BOT
+## 5 | عمرو دياب نور العين | web_safari | rc=1 | size=0 | OTHER
 [debug] Command-line config: ['-v', '-f', 'bestaudio[ext=m4a]/bestaudio', '--no-playlist', '--max-filesize', '40M', '--js-runtimes', 'deno', '--cookies', '/home/runner/work/_temp/cookies.txt', '--extractor-args', 'youtub
-[debug] [youtube] ZGn84btBQFo: web_safari player response playability status: LOGIN_REQUIRED
-[debug] [youtube] ZGn84btBQFo: tv_samsung player response playability status: LOGIN_REQUIRED
-[debug] [youtube] ZGn84btBQFo: visionos player response playability status: LOGIN_REQUIRED
+WARNING: skipping cookie file entry due to invalid length 1: 'SI5jJJT-sp0076\n'
+WARNING: skipping cookie file entry due to invalid length 1: 'ogs.google.com FALSE / TRUE 1801090718 OTZ 8936579_48_48_171240_44_319500\n'
+WARNING: skipping cookie file entry due to invalid length 1: '.google.com TRUE / FALSE 1814050797 SEARCH_SAMESITE CgQIz6IB\n'
 
-## 6 | عمرو دياب نور العين | mweb_pot | rc=1 | size=0 | BOT
+## 6 | عمرو دياب نور العين | mweb_pot | rc=1 | size=0 | OTHER
 [debug] Command-line config: ['-v', '-f', 'bestaudio[ext=m4a]/bestaudio', '--no-playlist', '--max-filesize', '40M', '--js-runtimes', 'deno', '--cookies', '/home/runner/work/_temp/cookies.txt', '--extractor-args', 'youtub
-[debug] [youtube] ZGn84btBQFo: mweb player response playability status: LOGIN_REQUIRED
-ERROR: [youtube] ZGn84btBQFo: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i
+WARNING: skipping cookie file entry due to invalid length 1: 'SI5jJJT-sp0076\n'
+WARNING: skipping cookie file entry due to invalid length 1: 'ogs.google.com FALSE / TRUE 1801090718 OTZ 8936579_48_48_171240_44_319500\n'
+WARNING: skipping cookie file entry due to invalid length 1: '.google.com TRUE / FALSE 1814050797 SEARCH_SAMESITE CgQIz6IB\n'
 
 TOTAL_OK=0
