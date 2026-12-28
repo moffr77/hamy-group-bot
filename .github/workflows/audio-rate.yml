@@ -1,0 +1,74 @@
+# قياس: كام أغنية بتنجح فعلًا من رانر GitHub؟ (٣ أغنيات × كونفيجين)
+# بيتشغل لما الملف ده نفسه يتعدّل، وبيكتب التقرير في audio-probe/rate.md
+name: audio-rate
+on:
+  push:
+    paths:
+      - '.github/workflows/audio-rate.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  rate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: deno
+        run: |
+          curl -fsSL https://deno.land/install.sh | sh -s -- -y >/dev/null
+          echo "$HOME/.deno/bin" >> "$GITHUB_PATH"
+      - name: yt-dlp + bgutil
+        run: |
+          python -m pip install --quiet --upgrade --pre "yt-dlp[default]" yt-dlp-ejs bgutil-ytdlp-pot-provider
+          python -m yt_dlp --version
+      - name: PO provider
+        run: |
+          git clone --depth 1 https://github.com/Brainicism/bgutil-ytdlp-pot-provider.git /tmp/bgutil
+          cd /tmp/bgutil/server && npm ci --silent && npx tsc
+          nohup node build/main.js --port 4416 > /tmp/pot.log 2>&1 &
+          for i in $(seq 1 40); do curl -fsS http://127.0.0.1:4416/ping >/dev/null 2>&1 && break; sleep 1; done
+          echo "PING: $(curl -s http://127.0.0.1:4416/ping)"
+      - name: rate test
+        run: |
+          mkdir -p audio-probe
+          R=audio-probe/rate.md
+          echo "# تقرير «يوت» على رانر GitHub" > "$R"
+          echo "IP: $(curl -s -m 10 https://api.ipify.org)" >> "$R"
+          echo "yt-dlp: $(python -m yt_dlp --version)" >> "$R"
+          echo "deno: $($HOME/.deno/bin/deno --version 2>/dev/null | head -1)" >> "$R"
+          echo "" >> "$R"
+          i=0
+          for song in "تاملي معاك عمرو دياب" "محمد حماقي بشرة خير" "عمرو دياب نور العين"; do
+            for cfg in "mweb:youtube:player_client=mweb;fetch_pot=always" "tv:youtube:player_client=tv"; do
+              i=$((i+1))
+              label="${cfg%%:*}"; args="${cfg#*:}"
+              rm -f /tmp/o_$i.*
+              timeout 75 python -m yt_dlp -v -f 'bestaudio[ext=m4a]/bestaudio' --no-playlist \
+                --max-filesize 40M --js-runtimes deno \
+                --extractor-args 'youtubepot-bgutilhttp:base_url=http://127.0.0.1:4416' \
+                --extractor-args "$args" \
+                -o "/tmp/o_$i.%(ext)s" "ytsearch1:$song" > /tmp/l_$i.txt 2>&1
+              rc=$?
+              size=$(stat -c%s /tmp/o_$i.* 2>/dev/null || echo 0)
+              if [ "$rc" = "0" ]; then v=OK
+              elif grep -q 'Sign in to confirm' /tmp/l_$i.txt; then v=BOT
+              elif grep -q 'SABR' /tmp/l_$i.txt; then v=SABR
+              elif grep -q 'Requested format is not available' /tmp/l_$i.txt; then v=NOFORMAT
+              else v=OTHER; fi
+              echo "## $i | $song | $label | rc=$rc | size=$size | $v" >> "$R"
+              grep -iE 'playability status|Sign in to confirm|SABR|Requested format|Destination|ERROR:' /tmp/l_$i.txt | head -3 | cut -c1-200 >> "$R"
+              echo "" >> "$R"
+            done
+          done
+          echo "--- done ---"; cat "$R"
+      - name: commit report
+        if: always()
+        run: |
+          git config user.name "cyborg-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A audio-probe
+          if git diff --cached --quiet; then echo "no change"; else git commit -m "audio-rate: تقرير قياس" && git push; fi
