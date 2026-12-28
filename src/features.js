@@ -67,6 +67,7 @@ import {
   startAhkam,
 } from './arena.js';
 import { isOwner, primaryOwnerId } from './owner.js';
+import { CONFIRM_FROM, MAX_PURGE, purgeMessages } from './purge.js';
 import { startKhyarak, khyarakCallback, khyarakNext } from './khyarak.js';
 import { CARD, PRIVATE_QUICK, addButton, backButton, editCard, groupsCard, sendCard } from './cards.js';
 import { card as themed, btn, backRow, pairs } from './theme.js';
@@ -145,6 +146,24 @@ export async function roleOf(env, chatId, userId) {
 
 export function isAdminRole(role) {
   return role === 'creator' || role === 'admin';
+}
+
+// «مسح <رقم>» — مسح جماعي للأدمن من سجل البوت. المسح مش رجوع فيه، فالكبير بيتأكد الأول.
+const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+const toLatinDigits = (t) => String(t || '').replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d)));
+
+export async function runPurge(env, chatId, n, user) {
+  const res = await purgeMessages(env, chatId, n);
+  const lines = [`🧹 <b>${escapeHtml(displayName(user))}</b> مسح <b>${ar(res.deleted)}</b> من <b>${ar(res.found)}</b> رسالة في <b>${ar(res.seconds)}</b> ثانية.`];
+  if (res.found < n) lines.push(`سجلي فيه ${ar(res.found)} رسالة بس في آخر ٤٨ ساعة.`);
+  if (res.older) lines.push(`وفيه ${ar(res.older)} رسالة أقدم من ٤٨ ساعة — تيليجرام مش بيسمح بمسحها.`);
+  if (res.failed) lines.push(`⚠️ تيليجرام رفض ${ar(res.failed)} رسالة.`);
+  return sendMessage(env, chatId, lines.join('\n'));
+}
+
+async function canPurge(env, chatId, userId) {
+  if (isOwner(env, userId)) return true;
+  return isAdminRole(await roleOf(env, chatId, userId));
 }
 
 // «رتبتي» — رتبة العضو في الجروب نفسه، مش رتبة البوت.
@@ -513,6 +532,22 @@ export async function handleCallback(env, cb, ctx) {
     }
     await answerCallback(env, cb.id, '');
     return openGroupPanel(env, user.id, target, 'home', messageId, Boolean(cb.message?.photo));
+  }
+
+  // تأكيد المسح الجماعي: بنعيد فحص الأدمن هنا كمان — الزرار نفسه مش تصريح.
+  if (data.startsWith('purge:')) {
+    const [, what, arg] = data.split(':');
+    const chatId = cb.message?.chat?.id;
+    if (what === 'no') {
+      await answerCallback(env, cb.id, 'تمام، مفيش مسح');
+      return { ok: true };
+    }
+    if (!(await canPurge(env, chatId, user.id))) {
+      await answerCallback(env, cb.id, 'الأمر ده للأدمن بس');
+      return { ok: true };
+    }
+    await answerCallback(env, cb.id, 'بمسح…');
+    return runPurge(env, chatId, Number(arg) || 0, user);
   }
 
   if (data.startsWith('khy:')) {
@@ -1331,6 +1366,29 @@ export async function handleCommand(env, message, ctx) {
   // 2026-12-28 · طلب محمد: أي عضو يكتب «رتبتي» البوت يقوله رتبته في الجروب.
   if (raw === 'رتبتي' || raw === 'رتبتى' || raw === 'rank' || raw === 'my rank') {
     return sendMyRank(env, chatId, user);
+  }
+
+  // 2026-12-28 · طلب محمد: أدمن يكتب «مسح ١٠٠» يمسح آخر ١٠٠ رسالة على طول.
+  const purgeText = toLatinDigits(raw).replace(/\s+/g, ' ');
+  const purgeMatch = purgeText.match(/^(?:مسح|امسح|احذف) (\d{1,5})$/);
+  if (purgeMatch) {
+    if (!(await canPurge(env, chatId, user.id))) {
+      return sendMessage(env, chatId, `${escapeHtml(displayName(user))}، الأمر ده للأدمن بس — إنت مش أدمن في الجروب هنا.`);
+    }
+    const n = Number(purgeMatch[1]);
+    if (!n) return sendMessage(env, chatId, 'اكتب رقم صحيح: مسح 100');
+    if (n > MAX_PURGE) return sendMessage(env, chatId, `أكبر عدد في مرة واحدة ${ar(MAX_PURGE)} رسالة.`);
+    if (n >= CONFIRM_FROM) {
+      return sendMessage(env, chatId, `⚠️ هتمسح آخر <b>${ar(n)}</b> رسالة في الجروب، ومفيش رجوع.\nمتأكد؟`, {
+        reply_markup: {
+          inline_keyboard: [[
+            { text: `✅ أيوه امسح ${ar(n)}`, callback_data: `purge:ok:${n}` },
+            { text: '✖️ لا بلاش', callback_data: 'purge:no' },
+          ]],
+        },
+      });
+    }
+    return runPurge(env, chatId, n, user);
   }
 
   if (raw === 'توب') {

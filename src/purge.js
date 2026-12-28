@@ -1,0 +1,77 @@
+// «مسح <رقم>» — مسح جماعي لآخر رسائل الجروب من سجل البوت نفسه.
+// تيليجرام بيمسح ١٠٠ رسالة في النداء الواحد، وبيرفض أي رسالة أقدم من ٤٨ ساعة —
+// فالسجل بيحتفظ بالآي دي والوقت بس (مش نص الرسالة) وبيتنضف بعد ٤٨ ساعة.
+import { all, first, run } from './store.js';
+import { deleteMessages } from './tg.js';
+
+export const WINDOW_MS = 48 * 60 * 60 * 1000;
+export const MAX_PURGE = 5000;
+export const CHUNK = 100; // حد تيليجرام في النداء الواحد
+export const CONFIRM_FROM = 500; // من الرقم ده وطالع بنسأل «متأكد؟» الأول
+
+/** بيسجل رسالة شافها البوت في جروب — آي دي ووقت بس، من غير أي نص. */
+export async function logMessage(env, chatId, messageId, userId, at = new Date().toISOString()) {
+  if (!messageId) return false;
+  return run(
+    env,
+    'INSERT OR REPLACE INTO msg_log (chat_id, message_id, user_id, at) VALUES (?, ?, ?, ?)',
+    [String(chatId), Number(messageId), userId ?? null, at],
+  ).catch(() => false);
+}
+
+/** بينضف السجل من اللي عدّى ٤٨ ساعة — مش ممكن مسحه عند تيليجرام أصلًا. */
+export async function pruneLog(env, now = new Date()) {
+  const cutoff = new Date(now.getTime() - WINDOW_MS).toISOString();
+  return run(env, 'DELETE FROM msg_log WHERE at < ?', [cutoff]).catch(() => false);
+}
+
+/** آخر n رسالة في الجروب من السجل (الأحدث الأول). */
+export async function recentIds(env, chatId, n, now = new Date()) {
+  const cutoff = new Date(now.getTime() - WINDOW_MS).toISOString();
+  const rows = await all(
+    env,
+    'SELECT message_id FROM msg_log WHERE chat_id = ? AND at >= ? ORDER BY message_id DESC LIMIT ?',
+    [String(chatId), cutoff, Math.max(1, Math.min(Number(n) || 0, MAX_PURGE))],
+  );
+  return (rows || []).map((r) => Number(r.message_id)).filter((id) => Number.isFinite(id) && id > 0);
+}
+
+/**
+ * بيمسح آخر n رسالة. بيرجع: المطلوب، اللي لقيته في السجل، اللي اتمسح فعلًا،
+ * اللي فشل، عدد الرسايل الأقدم من ٤٨ ساعة، والوقت بالثواني.
+ */
+export async function purgeMessages(env, chatId, n, now = new Date()) {
+  const started = Date.now();
+  const ids = await recentIds(env, chatId, n, now);
+  const cutoff = new Date(now.getTime() - WINDOW_MS).toISOString();
+  const oldRow = await first(env, 'SELECT COUNT(*) AS c FROM msg_log WHERE chat_id = ? AND at < ?', [String(chatId), cutoff]).catch(() => null);
+  let deleted = 0;
+  let failed = 0;
+  const gone = [];
+  for (let i = 0; i < ids.length; i += CHUNK) {
+    const chunk = ids.slice(i, i + CHUNK);
+    const res = await deleteMessages(env, chatId, chunk);
+    if (res?.ok) {
+      deleted += chunk.length;
+      gone.push(...chunk);
+    } else {
+      failed += chunk.length;
+    }
+  }
+  // اللي اتمسح بيتشال من السجل على دفعات (D1 ليه حد على عدد الباراميترز).
+  for (let i = 0; i < gone.length; i += 90) {
+    const chunk = gone.slice(i, i + 90);
+    await run(env, `DELETE FROM msg_log WHERE chat_id = ? AND message_id IN (${chunk.map(() => '?').join(',')})`, [String(chatId), ...chunk]).catch(() => false);
+  }
+  const ms = Date.now() - started;
+  return {
+    requested: Number(n) || 0,
+    found: ids.length,
+    deleted,
+    failed,
+    older: Number(oldRow?.c || 0),
+    ms,
+    seconds: Math.round(ms / 100) / 10,
+    calls: Math.ceil(ids.length / CHUNK),
+  };
+}

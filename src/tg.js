@@ -95,6 +95,10 @@ export async function sendAudioBytes(env, chat_id, bytes, extra = {}) {
 export const deleteMessage = (env, chat_id, message_id) =>
   call(env, 'deleteMessage', { chat_id, message_id });
 
+// مسح جماعي: تيليجرام بيقبل لحد ١٠٠ آي دي في النداء الواحد.
+export const deleteMessages = (env, chat_id, message_ids) =>
+  call(env, 'deleteMessages', { chat_id, message_ids });
+
 export const answerCallback = (env, id, text) =>
   call(env, 'answerCallbackQuery', { callback_query_id: id, text }).catch(() => ({ ok: true }));
 

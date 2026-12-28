@@ -8,6 +8,7 @@ import { matchAdminCommand } from './admin-words.js';
 import { GROUP_WELCOME, sendCard } from './cards.js';
 import { handleConfessionDm } from './games.js';
 import { handleFileMessage } from './files.js';
+import { logMessage, pruneLog } from './purge.js';
 import { handlePanelCallback, handlePanelText } from './panel.js';
 import { runDaily } from './daily.js';
 import { isChatAdmin } from './admins.js';
@@ -341,6 +342,8 @@ export async function handleUpdate(env, update) {
   const user = message.from;
 
   maybeTouch(env, chatId, user);
+  // سجل آي دي الرسايل (من غير نص) — أساس أمر «مسح <رقم>».
+  await logMessage(env, chatId, message.message_id, user?.id).catch(() => {});
 
   const muted = await isMuted(env, chatId, user.id);
   if (muted && message.message_id) {
@@ -662,6 +665,50 @@ export default {
       });
     }
 
+    // فحص حقيقي على تيليجرام بجروب الاختبار بس: بيرجّع رد تيليجرام نفسه (message_id ونص).
+    // المفتاح من config زي /diag، والجروب مثبّت في الكود — مش ممكن يبعت لحتة تانية.
+    if (url.pathname === '/probe') {
+      const saved = await first(env, "SELECT value FROM config WHERE key = 'diag:key'").catch(() => null);
+      const key = String(saved?.value || '');
+      if (!key || url.searchParams.get('key') !== key) return new Response('forbidden', { status: 403 });
+      const CHAT = -5235880963; // «اختبار Cyborg» — جروب الاختبار بس
+      const action = String(url.searchParams.get('action') || '');
+      const { logMessage: logIt, purgeMessages } = await import('./purge.js');
+      const { sendMyRank } = await import('./features.js');
+      const who = { id: Number(url.searchParams.get('user') || 0), first_name: String(url.searchParams.get('name') || 'عضو') };
+      if (action === 'rank') {
+        const res = await sendMyRank(env, CHAT, who);
+        return Response.json({ action, ok: res?.ok ?? false, message_id: res?.result?.message_id ?? null, text: res?.result?.text ?? null, error: res?.error ?? null });
+      }
+      if (action === 'seed') {
+        const n = Math.min(Number(url.searchParams.get('n') || 20), 200);
+        const ids = [];
+        for (let i = 0; i < n; i += 1) {
+          const res = await sendMessage(env, CHAT, `🧪 رسالة اختبار ${i + 1} من ${n} — هتتمسح.`);
+          if (res?.ok && res.result?.message_id) {
+            ids.push(res.result.message_id);
+            await logIt(env, CHAT, res.result.message_id, 0);
+          }
+        }
+        return Response.json({ action, asked: n, seeded: ids.length, first: ids[0] ?? null, last: ids[ids.length - 1] ?? null });
+      }
+      if (action === 'purge') {
+        const n = Number(url.searchParams.get('n') || 0);
+        const res = await purgeMessages(env, CHAT, n);
+        return Response.json({ action, ...res });
+      }
+      if (action === 'exists') {
+        const ids = String(url.searchParams.get('ids') || '').split(',').map((x) => Number(x)).filter(Boolean);
+        const out = [];
+        for (const id of ids) {
+          const res = await call(env, 'editMessageReplyMarkup', { chat_id: CHAT, message_id: id, reply_markup: { inline_keyboard: [] } });
+          out.push({ id, exists: Boolean(res?.ok), error: res?.ok ? null : String(res?.error || '').slice(0, 80) });
+        }
+        return Response.json({ action, results: out });
+      }
+      return Response.json({ action, error: 'unknown action' }, { status: 400 });
+    }
+
     if (url.pathname === '/setup') {
       if (!env.SETUP_KEY || url.searchParams.get('key') !== env.SETUP_KEY) {
         return new Response('forbidden', { status: 403 });
@@ -715,6 +762,8 @@ export default {
     ctx.waitUntil(cronTask(env, 'reminders', drainReminders(env)));
     ctx.waitUntil(cronTask(env, 'ai_usage', cleanupAiUsage(env)));
     ctx.waitUntil(cronTask(env, 'cleanup', cleanup(env)));
+    // سجل الرسايل بيتنضف من اللي عدّى ٤٨ ساعة — تيليجرام مش بيسمح بمسحه بعد كده أصلًا.
+    ctx.waitUntil(cronTask(env, 'msg_log', pruneLog(env)));
     ctx.waitUntil(cronTask(env, 'downloads', import('./download.js').then((m) => m.cleanupDownloads(env))));
     ctx.waitUntil(cronTask(env, 'daily', runDaily(env)));
     ctx.waitUntil(cronTask(env, 'games', expireGames(env)));

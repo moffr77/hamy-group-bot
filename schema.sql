@@ -279,3 +279,14 @@ CREATE TABLE IF NOT EXISTS posts (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS posts_key ON posts(key) WHERE key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS posts_due ON posts(sent_at, due_at);
+
+-- سجل آي دي الرسايل اللي البوت شافها في الجروبات: أساس أمر «مسح <رقم>».
+-- آي دي ووقت بس — مفيش نص رسالة ولا محتوى، وبيتنضف بعد ٤٨ ساعة (حد تيليجرام للمسح).
+CREATE TABLE IF NOT EXISTS msg_log (
+  chat_id    TEXT NOT NULL,
+  message_id INTEGER NOT NULL,
+  user_id    INTEGER,
+  at         TEXT NOT NULL,
+  PRIMARY KEY (chat_id, message_id)
+);
+CREATE INDEX IF NOT EXISTS msg_log_chat ON msg_log(chat_id, message_id DESC);
