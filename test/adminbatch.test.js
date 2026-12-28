@@ -147,8 +147,6 @@ test('من غير تحديد عضو: بيطلب تحديد واضح ومش بي�
 
 const CASES = [
   ['كتم', MEMBER, ['restrictChatMember']],
-  ['اكتمه', MEMBER, ['restrictChatMember']],
-  ['عزل', MEMBER, ['restrictChatMember']],
   ['إلغاء كتم', MEMBER, ['restrictChatMember']],
   ['فك الكتم', MEMBER, ['restrictChatMember']],
   ['طرد', MEMBER, ['banChatMember', 'unbanChatMember']],
@@ -185,7 +183,7 @@ test('العضو العادي: كل أمر إداري بيترفض ومفيش أ
 
 test('قفل وفتح الجروب: رسالتين مختلفتين والحالة بتتغير', async () => {
   const { env, chat, calls } = await setup();
-  for (const lockWord of ['قفل الجروب', 'اقفل الجروب', 'الجروب اتقفل']) {
+  for (const lockWord of ['قفل الجروب', 'اقفل الجروب', 'قفل الدردشة']) {
     let b = calls.length;
     await handleUpdate(env, msg(chat, ADMIN, lockWord));
     assert.equal((await getSettings(env, chat)).locked, true, `«${lockWord}» يقفل`);

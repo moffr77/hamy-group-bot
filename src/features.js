@@ -40,7 +40,7 @@ import {
   warningsFor,
 } from './store.js';
 import { mute, unmute } from './protect.js';
-import { matchAdminCommand, ambiguousAdminWord } from './admin-words.js';
+import { matchAdminCommand, ambiguousAdminWord, isWakeOnly, strictAdminCommand, stripWake } from './admin-words.js';
 import { handleAiDm } from './ai.js';
 import { startConfess } from './games.js';
 import { findMedia, duration } from './media.js';
@@ -835,6 +835,16 @@ export async function handleCommand(env, message, ctx) {
   }
 
   // كل الأوامر عربي من غير سلاش. السلاش باقي كتوافق بس، مش الطريقة المعروضة.
+  // «بوت» لوحدها = نداء مش أمر: رد قصير ودود ومفيش أي تنفيذ.
+  if (isWakeOnly(messageText(message))) {
+    return sendMessage(env, chatId, pick([
+      'أيوه؟ أنا سامعك 👋',
+      'معاك. عايز إيه؟',
+      'نعم يا معلم، أنا هنا 👋',
+      'تحت أمرك. اكتب الأمر أو اسأل براحتك.',
+    ]));
+  }
+
   if (['ابدا', 'ابدأ', 'يلا نبدا', 'help', 'كل المميزات', 'المميزات', 'مساعده'].includes(raw)) {
     return sendMessage(env, chatId, HELP_TEXT);
   }
@@ -956,13 +966,17 @@ export async function handleCommand(env, message, ctx) {
   }
 
   // قفل/فتح بأي صيغة قريبة: قفل · اقفل · فتح · افتح · close · open
-  const lockWord = matchAdminCommand(raw);
-  if (
-    raw === 'قفل الجروب' || raw === 'اقفل الجروب' || raw === 'فتح الجروب' || raw === 'افتح الجروب' ||
-    ((lockWord === 'lock' || lockWord === 'unlock') && !raw.includes('الكل'))
-  ) {
+  // 2026-12-28 · قرار محمد: مطابقة صارمة. «قفلت» أو «هو قفلت ليه» كلام عادي، مش أمر.
+  // نص الأمر بعد شيل النداء («يا بوت اقفل الدردشة» = «اقفل الدردشة»).
+  const cmdText = stripWake(messageText(message));
+  const cmd = normalise(cmdText);
+  const strict = strictAdminCommand(cmdText, {
+    allowObject: Boolean((message.entities || []).some((e) => e.type === 'text_mention')),
+  });
+  const lockWord = strict?.action === 'lock' || strict?.action === 'unlock' ? strict.action : null;
+  if (lockWord && !raw.includes('الكل')) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
-    const lock = raw.includes('قفل') || raw.includes('close') || lockWord === 'lock';
+    const lock = lockWord === 'lock';
     if (lock) {
       // بناخد صورة كاملة من صلاحيات الجروب قبل ما نلمسها، ونرجّعها بالحرف وقت الفتح.
       if (!(await botCanRestrict(env, chatId))) return sendMessage(env, chatId, BOT_NOT_ADMIN);
@@ -991,7 +1005,7 @@ export async function handleCommand(env, message, ctx) {
     await saveSettings(env, chatId, settings);
     // 2026-12-28 · الفتح بقى وقف المسح بس — مفيش رجوع صلاحيات لأننا مالمسناهاش.
     void snap;
-    return sendMessage(env, chatId, '🔓 الدردشة اتفتحت — الرسايل مش بتتمسح خلاص. اتفضلوا اتكلموا.');
+    return sendMessage(env, chatId, '🔓 الدردشة اتفتحت — الرسايل مبقتش بتتمسح، اتفضلوا اتكلموا.');
   }
 
   if (raw === 'قفل الكل' || raw === 'فتح الكل') {
@@ -1262,7 +1276,7 @@ export async function handleCommand(env, message, ctx) {
   }
 
   // أوامر الإدارة بالمعنى: أي صيغة قريبة بتشتغل
-  const adminAction = matchAdminCommand(raw);
+  const adminAction = strict?.action;
   if (adminAction && ['mute', 'unmute', 'kick', 'ban', 'unban', 'promote', 'demote', 'pin', 'unpin'].includes(adminAction)) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
     if (adminAction === 'pin' || adminAction === 'unpin') {
@@ -1365,12 +1379,12 @@ export async function handleCommand(env, message, ctx) {
   }
 
   // 2026-12-28 · طلب محمد: أي عضو يكتب «رتبتي» البوت يقوله رتبته في الجروب.
-  if (raw === 'رتبتي' || raw === 'رتبتى' || raw === 'rank' || raw === 'my rank') {
+  if (cmd === 'رتبتي' || cmd === 'رتبتى' || cmd === 'rank' || cmd === 'my rank') {
     return sendMyRank(env, chatId, user);
   }
 
   // 2026-12-28 · طلب محمد: أدمن يكتب «مسح ١٠٠» يمسح آخر ١٠٠ رسالة على طول.
-  const purgeText = toLatinDigits(raw).replace(/\s+/g, ' ');
+  const purgeText = toLatinDigits(cmdText).replace(/\s+/g, ' ');
   const purgeMatch = purgeText.match(/^(?:مسح|امسح|احذف) (\d{1,5})$/);
   if (purgeMatch) {
     if (!(await canPurge(env, chatId, user.id))) {

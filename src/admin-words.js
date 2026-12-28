@@ -88,3 +88,95 @@ export function describeTarget(user, { photo = true } = {}) {
   const id = user?.id ? String(user.id) : '؟';
   return { name, username: user2, id, photo };
 }
+
+
+// ---------------- المطابقة الصارمة ----------------
+// قاعدة 2026-12-28 (قرار محمد): الأمر صيغة كاملة، مش كلمة جوّه رسالة.
+// أول كلمة في الرسالة لازم تكون فعل أمر (أو /قبلها)، والباقي إما فاضي أو هدف
+// (@يوزر أو آيدي). أي كلام زيادة = مش أمر، ومفيش تنفيذ.
+const ACTION_WORDS = {
+  mute: ['كتم', 'اكتم', 'اسكت', 'اخرس'],
+  unmute: ['فك الكتم', 'الغاء الكتم', 'شيل الكتم', 'فك كتم', 'الغاء كتم', 'شيل كتم'],
+  kick: ['طرد', 'اطرد', 'اخرج'],
+  ban: ['حظر', 'احظر', 'ban'],
+  unban: ['فك الحظر', 'الغاء الحظر', 'شيل الحظر', 'الغاء حظر', 'فك حظر', 'unban'],
+  promote: ['رفع', 'ارفع', 'ترقيه', 'ترقية', 'رقّي', 'promote'],
+  // كلمات الهدف المسموحة بعد أمر الترقية/التنزيل (مش كلام زيادة)
+  demote: ['نزل', 'انزل', 'تنزيل', 'شيل الادمن', 'شيل مشرف', 'demote'],
+  pin: ['ثبت', 'تثبيت', 'pin'],
+  unpin: ['شيل التثبيت', 'الغاء التثبيت', 'unpin'],
+  lock: ['قفل', 'اقفل'],
+  unlock: ['فتح', 'افتح'],
+};
+
+// كلمات ممنوعة تمامًا كأوامر: تصريفات وكلام عادي في المصري.
+export const FORBIDDEN = ['قفلت', 'فتحت', 'قفلها', 'فتحها', 'كتمته', 'كتمتها', 'طردوه', 'طردته', 'حظرته', 'مسحت'];
+
+const TARGET_ONLY = /^@[A-Za-z0-9_]{1,32}$|^[A-Za-z0-9_]{2,32}$|^\d{4,}$/;
+
+/** الأمر الصارم: بيرجع {action, target} أو null. */
+export function strictAdminCommand(text, { allowObject = false } = {}) {
+  const t = normalise(String(text || ''))
+    .replace(/[^\p{L}\p{N}@_ ]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!t) return null;
+  const words = t.split(' ');
+  if (FORBIDDEN.includes(words[0])) return null;
+  // أطول تطابق أولًا (فك الكتم قبل كتم)
+  let best = null;
+  for (const [action, forms] of Object.entries(ACTION_WORDS)) {
+    for (const form of forms) {
+      const f = form.split(' ');
+      if (f.every((w, i) => words[i] === w) && (!best || f.length > best.len)) best = { action, len: f.length };
+    }
+  }
+  if (!best) return null;
+  const rest = words.slice(best.len);
+  if (!rest.length) return { action: best.action, target: null };
+  // «قفل الدردشة» / «فتح الجروب» / «رفع مشرف» صيغة كاملة معروفة
+  const obj = rest.join(' ');
+  const OBJECTS = {
+    lock: ['الدردشه', 'الجروب', 'الشات', 'الكلام'],
+    unlock: ['الدردشه', 'الجروب', 'الشات', 'الكلام'],
+    promote: ['مشرف', 'ادمن', 'رتبه'],
+    demote: ['مشرف', 'ادمن', 'رتبه'],
+  };
+  if (OBJECTS[best.action] && OBJECTS[best.action].includes(obj)) return { action: best.action, target: null };
+  if (best.action === 'lock' || best.action === 'unlock') return null;
+  // باقي الأوامر: هدف واحد بس (@يوزر أو آيدي) — أي كلام زيادة يلغي الأمر.
+  // allowObject: الرسالة فيها منشن داخلي (text_mention) فالكلمة الزيادة هي اسم العضو.
+  if (rest.length === 1 && (TARGET_ONLY.test(rest[0]) || allowObject)) return { action: best.action, target: rest[0] };
+  return null;
+}
+
+
+// نداء البوت في أول الرسالة: «يا بوت اقفل الدردشة» لازم يبقى أمر بعد شيل النداء.
+const WAKE_WORDS = ['يا بوت', 'يا سايبورغ', 'يا سايبروج', 'يا حامي', 'بوت', 'سايبورغ', 'سايبروج', 'bot', 'cyborg'];
+
+/** بيشيل النداء والمنشن والعلامات من أول الرسالة، وبيرجّع اللي فاضل. */
+export function stripWake(text) {
+  let t = String(text || '').trim();
+  for (let i = 0; i < 3; i += 1) {
+    const before = t;
+    // المنشن الأول (لو شيلنا @ كعلامة ترقيم قبلها، المنشن بيضيع)
+    t = t.replace(/^@[A-Za-z0-9_]{3,32}[\s,،]*/u, '').trim();
+    t = t.replace(/^[\s\p{Extended_Pictographic}\p{P}]+/gu, '').trim();
+    for (const w of WAKE_WORDS) {
+      const re = new RegExp(`^${w}(?=\\s|$)`, 'iu');
+      if (re.test(t)) {
+        t = t.replace(re, '').trim();
+        break;
+      }
+    }
+    if (t === before) break;
+  }
+  return t;
+}
+
+/** هل الرسالة مجرد نداء للبوت («بوت» لوحدها)؟ */
+export function isWakeOnly(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return false;
+  return stripWake(raw) === '';
+}
