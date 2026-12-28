@@ -21,11 +21,11 @@ async function fresh() {
   return { ...box, chat };
 }
 
-test('لو خيروك: البنك 430 سؤال، 10 أقسام، مفيش تكرار ومفيش سؤال ناقص', () => {
+test('لو خيروك: البنك 620 سؤال، 10 أقسام، مفيش تكرار ومفيش سؤال ناقص', () => {
   const cats = Object.keys(KHYARAK);
   assert.equal(cats.length, 10, 'عشرة أقسام');
   const all = cats.flatMap((c) => KHYARAK[c]);
-  assert.ok(all.length >= 430, 'البنك ٤٣٠ سؤال على الأقل');
+  assert.ok(all.length >= 620, 'البنك ٦٢٠ سؤال على الأقل');
   for (const c of cats) assert.equal(KHYARAK[c].length, KHYARAK[cats[0]].length, 'كل الأقسام بنفس العدد: ' + c);
   const seen = new Set();
   for (const q of all) {
