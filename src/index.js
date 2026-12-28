@@ -734,7 +734,7 @@ export default {
         } finally {
           globalThis.fetch = orig;
         }
-        const keep = ['sendMessage', 'restrictChatMember', 'banChatMember', 'unbanChatMember', 'promoteChatMember', 'demoteChatMember', 'deleteMessage', 'deleteMessages', 'pinChatMessage', 'unpinChatMessage'];
+        const keep = ['sendMessage', 'sendPhoto', 'restrictChatMember', 'banChatMember', 'unbanChatMember', 'promoteChatMember', 'demoteChatMember', 'deleteMessage', 'deleteMessages', 'pinChatMessage', 'unpinChatMessage'];
         const st = await getSettings(env, CHAT).catch(() => null);
         return Response.json({
           action,

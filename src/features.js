@@ -1277,6 +1277,13 @@ export async function handleCommand(env, message, ctx) {
 
   // أوامر الإدارة بالمعنى: أي صيغة قريبة بتشتغل
   const adminAction = strict?.action;
+  if (adminAction === 'warn') {
+    if (!admin) return sendMessage(env, user.id, V.notAdmin());
+    const who = message.reply_to_message?.from;
+    if (!who) return sendMessage(env, user.id, 'مين العضو؟ ردّ على رسالته واكتب «انذار».');
+    const res = await warnMember(env, chatId, who, settings);
+    return sendTargetCard(env, chatId, who, res.text, res.hit ? '' : `⚠️ التحذيرات: ${ar(res.warnings)} من ${ar(settings.warn_limit || 3)}`);
+  }
   if (adminAction && ['mute', 'unmute', 'kick', 'ban', 'unban', 'promote', 'demote', 'pin', 'unpin'].includes(adminAction)) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
     if (adminAction === 'pin' || adminAction === 'unpin') {
