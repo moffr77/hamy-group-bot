@@ -55,8 +55,22 @@ jobs:
           if b'\t' in s and not s.lstrip().startswith(b'# Netscape'):
               s = b'# Netscape HTTP Cookie File\n' + s
           open(p, 'wb').write(s)
-          rows = [l for l in s.decode('utf-8', 'replace').split('\n') if l and not l.startswith('#')]
-          print('cookies.txt bytes=%d entries=%d' % (len(s), len(rows)))
+          lines = s.decode('utf-8', 'replace').split('\n')
+          good, bad = [], 0
+          for l in lines:
+              if not l.strip():
+                  continue
+              if l.startswith('#'):
+                  good.append(l)
+                  continue
+              if l.count('\t') == 6:
+                  good.append(l)
+              else:
+                  bad += 1
+          s = ('\n'.join(good) + '\n').encode()
+          open(p, 'wb').write(s)
+          rows = [l for l in good if l and not l.startswith('#')]
+          print('cookies.txt bytes=%d entries=%d dropped_malformed=%d' % (len(s), len(rows), bad))
           print('has __Secure-3PSID=%s | has LOGIN_INFO=%s | has SAPISID=%s' % (
               any('__Secure-3PSID' in r for r in rows),
               any('LOGIN_INFO' in r for r in rows),
@@ -101,7 +115,8 @@ jobs:
               elif grep -q 'Requested format is not available' /tmp/l_$i.txt; then v=NOFORMAT
               else v=OTHER; fi
               echo "## $i | $song | $label | rc=$rc | size=$size | $v" >> "$R"
-              grep -iE 'playability status|Sign in to confirm|SABR|Requested format|Destination|ERROR:|cookie' /tmp/l_$i.txt | head -4 | cut -c1-220 >> "$R"
+              grep -iE 'ERROR|Sign in to confirm|SABR|Requested format|LOGIN_REQUIRED|Video unavailable|playability status' /tmp/l_$i.txt | head -3 | cut -c1-240 >> "$R"
+              echo "  tail: $(tail -2 /tmp/l_$i.txt | tr '\n' ' ' | cut -c1-200)" >> "$R"
               if [ "$v" = "SABR" ]; then
                 timeout 75 python -m yt_dlp -f 'bestaudio/best' --no-playlist --max-filesize 40M --js-runtimes deno $CK \
                   --no-check-formats \
