@@ -1,29 +1,40 @@
-# تقرير «يوت» على رانر GitHub
-IP: 172.172.87.88
+# تقرير «يوت» — كوكيز + PO token
+IP: 64.236.201.38
 yt-dlp: 2026.12.22.232701
 deno: deno 2.9.10 (stable, release, x86_64-unknown-linux-gnu)
+cookies: yes (17 entries)
 
-## 1 | تاملي معاك عمرو دياب | mweb | rc=1 | size=0 | BOT
+## 1 | تاملي معاك عمرو دياب | web_safari | rc=1 | size=0 | BOT
+[debug] Command-line config: ['-v', '-f', 'bestaudio[ext=m4a]/bestaudio', '--no-playlist', '--max-filesize', '40M', '--js-runtimes', 'deno', '--cookies', '/home/runner/work/_temp/cookies.txt', '--extractor-args', 'youtub
+[debug] [youtube] EgmXTmj62ic: web_safari player response playability status: LOGIN_REQUIRED
+[debug] [youtube] EgmXTmj62ic: tv_samsung player response playability status: LOGIN_REQUIRED
+[debug] [youtube] EgmXTmj62ic: visionos player response playability status: LOGIN_REQUIRED
+
+## 2 | تاملي معاك عمرو دياب | mweb_pot | rc=1 | size=0 | BOT
+[debug] Command-line config: ['-v', '-f', 'bestaudio[ext=m4a]/bestaudio', '--no-playlist', '--max-filesize', '40M', '--js-runtimes', 'deno', '--cookies', '/home/runner/work/_temp/cookies.txt', '--extractor-args', 'youtub
 [debug] [youtube] EgmXTmj62ic: mweb player response playability status: LOGIN_REQUIRED
-ERROR: [youtube] EgmXTmj62ic: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-d
+ERROR: [youtube] EgmXTmj62ic: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i
 
-## 2 | تاملي معاك عمرو دياب | tv | rc=1 | size=0 | BOT
-[debug] [youtube] EgmXTmj62ic: tv player response playability status: LOGIN_REQUIRED
-ERROR: [youtube] EgmXTmj62ic: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-d
+## 3 | محمد حماقي بشرة خير | web_safari | rc=1 | size=0 | BOT
+[debug] Command-line config: ['-v', '-f', 'bestaudio[ext=m4a]/bestaudio', '--no-playlist', '--max-filesize', '40M', '--js-runtimes', 'deno', '--cookies', '/home/runner/work/_temp/cookies.txt', '--extractor-args', 'youtub
+[debug] [youtube] QUBvVTNRp4Q: web_safari player response playability status: LOGIN_REQUIRED
+[debug] [youtube] QUBvVTNRp4Q: tv_samsung player response playability status: LOGIN_REQUIRED
+[debug] [youtube] QUBvVTNRp4Q: visionos player response playability status: LOGIN_REQUIRED
 
-## 3 | محمد حماقي بشرة خير | mweb | rc=1 | size=0 | BOT
+## 4 | محمد حماقي بشرة خير | mweb_pot | rc=1 | size=0 | BOT
+[debug] Command-line config: ['-v', '-f', 'bestaudio[ext=m4a]/bestaudio', '--no-playlist', '--max-filesize', '40M', '--js-runtimes', 'deno', '--cookies', '/home/runner/work/_temp/cookies.txt', '--extractor-args', 'youtub
 [debug] [youtube] QUBvVTNRp4Q: mweb player response playability status: LOGIN_REQUIRED
-ERROR: [youtube] QUBvVTNRp4Q: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-d
+ERROR: [youtube] QUBvVTNRp4Q: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i
 
-## 4 | محمد حماقي بشرة خير | tv | rc=1 | size=0 | BOT
-[debug] [youtube] QUBvVTNRp4Q: tv player response playability status: LOGIN_REQUIRED
-ERROR: [youtube] QUBvVTNRp4Q: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-d
+## 5 | عمرو دياب نور العين | web_safari | rc=1 | size=0 | BOT
+[debug] Command-line config: ['-v', '-f', 'bestaudio[ext=m4a]/bestaudio', '--no-playlist', '--max-filesize', '40M', '--js-runtimes', 'deno', '--cookies', '/home/runner/work/_temp/cookies.txt', '--extractor-args', 'youtub
+[debug] [youtube] ZGn84btBQFo: web_safari player response playability status: LOGIN_REQUIRED
+[debug] [youtube] ZGn84btBQFo: tv_samsung player response playability status: LOGIN_REQUIRED
+[debug] [youtube] ZGn84btBQFo: visionos player response playability status: LOGIN_REQUIRED
 
-## 5 | عمرو دياب نور العين | mweb | rc=1 | size=0 | BOT
-[debug] [youtube] KLJA-srM_yM: mweb player response playability status: LOGIN_REQUIRED
-ERROR: [youtube] KLJA-srM_yM: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-d
+## 6 | عمرو دياب نور العين | mweb_pot | rc=1 | size=0 | BOT
+[debug] Command-line config: ['-v', '-f', 'bestaudio[ext=m4a]/bestaudio', '--no-playlist', '--max-filesize', '40M', '--js-runtimes', 'deno', '--cookies', '/home/runner/work/_temp/cookies.txt', '--extractor-args', 'youtub
+[debug] [youtube] ZGn84btBQFo: mweb player response playability status: LOGIN_REQUIRED
+ERROR: [youtube] ZGn84btBQFo: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i
 
-## 6 | عمرو دياب نور العين | tv | rc=1 | size=0 | BOT
-[debug] [youtube] KLJA-srM_yM: tv player response playability status: LOGIN_REQUIRED
-ERROR: [youtube] KLJA-srM_yM: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-d
-
+TOTAL_OK=0
