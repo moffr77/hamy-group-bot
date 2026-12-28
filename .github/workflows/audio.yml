@@ -24,6 +24,18 @@ jobs:
           echo "$HOME/.deno/bin" >> "$GITHUB_PATH"
       - name: yt-dlp nightly
         run: python -m pip install --quiet --upgrade --pre "yt-dlp[default]" yt-dlp-ejs
+      # 2026-12-28 · كوكيز يوتيوب: لو الـsecret YT_COOKIES موجود (base64 لملف Netscape)
+      # بيفك في cookies.txt للـjob ده بس، وبعدين يتمسح. مفيش طباعة للكوكيز في أي log.
+      - name: كوكيز يوتيوب (لو الـsecret موجود)
+        env:
+          YT_COOKIES: ${{ secrets.YT_COOKIES }}
+        run: |
+          if [ -n "$YT_COOKIES" ]; then
+            printf '%s' "$YT_COOKIES" | base64 -d > cookies.txt
+            echo "cookies.txt جاهز: $(wc -c < cookies.txt) بايت"
+          else
+            echo "مفيش YT_COOKIES — بنكمل من غير كوكيز"
+          fi
       - name: تنزيل الطلبات ورفع الصوت
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -63,9 +75,11 @@ jobs:
                   last_err = ''
                   ok = False
                   for extra in attempts:
+                      # الكوكيز (لو موجودة) بتتحط قبل الهدف — وبتتحل من الـsecret في خطوة سابقة
+                      ck = ['--cookies', 'cookies.txt'] if os.path.exists('cookies.txt') else []
                       cmd = ['yt-dlp', '-f', 'bestaudio[ext=m4a]/bestaudio',
                              '--no-playlist', '--max-filesize', '40M', '--js-runtimes', 'deno',
-                             '-o', rid + '.%(ext)s', target] + extra
+                             '-o', rid + '.%(ext)s'] + ck + [target] + extra
                       try:
                           subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=300)
                           ok = True
@@ -92,10 +106,16 @@ jobs:
               except Exception as e:
                   tail = (getattr(e, 'stderr', '') or getattr(e, 'output', '') or '')[-400:]
                   done = {'id': rid, 'ok': False, 'error': str(e)[:160], 'log': str(tail)}
+                  # 2026-12-28 · لو الحظر رجع تاني، الكوكيز باظت ومحتاجة تحديث — بنعلّم النتيجة.
+                  if 'Sign in to confirm' in (str(e) + tail):
+                      done['cookies_needed'] = True
               pathlib.Path(f'audio-done/{rid}.json').write_text(json.dumps(done, ensure_ascii=False))
               f.unlink()
               print('done', rid, done.get('ok'), done.get('size'), done.get('error', ''))
           PY
+      - name: امسح الكوكيز من الرانر
+        if: always()
+        run: rm -f cookies.txt
       - name: رجّع النتيجة للريبو
         run: |
           git config user.name "cyborg-bot"
