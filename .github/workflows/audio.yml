@@ -54,6 +54,7 @@ jobs:
               try:
                   subprocess.run(['yt-dlp', '-f', 'bestaudio[ext=m4a]/bestaudio',
                                   '--no-playlist', '--max-filesize', '40M', '--js-runtimes', 'deno',
+                                  '--extractor-args', 'youtube:player_client=web_safari,android',
                                   '-o', rid + '.%(ext)s', target],
                                  check=True, capture_output=True, text=True, timeout=300)
                   import glob
