@@ -414,3 +414,33 @@ CREATE TABLE IF NOT EXISTS cliches (
   at      TEXT NOT NULL,
   PRIMARY KEY (chat_id, kind)
 );
+
+-- ===== تحدي اليوم =====
+CREATE TABLE IF NOT EXISTS challenge_scores (
+  chat_id TEXT NOT NULL,
+  day     TEXT NOT NULL,
+  user_id INTEGER NOT NULL,
+  game    TEXT NOT NULL,
+  score   INTEGER NOT NULL DEFAULT 0,
+  plays   INTEGER NOT NULL DEFAULT 0,
+  at      TEXT NOT NULL,
+  PRIMARY KEY (chat_id, day, user_id)
+);
+CREATE INDEX IF NOT EXISTS challenge_scores_day ON challenge_scores (chat_id, day, score DESC);
+
+CREATE TABLE IF NOT EXISTS challenge_streak (
+  chat_id  TEXT NOT NULL,
+  user_id  INTEGER NOT NULL,
+  streak   INTEGER NOT NULL DEFAULT 0,
+  best     INTEGER NOT NULL DEFAULT 0,
+  last_day TEXT,
+  PRIMARY KEY (chat_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS challenge_cards (
+  chat_id    TEXT NOT NULL,
+  day        TEXT NOT NULL,
+  message_id INTEGER,
+  at         TEXT NOT NULL,
+  PRIMARY KEY (chat_id, day)
+);

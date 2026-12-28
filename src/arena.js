@@ -149,6 +149,12 @@ function end(chatId) {
 
 async function award(env, chatId, userId, points) {
   await addPoints(env, chatId, userId, points);
+  // تحدي اليوم: أي نقطة في لعبة النهاردة بتتحسب في الترتيب.
+  const type = arena.get(chatId)?.type;
+  if (type) {
+    const { recordPlay } = await import('./challenge.js');
+    await recordPlay(env, chatId, userId, type, points).catch(() => {});
+  }
 }
 
 // ---------------- خصم البوت (الخاص) ----------------

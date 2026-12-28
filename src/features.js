@@ -71,6 +71,7 @@ import {
 } from './arena.js';
 import { isOwner, primaryOwnerId } from './owner.js';
 import { handleExtrasCommand, likeCount, recordReason } from './winda.js';
+import { handleChallengeCommand } from './challenge.js';
 import { CONFIRM_FROM, MAX_PURGE, purgeMessages } from './purge.js';
 import { newJob, resolveVideo, writeRequest } from './audio.js';
 import { startKhyarak, khyarakCallback, khyarakNext } from './khyarak.js';
@@ -838,6 +839,9 @@ export async function handleCommand(env, message, ctx) {
 
   // مميزات ويندا (منعه · قنوات · برنت · مانع الإباحي · ردي · ردود مميزة · كيبورد · جنسي…)
   if (await handleExtrasCommand(env, message, { raw, admin, settings, role })) return true;
+
+  // تحدي اليوم (لعبة يومية · ترتيب لايف · streak · توب أسبوعي)
+  if (await handleChallengeCommand(env, message, { raw, admin, settings })) return true;
 
   // قنوات الاشتراك الإجباري — للمالك بس.
   if (isOwner(env, user.id)) {

@@ -28,6 +28,7 @@ import { surahKeyboard, menuText, surahNumberOnPage } from './quran.js';
 import { autoPromoteOwner } from './admins.js';
 import { isOwner } from './owner.js';
 import { channelGuard, extrasCallback, handleExtrasMessage, onEdit, pornGuard } from './winda.js';
+import { challengeCallback } from './challenge.js';
 import { answerQuizText, handleArenaCallback, handleArenaMessage } from './arena.js';
 import {
   drainTagQueue,
@@ -281,6 +282,7 @@ export async function handleUpdate(env, update) {
     }
 
     if (await extrasCallback(env, cq)) return { ok: true };
+    if (await challengeCallback(env, cq)) return { ok: true };
     if (await handleArenaCallback(env, cq)) return { ok: true };
     return handleCallback(env, cq, {});
   }
@@ -776,6 +778,8 @@ export default {
     ctx.waitUntil(cronTask(env, 'game_log', expireGameLog(env)));
     // تذكير الصلاة على النبي ﷺ — بيتشيك كل دورة وبيبعت لما الـ١٧ ساعة تخلص
     ctx.waitUntil(cronTask(env, 'salah', import('./salah-reminder.js').then((m) => m.runSalahReminder(env))));
+    // تحدي اليوم: كارت النهاردة + قفل اليوم اللي فات وتوزيع الجوايز
+    ctx.waitUntil(cronTask(env, 'challenge', import('./challenge.js').then((m) => m.challengeTick(env))));
     // سؤال تلقائي كل ١٠ دقايق في الجروبات النشطة
     if (when.getUTCMinutes() % 10 === 0) {
       ctx.waitUntil(cronTask(env, 'autoquiz', import('./autoquiz.js').then((m) => m.runAutoQuiz(env))));
