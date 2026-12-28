@@ -626,6 +626,42 @@ export default {
       return Response.json({ bot: me.result?.username || null, id: me.result?.id || null, member, stats });
     }
 
+    // فحص تشخيصي للقراءة بس: البوت شايف نفسه إيه في قناة/جروب، والويب هوك مسجل ولا لأ.
+    // المفتاح في config (مش في الكود) عشان الراوت ميبقاش مفتوح لأي حد، ومفيش أي رسالة بتطلع منه.
+    if (url.pathname === '/diag') {
+      const saved = await first(env, "SELECT value FROM config WHERE key = 'diag:key'").catch(() => null);
+      const key = String(saved?.value || '');
+      if (!key || url.searchParams.get('key') !== key) return new Response('forbidden', { status: 403 });
+      const me = await getMe(env);
+      const chat = url.searchParams.get('chat');
+      let member = null;
+      if (chat && me.ok) {
+        const res = await call(env, 'getChatMember', { chat_id: chat, user_id: me.result.id });
+        member = res.ok
+          ? {
+              status: res.result.status,
+              can_post_messages: res.result.can_post_messages ?? null,
+              can_manage_chat: res.result.can_manage_chat ?? null,
+              can_send_messages: res.result.can_send_messages ?? null,
+            }
+          : { error: res.error || 'failed' };
+      }
+      const info = await getWebhookInfo(env);
+      return Response.json({
+        bot: me.result?.username || null,
+        id: me.result?.id || null,
+        member,
+        webhook: info.ok
+          ? {
+              url_set: Boolean(info.result?.url),
+              pending_updates: info.result?.pending_update_count ?? null,
+              last_error: info.result?.last_error_message ?? null,
+              allowed_updates: info.result?.allowed_updates ?? null,
+            }
+          : { error: info.error || 'failed' },
+      });
+    }
+
     if (url.pathname === '/setup') {
       if (!env.SETUP_KEY || url.searchParams.get('key') !== env.SETUP_KEY) {
         return new Response('forbidden', { status: 403 });
