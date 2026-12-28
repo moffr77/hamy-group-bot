@@ -161,7 +161,21 @@ export const MO_SLANG = {
 export const NEVER_SAY = ['بضان', 'بضانك', 'يا حيوان', 'يا كلب', 'يا خول', 'عرص', 'شرموط'];
 
 // علامات إن الكلام جد ومحتاج تعاطف مش هزار.
-const DISTRESS = ['توفى', 'مات', 'مريض', 'مستشفى', 'تعبان', 'زعلان', 'مضايق', 'مش قادر', 'حزين', 'خسرت', 'فشلت', 'اتظلمت', 'طلق', 'مشكلة كبيرة'];
+const DISTRESS = ['توفى', 'مات', 'مريض', 'مستشفى', 'تعبان', 'زعلان', 'مضايق', 'مش قادر', 'حزين', 'خسرت', 'فشلت', 'اتظلمت', 'طلق', 'مشكلة كبيرة',
+  // 2026-12-28 · مواقف حقيقية تانية: الفصل من الشغل، الرسوب، الوحدة، فقد عزيز.
+  'رفض', 'مش لاقي شغل', 'اتطردت', 'سابني', 'رسبت', 'مش عارف اكمل', 'وحيد', 'وحشه اوي', 'مش تمام', 'ضايق', 'اتوفى'];
+
+// كلام بيتقال للبوت نفسه — يستاهل رد مش مدح.
+const INSULT = ['غبي', 'اهبل', 'متخلف', 'فاشل', 'كلام فاضي', 'بتفهم حاجه', 'مش فاهم حاجه', 'مش بتفهم', 'هبل', 'خره', 'بضان'];
+
+// موقف محرج: تريقة خفيفة، مش مدح ومش تعاطف.
+const EMBARRASS = ['وقعت', 'اتكسفت', 'نسيت', 'لبست', 'اتخضيت', 'بوظت', 'كسرت', 'ضيعت'];
+
+// مدح حقيقي: البوت يمدح.
+const BOAST = ['الاول', 'جبت 100', 'جبت ميه', 'نجحت', 'كسبت', 'شاطر', 'اسطوره', 'احسن واحد', 'ناجح'];
+
+// حاجة تكسف: تريقة على الترند نفسه، مش على الناس.
+const CRINGE = ['كريينج', 'تكسف', 'بيبوظ', 'فصيل', 'سحل نفسه', 'بيطبل'];
 
 /** هل الكلام محتاج تعاطف؟ */
 export function needsSympathy(text) {
@@ -189,13 +203,42 @@ export function slangFor(type, roll = Math.random()) {
   return usable[Math.floor(Math.random() * usable.length)].example;
 }
 
+/** كلمة من معجم محمد موجودة في الكلام → فئتها هي اللي ترد. */
+function phraseMood(t) {
+  for (const name of ['mock', 'surprise', 'praise', 'fail', 'trend']) {
+    for (const item of MO_SLANG[name]) {
+      const w = norm(item.word);
+      if (w && (t === w || t.includes(w))) return name;
+    }
+  }
+  return null;
+}
+
+/** سؤال جد فعلاً (مش «إيه الحلاوة دي») — ده يتساب للذكاء الصناعي. */
+function isRealQuestion(raw, t) {
+  return /[?؟]\s*$/.test(raw) || /^(ايه|فين|ليه|ازاي|مين|امتى|كام|هل|هو|هي|يعني ايه)\b/.test(t);
+}
+
+/** نوع الرد المناسب للموقف: mock | fail | praise | trend | surprise | null. */
+export function moodOf(text) {
+  const t = norm(text);
+  if (hasAny(t, INSULT)) return 'mock';
+  if (hasAny(t, EMBARRASS)) return 'fail';
+  if (hasAny(t, BOAST)) return 'praise';
+  if (hasAny(t, CRINGE)) return 'trend';
+  return phraseMood(t);
+}
+
 /** رد كامل على رسالة موجّهة للبوت: تعاطف لو محتاج، وإلا نية + هزار خفيف. */
 export function replyTo(text, roll = Math.random()) {
-  if (needsSympathy(text)) return SYMPATHY[Math.floor(Math.random() * SYMPATHY.length)];
+  if (needsSympathy(text)) return pickFrom(SYMPATHY);
   const { type } = detectIntent(text);
   if (type === 'greeting') return pickFrom(HUMOR.greet);
   if (type === 'laughter') return pickFrom(HUMOR.laugh);
-  const slang = slangFor(type === 'question' ? 'surprise' : 'praise', roll);
+  const mood = moodOf(text);
+  // سؤال جد من غير كلمة من المعجم: سيب الرد للذكاء الصناعي بدل جملة ملهاش معنى.
+  if (!mood && type === 'question' && isRealQuestion(String(text || ''), norm(text))) return null;
+  const slang = slangFor(mood || 'praise', roll);
   if (slang) return slang;
   return pickFrom(HUMOR.vague);
 }

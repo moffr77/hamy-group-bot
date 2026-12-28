@@ -1,6 +1,7 @@
 // Everything the bot does in a group: commands, welcome, join requests, tags, whispers, points.
 import {
   approveJoinRequest,
+  call,
   sendAudio,
   sendMessage,
   editMessage,
@@ -266,6 +267,26 @@ async function adminTarget(env, message) {
       [handle],
     ).catch(() => null);
     if (anywhere?.user_id) return { id: anywhere.user_id, first_name: anywhere.first_name || null, username: anywhere.username || null };
+    // 2026-12-28 · طلب محمد: اليوزرنيم اللي مش في الكاش البوت يسأل تيليجرام عليه،
+    // ولو تيليجرام معرفهوش يسكت خالص.
+    // ١) المشرفين: تيليجرام بيرجّع اليوزرنيم والآيدي في كل نداء.
+    const admins = await call(env, 'getChatAdministrators', { chat_id: message.chat.id }).catch(() => null);
+    const adminList = Array.isArray(admins?.result) ? admins.result : [];
+    const adminHit = adminList.find(
+      (a) => String(a.user?.username || '').toLowerCase() === handle,
+    );
+    if (adminHit?.user?.id) {
+      return { id: adminHit.user.id, first_name: adminHit.user.first_name || null, username: adminHit.user.username || null };
+    }
+    // ٢) getChat باليوزرنيم: بيرجّع آيدي العضو لو تيليجرام عارفه. آيدي الجروبات
+    // سالب أو نص، فبنقبل رقم موجب بس — عشان ما نكتمش جروب بالغلط.
+    const found = await call(env, 'getChat', { chat_id: `@${tag}` }).catch(() => null);
+    const person = found?.result?.user || found?.result || null;
+    const pid = Number(person?.id);
+    if (Number.isFinite(pid) && pid > 0 && String(person.id) === String(pid)) {
+      return { id: pid, first_name: person.first_name || null, username: person.username || tag };
+    }
+    // مش موجود في أي مصدر — سكوت.
     return null;
   }
 

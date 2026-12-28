@@ -7,6 +7,7 @@ import { escapeHtml, messageText } from './text.js';
 import { wantsVoice } from './tts.js';
 import { JOKES, RIDDLES, STREET, BAIT, OCCASION } from './humor-bank.js';
 import { reactTo } from './persona.js';
+import { replyTo as lexReply, needsSympathy } from './egyptian-lexicon.js';
 
 const SYSTEM_PROMPT = `انت "سايبرج": بوت جروب مصري ابن بلد. مش مساعد مؤدب ومش روبوت بيقرا من ويكيبيديا — انت الواد اللي قاعد على القهوة، لسانه سريع، ودمه خفيف.
 
@@ -1589,7 +1590,9 @@ export async function handleGroupHumor(env, message) {
     const rows = await refRows(env, chatId, message.from?.id).catch(() => []);
     if (refBlock(rows, text).resolved) return false;
   }
-  const reply = localBrain(text, message.from?.id);
+  // 2026-12-28 · معجم محمد: الموقف الحقيقي = تعاطف مش هزار، والباقي نية + هزار خفيف.
+  // localBrain الأول (نكتة/لغز/بايت)، ومعجم محمد بديل لما مفيش رد محلي.
+  const reply = (needsSympathy(text) ? null : localBrain(text, message.from?.id)) || lexReply(text);
   if (!reply) return false;
   HUMOR_GAP.set(chatId, now + 60 * 1000);
   if (HUMOR_GAP.size > 2000) HUMOR_GAP.clear();

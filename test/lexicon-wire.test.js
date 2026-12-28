@@ -1,0 +1,133 @@
+// معجم محمد متوصّل بالمسار الحقيقي: الهزار بس لما حد ينادي البوت، التعاطف
+// بيغلب الهزار، والسكوت لسه موجود لما محدش ينادي. وكتم @يوزر بيوصّل لتيليجرام
+// لما اليوزرنيم مش في الكاش.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeEnv, uniqueChat, sent, textOf } from './fake.js';
+import { handleUpdate } from '../src/index.js';
+import { registerGroup } from '../src/store.js';
+import { SYMPATHY, NEVER_SAY } from '../src/egyptian-lexicon.js';
+
+const OWNER = 1;
+let n = 0;
+const msg = (chat, from, text, extra = {}) => ({
+  update_id: ++n,
+  message: {
+    message_id: ++n,
+    date: 1,
+    chat: { id: chat, type: 'supergroup', title: 'احا' },
+    from: { id: from, first_name: 'عضو' + from },
+    text,
+    ...extra,
+  },
+});
+
+async function setup() {
+  const box = makeEnv({ owner: OWNER, admins: [] });
+  const chat = uniqueChat();
+  await registerGroup(box.env, chat, 'احا', OWNER);
+  return { ...box, chat };
+}
+
+// بيردّ على أي نداء تيليجرام مش موجود في الهارنس بقيمة بنحددها
+function stubTelegram(calls, table) {
+  const base = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const method = String(url).split('/').pop();
+    if (Object.prototype.hasOwnProperty.call(table, method)) {
+      const body = init.body ? JSON.parse(init.body) : {};
+      calls.push({ method, body });
+      return { ok: true, json: async () => ({ ok: true, result: table[method](body) }) };
+    }
+    return base(url, init);
+  };
+  return () => {
+    globalThis.fetch = base;
+  };
+}
+
+test('رسالة موجّهة للبوت عن موقف حزين → تعاطف، مش هزار', async () => {
+  const { env, chat, calls } = await setup();
+  const b = calls.length;
+  await handleUpdate(env, msg(chat, 501, 'يا بوت بابا مات'));
+  const out = sent(calls.slice(b), 'sendMessage').map(textOf);
+  assert.equal(out.length, 1, 'رد واحد بس');
+  assert.ok(SYMPATHY.includes(out[0]), `الرد لازم يبقى من قايمة التعاطف، جه: ${out[0]}`);
+  for (const bad of NEVER_SAY) assert.ok(!out[0].includes(bad), 'مفيش كلمة ممنوعة');
+});
+
+test('نداء عادي مش في النكت ولا الألغاز → معجم محمد بيرد بدل السكوت', async () => {
+  const { env, chat, calls } = await setup();
+  const b = calls.length;
+  await handleUpdate(env, msg(chat, 502, 'يا بوت ازيك'));
+  const out = sent(calls.slice(b), 'sendMessage').map(textOf);
+  assert.equal(out.length, 1, 'رد واحد');
+  assert.ok(out[0].trim().length > 0, 'الرد مش فاضي');
+});
+
+test('كلام عام من غير نداء → سكوت تام زي ما هو', async () => {
+  const { env, chat, calls } = await setup();
+  const b = calls.length;
+  for (const text of ['الجو حلو النهاردة', 'انا جعان اوي', 'هههههه', 'تمام']) {
+    await handleUpdate(env, msg(chat, 503, text));
+  }
+  assert.deepEqual(sent(calls.slice(b), 'sendMessage'), [], 'مفيش أي رد على الكلام العام');
+});
+
+test('كتم @يوزر مش في الكاش → البوت بيسأل تيليجرام ويكتم الآيدي الصح', async () => {
+  const { env, chat, calls, db } = await setup();
+  const restore = stubTelegram(calls, {
+    getChatAdministrators: () => [
+      { status: 'administrator', user: { id: 5550009, first_name: 'مشرف', username: 'mod_user' } },
+    ],
+  });
+  try {
+    const b = calls.length;
+    await handleUpdate(env, msg(chat, OWNER, 'كتم @mod_user'));
+    const restricted = sent(calls.slice(b), 'restrictChatMember').map((c) => c.body.user_id);
+    assert.deepEqual(restricted, [5550009], 'اتكتم الآيدي اللي تيليجرام قال عليه');
+    const mute = db.prepare('SELECT mode FROM mutes WHERE chat_id = ? AND user_id = ?').get(chat, 5550009);
+    assert.ok(mute, 'الكتم متسجل');
+  } finally {
+    restore();
+  }
+});
+
+test('كتم @يوزر تيليجرام نفسه مش عارفه → سكوت، مفيش كتم بالغلط', async () => {
+  const { env, chat, calls } = await setup();
+  const restore = stubTelegram(calls, {
+    getChatAdministrators: () => [],
+    getChat: () => ({ id: '-100999', type: 'supergroup', title: 'جروب' }),
+  });
+  try {
+    const b = calls.length;
+    await handleUpdate(env, msg(chat, OWNER, 'كتم @ghost_user_xyz'));
+    assert.deepEqual(sent(calls.slice(b), 'restrictChatMember'), [], 'مفيش تقييد');
+    assert.deepEqual(sent(calls.slice(b), 'sendMessage'), [], 'ومفيش رسالة كمان');
+  } finally {
+    restore();
+  }
+});
+
+test('getChat بيرجّع عضو بآيدي موجب → الكتم بيوصله', async () => {
+  const { env, chat, calls } = await setup();
+  const restore = stubTelegram(calls, {
+    getChatAdministrators: () => [],
+    getChat: () => ({ id: 7125429383, first_name: 'عضو', username: 'plain_member' }),
+  });
+  try {
+    const b = calls.length;
+    await handleUpdate(env, msg(chat, OWNER, 'كتم @plain_member'));
+    assert.deepEqual(sent(calls.slice(b), 'restrictChatMember').map((c) => c.body.user_id), [7125429383]);
+  } finally {
+    restore();
+  }
+});
+
+test('شتيمة للبوت → رد مش مدح، والكلام الحقيقي بيسيب مكانه للذكاء الصناعي', async () => {
+  const { moodOf, replyTo } = await import('../src/egyptian-lexicon.js');
+  assert.equal(moodOf('انت غبي'), 'mock', 'الشتيمة تتقري هزار مش مدح');
+  assert.equal(moodOf('إيه الحلاوة دي'), 'mock', 'كلمة من معجم محمد بتحدد الفئة');
+  assert.equal(moodOf('راحت عليه'), 'fail');
+  assert.equal(replyTo('هو انت ازاي شغال'), null, 'سؤال جد مفيش له رد جاهز');
+});
