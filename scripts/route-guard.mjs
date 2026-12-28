@@ -20,7 +20,7 @@ for (const file of FILES) {
   }
   // أي راوت مش معروف لازم يكون متسجل في القايمة المسموحة
   const routes = [...text.matchAll(/url\.pathname\s*===\s*'([^']+)'/g)].map((m) => m[1]);
-  const allowed = new Set(['/app', '/app/', '/app/api', '/health', '/status', '/diag', '/setup', '/']);
+  const allowed = new Set(['/app', '/app/', '/app/api', '/health', '/status', '/diag', '/yt', '/setup', '/']);
   for (const route of routes) {
     if (!allowed.has(route)) {
       console.error(`✖ ${file}: راوت غير متوقع «${route}» — راجعه قبل النشر.`);

@@ -666,6 +666,54 @@ export default {
       });
     }
 
+    // فحص مؤقت: هل يوتيوب بيرد على الوركر نفسه (IP كلاودفلير)؟
+    // قراءة بس — مفيش أي إرسال ولا تعديل.
+    if (url.pathname === '/yt') {
+      const saved = await first(env, "SELECT value FROM config WHERE key = 'diag:key'").catch(() => null);
+      const key = String(saved?.value || '');
+      if (!key || url.searchParams.get('key') !== key) return new Response('forbidden', { status: 403 });
+      const vid = String(url.searchParams.get('v') || 'EgmXTmj62ic');
+      const K = 'AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8';
+      const clients = {
+        ANDROID: { clientName: 'ANDROID', clientVersion: '19.09.37', androidSdkVersion: 30, hl: 'ar' },
+        IOS: { clientName: 'IOS', clientVersion: '19.09.3', deviceModel: 'iPhone14,3', hl: 'ar' },
+        TV: { clientName: 'TVHTML5_SIMPLY_EMBEDDED_PLAYER', clientVersion: '2.0', hl: 'ar' },
+        MWEB: { clientName: 'MWEB', clientVersion: '2.20240304.08.00', hl: 'ar' },
+      };
+      const out = {};
+      for (const [name, client] of Object.entries(clients)) {
+        const res = await fetch(`https://www.youtube.com/youtubei/v1/player?key=${K}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0' },
+          body: JSON.stringify({ videoId: vid, context: { client } }),
+          signal: AbortSignal.timeout(12000),
+        }).catch((e) => ({ status: 0, text: async () => String(e) }));
+        let body = null;
+        try {
+          body = await res.json();
+        } catch {
+          body = null;
+        }
+        const audio = (body?.streamingData?.adaptiveFormats || []).filter((f) => String(f.mimeType || '').startsWith('audio'));
+        out[name] = { http: res.status, status: body?.playabilityStatus?.status || null, audio: audio.length, has_url: audio.some((f) => f.url) };
+      }
+      // محاولة تانية: صفحة المشاهدة واستخراج ytInitialPlayerResponse
+      const page = await fetch(`https://www.youtube.com/watch?v=${vid}&hl=ar`, { headers: { 'user-agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(12000) }).catch(() => null);
+      const html = page ? await page.text().catch(() => '') : '';
+      const m = html.match(/ytInitialPlayerResponse\s*=\s*(\{.+?\});/s);
+      let pageInfo = { http: page?.status || 0, has_response: Boolean(m), audio: 0 };
+      if (m) {
+        try {
+          const pr = JSON.parse(m[1]);
+          const audio = (pr?.streamingData?.adaptiveFormats || []).filter((f) => String(f.mimeType || '').startsWith('audio'));
+          pageInfo = { http: page.status, has_response: true, status: pr?.playabilityStatus?.status || null, audio: audio.length, has_url: audio.some((f) => f.url) };
+        } catch {
+          pageInfo.has_response = false;
+        }
+      }
+      return Response.json({ vid, clients: out, page: pageInfo });
+    }
+
     if (url.pathname === '/setup') {
       if (!env.SETUP_KEY || url.searchParams.get('key') !== env.SETUP_KEY) {
         return new Response('forbidden', { status: 403 });
