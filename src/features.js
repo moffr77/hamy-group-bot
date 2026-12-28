@@ -147,6 +147,33 @@ export function isAdminRole(role) {
   return role === 'creator' || role === 'admin';
 }
 
+// «رتبتي» — رتبة العضو في الجروب نفسه، مش رتبة البوت.
+// قراءة بس: مفيش ترقية ولا تعديل، وبنسأل تيليجرام كل مرة عشان الرتبة تتغير.
+export async function sendMyRank(env, chatId, user) {
+  if (!user?.id) {
+    return sendMessage(env, chatId, 'مش عارف أقرا مين إنت — ابعت «رتبتي» تاني من حسابك.');
+  }
+  const who = `<b>${escapeHtml(displayName(user))}</b>`;
+  if (isOwner(env, user.id)) {
+    return sendMessage(env, chatId, `${who}\n👑 رتبتك: <b>المالك</b> — صاحب البوت، مش أدمن جروب عادي.`);
+  }
+  const res = await getChatMember(env, chatId, user.id);
+  if (!res?.ok) {
+    return sendMessage(env, chatId, `${who}\nمش عارف أتأكد من رتبتك دلوقتي — تيليجرام مش راضي يرد. جرّب تاني بعد شوية.`);
+  }
+  const status = res.result?.status;
+  const lines = {
+    creator: '👑 رتبتك: <b>مالك الجروب</b>',
+    administrator: '🛡 رتبتك: <b>أدمن عادي</b>',
+    member: '👤 رتبتك: <b>عضو</b>',
+    restricted: '👤 رتبتك: <b>عضو</b> — بس عليك قيود من إدارة الجروب.',
+    left: '🚪 إنت مش عضو في الجروب ده دلوقتي.',
+    kicked: '🚪 إنت مش عضو في الجروب ده دلوقتي.',
+  };
+  const line = lines[status] || `❔ مش عارف رتبتك في الجروب ده (تيليجرام رجّع حالة: ${escapeHtml(String(status || 'مجهولة'))}).`;
+  return sendMessage(env, chatId, `${who}\n${line}`);
+}
+
 // ---------------- panel ----------------
 
 const WHISPER_TTL_MS = 24 * 60 * 60 * 1000; // الهمسة بتقعد يوم واحد
@@ -1301,6 +1328,11 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, `${displayName(user)}: ${ar(row?.points || 0)} نقطة · سمعة ${ar(row?.reputation || 0)}\n${rank}${title}`);
   }
 
+  // 2026-12-28 · طلب محمد: أي عضو يكتب «رتبتي» البوت يقوله رتبته في الجروب.
+  if (raw === 'رتبتي' || raw === 'رتبتى' || raw === 'rank' || raw === 'my rank') {
+    return sendMyRank(env, chatId, user);
+  }
+
   if (raw === 'توب') {
     if (!settings.points?.enabled) return { ok: true };
     const rows = await topMembers(env, chatId, 10);
@@ -1704,6 +1736,7 @@ export function menuRoutes() {
   add('حمايه جاهزه', 'protect');
   add(MENU.points, 'points');
   add('نقاطي', 'points');
+  add('رتبتي', 'rank');
   add(MENU.ask, 'ai');
   add('اسال', 'ai');
   add('اسأل', 'ai');
