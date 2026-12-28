@@ -314,3 +314,103 @@ CREATE TABLE IF NOT EXISTS known_users (
   seen_at    TEXT
 );
 CREATE INDEX IF NOT EXISTS known_users_name ON known_users(lower(username));
+
+-- ===== مميزات ويندا: حماية متقدمة + ردود وتفاعل =====
+
+-- أسباب العقوبات: السبب اللي المشرف كتبه جنب الأمر (كتم @user مسبب مشاكل).
+CREATE TABLE IF NOT EXISTS action_notes (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  chat_id    TEXT NOT NULL,
+  target     INTEGER NOT NULL,
+  actor      INTEGER NOT NULL,
+  action     TEXT NOT NULL,
+  reason     TEXT,
+  at         TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS action_notes_target ON action_notes (chat_id, target, at DESC);
+
+-- «منعه»: كلمة ممنوعة على عضو واحد بس.
+CREATE TABLE IF NOT EXISTS member_words (
+  chat_id  TEXT NOT NULL,
+  user_id  INTEGER NOT NULL,
+  word     TEXT NOT NULL,
+  at       TEXT NOT NULL,
+  PRIMARY KEY (chat_id, user_id, word)
+);
+
+-- قفل القنوات: قناة متحظورة أو مكتومة في جروب معيّن.
+CREATE TABLE IF NOT EXISTS channel_locks (
+  chat_id   TEXT NOT NULL,
+  sender_id INTEGER NOT NULL,
+  kind      TEXT NOT NULL,
+  title     TEXT,
+  at        TEXT NOT NULL,
+  PRIMARY KEY (chat_id, sender_id)
+);
+
+-- «اضف ردي»: رد شخصي بكلمة (اسم العضو)، وصورته لو مفعّلة.
+CREATE TABLE IF NOT EXISTS custom_replies (
+  chat_id  TEXT NOT NULL,
+  keyword  TEXT NOT NULL,
+  user_id  INTEGER NOT NULL,
+  text     TEXT NOT NULL,
+  at       TEXT NOT NULL,
+  PRIMARY KEY (chat_id, keyword)
+);
+
+-- «ردود مميزة»: كلمة → رد جاهز (بمنشن أو من غيره).
+CREATE TABLE IF NOT EXISTS special_replies (
+  chat_id  TEXT NOT NULL,
+  keyword  TEXT NOT NULL,
+  text     TEXT NOT NULL,
+  at       TEXT NOT NULL,
+  PRIMARY KEY (chat_id, keyword)
+);
+
+-- «اضف رد انلاين»: كلمة → رسالة بزرار لينك.
+CREATE TABLE IF NOT EXISTS inline_replies (
+  chat_id  TEXT NOT NULL,
+  keyword  TEXT NOT NULL,
+  text     TEXT NOT NULL,
+  label    TEXT NOT NULL,
+  url      TEXT NOT NULL,
+  at       TEXT NOT NULL,
+  PRIMARY KEY (chat_id, keyword)
+);
+
+-- «كيبورد»: أزرار تحت خانة الكتابة، صف في كل سطر.
+CREATE TABLE IF NOT EXISTS keyboards (
+  chat_id TEXT PRIMARY KEY,
+  rows    TEXT NOT NULL,
+  at      TEXT NOT NULL
+);
+
+-- «جنسي»: ولد / بنت، عشان الردود تبقى في محلها.
+CREATE TABLE IF NOT EXISTS genders (
+  chat_id TEXT NOT NULL,
+  user_id INTEGER NOT NULL,
+  gender  TEXT NOT NULL,
+  at      TEXT NOT NULL,
+  PRIMARY KEY (chat_id, user_id)
+);
+
+-- «لايك ايدي»: عدّاد إعجاب بكارت العضو.
+CREATE TABLE IF NOT EXISTS id_likes (
+  chat_id TEXT NOT NULL,
+  user_id INTEGER NOT NULL,
+  likes   INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (chat_id, user_id)
+);
+
+-- «كليشه»: كارت جاهز للعضو/المشرف المثالي (صورة + وصف + زرار).
+CREATE TABLE IF NOT EXISTS cliches (
+  chat_id TEXT NOT NULL,
+  kind    TEXT NOT NULL,
+  user_id INTEGER,
+  photo   TEXT,
+  text    TEXT,
+  label   TEXT,
+  url     TEXT,
+  at      TEXT NOT NULL,
+  PRIMARY KEY (chat_id, kind)
+);

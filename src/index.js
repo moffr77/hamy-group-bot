@@ -27,6 +27,7 @@ import { MINI_HTML, handleAppApi } from './miniapp.js';
 import { surahKeyboard, menuText, surahNumberOnPage } from './quran.js';
 import { autoPromoteOwner } from './admins.js';
 import { isOwner } from './owner.js';
+import { channelGuard, extrasCallback, handleExtrasMessage, onEdit, pornGuard } from './winda.js';
 import { answerQuizText, handleArenaCallback, handleArenaMessage } from './arena.js';
 import {
   drainTagQueue,
@@ -279,6 +280,7 @@ export async function handleUpdate(env, update) {
       }
     }
 
+    if (await extrasCallback(env, cq)) return { ok: true };
     if (await handleArenaCallback(env, cq)) return { ok: true };
     return handleCallback(env, cq, {});
   }
@@ -290,6 +292,10 @@ export async function handleUpdate(env, update) {
       if (settings.locks?.edited && message.from && !message.from.is_bot) {
         await deleteMessage(env, message.chat.id, message.message_id);
         await announce(env, message.chat.id, `✏️ ${displayName(message.from)}، عدّلت الرسالة؟ خلاص، مش شايفها.`);
+      } else if (message.from && !message.from.is_bot) {
+        // قفل التعديل المتقدم: تعديل نص لنص مسموح، وتعديل وسائط/لينك بيتحذف
+        // وبيروح إشعار للمالك (زي ويندا).
+        await onEdit(env, message, settings);
       }
     }
     return { ok: true };
@@ -322,6 +328,13 @@ export async function handleUpdate(env, update) {
   }
 
   if (message.chat.type !== 'group' && message.chat.type !== 'supergroup') return { ok: true };
+
+  // رسالة من قناة (مش عضو): قفل القنوات بيتصرف قبل أي حاجة — القناة مش «عضو».
+  if (message.sender_chat && message.sender_chat.id !== message.chat.id) {
+    const channelSettings = await getSettings(env, message.chat.id);
+    if (await channelGuard(env, message, channelSettings)) return { ok: true };
+  }
+
   if (message.from?.is_bot) return { ok: true };
 
   const state = await budget(env);
@@ -363,6 +376,9 @@ export async function handleUpdate(env, update) {
     ]).catch(() => {});
     return { ok: true };
   }
+
+  // مانع الإباحي: صور بس، وبيشتغل لو مفعّل وعنده Workers AI.
+  if (await pornGuard(env, message, settings)) return { ok: true };
 
   const floodCfg = settings.flood || {};
   let flooding = false;
@@ -445,6 +461,9 @@ export async function handleUpdate(env, update) {
   // 2026-12-28 · طلب موجّه للبوت («قولي نكتة»، «مين انت») قبل مسار الأوامر:
   // ده طلب مش أمر، والبوت اللي يسكت على طلب يبقى بارد بشكل غلط.
   if (await handleBotRequest(env, message)) return { ok: true };
+
+  // ردود الأعضاء والردود المميزة والانلاين ومنعه: قبل الأوامر وقبل الـAI.
+  if (await handleExtrasMessage(env, message, settings)) return { ok: true };
 
   let handled = false;
   try {

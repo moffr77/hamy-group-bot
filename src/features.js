@@ -70,6 +70,7 @@ import {
   startAhkam,
 } from './arena.js';
 import { isOwner, primaryOwnerId } from './owner.js';
+import { handleExtrasCommand, likeCount } from './winda.js';
 import { CONFIRM_FROM, MAX_PURGE, purgeMessages } from './purge.js';
 import { newJob, resolveVideo, writeRequest } from './audio.js';
 import { startKhyarak, khyarakCallback, khyarakNext } from './khyarak.js';
@@ -118,8 +119,14 @@ export { LOCK_LABELS };
 export const HELP_TEXT = themed({
   title: 'كل المميزات',
   status: 'اللي بيعمله Cyborg',
-  body: ['🛡 حماية · 🎮 10 ألعاب · 🏆 نقط وتوب', '🤫 همسة · 💌 صارحني · 📖 قرآن · ✨ زخرفة'],
-  foot: 'في الجروب اكتب: نقاطي · التوب · الالعاب · سؤال · همسه · صارحني · قران · الاعدادات',
+  body: [
+    '🛡 حماية · 🎮 10 ألعاب · 🏆 نقط وتوب',
+    '🤫 همسة · 💌 صارحني · 📖 قرآن · ✨ زخرفة',
+    '✏️ منعه · 🧾 برنت · 📣 قفل القنوات · 🚫 مانع الاباحي',
+    '📝 اضف ردي · ⭐ ردود مميزة · 🔗 رد انلاين · ⌨️ كيبورد',
+    '🧑 جنسي · 🔥 متفاعلين · ❤️ لايك ايدي · 🏅 كليشه',
+  ],
+  foot: 'في الجروب اكتب: نقاطي · التوب · الالعاب · سؤال · همسه · الاعدادات · المميزات',
 });
 
 
@@ -829,6 +836,9 @@ export async function handleCommand(env, message, ctx) {
   const role = await roleOf(env, chatId, user.id);
   const admin = isAdminRole(role) || isOwner(env, user.id);
 
+  // مميزات ويندا (منعه · قنوات · برنت · مانع الإباحي · ردي · ردود مميزة · كيبورد · جنسي…)
+  if (await handleExtrasCommand(env, message, { raw, admin, settings, role })) return true;
+
   // قنوات الاشتراك الإجباري — للمالك بس.
   if (isOwner(env, user.id)) {
     const subCmd = raw.match(/^(?:قنوات الاشتراك|قناة الاشتراك|قناه الاشتراك)\s*(.*)$/);
@@ -1512,10 +1522,12 @@ export async function handleCommand(env, message, ctx) {
 
   if (raw === 'ايدي' || raw === 'معلوماتي') {
     const row = await first(env, 'SELECT points, reputation, warnings FROM members WHERE chat_id = ? AND user_id = ?', [chatId, user.id]);
+    const likes = await likeCount(env, chatId, user.id).catch(() => 0);
     return sendMessage(
       env,
       chatId,
-      `<b>${escapeHtml(displayName(user))}</b>\nمعرف: <code>${user.id}</code>\nنقط: ${ar(row?.points || 0)}\nسمعة: ${ar(row?.reputation || 0)}\nإنذارات: ${ar(row?.warnings || 0)}`,
+      `<b>${escapeHtml(displayName(user))}</b>\nمعرف: <code>${user.id}</code>\nنقط: ${ar(row?.points || 0)}\nسمعة: ${ar(row?.reputation || 0)}\nإنذارات: ${ar(row?.warnings || 0)}\n❤️ لايكات: ${ar(likes)}`,
+      { reply_markup: { inline_keyboard: [[{ text: '❤️ لايك', callback_data: `wl:${chatId}:${user.id}` }]] } },
     );
   }
 

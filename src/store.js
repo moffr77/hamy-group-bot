@@ -46,6 +46,20 @@ export function defaultSettings() {
     quran: { enabled: true },
     zakhrafa: { enabled: true },
     ai: { enabled: false },
+    // مميزات ويندا (حماية متقدمة + ردود وتفاعل) — مفتاح واحد منفصل عشان م يلمسش القديم.
+    extras: defaultExtras(),
+  };
+}
+
+/** الافتراضيات بتاعة المميزات الجديدة. مصدر واحد بس — winda.js بيقرا منها. */
+export function defaultExtras() {
+  return {
+    edit_guard: { enabled: true, owner_notice: true },
+    reasons: { enabled: false },
+    channel_lock: { ban: false, mute: false },
+    porn: { enabled: false, limit: 3, mute_minutes: 60 },
+    replies: { member_replies: true, with_photo: true },
+    interaction: { mention: true },
   };
 }
 

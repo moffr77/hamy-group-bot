@@ -77,6 +77,8 @@ export function makeEnv({ maxGroups = 70, owner = 1, admins = [], channel = null
         pending_update_count: 0,
         has_custom_certificate: false,
       };
+    } else if (method === 'getFile') {
+      result = { file_id: body.file_id, file_path: 'photos/file_1.jpg', file_size: 3 };
     } else if (method === 'getMe') {
       result = { id: 42, username: 'HamyGroupBot', is_bot: true };
     } else if (method === 'sendMessage') {
@@ -90,7 +92,10 @@ export function makeEnv({ maxGroups = 70, owner = 1, admins = [], channel = null
         photo: [{ file_id: 'small-' + body.chat_id }, { file_id: 'file-' + body.chat_id }],
       };
     }
-    return { ok: true, json: async () => ({ ok: true, result }) };
+    // تحميل ملف من تيليجرام (مانع الإباحي بيقرا بايتات الصورة)
+    const response = { ok: true, json: async () => ({ ok: true, result }) };
+    response.arrayBuffer = async () => new Uint8Array([1, 2, 3]).buffer;
+    return response;
   };
 
   const prepare = (sql) => ({
