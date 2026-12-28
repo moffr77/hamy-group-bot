@@ -76,8 +76,20 @@ jobs:
           good = [l for l in good if l.strip() != '# Netscape HTTP Cookie File' and l.strip() != '# HTTP Cookie File']
           first_httponly = bool(good) and good[0].startswith('#HttpOnly_')
           good.insert(0, '# Netscape HTTP Cookie File')
-          s = ('\n'.join(good) + '\n').encode()
+          txt = '\n'.join(good) + '\n'
+          for ch in ('\ufeff', '\u200b', '\u2060'):
+              txt = txt.replace(ch, '')
+          txt = txt.replace('\xa0', ' ')
+          s = txt.encode('utf-8')
           open(p, 'wb').write(s)
+          try:
+              import http.cookiejar as cj
+              _jar = cj.MozillaCookieJar(p)
+              _jar.load(ignore_discard=True, ignore_expires=True)
+              print('cookiejar_ok cookies=%d' % len(list(_jar)))
+          except Exception as e:
+              print('cookiejar_ERROR %s' % type(e).__name__)
+          print('head: ' + s[:30].decode('utf-8', 'replace'))
           rows = [l.replace('#HttpOnly_', '', 1) for l in good if not l.startswith('#') or l.startswith('#HttpOnly_')]
           names = sorted({r.split('\t')[5] for r in rows if r.count('\t') == 6})
           print('cookies.txt bytes=%d entries=%d dropped_malformed=%d' % (len(s), len(rows), bad))
