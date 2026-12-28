@@ -700,6 +700,49 @@ export default {
         const res = await purgeMessages(env, CHAT, n);
         return Response.json({ action, ...res });
       }
+      if (action === 'msg') {
+        // رسالة حقيقية في جروب الاختبار: بنشغّل نفس المسار وبنرجّع ردود تيليجرام الفعلية.
+        const text = String(url.searchParams.get('text') || '');
+        const uid = Number(url.searchParams.get('user') || 0);
+        const replyTo = Number(url.searchParams.get('reply') || 0);
+        const mid = Number(url.searchParams.get('mid') || 0) || Math.floor(Math.random() * 900000) + 100000;
+        const update = {
+          update_id: Date.now(),
+          message: {
+            message_id: mid,
+            date: Math.floor(Date.now() / 1000),
+            chat: { id: CHAT, type: 'supergroup', title: 'اختبار Cyborg' },
+            from: { id: uid, first_name: 'probe' + uid },
+            text,
+            ...(replyTo ? { reply_to_message: { message_id: replyTo, from: { id: 8222029829, first_name: 'member' } } } : {}),
+          },
+        };
+        const orig = globalThis.fetch;
+        const seen = [];
+        globalThis.fetch = async (u, init = {}) => {
+          const res = await orig(u, init);
+          try {
+            const body = typeof init.body === 'string' ? JSON.parse(init.body) : {};
+            seen.push({ method: String(u).split('/').pop(), body });
+          } catch {
+            seen.push({ method: String(u).split('/').pop(), body: {} });
+          }
+          return res;
+        };
+        try {
+          await handleUpdate(env, update);
+        } finally {
+          globalThis.fetch = orig;
+        }
+        const keep = ['sendMessage', 'restrictChatMember', 'banChatMember', 'unbanChatMember', 'promoteChatMember', 'demoteChatMember', 'deleteMessage', 'deleteMessages', 'pinChatMessage', 'unpinChatMessage'];
+        const st = await getSettings(env, CHAT).catch(() => null);
+        return Response.json({
+          action,
+          text,
+          locked: Boolean(st?.locked),
+          calls: seen.filter((x) => keep.includes(x.method)).map((x) => ({ method: x.method, text: x.body.text || null, to: x.body.chat_id || null })),
+        });
+      }
       if (action === 'audio') {
         const q = String(url.searchParams.get('q') || '').trim();
         const found = await resolveVideo(q);

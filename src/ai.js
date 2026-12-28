@@ -1570,6 +1570,14 @@ const HUMOR_GAP = new Map();
 export async function handleGroupHumor(env, message) {
   const text = String(message?.text || '').trim();
   if (!text || text.length > 15) return false;
+  // 2026-12-28 · قرار محمد: مفيش هزار على الكلام العام. الهزار بس لما حد ينادي البوت
+  // أو يرد على رسالته — غير كده البوت بيسكت.
+  const botName = String(env.BOT_USERNAME || 'HamyGroupBot');
+  const addressed = new RegExp(`@${botName}`, 'i').test(text)
+    || (message.reply_to_message?.from?.is_bot
+        && (!message.reply_to_message.from.username || String(message.reply_to_message.from.username).toLowerCase() === botName.toLowerCase()))
+    || /(?:^|\s)(?:بوت|bot|سايبورغ|سايبروج|cyborg)(?:\s|$)/i.test(text);
+  if (!addressed) return false;
   if (message.reply_to_message && !message.reply_to_message.from?.is_bot) {
     // لو بيرد على حد تاني، الهزار مش لازم
   }

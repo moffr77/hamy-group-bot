@@ -979,7 +979,7 @@ export async function handleCommand(env, message, ctx) {
     const lock = lockWord === 'lock';
     if (lock) {
       // بناخد صورة كاملة من صلاحيات الجروب قبل ما نلمسها، ونرجّعها بالحرف وقت الفتح.
-      if (!(await botCanRestrict(env, chatId))) return sendMessage(env, chatId, BOT_NOT_ADMIN);
+      if (!(await botCanRestrict(env, chatId))) return sendMessage(env, user.id, BOT_NOT_ADMIN);
       const snap = await chatPermissions(env, chatId);
       settings.locked_perms = snap;
       settings.locked_at = new Date().toISOString();
@@ -1289,16 +1289,17 @@ export async function handleCommand(env, message, ctx) {
     const target = await adminTarget(env, message);
     if (!target) {
       const asked = (messageText(message).match(/@([A-Za-z0-9_]{4,32})/) || [])[1];
+      // 2026-12-28 · التنبيه للخاص: رسالة «فشل/مين العضو» في جروب كبير بتفضح اللي بيحاول.
       return sendMessage(
         env,
-        chatId,
+        user.id,
         asked
           ? `مش لاقي <b>@${escapeHtml(asked)}</b> في اللي البوت شافهم — ردّ على رسالته أو اكتب الآيدي.`
           : 'مين العضو؟ ردّ على رسالته، أو اكتب @اليوزر، أو الآيدي.',
       );
     }
     if (!(await botCanRestrict(env, chatId, adminAction === 'promote' || adminAction === 'demote'))) {
-      return sendMessage(env, chatId, BOT_NOT_ADMIN);
+      return sendMessage(env, user.id, BOT_NOT_ADMIN);
     }
     if (target.id === message.from?.id) return sendMessage(env, chatId, 'متقدرش تعمل كده في نفسك 🙂');
     if (target.is_bot && adminAction === 'promote') return sendMessage(env, chatId, 'البوتات مش بتترفع مشرف من هنا.');
@@ -1311,7 +1312,8 @@ export async function handleCommand(env, message, ctx) {
     else if (adminAction === 'promote') res = await promoteMember(env, chatId, target.id, PROMOTE_RIGHTS);
     else res = await demoteMember(env, chatId, target.id);
     const label = { mute: 'كتم', unmute: 'الغاء كتم', kick: 'طرد', ban: 'حظر', unban: 'الغاء حظر', promote: 'رفع مشرف', demote: 'تنزيل مشرف' }[adminAction];
-    if (!res?.ok) return sendMessage(env, chatId, adminFail(label, displayName(target), res));
+    // فشل التنفيذ بيتبعت في الخاص لصاحب الأمر — الجروب مش مكانه.
+    if (!res?.ok) return sendMessage(env, user.id, adminFail(label, displayName(target), res));
     await run(env, 'INSERT INTO admin_log (chat_id, actor, action, target, at) VALUES (?, ?, ?, ?, ?)', [
       chatId, user.id, adminAction, target.id, new Date().toISOString(),
     ]).catch(() => {});
