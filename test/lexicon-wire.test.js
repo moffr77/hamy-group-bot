@@ -193,3 +193,41 @@ test('كل أمر إداري بيقبل @يوزرنيم من السجل الدا
     assert.match(out, /تحذير|انذار|إنذار/, `«${cmd}» مطلعش تحذير: ${out.slice(0, 80)}`);
   }
 });
+
+test('لو الخاص فشل (البوت مش قادر يبعت للأدمن) → التوضيح بيروح للجروب', async () => {
+  const { env, chat, calls } = await setup();
+  const restore = stubTelegram(calls, {
+    getChatAdministrators: () => [],
+    getChat: () => ({ id: '-100999', type: 'supergroup', title: 'جروب' }),
+  });
+  // الخاص بس هو اللي بيفشل (زي تيليجرام لما العضو مفتحش محادثة مع البوت)
+  const base = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url).endsWith('/sendMessage') && init.body) {
+      const body = JSON.parse(init.body);
+      if (Number(body.chat_id) > 0) {
+        calls.push({ method: 'sendMessage', body });
+        return { ok: true, json: async () => ({ ok: false, error_code: 403, description: 'bot can\'t initiate conversation with a user' }) };
+      }
+    }
+    return base(url, init);
+  };
+  try {
+    const b = calls.length;
+    await handleUpdate(env, msg(chat, OWNER, 'رفع مشرف @Yousefazb'));
+    const inGroup = sent(calls.slice(b), 'sendMessage').filter((c) => String(c.body.chat_id) === String(chat));
+    assert.equal(inGroup.length, 1, 'رسالة توضيح في الجروب لما الخاص يفشل');
+    assert.match(textOf(inGroup[0]), /Yousefazb/);
+  } finally {
+    globalThis.fetch = base;
+    restore();
+  }
+});
+
+test('«رفع مشرف» بالآيدي بيشتغل (المسار موصول فعلاً)', async () => {
+  const { env, chat, calls } = await setup();
+  const b = calls.length;
+  await handleUpdate(env, msg(chat, OWNER, 'رفع مشرف 7125429383'));
+  const promoted = sent(calls.slice(b), 'promoteChatMember').map((c) => c.body.user_id);
+  assert.deepEqual(promoted, [7125429383], 'نداء الرفع اتبعت بالآيدي');
+});

@@ -243,6 +243,23 @@ async function botCanRestrictRaw(env, chatId, needPromote = false) {
   return true;
 }
 
+
+/** إشعار الأدمن: خاص الأول، ولو البوت مش قادر يبعت خاص (العضو مفتحش محادثة معاه)
+ * بيروح للجروب كرد على الأمر. ٢٠٢٦-١٢-٢٨ · «رفع مشرف @Yousefazb» ضاع لأن الخاص فشل. */
+async function notifyAdmin(env, message, text) {
+  const uid = message?.from?.id;
+  if (uid) {
+    const dm = await sendMessage(env, uid, text).catch(() => null);
+    if (dm?.ok) return dm;
+  }
+  return sendMessage(
+    env,
+    message.chat.id,
+    text,
+    message.message_id ? { reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true } } : {},
+  );
+}
+
 /** بيدوّر على العضو المقصود: الرد، أو المنشن، أو اليوزرنيم في النص. */
 async function adminTarget(env, message) {
   if (message.reply_to_message?.from) return message.reply_to_message.from;
@@ -1004,7 +1021,7 @@ export async function handleCommand(env, message, ctx) {
     const lock = lockWord === 'lock';
     if (lock) {
       // بناخد صورة كاملة من صلاحيات الجروب قبل ما نلمسها، ونرجّعها بالحرف وقت الفتح.
-      if (!(await botCanRestrict(env, chatId))) return sendMessage(env, user.id, BOT_NOT_ADMIN);
+      if (!(await botCanRestrict(env, chatId))) return notifyAdmin(env, message, BOT_NOT_ADMIN);
       const snap = await chatPermissions(env, chatId);
       settings.locked_perms = snap;
       settings.locked_at = new Date().toISOString();
@@ -1128,7 +1145,7 @@ export async function handleCommand(env, message, ctx) {
     if (!target) {
       const asked = (messageText(message).match(/@([A-Za-z0-9_]{4,32})/) || [])[1];
       if (!asked) return { ok: true };
-      return sendMessage(env, user.id, `مش لاقي <b>@${escapeHtml(asked)}</b> — اعملي رد على رسالة منه واكتب الأمر، أو ابعت الآيدي.`);
+      return notifyAdmin(env, message, `مش لاقي <b>@${escapeHtml(asked)}</b> — اعملي رد على رسالة منه واكتب الأمر، أو ابعت الآيدي.`);
     }
     await rememberUser(env, { id: target.id, username: target.username, first_name: target.first_name }, 'cmd:warn');
     const res = await warnMember(env, chatId, target, settings);
@@ -1313,7 +1330,7 @@ export async function handleCommand(env, message, ctx) {
   // أوامر الإدارة بالمعنى: أي صيغة قريبة بتشتغل
   const adminAction = strict?.action;
   if (adminAction === 'warn') {
-    if (!admin) return sendMessage(env, user.id, V.notAdmin());
+    if (!admin) return notifyAdmin(env, message, V.notAdmin());
     const who = message.reply_to_message?.from;
     if (!who) return { ok: true }; // مفيش هدف = سكوت
     const res = await warnMember(env, chatId, who, settings);
@@ -1326,7 +1343,7 @@ export async function handleCommand(env, message, ctx) {
       if (!mid) return { ok: true }; // مفيش هدف = سكوت
       const res = adminAction === 'pin' ? await pinMessage(env, chatId, mid) : await unpinMessage(env, chatId, mid);
       // فشل التثبيت بيتبعت في الخاص لصاحب الأمر، مش في الجروب.
-      if (!res?.ok) return sendMessage(env, user.id, adminFail(adminAction === 'pin' ? 'تثبيت' : 'شيل التثبيت', 'الرسالة', res));
+      if (!res?.ok) return notifyAdmin(env, message, adminFail(adminAction === 'pin' ? 'تثبيت' : 'شيل التثبيت', 'الرسالة', res));
       return sendMessage(env, chatId, adminAction === 'pin' ? '📌 ثبتّها.' : '📌 شلت التثبيت.');
     }
     const target = await adminTarget(env, message);
@@ -1336,14 +1353,10 @@ export async function handleCommand(env, message, ctx) {
       if (!asked) return { ok: true };
       // لو فيه يوزرنيم صريح ومش لاقينه: بنقول لصاحب الأمر في الخاص بدل السكوت —
       // السكوت هنا بيخلي الأدمن يفتكر البوت باظ. الجروب نفسه مش بيشوف حاجة.
-      return sendMessage(
-        env,
-        user.id,
-        `مش لاقي <b>@${escapeHtml(asked)}</b> — اعملي رد على رسالة منه واكتب الأمر، أو ابعت الآيدي.`,
-      );
+      return notifyAdmin(env, message, `مش لاقي <b>@${escapeHtml(asked)}</b> — اعملي رد على رسالة منه واكتب الأمر، أو ابعت الآيدي.`);
     }
     if (!(await botCanRestrict(env, chatId, adminAction === 'promote' || adminAction === 'demote'))) {
-      return sendMessage(env, user.id, BOT_NOT_ADMIN);
+      return notifyAdmin(env, message, BOT_NOT_ADMIN);
     }
     if (target.id === message.from?.id) return sendMessage(env, chatId, 'متقدرش تعمل كده في نفسك 🙂');
     if (target.is_bot && adminAction === 'promote') return sendMessage(env, chatId, 'البوتات مش بتترفع مشرف من هنا.');
@@ -1359,7 +1372,7 @@ export async function handleCommand(env, message, ctx) {
     await rememberUser(env, { id: target.id, username: target.username, first_name: target.first_name }, `cmd:${adminAction}`);
     const label = { mute: 'كتم', unmute: 'الغاء كتم', kick: 'طرد', ban: 'حظر', unban: 'الغاء حظر', promote: 'رفع مشرف', demote: 'تنزيل مشرف' }[adminAction];
     // فشل التنفيذ بيتبعت في الخاص لصاحب الأمر — الجروب مش مكانه.
-    if (!res?.ok) return sendMessage(env, user.id, adminFail(label, displayName(target), res));
+    if (!res?.ok) return notifyAdmin(env, message, adminFail(label, displayName(target), res));
     await run(env, 'INSERT INTO admin_log (chat_id, actor, action, target, at) VALUES (?, ?, ?, ?, ?)', [
       chatId, user.id, adminAction, target.id, new Date().toISOString(),
     ]).catch(() => {});

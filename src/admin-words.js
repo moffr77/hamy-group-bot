@@ -147,9 +147,16 @@ export function strictAdminCommand(text, { allowObject = false } = {}) {
   };
   if (OBJECTS[best.action] && OBJECTS[best.action].includes(obj)) return { action: best.action, target: null };
   if (best.action === 'lock' || best.action === 'unlock') return null;
+  // ٢٠٢٦-١٢-٢٨ · «رفع مشرف @يوزر» و«تنزيل مشرف 123»: كلمة الهدف المسموحة تتشال
+  // وبعدها الهدف. قبل كده كان بيرجع null فالأمر ماكانش بيوصل للمسار خالص.
+  let parts = rest;
+  if (OBJECTS[best.action] && OBJECTS[best.action].includes(rest[0])) {
+    parts = rest.slice(1);
+    if (!parts.length) return { action: best.action, target: null };
+  }
   // باقي الأوامر: هدف واحد بس (@يوزر أو آيدي) — أي كلام زيادة يلغي الأمر.
   // allowObject: الرسالة فيها منشن داخلي (text_mention) فالكلمة الزيادة هي اسم العضو.
-  if (rest.length === 1 && (TARGET_ONLY.test(rest[0]) || allowObject)) return { action: best.action, target: rest[0] };
+  if (parts.length === 1 && (TARGET_ONLY.test(parts[0]) || allowObject)) return { action: best.action, target: parts[0] };
   return null;
 }
 
