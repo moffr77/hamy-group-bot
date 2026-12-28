@@ -90,7 +90,7 @@ test('رتبتي: اللي مش في الجروب بياخد رد صريح', asy
   } finally {
     globalThis.fetch = real;
   }
-  assert.match(lastReply(calls), /مش في الجروب/);
+  assert.match(lastReply(calls), /مش (?:عضو )?في الجروب/);
 });
 
 test('رتبتي: قراءة بس — مفيش ترقية ولا كتم ولا طرد ولا حذف', async () => {
