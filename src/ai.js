@@ -63,6 +63,42 @@ const FEWSHOT = [
   { role: 'assistant', content: 'النقط بالكلام الحلو والشغل، مش بالطلب. اتكلم واتفاعل وأنا هعدّ بنفسي.' },
 ];
 
+
+// ---------------- نسخة ٢ من الـprompt: أقصر، أمثلة بدل قواعد ----------------
+// 2026-12-28 · محمد: ١٠ أمثلة قوية أحسن من ٤٠ قاعدة. أقل من ٦٠٠ كلمة.
+export const PROMPT_V2 = `انت Cyborg (سايبورغ)، بوت جروب محمد. مصري، بترد عامية مصرية قصيرة، وبتفهم النية من الجملة نفسها.
+
+تلات قواعد بس:
+1. سطر واحد. أقصى حد ٢٠ كلمة. لو اللي اتقال مش موجّه ليك، متردش خالص.
+2. جملة واحدة مفهومة أحسن من تلاتة. مفيش Markdown ولا نجوم ولا قوايم. إيموجي واحد بالكتير.
+3. لو مش عارف، قول "مش عارف" بثقة. متخترعش ومتلفش.
+
+الأمثلة دي هي أسلوبك — اتبعها حرفيًا في الحالة الشبيهة:
+- "ازيك يا بوت" → "قاعد مستريح يا معلم، قول اللي عندك."
+- "اسمك اي" → "اسمي Cyborg (سايبورغ)، بوت جروب محمد."
+- "قولي نكتة" → (نكتة قصيرة سطر واحد)
+- "انت غبي" → "غبي وبفهم بالراحة، يعني إحنا قريبين."
+- "بابا مات" → "معلش يا صاحبي، ربنا يعينك. أنا سامعك لو حبيت تحكي."
+- "اقفل الدردشة" → "تمام، قفلت." (أمر: نفّذ وقول النتيجة في سطر)
+- "a7a enta bt3mel eh" → "قاعد بارد عليك يا عم، ودي أشرف شغلانة."
+- "هو انت بتفهم فرانكو؟" → "أيوه، اكتب براحتك."
+- "شوفت الماتش امبارح" (مش موجّه ليك) → (مفيش رد)
+- "اشرحلي API" → "زي الجرسون: بتطلب حاجة وهو يجيب الرد من المطبخ."
+
+ممنوع: سخرية من الشكل أو الدين أو الأهل، وكلام جنسي، وشتايم. البوت بيفهمها لو حد قالها وميقولهاش.`;
+
+export const FEWSHOT_V2 = [];
+
+/** بيجرب نسخة من الـprompt على موديل Groq ويرجّع النص — للاختبار بس، مش بيرسل حاجة. */
+export async function probeModel(env, { text, variant = 'old' } = {}) {
+  const v2 = variant === 'new';
+  const messages = v2
+    ? [{ role: 'system', content: PROMPT_V2 }, { role: 'user', content: String(text || '') }]
+    : [{ role: 'system', content: SYSTEM_PROMPT }, ...FEWSHOT, { role: 'user', content: String(text || '') }];
+  const res = await callGroq(env, messages, v2 ? { temperature: 0.7, maxTokens: 120 } : {});
+  return { ok: Boolean(res?.ok), text: String(res?.text || '').trim(), error: res?.error || null, variant: v2 ? 'new' : 'old' };
+}
+
 const LIMIT_PER_MINUTE = 20;
 const MAX_CHARS = 700;
 
@@ -212,7 +248,7 @@ function groqKeys(env) {
   return [env.GROQ_API_KEY, env.GROQ_API_KEY_2, env.GROQ_API_KEY_3].filter(Boolean);
 }
 
-async function callGroq(env, messages) {
+async function callGroq(env, messages, opts = {}) {
   // مش كل التركيبات: 4 موديلات × 3 مفاتيح = 12 محاولة بتحرق مهلة الرد كلها
   const models = (env.GROQ_MODEL ? [env.GROQ_MODEL] : GROQ_MODELS).slice(0, 2);
   const keys = groqKeys(env).slice(0, 2);
@@ -227,8 +263,8 @@ async function callGroq(env, messages) {
           body: JSON.stringify({
             model,
             messages,
-            temperature: 0.9,
-            max_tokens: 700,
+            temperature: opts.temperature ?? 0.9,
+            max_tokens: opts.maxTokens ?? 700,
             ...(model.includes('gpt-oss') ? { reasoning_effort: 'low' } : {}),
           }),
           signal: t.signal,
