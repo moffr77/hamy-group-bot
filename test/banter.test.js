@@ -14,11 +14,12 @@ const CASES = [
 test('المعجم نزل بالحرف: ٤ فئات + قايمة الممنوع', () => {
   const total = Object.values(BANTER).reduce((s, l) => s + l.length, 0);
   assert.ok(total >= 60, `المعجم فيه ${total} رد مسموح`);
-  assert.equal(BANNED_AT_PERSON.length, 26, '٢٦ جملة ممنوعة');
+  assert.equal(BANNED_AT_PERSON.length, 10, '١٠ جمل مقفولة نهائي (أهل/دين/شكل/خلقة)');
+  assert.ok(BANTER.edge.length >= 10, 'الجمل اللي رجعت مسموحة موجودة');
 });
 
-test('ولا رد واحد بيضرب في شخص (مخ/عقل/سن/شكل)', () => {
-  for (const list of Object.values(BANTER_SAFE)) {
+test('القفل النهائي بس: مفيش رد فيه شكل أو أهل أو دين', () => {
+  for (const list of Object.values(BANTER)) {
     for (const line of list) assert.ok(!PERSON_TARGET.test(line), `رد على شخص: ${line}`);
   }
   // القايمة الممنوعة أصلاً ممنوعة
@@ -39,8 +40,8 @@ test('الفئة ٢ الباردة هي الأكتر استخدامًا في ا�
   const cold = new Set(BANTER_SAFE.cold);
   let hits = 0;
   for (let i = 0; i < 200; i += 1) if (cold.has(replyTo('انت غبي', Math.random()))) hits += 1;
-  assert.ok(hits > 110, `البرود ظهر ${hits} من ٢٠٠ — المفروض الأغلب`);
-  assert.ok(hits < 175, `البرود ظهر ${hits} — لازم يبقى فيه تنويع`);
+  assert.ok(hits > 85, `البرود ظهر ${hits} من ٢٠٠ — المفروض الأغلب`);
+  assert.ok(hits < 150, `البرود ظهر ${hits} — لازم يبقى فيه تنويع`);
 });
 
 test('الموقف الحقيقي تعاطف مش قصف', () => {

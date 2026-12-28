@@ -7,7 +7,7 @@ import { escapeHtml, messageText } from './text.js';
 import { wantsVoice } from './tts.js';
 import { JOKES, RIDDLES, STREET, BAIT, OCCASION } from './humor-bank.js';
 import { reactTo } from './persona.js';
-import { replyTo as lexReply, needsSympathy } from './egyptian-lexicon.js';
+import { replyTo as lexReply, needsSympathy, NEVER_SAY } from './egyptian-lexicon.js';
 
 const SYSTEM_PROMPT = `انت "سايبرج": بوت جروب مصري ابن بلد. مش مساعد مؤدب ومش روبوت بيقرا من ويكيبيديا — انت الواد اللي قاعد على القهوة، لسانه سريع، ودمه خفيف.
 
@@ -934,13 +934,36 @@ const FAIL_TEXT = 'مفيش نت دلوقتي، جرب بعد شوية.';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// فلتر إلزامي على أي رد مولّد: مفيش رد بيتبعت من غير ما يعدّي من هنا.
+// 2026-12-28 · محمد شاف رد فيه «البضان» طالع من الموديل — الفلتر كان على الجاهز بس.
+const SEXUAL = ['بضان', 'شرموط', 'عرص', 'خول', 'قحبة', 'طيز', 'نيك', 'زب', 'كس'];
+const BAD_REPLY = [...new Set([...NEVER_SAY, ...SEXUAL])];
+
+/** بيرجّع النص لو نضيف وقصير ومفهوم، وإلا null. */
+export function sanitizeReply(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return null;
+  const flat = raw.replace(/[إأآ]/g, 'ا');
+  if (BAD_REPLY.some((w) => flat.includes(w))) return null;
+  if (raw.split(/\s+/).filter(Boolean).length > 12) return null;
+  if ((raw.match(/["'«»“”]/g) || []).length >= 3) return null;
+  if (/[A-Za-z]{3,}/.test(raw)) return null;
+  return raw;
+}
+
+const DULL_REPLY = 'مش فاهمك بصراحة، قولها بطريقة تانية.';
+
 async function replyTo(env, message, text) {
+  // الرد الجاهز أولًا لو المولّد وقع في الفلتر — البوت بيسكت أحسن ما يقول كلام مكسور.
+  // رسايل البوت الثابتة (استنى/مفيش نت) مش مولّدة، فمش بتعدي على الفلتر.
+  const fixed = text === BUSY_TEXT || text === FAIL_TEXT;
+  const clean = (fixed ? String(text) : sanitizeReply(text)) || sanitizeReply(lexReply(String(message?.text || ''))) || DULL_REPLY;
   const chatId = message.chat.id;
   const extra = {};
   if (message.chat.type !== 'private' && message.message_id) {
     extra.reply_parameters = { message_id: message.message_id, allow_sending_without_reply: true };
   }
-  return sendMessage(env, chatId, escapeHtml(text), extra);
+  return sendMessage(env, chatId, escapeHtml(clean), extra);
 }
 
 const KEEP_MESSAGES = 400;  // بنحتفظ بكل حاجة عمليًا (سقف أمان بس)

@@ -4,6 +4,7 @@
 // ---------- فرانكو ----------
 // 2 = ء/ق · 3 = ع · 4 = ث · 5 = خ · 6 = ط · 7 = ح · 8 = غ · 9 = ص · sh/ch = ش
 import { BANTER_SAFE as BANTER, BANNED_AT_PERSON } from './banter.js';
+import { CATCHPHRASES } from './series.js';
 
 export const FRANCO_MAP = {
   2: 'ء', 3: 'ع', 4: 'ث', 5: 'خ', 6: 'ط', 7: 'ح', 8: 'غ', 9: 'ص',
@@ -251,16 +252,20 @@ export function replyTo(text, roll = Math.random()) {
   if (!mood && type === 'question' && isRealQuestion(String(text || ''), norm(text))) return null;
   // البرود هو القوة: الفئة ٢ (الباردة) هي الأصل، والهزار في حدود ٣٠٪.
   const cold = () => pickFrom(BANTER.cold);
-  if (mood === 'mock') return roll < 0.7 ? cold() : pickFrom(BANTER.tease);
+  // قرار محمد: الهزار مسموح لما حد يبدأ مع البوت — برود، أو تريقة، أو جملة من
+  // اللي كانت مقفولة. البوت عمره ما يبدأ لوحده (المسار بيشتغل بالنداء بس).
+  if (mood === 'mock') return roll < 0.55 ? cold() : roll < 0.8 ? pickFrom(BANTER.tease) : pickFrom(BANTER.edge);
   // مدح للبوت نفسه (مش تفاخر من العضو) = هزار خفيف، مش تريقة على حد.
   const toBot = /انت|انتي|يا بوت/.test(norm(text));
   if (mood === 'praise') return toBot ? pickFrom(BANTER.tease) : roll < 0.5 ? cold() : pickFrom(BANTER.boast);
-  if (mood === 'fail') return cold();
+  if (mood === 'fail') return roll < 0.5 ? cold() : pickFrom(BANTER.friends);
   if (mood === 'trend') return roll < 0.5 ? cold() : pickFrom(BANTER.friends);
   if (mood === 'surprise') return roll < 0.5 ? cold() : pickFrom(BANTER.tease);
   const slang = slangFor('praise', roll);
-  if (slang) return slang;
-  return pickFrom(HUMOR.vague);
+  const base = slang || pickFrom(HUMOR.vague);
+  // لزمة مسلسل: واحدة بالكتير، ومش في كل رد.
+  if (roll < 0.25) return `${base} ${pickFrom(CATCHPHRASES)}`;
+  return base;
 }
 
 function pickFrom(list) {
