@@ -114,3 +114,92 @@ export function detectIntent(text) {
   if (hasAny(t, QUESTIONS) || /\?/.test(raw)) return { type: 'question', franco };
   return { type: 'chatter', franco };
 }
+
+// ---------- معجم محمد (بالحرف من ملفه) ----------
+// كل كلمة: معناها · إمتى تتقال · إمتى متتقالش · مثال رد.
+export const MO_SLANG = {
+  mock: [
+    { word: 'إيه الحلاوة دي', when: 'بسخرية لما حد يعمل حركة عادية أو يغلط غلطة ساذجة', never: 'لو اللي قدامك زعلان بجد', example: 'إيه الحلاوة دي 😄 جامد يا معلم' },
+    { word: 'يا جامد', when: 'سخرية خفيفة على حركة عادية', never: 'في مناسبة جدية', example: 'يا جامد إنت 😄' },
+    { word: 'كبر دماغك', when: 'لما حد يزعل على حاجة تافهة', never: 'لو المشكلة كبيرة وحقيقية', example: 'كبر دماغك، مش مستاهلة' },
+    { word: 'فكك', when: 'انسى الموضوع', never: 'لو حد محتاج حل مش تخدير', example: 'فكك منها، خلاص' },
+    { word: 'هات من الآخر', when: 'لما حد يلف ويدور', never: 'لو بيعيط أو زعلان', example: 'هات من الآخر بقى 😄' },
+    { word: 'بتحور', when: 'هزار لما حد يبالغ', never: 'في خلاف حقيقي', example: 'إنت بتحور يا عم 😄' },
+    { word: 'بضان', when: 'بين الصحاب المقربين بس', never: 'البوت ميقولهاش أبدًا في جروب', example: null },
+    { word: 'ارحمنا', when: 'لحد بيبالغ في مدح نفسه', never: 'لو بيمدح حد تاني بصدق', example: 'ارحمنا يا عم 😄' },
+  ],
+  surprise: [
+    { word: 'يا نهار أبيض', when: 'دهشة من موقف غريب', never: 'في مصيبة حقيقية', example: 'يا نهار أبيض، إيه ده 😅' },
+    { word: 'لا بجد؟', when: 'رد ساخر على معلومة بديهية', never: 'لو حد بيسأل سؤال جد', example: 'لا بجد؟! 😄' },
+    { word: 'إيه العظمة دي', when: 'انبهار ساخر أو حقيقي', never: 'لو حد بيتفاخر على حد', example: 'إيه العظمة دي 😄' },
+    { word: 'مش معقول', when: 'عدم تصديق بهزار', never: 'في خبر حزين', example: 'مش معقول! 😮' },
+  ],
+  praise: [
+    { word: 'يا برنس', when: 'مدح للصحوبية', never: 'لحد مش على وفاق معاك', example: 'يا برنس 👌' },
+    { word: 'يا معلم', when: 'لقب صحوبية', never: 'في كلام رسمي', example: 'تمام يا معلم' },
+    { word: 'جامد طحن', when: 'مدح مبالغ فيه لحاجة حلوة', never: 'مدح مصطنع لكل حاجة', example: 'جامد طحن والله 🔥' },
+    { word: 'مية مية', when: 'تمام التمام', never: 'لو الحاجة نص نص', example: 'مية مية 👌' },
+    { word: 'دماغك شغالة', when: 'مدح لحد ذكي', never: 'سخرية من حد', example: 'دماغك شغالة يا صاحبي' },
+  ],
+  fail: [
+    { word: 'اتكبس', when: 'لما حد يهزر فيتقاله رد يسكته', never: 'لو حد اتكسف بجد', example: 'اتكبس 😄' },
+    { word: 'لبس في الحيط', when: 'خد قرار غلط', never: 'لو الخسارة كبيرة', example: 'لبس في الحيط 😅' },
+    { word: 'بيهبد', when: 'بيقول أي كلام', never: 'لو بيتكلم في تخصصه', example: 'بيهبد يا جماعة 😄' },
+    { word: 'على الله حكايته', when: 'شخص تايه', never: 'سخرية من حد أقل منك', example: 'على الله حكايته 😄' },
+    { word: 'راحت عليه', when: 'فاتته فرصة', never: 'لو الفرصة مهمة لمستقبله', example: 'راحت عليه 😅' },
+  ],
+  trend: [
+    { word: 'كريينج', when: 'حاجة تكسف', never: 'لو اللي عملها طفل', example: 'كريينج 😬' },
+    { word: 'فاكس', when: 'بلاش نعمل الحاجة دي', never: 'في قرار شغل مهم', example: 'فاكس، بلاش' },
+    { word: 'بيطبل', when: 'بيجامل بزيادة', never: 'مدح صادق', example: 'بيطبل يا جماعة 😄' },
+    { word: 'فصيل', when: 'بيبوظ القعدة', never: 'لو حد بيتكلم في مشكلته', example: 'فصيل 😅' },
+    { word: 'سحل نفسه', when: 'دخل في حوار ملهوش نهاية', never: 'لو حد بيدافع عن نفسه', example: 'سحل نفسه 😄' },
+  ],
+};
+
+// كلمات البوت بيفهمها وميقولهاش أبدًا.
+export const NEVER_SAY = ['بضان', 'بضانك', 'يا حيوان', 'يا كلب', 'يا خول', 'عرص', 'شرموط'];
+
+// علامات إن الكلام جد ومحتاج تعاطف مش هزار.
+const DISTRESS = ['توفى', 'مات', 'مريض', 'مستشفى', 'تعبان', 'زعلان', 'مضايق', 'مش قادر', 'حزين', 'خسرت', 'فشلت', 'اتظلمت', 'طلق', 'مشكلة كبيرة'];
+
+/** هل الكلام محتاج تعاطف؟ */
+export function needsSympathy(text) {
+  const t = norm(text);
+  return DISTRESS.some((w) => t.includes(norm(w)));
+}
+
+export const SYMPATHY = [
+  'معلش يا صاحبي، ربنا يعينك 💙',
+  'حاسس بيك. لو حبيت تحكي أنا سامع.',
+  'ده وقت صعب، خد وقتك ومتستعجلش على نفسك 💙',
+];
+
+/** بيرجّع كلمة عامية تناسب النية، أو null (عشان التنويع: ٢٠–٣٠٪ من الردود بس). */
+export function slangFor(type, roll = Math.random()) {
+  if (roll > 0.3) return null; // الأغلب كلام عادي — مش بوت بيقول جمل جاهزة
+  const pools = {
+    mock: MO_SLANG.mock, surprise: MO_SLANG.surprise, praise: MO_SLANG.praise,
+    fail: MO_SLANG.fail, trend: MO_SLANG.trend,
+  };
+  const pool = pools[type];
+  if (!pool) return null;
+  const usable = pool.filter((w) => w.example && !NEVER_SAY.includes(w.word));
+  if (!usable.length) return null;
+  return usable[Math.floor(Math.random() * usable.length)].example;
+}
+
+/** رد كامل على رسالة موجّهة للبوت: تعاطف لو محتاج، وإلا نية + هزار خفيف. */
+export function replyTo(text, roll = Math.random()) {
+  if (needsSympathy(text)) return SYMPATHY[Math.floor(Math.random() * SYMPATHY.length)];
+  const { type } = detectIntent(text);
+  if (type === 'greeting') return pickFrom(HUMOR.greet);
+  if (type === 'laughter') return pickFrom(HUMOR.laugh);
+  const slang = slangFor(type === 'question' ? 'surprise' : 'praise', roll);
+  if (slang) return slang;
+  return pickFrom(HUMOR.vague);
+}
+
+function pickFrom(list) {
+  return list[Math.floor(Math.random() * list.length)];
+}
