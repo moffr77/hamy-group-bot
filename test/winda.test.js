@@ -200,3 +200,22 @@ test('قفل القنوات: رسالة قناة بتتحذف والقناة ب�
   assert.ok(calls.slice(before).some((c) => c.method === 'deleteMessage'));
   assert.ok(calls.slice(before).some((c) => c.method === 'banChatSenderChat'));
 });
+
+// ---------------- أسباب العقوبات ----------------
+
+test('أسباب العقوبات: بتتسجل وبتظهر في برنت', async () => {
+  const { env, calls, chat } = await scene();
+  await handleUpdate(env, msg(chat, ADMIN, 'تفعيل الاسباب للمشرفين'));
+  const target = m(chat, MEMBER, 'سبام زيادة');
+  await handleUpdate(env, msg(chat, ADMIN, 'كتم مسبب مشاكل', { reply_to_message: target }));
+  await handleUpdate(env, msg(chat, ADMIN, 'برنت', { reply_to_message: target }));
+  assert.match(lastText(calls), /السبب: مسبب مشاكل/);
+});
+
+test('من غير تفعيل الأسباب: الكلام الزيادة مش أمر', async () => {
+  const { env, calls, chat } = await scene();
+  const target = m(chat, MEMBER, 'سبام زيادة');
+  const before = calls.length;
+  await handleUpdate(env, msg(chat, ADMIN, 'كتم مسبب مشاكل', { reply_to_message: target }));
+  assert.equal(calls.slice(before).some((c) => c.method === 'restrictChatMember'), false);
+});

@@ -70,7 +70,7 @@ import {
   startAhkam,
 } from './arena.js';
 import { isOwner, primaryOwnerId } from './owner.js';
-import { handleExtrasCommand, likeCount } from './winda.js';
+import { handleExtrasCommand, likeCount, recordReason } from './winda.js';
 import { CONFIRM_FROM, MAX_PURGE, purgeMessages } from './purge.js';
 import { newJob, resolveVideo, writeRequest } from './audio.js';
 import { startKhyarak, khyarakCallback, khyarakNext } from './khyarak.js';
@@ -1024,6 +1024,8 @@ export async function handleCommand(env, message, ctx) {
   const cmd = normalise(cmdText);
   const strict = strictAdminCommand(cmdText, {
     allowObject: Boolean((message.entities || []).some((e) => e.type === 'text_mention')),
+    // أسباب العقوبات: المالك بيفعّلها، وبعدها «كتم @user مسبب مشاكل» بيشتغل.
+    allowReason: Boolean(settings.extras?.reasons?.enabled),
   });
   const lockWord = strict?.action === 'lock' || strict?.action === 'unlock' ? strict.action : null;
   if (lockWord && !raw.includes('الكل')) {
@@ -1396,6 +1398,8 @@ export async function handleCommand(env, message, ctx) {
     await run(env, 'INSERT INTO admin_log (chat_id, actor, action, target, at) VALUES (?, ?, ?, ?, ?)', [
       chatId, user.id, adminAction, target.id, new Date().toISOString(),
     ]).catch(() => {});
+    // السبب اللي المشرف كتبه جنب الأمر — بيظهر في «برنت».
+    if (strict?.reason) await recordReason(env, { chatId, actor: user.id, target: target.id, action: adminAction, reason: strict.reason }).catch(() => {});
     const detail = {
       mute: '🔇 حالته: مكتوم',
       unmute: '🔊 حالته: يقدر يتكلم',

@@ -303,6 +303,23 @@ async function printCommand(env, message, raw, admin) {
   return sendMessage(env, chatId, lines.join('\n'));
 }
 
+// ======================= ٤ب) تفعيل أسباب العقوبات =======================
+async function reasonsToggle(env, message, raw, admin, settings) {
+  const chatId = message.chat.id;
+  const on = ['تفعيل الاسباب للمشرفين', 'تفعيل الأسباب للمشرفين'].includes(raw);
+  const off = ['تعطيل الاسباب للمشرفين', 'تعطيل الأسباب للمشرفين'].includes(raw);
+  if (!on && !off) return false;
+  if (!admin) return sendMessage(env, chatId, 'الأمر ده للمشرفين بس.');
+  await saveExtras(env, chatId, settings, { reasons: { enabled: on } });
+  return sendMessage(
+    env,
+    chatId,
+    on
+      ? '✅ أسباب العقوبات شغالة: «كتم @يوزر السبب» — والسبب بيظهر في «برنت».'
+      : '🔕 قفلت أسباب العقوبات — الأمر بيرجع لصيغته القديمة (هدف بس).',
+  );
+}
+
 // ======================= ٥) مانع الإباحي =======================
 const NSFW_MODEL = '@cf/llava-hf/llava-1.5-7b-hf';
 const pornSeen = new Map(); // chat:user -> at (كولداون للفحص)
@@ -698,6 +715,7 @@ export async function handleExtrasCommand(env, message, ctx) {
   const chatId = message.chat.id;
 
   const handlers = [
+    () => reasonsToggle(env, message, raw, admin, settings),
     () => wordCommand(env, message, raw, admin),
     () => channelCommand(env, message, raw, admin, settings),
     () => (/^برنت(\s|$)/.test(raw) ? printCommand(env, message, raw, admin) : false),

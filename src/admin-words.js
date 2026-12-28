@@ -122,7 +122,7 @@ const TARGET_ONLY = /^@[A-Za-z0-9_]{1,32}$|^[A-Za-z0-9_]{2,32}$|^\d{4,}$/;
 export const DESCRIPTOR_WORDS = ['مشرف', 'ادمن', 'عضو', 'مستخدم', 'رساله', 'رسايل', 'مخالف', 'العضو', 'المستخدم', 'المشرف'];
 
 /** الأمر الصارم: بيرجع {action, target} أو null. */
-export function strictAdminCommand(text, { allowObject = false } = {}) {
+export function strictAdminCommand(text, { allowObject = false, allowReason = false } = {}) {
   const t = normalise(String(text || ''))
     .replace(/[^\p{L}\p{N}@_ ]/gu, ' ')
     .replace(/\s+/g, ' ')
@@ -161,6 +161,16 @@ export function strictAdminCommand(text, { allowObject = false } = {}) {
   // باقي الأوامر: هدف واحد بس (@يوزر أو آيدي) — أي كلام زيادة يلغي الأمر.
   // allowObject: الرسالة فيها منشن داخلي (text_mention) فالكلمة الزيادة هي اسم العضو.
   if (parts.length === 1 && (TARGET_ONLY.test(parts[0]) || allowObject)) return { action: best.action, target: parts[0] };
+  // allowReason (المالك بيفعّلها): «كتم @user مسبب مشاكل» = هدف + سبب،
+  // و«كتم مسبب مشاكل» بالرد = سبب بس والهدف من الرد.
+  if (allowReason) {
+    if (parts.length >= 2 && TARGET_ONLY.test(parts[0])) {
+      return { action: best.action, target: parts[0], reason: parts.slice(1).join(' ') };
+    }
+    if (parts.length >= 1 && !TARGET_ONLY.test(parts[0])) {
+      return { action: best.action, target: null, reason: parts.join(' ') };
+    }
+  }
   return null;
 }
 
