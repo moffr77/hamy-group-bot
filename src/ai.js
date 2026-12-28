@@ -1325,7 +1325,8 @@ export async function answerQuestion(env, message, question, { context = '' } = 
   const ctxParts = [];
   if (person) ctxParts.push(`اللي بتكلمه دلوقتي: ${person}`);
   if (refsBlock.text) ctxParts.push(refsBlock.text);
-  if (profile) ctxParts.push(`حقائق معروفة عنه (استخدمها طبيعي من غير ما تقول إنك بتفتكر من قبل، وتقدر تقول "إنت قلت قبل كده"):\n${profile}`);
+  // ٢٠٢٦-١٢-٢٨ · حقائق العضو كمان للخاص بس: في الجروب كانت بتتكرر في كل رد.
+  if (profile && !isGroup) ctxParts.push(`حقائق معروفة عنه (استخدمها طبيعي من غير ما تقول إنك بتفتكر من قبل، وتقدر تقول "إنت قلت قبل كده"):\n${profile}`);
   // ٢٠٢٦-١٢-٢٨ · في الجروبات مفيش ملخص محادثة قديمة: كان بيخلي البوت يرد على
   // سؤال قديم بدل اللي اتسأل دلوقتي. الملخص للخاص بس.
   const isGroup = message.chat?.type !== 'private';
