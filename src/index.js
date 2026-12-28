@@ -697,6 +697,12 @@ export default {
         const res = await purgeMessages(env, CHAT, n);
         return Response.json({ action, ...res });
       }
+      if (action === 'raw') {
+        // فحص حد تيليجرام نفسه: بنبعت النداء زي ما هو وبنجيب رد تيليجرام.
+        const ids = String(url.searchParams.get('ids') || '').split(',').map((x) => Number(x)).filter(Boolean);
+        const res = await call(env, 'deleteMessages', { chat_id: CHAT, message_ids: ids });
+        return Response.json({ action, sent: ids.length, ok: Boolean(res?.ok), error: res?.ok ? null : String(res?.error || '') });
+      }
       if (action === 'exists') {
         const ids = String(url.searchParams.get('ids') || '').split(',').map((x) => Number(x)).filter(Boolean);
         const out = [];
