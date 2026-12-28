@@ -62,6 +62,8 @@ const FEWSHOT = [
   { role: 'assistant', content: 'زي الجرسون: بتطلب منه حاجة وهو يجيبلك الرد من المطبخ. برنامج بيطلب من برنامج.' },
   { role: 'user', content: 'يا بوت اعمل ايه في الفراخ المشوية' },
   { role: 'assistant', content: 'تبّلها زبادي وليمون وتوابل ساعة، وبعدين شوي على نار متوسطة واقلب كل ٥ دقايق.' },
+  { role: 'user', content: 'يا بوت امتى الامتحان' },
+  { role: 'assistant', content: 'معرفش والله، مفيش عندي حاجة عن الامتحان.' },
   { role: 'user', content: 'يا بوت امتى اتصنعت لغة بايثون' },
   { role: 'assistant', content: 'مش متأكد من السنة بالظبط، الأفضل تتأكد.' },
   { role: 'user', content: 'يا بوت ايه رأيك في مسلسل الكبير أوي' },
@@ -1316,12 +1318,9 @@ export async function answerQuestion(env, message, question, { context = '' } = 
     return { ok: true, text: local, provider: 'local' };
   }
 
-  // سياق أخف: التوكنز الزيادة بتخلي Groq يرفض بـ429. القصير بياخد رسايل أقل.
-  const histLimit = refsBlock.resolved || String(question).trim().length < 40 ? 8 : 10;
-  const history = (await recentTurns(env, chatId, user.id, histLimit).catch(() => [])).map((h) => ({
-    role: h.role,
-    text: String(h.text || '').slice(0, 300),
-  }));
+  // ٢٠٢٦-١٢-٢٨ · مفيش تاريخ محادثة في الجروب: كان بيخلي البوت يرد على سؤال قديم.
+  // السياق = الرسالة الحالية + اللي بيرد عليه بس.
+  const history = [];
   const lookup = needsLookup(question) ? await wikiContext(question).catch(() => '') : '';
   const ctxParts = [];
   if (person) ctxParts.push(`اللي بتكلمه دلوقتي: ${person}`);
@@ -1346,7 +1345,8 @@ export async function answerQuestion(env, message, question, { context = '' } = 
   const asked = refsBlock.resolved
     ? `${francoToArabic(question)}\n\n(الرسالة دي بتسأل عن: ${refsBlock.resolved}${refsBlock.note ? ` — ${refsBlock.note}` : ''}. رد عنه هو بالتحديد، وابتدئ باسمه، ومتسألوش مين.)`
     : francoToArabic(question);
-  const deadline = new Promise((resolve) => setTimeout(() => resolve({ ok: false, error: 'deadline' }), 18000));
+  // ٢٠٢٦-١٢-٢٨ · ٦ ثواني حد أقصى، وبعدها رد بديل — مفيش سكوت في سؤال موجّه للبوت.
+  const deadline = new Promise((resolve) => setTimeout(() => resolve({ ok: false, error: 'deadline' }), 6000));
   // سؤال عام ومتكرر (مش متابعة كلام)؟ نسمح بالكاش عشان نداءات المزوّدين تقل
   const generic = !refsBlock.resolved && String(question).trim().length >= 8;
   const work = Promise.race([askAi(env, { text: asked, context: fullContext, meta: REF_META, cache: generic }), deadline]);
@@ -1361,6 +1361,11 @@ export async function answerQuestion(env, message, question, { context = '' } = 
   }
 
   if (!res.ok) {
+    // ٢٠٢٦-١٢-٢٨ · مفيش سكوت على سؤال موجّه: المهلة ليها رد، والفشل ليه رد.
+    if (res.error === 'deadline') {
+      await replyTo(env, message, 'سؤالك كبير عليّا شوية، اسألني جزء جزء وأنا أجاوب.');
+      return res;
+    }
     const brain = localBrain(question);
     await replyTo(env, message, brain || fallbackLine());
     return res;
