@@ -100,6 +100,16 @@ jobs:
               any('LOGIN_INFO' in r for r in rows),
               any('SAPISID' in r for r in rows)))
           PYEOF
+      - name: cookie auth check
+        run: |
+          F="$RUNNER_TEMP/cookies.txt"
+          if [ ! -f "$F" ]; then echo "no cookies"; exit 0; fi
+          CK=$(awk -F'\t' '!/^#/ || /^#HttpOnly_/ {sub(/^#HttpOnly_/, "", $1); printf "%s=%s; ", $6, $7}' "$F")
+          UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+          curl -s -m 25 -H "Cookie: $CK" -A "$UA" https://www.youtube.com/ -o /tmp/yh.html
+          echo "youtube_home_bytes=$(wc -c < /tmp/yh.html)"
+          echo "LOGGED_IN=$(grep -o '\"LOGGED_IN\":[a-z]*' /tmp/yh.html | head -1)"
+          echo "has_account_menu=$(grep -c 'avatar-btn' /tmp/yh.html)"
       - name: rate test
         run: |
           set +e
