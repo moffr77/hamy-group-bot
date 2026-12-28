@@ -1635,7 +1635,7 @@ export async function handleGroupHumor(env, message) {
   // localBrain الأول (نكتة/لغز/بايت)، ومعجم محمد بديل لما مفيش رد محلي.
   const reply = (needsSympathy(text) ? null : localBrain(text, message.from?.id)) || lexReply(text);
   if (!reply) return false;
-  HUMOR_GAP.set(chatId, now + 60 * 1000);
+  HUMOR_GAP.set(chatId, now + 5 * 1000);
   if (HUMOR_GAP.size > 2000) HUMOR_GAP.clear();
   await sendMessage(env, chatId, reply, message.message_id
     ? { reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true } }

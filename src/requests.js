@@ -103,6 +103,8 @@ const REQUESTS = [
   ['hello', /^(ايه الاخبار|اخبارك|عامل ايه|عامله ايه|ازيك)$/],
   // «ايه ده» مش مدح ولا هزار — بنسأل توضيح بدل ما نرد رد ملوش معنى.
   ['what', /^(ايه ده|إيه ده|ده ايه|ايه دا)$/],
+  // نداء لوحده من غير أي كلام
+  ['call', /^$/],
 ];
 
 const WAKE = /^(?:يا\s+)?(?:بوت|bot|سايبورغ|سايبروج|cyborg)(?:\s+|$)/i;
@@ -111,8 +113,10 @@ const WAKE = /^(?:يا\s+)?(?:بوت|bot|سايبورغ|سايبروج|cyborg)(?
 export function requestKind(text) {
   const raw = String(text || '').trim();
   if (!raw) return null;
-  const body = raw.replace(WAKE, '').replace(/^@\w+\s*/, '').trim();
-  if (!body) return null;
+  const stripped = raw.replace(WAKE, '').replace(/^@\w+\s*/, '').trim();
+  // نداء لوحده («يا بوت» / «بوت») = رد ترحيب قصير
+  if (!stripped) return raw !== stripped ? 'call' : null;
+  const body = stripped;
   const t = body
     .replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
     .replace(/[؟?!.،]+$/g, '').replace(/\s+/g, ' ').trim();
@@ -198,7 +202,8 @@ export async function handleBotRequest(env, message) {
   }
   const who = `${chatId}:${message.from?.id}`;
   let reply;
-  if (kind === 'name' || kind === 'intro') reply = INTRO;
+  if (kind === 'call') reply = 'قول يا معلم 👋';
+  else if (kind === 'name' || kind === 'intro') reply = INTRO;
   else if (kind === 'story') reply = pick(STORIES, `${who}:story`);
   else if (kind === 'what') reply = 'إيه ده إيه؟ وضّحلي عشان أفهم.';
   else reply = pick(HELLO, `${who}:hello`);

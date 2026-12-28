@@ -190,6 +190,9 @@ export function needsSympathy(text) {
   return DISTRESS.some((w) => t.includes(norm(w)));
 }
 
+// مدح للبوت نفسه: ثقة قصيرة، مش تريقة.
+export const CONFIDENT = ['أنا عارف 😎', 'طبعًا 😎', 'ده كلام كبير عليّا، بس شكرًا.', 'عارف، متقولش لحد.'];
+
 export const SYMPATHY = [
   'معلش يا صاحبي، ربنا يعينك 💙',
   'حاسس بيك. لو حبيت تحكي أنا سامع.',
@@ -253,10 +256,11 @@ export function replyTo(text, roll = Math.random()) {
   const cold = () => pickFrom(BANTER.cold);
   // قرار محمد: الهزار مسموح لما حد يبدأ مع البوت — برود، أو تريقة، أو جملة من
   // اللي كانت مقفولة. البوت عمره ما يبدأ لوحده (المسار بيشتغل بالنداء بس).
-  if (mood === 'mock') return roll < 0.55 ? cold() : roll < 0.8 ? pickFrom(BANTER.tease) : pickFrom(BANTER.edge);
+  // شتيمة أو تريقة على البوت = رد بارد قصير (مفيش تريقة على شخص).
+  if (mood === 'mock') return cold();
   // مدح للبوت نفسه (مش تفاخر من العضو) = هزار خفيف، مش تريقة على حد.
   const toBot = /انت|انتي|يا بوت/.test(norm(text));
-  if (mood === 'praise') return toBot ? pickFrom(BANTER.tease) : roll < 0.5 ? cold() : pickFrom(BANTER.boast);
+  if (mood === 'praise') return toBot ? pickFrom(CONFIDENT) : roll < 0.5 ? cold() : pickFrom(BANTER.boast);
   if (mood === 'fail') return roll < 0.5 ? cold() : pickFrom(BANTER.friends);
   if (mood === 'trend') return roll < 0.5 ? cold() : pickFrom(BANTER.friends);
   if (mood === 'surprise') return roll < 0.5 ? cold() : pickFrom(BANTER.tease);
