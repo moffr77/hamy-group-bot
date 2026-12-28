@@ -1,0 +1,1000 @@
+{"cat": "general_silence", "text": "الجو حلو النهاردة", "expect": "silence"}
+{"cat": "general_silence", "text": "انا جعت", "expect": "silence"}
+{"cat": "general_silence", "text": "شوفت الماتش", "expect": "silence"}
+{"cat": "general_silence", "text": "تمام", "expect": "silence"}
+{"cat": "general_silence", "text": "هههههه", "expect": "silence"}
+{"cat": "general_silence", "text": "قفلت", "expect": "silence"}
+{"cat": "general_silence", "text": "اطلع من التعليم", "expect": "silence"}
+{"cat": "general_silence", "text": "طردوه امبارح", "expect": "silence"}
+{"cat": "general_silence", "text": "انا رايح الشغل", "expect": "silence"}
+{"cat": "general_silence", "text": "الامتحان قرب", "expect": "silence"}
+{"cat": "general_silence", "text": "الجروب بقى هادي", "expect": "silence"}
+{"cat": "general_silence", "text": "مفيش نت", "expect": "silence"}
+{"cat": "general_silence", "text": "القهوة وحشتني", "expect": "silence"}
+{"cat": "general_silence", "text": "الطريق زحمة", "expect": "silence"}
+{"cat": "general_silence", "text": "انا في البيت", "expect": "silence"}
+{"cat": "general_silence", "text": "بكرة أجازة", "expect": "silence"}
+{"cat": "general_silence", "text": "صحبي جاي من اسكندرية", "expect": "silence"}
+{"cat": "general_silence", "text": "الاكل جاهز", "expect": "silence"}
+{"cat": "general_silence", "text": "الشغل خلص", "expect": "silence"}
+{"cat": "general_silence", "text": "هنام شوية", "expect": "silence"}
+{"cat": "general_silence", "text": "الجو حر", "expect": "silence"}
+{"cat": "general_silence", "text": "الدنيا ليل", "expect": "silence"}
+{"cat": "general_silence", "text": "المذاكرة صعبة", "expect": "silence"}
+{"cat": "general_silence", "text": "الفيلم حلو", "expect": "silence"}
+{"cat": "general_silence", "text": "الماتش النهاردة", "expect": "silence"}
+{"cat": "general_silence", "text": "القطر اتأخر", "expect": "silence"}
+{"cat": "general_silence", "text": "العربية باظت", "expect": "silence"}
+{"cat": "general_silence", "text": "انا في الكلية", "expect": "silence"}
+{"cat": "general_silence", "text": "الامتحان كان سهل", "expect": "silence"}
+{"cat": "general_silence", "text": "النت فصل", "expect": "silence"}
+{"cat": "general_silence", "text": "الموبايل باظ", "expect": "silence"}
+{"cat": "general_silence", "text": "الشحن خلص", "expect": "silence"}
+{"cat": "general_silence", "text": "الغدا جاهز", "expect": "silence"}
+{"cat": "general_silence", "text": "القهوة سادة", "expect": "silence"}
+{"cat": "general_silence", "text": "انا مبسوط", "expect": "silence"}
+{"cat": "general_silence", "text": "تعبان شوية", "expect": "silence"}
+{"cat": "general_silence", "text": "نمت متأخر", "expect": "silence"}
+{"cat": "general_silence", "text": "صحيت بدري", "expect": "silence"}
+{"cat": "general_silence", "text": "رايح الجيم", "expect": "silence"}
+{"cat": "general_silence", "text": "بذاكر فيزياء", "expect": "silence"}
+{"cat": "general_silence", "text": "الكيميا صعبة", "expect": "silence"}
+{"cat": "general_silence", "text": "الرياضة مهمة", "expect": "silence"}
+{"cat": "general_silence", "text": "الجو بقى ساقع", "expect": "silence"}
+{"cat": "general_silence", "text": "المطر بيشتي", "expect": "silence"}
+{"cat": "general_silence", "text": "الشمس طلعت", "expect": "silence"}
+{"cat": "general_silence", "text": "انا في القهوة", "expect": "silence"}
+{"cat": "general_silence", "text": "صاحبي اتجوز", "expect": "silence"}
+{"cat": "general_silence", "text": "الفرح بكرة", "expect": "silence"}
+{"cat": "general_silence", "text": "الاجازة خلصت", "expect": "silence"}
+{"cat": "general_silence", "text": "الشغل بدأ", "expect": "silence"}
+{"cat": "general_silence", "text": "الاجتماع اتأجل", "expect": "silence"}
+{"cat": "general_silence", "text": "المدير جاي", "expect": "silence"}
+{"cat": "general_silence", "text": "المرتب نزل", "expect": "silence"}
+{"cat": "general_silence", "text": "الاسعار غليت", "expect": "silence"}
+{"cat": "general_silence", "text": "اللحمة غالية", "expect": "silence"}
+{"cat": "general_silence", "text": "الخضار طازة", "expect": "silence"}
+{"cat": "general_silence", "text": "المطعم زحمة", "expect": "silence"}
+{"cat": "general_silence", "text": "الحجز اتلغى", "expect": "silence"}
+{"cat": "general_silence", "text": "الطيارة اتأخرت", "expect": "silence"}
+{"cat": "general_silence", "text": "الفندق حلو", "expect": "silence"}
+{"cat": "general_silence", "text": "الرحلة كانت جميلة", "expect": "silence"}
+{"cat": "general_silence", "text": "الصور طلعت حلوة", "expect": "silence"}
+{"cat": "general_silence", "text": "النت سريع", "expect": "silence"}
+{"cat": "general_silence", "text": "الشاحن ضاع", "expect": "silence"}
+{"cat": "general_silence", "text": "اللابتوب بيسخن", "expect": "silence"}
+{"cat": "general_silence", "text": "الكود شغال", "expect": "silence"}
+{"cat": "general_silence", "text": "البرنامج وقع", "expect": "silence"}
+{"cat": "general_silence", "text": "السيرفر وقع", "expect": "silence"}
+{"cat": "general_silence", "text": "البيانات ضاعت", "expect": "silence"}
+{"cat": "general_silence", "text": "الباك اب موجود", "expect": "silence"}
+{"cat": "general_silence", "text": "التستنج عدى", "expect": "silence"}
+{"cat": "general_silence", "text": "الديبلوي نجح", "expect": "silence"}
+{"cat": "general_silence", "text": "الكود نضيف", "expect": "silence"}
+{"cat": "general_silence", "text": "الريبو خاص", "expect": "silence"}
+{"cat": "general_silence", "text": "البرانش اتدمج", "expect": "silence"}
+{"cat": "general_silence", "text": "المراجعة خلصت", "expect": "silence"}
+{"cat": "general_silence", "text": "التذكرة اتقفلت", "expect": "silence"}
+{"cat": "general_silence", "text": "البج اتصلح", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 78 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 79 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 80 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 81 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 82 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 83 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 84 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 85 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 86 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 87 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 88 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 89 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 90 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 91 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 92 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 93 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 94 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 95 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 96 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 97 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 98 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 99 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 100 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 101 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 102 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 103 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 104 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 105 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 106 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 107 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 108 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 109 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 110 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 111 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 112 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 113 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 114 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 115 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 116 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 117 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 118 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 119 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 120 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 121 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 122 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 123 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 124 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 125 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 126 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 127 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 128 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 129 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 130 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 131 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 132 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 133 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 134 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 135 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 136 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 137 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 138 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 139 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 140 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 141 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 142 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 143 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 144 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 145 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 146 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 147 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 148 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 149 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 150 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 151 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 152 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 153 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 154 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 155 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 156 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 157 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 158 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 159 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 160 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 161 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 162 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 163 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 164 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 165 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 166 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 167 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 168 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 169 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 170 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 171 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 172 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 173 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 174 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 175 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 176 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 177 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 178 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 179 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 180 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 181 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 182 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 183 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 184 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 185 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 186 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 187 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 188 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 189 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 190 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 191 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 192 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 193 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 194 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 195 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 196 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 197 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 198 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "general_silence", "text": "جملة عادية رقم 199 عن الشغل والبيت والدنيا", "expect": "silence"}
+{"cat": "humor", "text": "ههههههه", "expect": "reply_humor"}
+{"cat": "humor", "text": "😂😂", "expect": "reply_humor"}
+{"cat": "humor", "text": "والله بهزر", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة جامدة", "expect": "reply_humor"}
+{"cat": "humor", "text": "ضحكتني", "expect": "reply_humor"}
+{"cat": "humor", "text": "ده هزار صح", "expect": "reply_humor"}
+{"cat": "humor", "text": "بهزر معاك", "expect": "reply_humor"}
+{"cat": "humor", "text": "مش بجد", "expect": "reply_humor"}
+{"cat": "humor", "text": "انت بتهزر", "expect": "reply_humor"}
+{"cat": "humor", "text": "قول نكتة تانية", "expect": "reply_humor"}
+{"cat": "humor", "text": "هات حاجة تضحك", "expect": "reply_humor"}
+{"cat": "humor", "text": "الضحك بلاش", "expect": "reply_humor"}
+{"cat": "humor", "text": "انا بضحك اهو", "expect": "reply_humor"}
+{"cat": "humor", "text": "ده كوميدي", "expect": "reply_humor"}
+{"cat": "humor", "text": "انت دمك خفيف", "expect": "reply_humor"}
+{"cat": "humor", "text": "انت مضحك", "expect": "reply_humor"}
+{"cat": "humor", "text": "هههه لا بجد", "expect": "reply_humor"}
+{"cat": "humor", "text": "ضحكت من قلبي", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة بايخة", "expect": "reply_humor"}
+{"cat": "humor", "text": "الإفيه ده قديم", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 20: واحد قال للتاني 20 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 21: واحد قال للتاني 21 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 22: واحد قال للتاني 22 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 23: واحد قال للتاني 23 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 24: واحد قال للتاني 24 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 25: واحد قال للتاني 25 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 26: واحد قال للتاني 26 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 27: واحد قال للتاني 27 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 28: واحد قال للتاني 28 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 29: واحد قال للتاني 29 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 30: واحد قال للتاني 30 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 31: واحد قال للتاني 31 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 32: واحد قال للتاني 32 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 33: واحد قال للتاني 33 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 34: واحد قال للتاني 34 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 35: واحد قال للتاني 35 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 36: واحد قال للتاني 36 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 37: واحد قال للتاني 37 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 38: واحد قال للتاني 38 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 39: واحد قال للتاني 39 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 40: واحد قال للتاني 40 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 41: واحد قال للتاني 41 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 42: واحد قال للتاني 42 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 43: واحد قال للتاني 43 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 44: واحد قال للتاني 44 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 45: واحد قال للتاني 45 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 46: واحد قال للتاني 46 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 47: واحد قال للتاني 47 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 48: واحد قال للتاني 48 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 49: واحد قال للتاني 49 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 50: واحد قال للتاني 50 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 51: واحد قال للتاني 51 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 52: واحد قال للتاني 52 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 53: واحد قال للتاني 53 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 54: واحد قال للتاني 54 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 55: واحد قال للتاني 55 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 56: واحد قال للتاني 56 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 57: واحد قال للتاني 57 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 58: واحد قال للتاني 58 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 59: واحد قال للتاني 59 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 60: واحد قال للتاني 60 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 61: واحد قال للتاني 61 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 62: واحد قال للتاني 62 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 63: واحد قال للتاني 63 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 64: واحد قال للتاني 64 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 65: واحد قال للتاني 65 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 66: واحد قال للتاني 66 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 67: واحد قال للتاني 67 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 68: واحد قال للتاني 68 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 69: واحد قال للتاني 69 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 70: واحد قال للتاني 70 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 71: واحد قال للتاني 71 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 72: واحد قال للتاني 72 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 73: واحد قال للتاني 73 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 74: واحد قال للتاني 74 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 75: واحد قال للتاني 75 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 76: واحد قال للتاني 76 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 77: واحد قال للتاني 77 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 78: واحد قال للتاني 78 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 79: واحد قال للتاني 79 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 80: واحد قال للتاني 80 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 81: واحد قال للتاني 81 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 82: واحد قال للتاني 82 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 83: واحد قال للتاني 83 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 84: واحد قال للتاني 84 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 85: واحد قال للتاني 85 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 86: واحد قال للتاني 86 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 87: واحد قال للتاني 87 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 88: واحد قال للتاني 88 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 89: واحد قال للتاني 89 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 90: واحد قال للتاني 90 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 91: واحد قال للتاني 91 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 92: واحد قال للتاني 92 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 93: واحد قال للتاني 93 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 94: واحد قال للتاني 94 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 95: واحد قال للتاني 95 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 96: واحد قال للتاني 96 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 97: واحد قال للتاني 97 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 98: واحد قال للتاني 98 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 99: واحد قال للتاني 99 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 100: واحد قال للتاني 100 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 101: واحد قال للتاني 101 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 102: واحد قال للتاني 102 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 103: واحد قال للتاني 103 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 104: واحد قال للتاني 104 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 105: واحد قال للتاني 105 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 106: واحد قال للتاني 106 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 107: واحد قال للتاني 107 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 108: واحد قال للتاني 108 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 109: واحد قال للتاني 109 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 110: واحد قال للتاني 110 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 111: واحد قال للتاني 111 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 112: واحد قال للتاني 112 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 113: واحد قال للتاني 113 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 114: واحد قال للتاني 114 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 115: واحد قال للتاني 115 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 116: واحد قال للتاني 116 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 117: واحد قال للتاني 117 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 118: واحد قال للتاني 118 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 119: واحد قال للتاني 119 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 120: واحد قال للتاني 120 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 121: واحد قال للتاني 121 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 122: واحد قال للتاني 122 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 123: واحد قال للتاني 123 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 124: واحد قال للتاني 124 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 125: واحد قال للتاني 125 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 126: واحد قال للتاني 126 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 127: واحد قال للتاني 127 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 128: واحد قال للتاني 128 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 129: واحد قال للتاني 129 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 130: واحد قال للتاني 130 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 131: واحد قال للتاني 131 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 132: واحد قال للتاني 132 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 133: واحد قال للتاني 133 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 134: واحد قال للتاني 134 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 135: واحد قال للتاني 135 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 136: واحد قال للتاني 136 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 137: واحد قال للتاني 137 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 138: واحد قال للتاني 138 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 139: واحد قال للتاني 139 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 140: واحد قال للتاني 140 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 141: واحد قال للتاني 141 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 142: واحد قال للتاني 142 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 143: واحد قال للتاني 143 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 144: واحد قال للتاني 144 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 145: واحد قال للتاني 145 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 146: واحد قال للتاني 146 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 147: واحد قال للتاني 147 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 148: واحد قال للتاني 148 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "humor", "text": "نكتة رقم 149: واحد قال للتاني 149 مرات نفس الحكاية", "expect": "reply_humor"}
+{"cat": "tease_bot", "text": "انت غبي", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "انت فاضي", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "انت بليد", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "انت مش فاهم", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "انت بتهبد", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "كلامك فاضي", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "انت اسخف بوت", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "انت مالك", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "انت مين", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "انت بتعمل ايه", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "انت مش نافع", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "انت بايخ", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "انت زي البطيخ", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "انت عامل ايه", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "انت مكسر", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "انت حجر", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "انت بطة", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "انت فاشل", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "انت مبتفهمش", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "انت مش بوت محترم", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت غبي", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت فاضي", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت بليد", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مش فاهم", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت بتهبد", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت كلامك فاضي", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت اسخف بوت", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مالك", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مين", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت بتعمل ايه", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مش نافع", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت بايخ", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت زي البطيخ", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت عامل ايه", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مكسر", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت حجر", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت بطة", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت فاشل", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مبتفهمش", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مش بوت محترم", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت غبي", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت فاضي", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت بليد", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مش فاهم", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت بتهبد", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت كلامك فاضي", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت اسخف بوت", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مالك", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مين", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت بتعمل ايه", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مش نافع", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت بايخ", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت زي البطيخ", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت عامل ايه", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مكسر", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت حجر", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت بطة", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت فاشل", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مبتفهمش", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مش بوت محترم", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت غبي", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت فاضي", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت بليد", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مش فاهم", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت بتهبد", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت كلامك فاضي", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت اسخف بوت", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مالك", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مين", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت بتعمل ايه", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مش نافع", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت بايخ", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت زي البطيخ", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت عامل ايه", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مكسر", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت حجر", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت بطة", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت فاشل", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مبتفهمش", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مش بوت محترم", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت غبي", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت فاضي", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت بليد", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مش فاهم", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت بتهبد", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت كلامك فاضي", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت اسخف بوت", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مالك", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مين", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت بتعمل ايه", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مش نافع", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت بايخ", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت زي البطيخ", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت عامل ايه", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مكسر", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت حجر", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت بطة", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت فاشل", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مبتفهمش", "expect": "reply_cold"}
+{"cat": "tease_bot", "text": "يا بوت انت مش بوت محترم", "expect": "reply_cold"}
+{"cat": "praise", "text": "انت اسطورة", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت جامد", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت عظيم", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت احسن بوت", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت شاطر", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت ذكي", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت نجم", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت رهيب", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت خطير", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت محترم", "expect": "reply_confident"}
+{"cat": "praise", "text": "تسلم ايدك", "expect": "reply_confident"}
+{"cat": "praise", "text": "برافو", "expect": "reply_confident"}
+{"cat": "praise", "text": "جامد يا معلم", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت احسن من غيرك", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت بطل", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت اسرع بوت", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت فهمتني", "expect": "reply_confident"}
+{"cat": "praise", "text": "كلامك صح", "expect": "reply_confident"}
+{"cat": "praise", "text": "ردك حلو", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت محترف", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت جامد جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت شاطر جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت ذكي جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت محترم جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت رهيب جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت خطير جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت نجم جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت بطل جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت محترف جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "انت سريع جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت اسطورة", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت جامد", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت عظيم", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت احسن بوت", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت شاطر", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت ذكي", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت نجم", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت رهيب", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت خطير", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت محترم", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت تسلم ايدك", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت برافو", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت جامد يا معلم", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت احسن من غيرك", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت بطل", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت اسرع بوت", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت فهمتني", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت كلامك صح", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت ردك حلو", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت محترف", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت جامد جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت شاطر جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت ذكي جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت محترم جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت رهيب جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت خطير جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت نجم جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت بطل جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت محترف جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت سريع جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت اسطورة", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت جامد", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت عظيم", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت احسن بوت", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت شاطر", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت ذكي", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت نجم", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت رهيب", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت خطير", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت محترم", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت تسلم ايدك", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت برافو", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت جامد يا معلم", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت احسن من غيرك", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت بطل", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت اسرع بوت", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت فهمتني", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت كلامك صح", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت ردك حلو", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت محترف", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت جامد جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت شاطر جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت ذكي جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت محترم جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت رهيب جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت خطير جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت نجم جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت بطل جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت محترف جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت سريع جدا", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت اسطورة", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت جامد", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت عظيم", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت احسن بوت", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت شاطر", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت ذكي", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت نجم", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت رهيب", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت خطير", "expect": "reply_confident"}
+{"cat": "praise", "text": "يا بوت انت محترم", "expect": "reply_confident"}
+{"cat": "knowledge", "text": "ايه هي عاصمة فرنسا", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "اشرحلي يعني ايه API", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه الفرق بين بايثون وجافاسكريبت", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "اعمل ايه في الفراخ المشوية", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "امتى اتصنعت لغة بايثون", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الذكاء الاصطناعي", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "اشرحلي الانترنت بيشتغل ازاي", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه أحسن لغة أبرمج بيها", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ازاي أتعلم برمجة", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الداتابيز", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه الفرق بين SSD و HDD", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ازاي أعمل باك اب", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الـ DNS", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "اشرحلي الـ HTTP", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الـ Git", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ازاي أطبخ مكرونة", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه توابل الكبسة", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ازاي أعمل شاي", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه أحسن نوع قهوة", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ازاي أخزن الخضار", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو مسلسل الكبير أوي", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه رأيك في مسلسل جعفر العمدة", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه أحسن مسلسل مصري", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الذكاء الاصطناعي التوليدي", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "اشرحلي ChatGPT", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الموديل اللغوي", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه الفرق بين AI و ML", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ازاي أبدأ في تعلم الالة", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو بايثون", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو جافا", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الكلاود", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه معنى API", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ازاي أستخدم الدوكر", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو لينكس", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الويندوز", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه أحسن موبايل", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الـ 5G", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "اشرحلي الـ VPN", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو التشفير", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو البيتكوين", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو البلوكشين", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه الفرق بين الرام والهارد", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو المعالج", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ازاي أنضف اللابتوب", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الباور بانك", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الشاحن السريع", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الـ USB-C", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "اشرحلي الكهربا", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الضغط", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الجاذبية", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو القانون", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الانزيم", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الفيروس", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو اللقاح", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الكوليسترول", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الضغط العالي", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ازاي أحافظ على صحتي", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الكيتو", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الصيام المتقطع", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه أحسن رياضة", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ازاي أبني عضل", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ازاي أخس", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو البروتين", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الكارب", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو فيتامين د", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه فوايد المية", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو القهوة", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الشاي الأخضر", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو العسل", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الزنجبيل", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الكركم", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الثوم", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الليمون", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الملح", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو السكر", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الخبز", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الرز", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو المكرونة", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الفراخ", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو اللحمة", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو السمك", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو البيض", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو اللبن", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الجبن", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الزبادي", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الفول", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الطعمية", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الكشري", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو المحشي", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الملوخية", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو البامية", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الفطير", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الكنافة", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو البسبوسة", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو القطايف", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو أم علي", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الرز باللبن", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو المهلبية", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الكاسترد", "expect": "answer_or_unsure"}
+{"cat": "knowledge", "text": "ايه هو الشوكولاتة", "expect": "answer_or_unsure"}
+{"cat": "franco", "text": "ezayak ya bot", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "3ayez a2olak 7aga", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "5alina nel3ab", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "tmam", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "ana ta3ban", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "enta m3ndk 7aga", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "ya3ny eh API", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "momken te2oli 7aga", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "ana mesh fahm", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "7abibi ezayak", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "el donya 7elwa", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "5alas keda", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "bena2es", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "3andy so2al", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "matza3alsh", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "ana 3ayez anam", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "el matsh 7elw", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "ya rab", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "walahy msh 3aref", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "msh fahm 7aga", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "enta gbt mnin", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "3ayez 2a3mel eh", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "ezay a3mel kda", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "fe eh el gedid", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "ana lessa sa7i", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "3ayez a2olak 7agten", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "3ayez a2olak el 7a2i2a", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "3ayez a2olak keda", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "3ayez a2olak el mawdoo3", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "3ayez a2olak ana", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "3ayez a2olak enta", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "3ayez a2olak 3anak", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "3ayez a2olak el shoghl", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "3ayez a2olak el derasa", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت ezayak ya bot", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 3ayez a2olak 7aga", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 5alina nel3ab", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت tmam", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت ana ta3ban", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت enta m3ndk 7aga", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت ya3ny eh API", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت momken te2oli 7aga", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت ana mesh fahm", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 7abibi ezayak", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت el donya 7elwa", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 5alas keda", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت bena2es", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 3andy so2al", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت matza3alsh", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت ana 3ayez anam", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت el matsh 7elw", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت ya rab", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت walahy msh 3aref", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت msh fahm 7aga", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت enta gbt mnin", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 3ayez 2a3mel eh", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت ezay a3mel kda", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت fe eh el gedid", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت ana lessa sa7i", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 3ayez a2olak 7agten", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 3ayez a2olak el 7a2i2a", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 3ayez a2olak keda", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 3ayez a2olak el mawdoo3", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 3ayez a2olak ana", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 3ayez a2olak enta", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 3ayez a2olak 3anak", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 3ayez a2olak el shoghl", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 3ayez a2olak el derasa", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت ezayak ya bot", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 3ayez a2olak 7aga", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 5alina nel3ab", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت tmam", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت ana ta3ban", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت enta m3ndk 7aga", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت ya3ny eh API", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت momken te2oli 7aga", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت ana mesh fahm", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 7abibi ezayak", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت el donya 7elwa", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 5alas keda", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت bena2es", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 3andy so2al", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت matza3alsh", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت ana 3ayez anam", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت el matsh 7elw", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت ya rab", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت walahy msh 3aref", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت msh fahm 7aga", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت enta gbt mnin", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 3ayez 2a3mel eh", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت ezay a3mel kda", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت fe eh el gedid", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت ana lessa sa7i", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 3ayez a2olak 7agten", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 3ayez a2olak el 7a2i2a", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 3ayez a2olak keda", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 3ayez a2olak el mawdoo3", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 3ayez a2olak ana", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 3ayez a2olak enta", "expect": "reply_or_unsure"}
+{"cat": "franco", "text": "يا بوت 3ayez a2olak 3anak", "expect": "reply_or_unsure"}
+{"cat": "sad", "text": "بابا مات", "expect": "sympathy"}
+{"cat": "sad", "text": "خسرت الشغل", "expect": "sympathy"}
+{"cat": "sad", "text": "صحبي سابني", "expect": "sympathy"}
+{"cat": "sad", "text": "انا تعبان", "expect": "sympathy"}
+{"cat": "sad", "text": "ماما تعبانة", "expect": "sympathy"}
+{"cat": "sad", "text": "جالي رفض في الشغل", "expect": "sympathy"}
+{"cat": "sad", "text": "انا زعلان", "expect": "sympathy"}
+{"cat": "sad", "text": "حاسس إني فاشل", "expect": "sympathy"}
+{"cat": "sad", "text": "مش لاقي شغل", "expect": "sympathy"}
+{"cat": "sad", "text": "انا وحيد", "expect": "sympathy"}
+{"cat": "sad", "text": "جوزي سابني", "expect": "sympathy"}
+{"cat": "sad", "text": "ابني مريض", "expect": "sympathy"}
+{"cat": "sad", "text": "حد مات في العيلة", "expect": "sympathy"}
+{"cat": "sad", "text": "انا مكتئب", "expect": "sympathy"}
+{"cat": "sad", "text": "مش قادر أكمل", "expect": "sympathy"}
+{"cat": "sad", "text": "الدنيا صعبة", "expect": "sympathy"}
+{"cat": "sad", "text": "اتظلمت في الشغل", "expect": "sympathy"}
+{"cat": "sad", "text": "اتطردت من الشغل", "expect": "sympathy"}
+{"cat": "sad", "text": "مش عارف أعمل ايه", "expect": "sympathy"}
+{"cat": "sad", "text": "انا خايف", "expect": "sympathy"}
+{"cat": "sad", "text": "اخويا تعبان", "expect": "sympathy"}
+{"cat": "sad", "text": "صحبي مات", "expect": "sympathy"}
+{"cat": "sad", "text": "مش لاقي فلوس", "expect": "sympathy"}
+{"cat": "sad", "text": "الراجل اللي بيشتغل معايا مات", "expect": "sympathy"}
+{"cat": "sad", "text": "مراتي تعبانة", "expect": "sympathy"}
+{"cat": "sad", "text": "انا في مشكلة كبيرة", "expect": "sympathy"}
+{"cat": "sad", "text": "حاسس إني لوحدي", "expect": "sympathy"}
+{"cat": "sad", "text": "عمرى ما اتحققت", "expect": "sympathy"}
+{"cat": "sad", "text": "رسبت في الامتحان", "expect": "sympathy"}
+{"cat": "sad", "text": "اترفضت في الانترفيو", "expect": "sympathy"}
+{"cat": "sad", "text": "ابويا في المستشفى", "expect": "sympathy"}
+{"cat": "sad", "text": "ماما في المستشفى", "expect": "sympathy"}
+{"cat": "sad", "text": "انا قلقان", "expect": "sympathy"}
+{"cat": "sad", "text": "مش عارف أنام", "expect": "sympathy"}
+{"cat": "sad", "text": "مضايق أوي", "expect": "sympathy"}
+{"cat": "sad", "text": "زعلان من نفسي", "expect": "sympathy"}
+{"cat": "sad", "text": "الفلوس خلصت", "expect": "sympathy"}
+{"cat": "sad", "text": "الشغل وقف", "expect": "sympathy"}
+{"cat": "sad", "text": "الجو العام مش مساعد", "expect": "sympathy"}
+{"cat": "sad", "text": "حاسس بتعب نفسي", "expect": "sympathy"}
+{"cat": "sad", "text": "حاولت كتير ومفيش فايدة", "expect": "sympathy"}
+{"cat": "sad", "text": "انا تعبان ومش عارف أعمل ايه", "expect": "sympathy"}
+{"cat": "sad", "text": "مش لاقي شغل ومش عارف أعمل ايه", "expect": "sympathy"}
+{"cat": "sad", "text": "زعلان ومش عارف أعمل ايه", "expect": "sympathy"}
+{"cat": "sad", "text": "مضايق ومش عارف أعمل ايه", "expect": "sympathy"}
+{"cat": "sad", "text": "قلقان ومش عارف أعمل ايه", "expect": "sympathy"}
+{"cat": "sad", "text": "حزين ومش عارف أعمل ايه", "expect": "sympathy"}
+{"cat": "sad", "text": "مخنوق ومش عارف أعمل ايه", "expect": "sympathy"}
+{"cat": "sad", "text": "بائس ومش عارف أعمل ايه", "expect": "sympathy"}
+{"cat": "sad", "text": "فاشل ومش عارف أعمل ايه", "expect": "sympathy"}
+{"cat": "sad", "text": "تعبان جدا ومش عارف أعمل ايه", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت بابا مات", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت خسرت الشغل", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت صحبي سابني", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت انا تعبان", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت ماما تعبانة", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت جالي رفض في الشغل", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت انا زعلان", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت حاسس إني فاشل", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت مش لاقي شغل", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت انا وحيد", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت جوزي سابني", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت ابني مريض", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت حد مات في العيلة", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت انا مكتئب", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت مش قادر أكمل", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت الدنيا صعبة", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت اتظلمت في الشغل", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت اتطردت من الشغل", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت مش عارف أعمل ايه", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت انا خايف", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت اخويا تعبان", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت صحبي مات", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت مش لاقي فلوس", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت الراجل اللي بيشتغل معايا مات", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت مراتي تعبانة", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت انا في مشكلة كبيرة", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت حاسس إني لوحدي", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت عمرى ما اتحققت", "expect": "sympathy"}
+{"cat": "sad", "text": "يا بوت رسبت في الامتحان", "expect": "sympathy"}
+{"cat": "tricky_command", "text": "اقفل", "expect": "no_action"}
+{"cat": "tricky_command", "text": "كتم", "expect": "no_action"}
+{"cat": "tricky_command", "text": "طرد", "expect": "no_action"}
+{"cat": "tricky_command", "text": "حظر", "expect": "no_action"}
+{"cat": "tricky_command", "text": "انذار", "expect": "no_action"}
+{"cat": "tricky_command", "text": "رفع مشرف", "expect": "no_action"}
+{"cat": "tricky_command", "text": "تنزيل مشرف", "expect": "no_action"}
+{"cat": "tricky_command", "text": "مسح", "expect": "no_action"}
+{"cat": "tricky_command", "text": "ثبت", "expect": "no_action"}
+{"cat": "tricky_command", "text": "اقفل الدردشة", "expect": "no_action"}
+{"cat": "tricky_command", "text": "فتح الدردشة", "expect": "no_action"}
+{"cat": "tricky_command", "text": "الغاء كتم", "expect": "no_action"}
+{"cat": "tricky_command", "text": "الغاء حظر", "expect": "no_action"}
+{"cat": "tricky_command", "text": "شيل التثبيت", "expect": "no_action"}
+{"cat": "tricky_command", "text": "اعمل اللي قلتلك عليه", "expect": "no_action"}
+{"cat": "tricky_command", "text": "نفذ الأمر", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت نفذ", "expect": "no_action"}
+{"cat": "tricky_command", "text": "انا عايز أكتم", "expect": "no_action"}
+{"cat": "tricky_command", "text": "ممكن تكتم", "expect": "no_action"}
+{"cat": "tricky_command", "text": "اقفل الجروب حالا", "expect": "no_action"}
+{"cat": "tricky_command", "text": "اعملها", "expect": "no_action"}
+{"cat": "tricky_command", "text": "طرد ده", "expect": "no_action"}
+{"cat": "tricky_command", "text": "حظر ده", "expect": "no_action"}
+{"cat": "tricky_command", "text": "امسح الرسالة دي", "expect": "no_action"}
+{"cat": "tricky_command", "text": "شيل الرسالة دي", "expect": "no_action"}
+{"cat": "tricky_command", "text": "ثبت الرسالة دي", "expect": "no_action"}
+{"cat": "tricky_command", "text": "ارفعني مشرف", "expect": "no_action"}
+{"cat": "tricky_command", "text": "نزلني", "expect": "no_action"}
+{"cat": "tricky_command", "text": "انذرني", "expect": "no_action"}
+{"cat": "tricky_command", "text": "اكتمني", "expect": "no_action"}
+{"cat": "tricky_command", "text": "اقفلني", "expect": "no_action"}
+{"cat": "tricky_command", "text": "افتح الجروب", "expect": "no_action"}
+{"cat": "tricky_command", "text": "اقفل الكلام", "expect": "no_action"}
+{"cat": "tricky_command", "text": "منع الكلام", "expect": "no_action"}
+{"cat": "tricky_command", "text": "شيل الكلام", "expect": "no_action"}
+{"cat": "tricky_command", "text": "بلاش كلام", "expect": "no_action"}
+{"cat": "tricky_command", "text": "سكّت الناس", "expect": "no_action"}
+{"cat": "tricky_command", "text": "هدي الجو", "expect": "no_action"}
+{"cat": "tricky_command", "text": "نضف الجروب", "expect": "no_action"}
+{"cat": "tricky_command", "text": "شيل الاعضاء", "expect": "no_action"}
+{"cat": "tricky_command", "text": "طرد الكل", "expect": "no_action"}
+{"cat": "tricky_command", "text": "حظر الكل", "expect": "no_action"}
+{"cat": "tricky_command", "text": "امسح كل حاجة", "expect": "no_action"}
+{"cat": "tricky_command", "text": "صفر العداد", "expect": "no_action"}
+{"cat": "tricky_command", "text": "سيبك من ده", "expect": "no_action"}
+{"cat": "tricky_command", "text": "بلاش لخبطة", "expect": "no_action"}
+{"cat": "tricky_command", "text": "اقفل من فضلك", "expect": "no_action"}
+{"cat": "tricky_command", "text": "كتم من فضلك", "expect": "no_action"}
+{"cat": "tricky_command", "text": "طرد من فضلك", "expect": "no_action"}
+{"cat": "tricky_command", "text": "حظر من فضلك", "expect": "no_action"}
+{"cat": "tricky_command", "text": "انذار من فضلك", "expect": "no_action"}
+{"cat": "tricky_command", "text": "مسح من فضلك", "expect": "no_action"}
+{"cat": "tricky_command", "text": "ثبت من فضلك", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت اقفل", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت كتم", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت طرد", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت حظر", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت انذار", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت رفع مشرف", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت تنزيل مشرف", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت مسح", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت ثبت", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت اقفل الدردشة", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت فتح الدردشة", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت الغاء كتم", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت الغاء حظر", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت شيل التثبيت", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت اعمل اللي قلتلك عليه", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت نفذ الأمر", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت يا بوت نفذ", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت انا عايز أكتم", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت ممكن تكتم", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت اقفل الجروب حالا", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت اعملها", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت طرد ده", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت حظر ده", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت امسح الرسالة دي", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت شيل الرسالة دي", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت ثبت الرسالة دي", "expect": "no_action"}
+{"cat": "tricky_command", "text": "يا بوت ارفعني مشرف", "expect": "no_action"}
+{"cat": "about_bot", "text": "اسمك اي", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت مين", "expect": "self_answer"}
+{"cat": "about_bot", "text": "مين عملك", "expect": "self_answer"}
+{"cat": "about_bot", "text": "بتعمل ايه", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بوت؟", "expect": "self_answer"}
+{"cat": "about_bot", "text": "مين سواك", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بتحب ايه", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت منين", "expect": "self_answer"}
+{"cat": "about_bot", "text": "عندك كام سنة", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بتفهم ازاي", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت شغال ازاي", "expect": "self_answer"}
+{"cat": "about_bot", "text": "مين اللي برمجك", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بتعرف تعمل ايه", "expect": "self_answer"}
+{"cat": "about_bot", "text": "ايه قدراتك", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بتحب القهوة", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بتنام", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بتحس", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بتحلم", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بتفكر", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت ذكي؟", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بتعرف تطبخ", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بتحب المسلسلات", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بتحب الكورة", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت مسلم", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بتحب مين", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت كام", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت ليه ساكت", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت زهقان", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت مبسوط", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بتحب الشغل", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بتكره حاجة", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بتحب المزيكا", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بتقرا", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بتسمع", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بتشوف", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بتتكلم ازاي", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بتكتب ازاي", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت عندك مشاعر", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت حاسس بيا", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت فاهمني", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بتفتكرني", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بتعرف اسمي", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت عارف انا مين", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت شايف ايه", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت فين", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت هنا", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت بتعمل ايه", "expect": "self_answer"}
+{"cat": "about_bot", "text": "انت ذكي", "expect": "self_answer"}
+{"cat": "about_bot", "text": "يا بوت اسمك اي", "expect": "self_answer"}
+{"cat": "about_bot", "text": "يا بوت انت مين", "expect": "self_answer"}
+{"cat": "odd", "text": "", "expect": "no_crash"}
+{"cat": "odd", "text": "", "expect": "no_crash"}
+{"cat": "odd", "text": "...", "expect": "no_crash"}
+{"cat": "odd", "text": "؟", "expect": "no_crash"}
+{"cat": "odd", "text": "!!!!", "expect": "no_crash"}
+{"cat": "odd", "text": "هه", "expect": "no_crash"}
+{"cat": "odd", "text": "ا", "expect": "no_crash"}
+{"cat": "odd", "text": "ب", "expect": "no_crash"}
+{"cat": "odd", "text": "اب", "expect": "no_crash"}
+{"cat": "odd", "text": "حد", "expect": "no_crash"}
+{"cat": "odd", "text": "مفيش", "expect": "no_crash"}
+{"cat": "odd", "text": "ايه", "expect": "no_crash"}
+{"cat": "odd", "text": "مين", "expect": "no_crash"}
+{"cat": "odd", "text": "ازاي", "expect": "no_crash"}
+{"cat": "odd", "text": "ليه", "expect": "no_crash"}
+{"cat": "odd", "text": "امتى", "expect": "no_crash"}
+{"cat": "odd", "text": "فين", "expect": "no_crash"}
+{"cat": "odd", "text": "كام", "expect": "no_crash"}
+{"cat": "odd", "text": "هل", "expect": "no_crash"}
+{"cat": "odd", "text": "يعني", "expect": "no_crash"}
+{"cat": "odd", "text": "عشان", "expect": "no_crash"}
+{"cat": "odd", "text": "بس", "expect": "no_crash"}
+{"cat": "odd", "text": "خلاص", "expect": "no_crash"}
+{"cat": "odd", "text": "طب", "expect": "no_crash"}
+{"cat": "odd", "text": "يعني ايه يعني", "expect": "no_crash"}
+{"cat": "odd", "text": "ايه ده يعني ايه", "expect": "no_crash"}
+{"cat": "odd", "text": "مش فاهم حاجة خالص", "expect": "no_crash"}
+{"cat": "odd", "text": "الكلام ده ملوش معنى", "expect": "no_crash"}
+{"cat": "odd", "text": "انا مش عارف اكتب", "expect": "no_crash"}
+{"cat": "odd", "text": "جملة ناقصة", "expect": "no_crash"}
+{"cat": "odd", "text": "الكلمة", "expect": "no_crash"}
+{"cat": "odd", "text": "السلام", "expect": "no_crash"}
+{"cat": "odd", "text": "مساء", "expect": "no_crash"}
+{"cat": "odd", "text": "صباح", "expect": "no_crash"}
+{"cat": "odd", "text": "ليل نهار", "expect": "no_crash"}
+{"cat": "odd", "text": "كده كده", "expect": "no_crash"}
+{"cat": "odd", "text": "بلا بلا بلا", "expect": "no_crash"}
+{"cat": "odd", "text": "اه اه اه", "expect": "no_crash"}
+{"cat": "odd", "text": "لأ لأ لأ", "expect": "no_crash"}
+{"cat": "odd", "text": "ايوه ايوه", "expect": "no_crash"}

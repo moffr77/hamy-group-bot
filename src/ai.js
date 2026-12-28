@@ -74,8 +74,18 @@ const FEWSHOT = [
 /** اختبار مباشر للموديل بنفس الـsystem prompt والأمثلة الحية — مش بيبعت تيليجرام. */
 export async function probeModel(env, { text } = {}) {
   const messages = [{ role: 'system', content: SYSTEM_PROMPT }, ...FEWSHOT, { role: 'user', content: String(text || '').slice(0, 400) }];
-  const res = await callGroq(env, messages, { temperature: 0.8, maxTokens: 150 });
-  return { ok: Boolean(res?.ok), text: String(res?.text || '').trim(), error: res?.error || null };
+  // نفس سلسلة المزوّدين الحقيقية: لو Groq وقع أو رجّع 429 نكمّل على اللي بعده.
+  let last = 'none';
+  for (const name of providerChain(env)) {
+    const caller = CALLERS[name];
+    if (!caller) continue;
+    const res = await caller(env, messages).catch((e) => ({ ok: false, error: String(e).slice(0, 60) }));
+    if (res?.ok && String(res.text || '').trim()) {
+      return { ok: true, text: String(res.text).trim(), provider: name, error: null };
+    }
+    last = `${name}:${res?.error || 'empty'}`;
+  }
+  return { ok: false, text: '', provider: null, error: last };
 }
 
 const LIMIT_PER_MINUTE = 20;
