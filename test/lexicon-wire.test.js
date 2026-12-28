@@ -166,3 +166,30 @@ test('عضو كتب رسالة → كتم @يوزره وبعدها الغاء ا
   assert.ok(restricted.length >= 1, 'نداء فك الكتم اتبعت');
   assert.equal(restricted[0].body.user_id, MEMBER_ID);
 });
+
+test('كل أمر إداري بيقبل @يوزرنيم من السجل الدائم (مش من كاش الجروب)', async () => {
+  const { env, chat, calls } = await setup();
+  const ID = 7125429383;
+  const { rememberUser } = await import('../src/store.js');
+  // عضو اتكتم قبل كده في جروب تاني، فالبوت عارفه في السجل بس مش في members هنا
+  await rememberUser(env, { id: ID, username: 'MADMAD_MIDO', first_name: 'ميدو' }, 'cmd:mute');
+  const SKIP = ['sendMessage', 'sendPhoto', 'getChatMember', 'getMe', 'getUserProfilePhotos', 'getChatAdministrators', 'getChat'];
+  const rows = [];
+  for (const cmd of ['كتم @MADMAD_MIDO', 'الغاء كتم @MADMAD_MIDO', 'طرد @MADMAD_MIDO', 'حظر @MADMAD_MIDO', 'الغاء حظر @MADMAD_MIDO']) {
+    const b = calls.length;
+    await handleUpdate(env, msg(chat, OWNER, cmd));
+    const api = calls.slice(b).filter((c) => !SKIP.includes(c.method)).map((c) => `${c.method}:${c.body.user_id ?? ''}`);
+    rows.push([cmd, api.join(',')]);
+  }
+  for (const [cmd, api] of rows) assert.ok(api.length > 0, `«${cmd}» مردّش بأي نداء: ${api}`);
+  // التحذير/الإنذار مالهمش نداء تيليجرام — لازم يطلع في رسالة فيها رقم التحذير
+  for (const cmd of ['انذار @MADMAD_MIDO', 'تحذير @MADMAD_MIDO']) {
+    const b = calls.length;
+    await handleUpdate(env, msg(chat, OWNER, cmd));
+    const out = calls.slice(b)
+      .filter((c) => c.method === 'sendMessage' || c.method === 'sendPhoto')
+      .map((c) => c.body.text || c.body.caption || '')
+      .join(' ');
+    assert.match(out, /تحذير|انذار|إنذار/, `«${cmd}» مطلعش تحذير: ${out.slice(0, 80)}`);
+  }
+});

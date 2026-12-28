@@ -1,6 +1,6 @@
 // Cyborg — بوت جروبات مستقل: Worker منفصل، توكن منفصل، تخزين منفصل.
 import { call, setWebhook, getWebhookInfo, getMe, sendMessage, leaveChat, deleteMessage, answerCallback, editMessage } from './tg.js';
-import { budget, first, all, getSettings, registerGroup, deactivateGroup, touchMember, addPoints, run, dbStatus, seenRecently, markSeen, cleanupState, noteHandlerError, bumpCommand, commandStats } from './store.js';
+import { budget, first, all, getSettings, registerGroup, deactivateGroup, touchMember, rememberUser, addPoints, run, dbStatus, seenRecently, markSeen, cleanupState, noteHandlerError, bumpCommand, commandStats } from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
 import { displayName, escapeHtml, floodKey, messageText, normalise } from './text.js';
 import { sendMainCard, sendWelcome } from './features.js';
@@ -100,6 +100,8 @@ function maybeTouch(env, chatId, user) {
   if (Date.now() - last < TOUCH_TTL_MS) return;
   touched.set(key, Date.now());
   if (touched.size > 5000) touched.clear();
+  // السجل الدائم بيتكتب مع أول رسالة — منه بيتحل اليوزرنيم لأي أمر إداري بعد كده.
+  rememberUser(env, user, 'chat').catch(() => {});
   return touchMember(env, chatId, user);
 }
 

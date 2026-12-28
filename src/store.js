@@ -435,3 +435,38 @@ export async function logGame(env, chatId, game, phase, { actor = null, target =
     ]);
   } catch {}
 }
+
+/** بيسجّل العضو في السجل الدائم (id + يوزرنيم + اسم + مصدر المعرفة). */
+export async function rememberUser(env, user, source = 'seen') {
+  if (!user || !user.id || user.is_bot) return;
+  const now = new Date().toISOString();
+  await run(
+    env,
+    `INSERT INTO known_users (user_id, username, first_name, source, seen_at)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET
+       username = COALESCE(NULLIF(excluded.username, ''), known_users.username),
+       first_name = COALESCE(NULLIF(excluded.first_name, ''), known_users.first_name),
+       source = excluded.source,
+       seen_at = excluded.seen_at`,
+    [user.id, user.username || '', user.first_name || '', source, now],
+  ).catch(() => {});
+}
+
+/** بيدوّر على عضو باليوزرنيم في السجل الدائم. */
+export async function findUserByName(env, handle) {
+  if (!handle) return null;
+  const row = await first(
+    env,
+    'SELECT user_id, username, first_name FROM known_users WHERE lower(username) = lower(?) ORDER BY seen_at DESC LIMIT 1',
+    [String(handle)],
+  ).catch(() => null);
+  if (!row?.user_id) return null;
+  return { id: row.user_id, username: row.username || null, first_name: row.first_name || null };
+}
+
+/** كل اليوزرنيمات اللي البوت عارفها لعضو (للعرض والتشخيص). */
+export async function userNamesFor(env, userId) {
+  const row = await first(env, 'SELECT username, first_name FROM known_users WHERE user_id = ?', [userId]).catch(() => null);
+  return row || null;
+}

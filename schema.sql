@@ -303,3 +303,14 @@ CREATE TABLE IF NOT EXISTS audio_jobs (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+-- سجل الأعضاء الدائم: كل عضو البوت عرف عنه حاجة (اتكلم · اتكتم · أدمن · اتحظر · اترقى).
+-- ده اللي بيتحل منه اليوزرنيم لأي أمر إداري، مش الكاش.
+CREATE TABLE IF NOT EXISTS known_users (
+  user_id    INTEGER PRIMARY KEY,
+  username   TEXT,
+  first_name TEXT,
+  source     TEXT,
+  seen_at    TEXT
+);
+CREATE INDEX IF NOT EXISTS known_users_name ON known_users(lower(username));

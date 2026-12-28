@@ -36,6 +36,8 @@ import {
   saveSettings,
   seenRecently,
   touchMember,
+  rememberUser,
+  findUserByName,
   topMembers,
   topMembersAll,
   warningsFor,
@@ -253,6 +255,9 @@ async function adminTarget(env, message) {
   const tag = (text.match(/@([A-Za-z0-9_]{4,32})/) || [])[1];
   if (tag) {
     const handle = tag.toLowerCase();
+    // ١) السجل الدائم: أي عضو البوت عرف عنه حاجة (اتكلم · اتكتم · أدمن · اتحظر).
+    const known = await findUserByName(env, handle);
+    if (known?.id) return known;
     const row = await first(
       env,
       'SELECT user_id, first_name, username FROM members WHERE chat_id = ? AND lower(username) = ?',
@@ -1117,10 +1122,20 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, secs ? `✅ وقت ${label} بقى <b>${ar(secs)}</b> ثانية.` : `✅ ${label} بقى من غير تايمر.`);
   }
 
-  if (raw === 'انذار' && message.reply_to_message) {
+  // ٢٠٢٦-١٢-٢٨ · الإنذار بيشتغل بالرد وباليوزرنيم وبالآيدي، ومكتوب فيه السبب.
+  if (strict?.action === 'warn' || /^(انذار|إنذار|تحذير)(\s|$)/.test(raw)) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
-    const res = await warnMember(env, chatId, message.reply_to_message.from, settings);
-    return sendTargetCard(env, chatId, message.reply_to_message.from, res.text, res.hit ? '' : `⚠️ التحذيرات: ${ar(res.warnings)} من ${ar(settings.warn_limit || 3)}`);
+    const target = await adminTarget(env, message);
+    if (!target) {
+      const asked = (messageText(message).match(/@([A-Za-z0-9_]{4,32})/) || [])[1];
+      if (!asked) return { ok: true };
+      return sendMessage(env, user.id, `مش لاقي <b>@${escapeHtml(asked)}</b> — اعملي رد على رسالة منه واكتب الأمر، أو ابعت الآيدي.`);
+    }
+    await rememberUser(env, { id: target.id, username: target.username, first_name: target.first_name }, 'cmd:warn');
+    const res = await warnMember(env, chatId, target, settings);
+    const reason = (raw.replace(/^(انذار|إنذار|تحذير)/, '').replace(/@[A-Za-z0-9_]{4,32}/, '').replace(/\d{5,15}/, '').trim()) || 'أمر من مشرف';
+    const head = `⚠️ <b>إنذار — تحذير ${ar(res.warnings || settings.warn_limit || 3)} من ${ar(settings.warn_limit || 3)}</b> — السبب: ${escapeHtml(reason)}`;
+    return sendTargetCard(env, chatId, target, res.hit ? res.text : head, res.hit ? head : '');
   }
 
   if ((raw === 'كارت' || raw === 'عضو') && message.reply_to_message) {
@@ -1341,6 +1356,8 @@ export async function handleCommand(env, message, ctx) {
     else if (adminAction === 'unban') res = await unbanMember(env, chatId, target.id);
     else if (adminAction === 'promote') res = await promoteMember(env, chatId, target.id, PROMOTE_RIGHTS);
     else res = await demoteMember(env, chatId, target.id);
+    // ٢٠٢٦-١٢-٢٨ · السجل بيتكتب وقت التنفيذ كمان، عشان «الغاء كتم @يوزر» يلاقيه بعدين.
+    await rememberUser(env, { id: target.id, username: target.username, first_name: target.first_name }, `cmd:${adminAction}`);
     const label = { mute: 'كتم', unmute: 'الغاء كتم', kick: 'طرد', ban: 'حظر', unban: 'الغاء حظر', promote: 'رفع مشرف', demote: 'تنزيل مشرف' }[adminAction];
     // فشل التنفيذ بيتبعت في الخاص لصاحب الأمر — الجروب مش مكانه.
     if (!res?.ok) return sendMessage(env, user.id, adminFail(label, displayName(target), res));
