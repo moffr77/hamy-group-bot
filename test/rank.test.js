@@ -25,21 +25,21 @@ test('رتبتي: العضو العادي بيشوف «عضو»', async () => {
   const { env, chat, calls } = await fresh();
   await handleUpdate(env, msg(chat, MEMBER, 'رتبتي'));
   const reply = lastReply(calls);
-  assert.match(reply, /رتبتك: <b>عضو<\/b>/);
+  assert.match(reply, /<b>عضو<\/b>/);
   assert.doesNotMatch(reply, /أدمن/, 'العضو مش أدمن');
 });
 
 test('رتبتي: الأدمن بيشوف «أدمن عادي»', async () => {
   const { env, chat, calls } = await fresh();
   await handleUpdate(env, msg(chat, ADMIN, 'رتبتي'));
-  assert.match(lastReply(calls), /رتبتك: <b>أدمن عادي<\/b>/);
+  assert.match(lastReply(calls), /<b>أدمن عادي<\/b>/);
 });
 
 test('رتبتي: صاحب البوت بيشوف «المالك» مش «أدمن عادي»', async () => {
   const { env, chat, calls } = await fresh();
   await handleUpdate(env, msg(chat, OWNER, 'رتبتي'));
   const reply = lastReply(calls);
-  assert.match(reply, /رتبتك: <b>المالك<\/b>/);
+  assert.match(reply, /<b>المالك<\/b>/);
   assert.doesNotMatch(reply, /أدمن عادي/, 'المالك مش أدمن عادي');
 });
 
@@ -59,7 +59,7 @@ test('رتبتي: مالك الجروب (creator) بيشوف «مالك الجر
   } finally {
     globalThis.fetch = real;
   }
-  assert.match(lastReply(calls), /رتبتك: <b>مالك الجروب<\/b>/);
+  assert.match(lastReply(calls), /<b>مالك الجروب<\/b>/);
 });
 
 test('رتبتي: لو تيليجرام رفض، البوت بيقول إنه مش عارف بدل ما يخمّن', async () => {
@@ -71,7 +71,7 @@ test('رتبتي: لو تيليجرام رفض، البوت بيقول إنه م
     globalThis.__fail = null;
   }
   const reply = lastReply(calls);
-  assert.match(reply, /مش عارف أتأكد من رتبتك/);
+  assert.match(reply, /تيليجرام/);
   assert.doesNotMatch(reply, /<b>عضو<\/b>/, 'مفيش تخمين');
 });
 
@@ -90,7 +90,7 @@ test('رتبتي: اللي مش في الجروب بياخد رد صريح', asy
   } finally {
     globalThis.fetch = real;
   }
-  assert.match(lastReply(calls), /مش عضو في الجروب/);
+  assert.match(lastReply(calls), /مش في الجروب/);
 });
 
 test('رتبتي: قراءة بس — مفيش ترقية ولا كتم ولا طرد ولا حذف', async () => {

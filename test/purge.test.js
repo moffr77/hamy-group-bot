@@ -27,7 +27,7 @@ test('مسح: العضو العادي بيترفض ومفيش أي حذف', asyn
   const { env, chat, calls } = await fresh();
   for (let i = 1; i <= 5; i += 1) await logMessage(env, chat, 100 + i, MEMBER);
   await handleUpdate(env, msg(chat, MEMBER, 'مسح 3'));
-  assert.match(lastText(calls), /للأدمن بس/);
+  assert.match(lastText(calls), /أدمن/, 'الرد بيقول إنها للأدمن');
   assert.equal(sent(calls, 'deleteMessages').length, 0, 'مفيش نداء حذف');
 });
 
@@ -37,7 +37,7 @@ test('مسح ١٠٠: الأدمن بيمسح من السجل، والعدد ال
   await handleUpdate(env, msg(chat, ADMIN, 'مسح 100'));
   const call = sent(calls, 'deleteMessages')[0];
   assert.equal(call.body.message_ids.length, 100, '١٠٠ آي دي في النداء الواحد');
-  assert.match(lastText(calls), /مسح <b>100<\/b> من <b>100<\/b> رسالة/);
+  assert.match(lastText(calls), /<b>100<\/b>/, 'العدد اللي اتمسح ظاهر في الرد');
   // الـ١٠٠ اللي اتمسحوا اتشالوا من السجل؛ فضل ٢٠ + رسالة الأمر نفسها
   assert.equal((await recentIds(env, chat, 500)).length, 21, 'الـ١٠٠ اللي اتمسحوا اتشالوا من السجل');
 });
@@ -62,7 +62,7 @@ test('مسح: رسايل أقدم من ٤٨ ساعة مابتتبعتش لتيل
   const call = sent(calls, 'deleteMessages')[0];
   assert.ok(call.body.message_ids.includes(901), 'الحديث اتبعت');
   assert.ok(!call.body.message_ids.includes(900), 'القديم ماتبعتش لتيليجرام');
-  assert.match(lastText(calls), /أقدم من ٤٨ ساعة/);
+  assert.match(lastText(calls), /٤٨ ساعة/, 'بيقول إن فيه رسايل أقدم من ٤٨ ساعة');
 });
 
 test('مسح ٥٠٠+: بيطلب تأكيد الأول، ومفيش حذف قبل الضغط', async () => {
@@ -88,7 +88,7 @@ test('مسح: «مسح 1000» بالأرقام العربية كمان شغال�
   const { env, chat, calls } = await fresh();
   for (let i = 1; i <= 20; i += 1) await logMessage(env, chat, 3000 + i, MEMBER);
   await handleUpdate(env, msg(chat, ADMIN, 'مسح ١٠'));
-  assert.match(lastText(calls), /مسح <b>10<\/b>/);
+  assert.match(lastText(calls), /<b>10<\/b>/, 'الرقم العربي اتحول لاتيني واتنفذ');
   await handleUpdate(env, msg(chat, ADMIN, 'مسح 99999'));
   assert.match(lastText(calls), /أكبر عدد/);
 });

@@ -68,6 +68,7 @@ import {
 } from './arena.js';
 import { isOwner, primaryOwnerId } from './owner.js';
 import { CONFIRM_FROM, MAX_PURGE, purgeMessages } from './purge.js';
+import { newJob, resolveVideo, writeRequest } from './audio.js';
 import { startKhyarak, khyarakCallback, khyarakNext } from './khyarak.js';
 import { CARD, PRIVATE_QUICK, addButton, backButton, editCard, groupsCard, sendCard } from './cards.js';
 import { card as themed, btn, backRow, pairs } from './theme.js';
@@ -79,7 +80,7 @@ import {
   openDashboard,
   openGroupPanel,
 } from './panel.js';
-import { G, V, ar, greeting, pick } from './voice.js';
+import { G, V, ar, AUDIO_LINES, greeting, pick, PURGE_LINES, RANK_LINES } from './voice.js';
 import {
   PAGE_COUNT,
   menuText,
@@ -154,11 +155,20 @@ const toLatinDigits = (t) => String(t || '').replace(/[٠-٩]/g, (d) => String(A
 
 export async function runPurge(env, chatId, n, user) {
   const res = await purgeMessages(env, chatId, n);
-  const lines = [`🧹 <b>${escapeHtml(displayName(user))}</b> مسح <b>${ar(res.deleted)}</b> من <b>${ar(res.found)}</b> رسالة في <b>${ar(res.seconds)}</b> ثانية.`];
-  if (res.found < n) lines.push(`سجلي فيه ${ar(res.found)} رسالة بس في آخر ٤٨ ساعة.`);
-  if (res.older) lines.push(`وفيه ${ar(res.older)} رسالة أقدم من ٤٨ ساعة — تيليجرام مش بيسمح بمسحها.`);
-  if (res.failed) lines.push(`⚠️ تيليجرام رفض ${ar(res.failed)} رسالة.`);
-  return sendMessage(env, chatId, lines.join('\n'));
+  const who = escapeHtml(displayName(user));
+  // المعلومة الأول وبعدين الهزار — اللي بيمسح عايز يعرف العدد قبل أي حاجة.
+  if (!res.found) return sendMessage(env, chatId, pick(PURGE_LINES.none)());
+  if (res.deleted && !res.failed) {
+    const line = pick(PURGE_LINES.done)(ar(n), ar(res.deleted), ar(res.found), ar(res.seconds));
+    const extra = [];
+    if (res.found < n) extra.push(`سجلي فيه ${ar(res.found)} رسالة بس في آخر ٤٨ ساعة.`);
+    if (res.older) extra.push(`وفيه ${ar(res.older)} رسالة أقدم من ٤٨ ساعة — تيليجرام مش بيسمح بمسحها.`);
+    return sendMessage(env, chatId, [line, ...extra].join('\n'));
+  }
+  if (res.failed) {
+    return sendMessage(env, chatId, `${pick(PURGE_LINES.fail)(who)}\nاتمسح ${ar(res.deleted)} وفشل ${ar(res.failed)}.`);
+  }
+  return sendMessage(env, chatId, pick(PURGE_LINES.none)());
 }
 
 async function canPurge(env, chatId, userId) {
@@ -172,25 +182,16 @@ export async function sendMyRank(env, chatId, user) {
   if (!user?.id) {
     return sendMessage(env, chatId, 'مش عارف أقرا مين إنت — ابعت «رتبتي» تاني من حسابك.');
   }
-  const who = `<b>${escapeHtml(displayName(user))}</b>`;
-  if (isOwner(env, user.id)) {
-    return sendMessage(env, chatId, `${who}\n👑 رتبتك: <b>المالك</b> — صاحب البوت، مش أدمن جروب عادي.`);
-  }
+  const who = escapeHtml(displayName(user));
+  if (isOwner(env, user.id)) return sendMessage(env, chatId, pick(RANK_LINES.owner)(who));
   const res = await getChatMember(env, chatId, user.id);
-  if (!res?.ok) {
-    return sendMessage(env, chatId, `${who}\nمش عارف أتأكد من رتبتك دلوقتي — تيليجرام مش راضي يرد. جرّب تاني بعد شوية.`);
-  }
+  if (!res?.ok) return sendMessage(env, chatId, pick(RANK_LINES.unknown)(who));
   const status = res.result?.status;
-  const lines = {
-    creator: '👑 رتبتك: <b>مالك الجروب</b>',
-    administrator: '🛡 رتبتك: <b>أدمن عادي</b>',
-    member: '👤 رتبتك: <b>عضو</b>',
-    restricted: '👤 رتبتك: <b>عضو</b> — بس عليك قيود من إدارة الجروب.',
-    left: '🚪 إنت مش عضو في الجروب ده دلوقتي.',
-    kicked: '🚪 إنت مش عضو في الجروب ده دلوقتي.',
-  };
-  const line = lines[status] || `❔ مش عارف رتبتك في الجروب ده (تيليجرام رجّع حالة: ${escapeHtml(String(status || 'مجهولة'))}).`;
-  return sendMessage(env, chatId, `${who}\n${line}`);
+  if (status === 'creator') return sendMessage(env, chatId, pick(RANK_LINES.creator)(who));
+  if (status === 'administrator') return sendMessage(env, chatId, pick(RANK_LINES.admin)(who));
+  if (status === 'member' || status === 'restricted') return sendMessage(env, chatId, pick(RANK_LINES.member)(who));
+  if (status === 'left' || status === 'kicked') return sendMessage(env, chatId, pick(RANK_LINES.left)(who));
+  return sendMessage(env, chatId, pick(RANK_LINES.unknown)(who));
 }
 
 // ---------------- panel ----------------
@@ -1373,7 +1374,7 @@ export async function handleCommand(env, message, ctx) {
   const purgeMatch = purgeText.match(/^(?:مسح|امسح|احذف) (\d{1,5})$/);
   if (purgeMatch) {
     if (!(await canPurge(env, chatId, user.id))) {
-      return sendMessage(env, chatId, `${escapeHtml(displayName(user))}، الأمر ده للأدمن بس — إنت مش أدمن في الجروب هنا.`);
+      return sendMessage(env, chatId, pick(PURGE_LINES.denied)(escapeHtml(displayName(user))));
     }
     const n = Number(purgeMatch[1]);
     if (!n) return sendMessage(env, chatId, 'اكتب رقم صحيح: مسح 100');
@@ -1389,6 +1390,17 @@ export async function handleCommand(env, message, ctx) {
       });
     }
     return runPurge(env, chatId, n, user);
+  }
+
+  // 2026-12-28 · «يوت <اسم أو لينك>»: البحث هنا في الوركر، والتنزيل على GitHub Actions.
+  if (/^(?:يوت|yoot|song)\s+\S/.test(messageText(message).trim())) {
+    const q = messageText(message).trim().replace(/^(?:يوت|yoot|song)\s+/i, '').trim().slice(0, 120);
+    const found = await resolveVideo(q);
+    if (!found) return sendMessage(env, chatId, pick(AUDIO_LINES.notFound)(escapeHtml(q)));
+    const id = await newJob(env, { chatId, userId: user.id, query: q });
+    const wrote = await writeRequest(env, id, { id, url: found.url, query: q, chat_id: chatId });
+    if (!wrote) return sendMessage(env, chatId, pick(AUDIO_LINES.broken)());
+    return sendMessage(env, chatId, pick(AUDIO_LINES.queued)(escapeHtml(q)));
   }
 
   if (raw === 'توب') {

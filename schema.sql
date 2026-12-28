@@ -290,3 +290,16 @@ CREATE TABLE IF NOT EXISTS msg_log (
   PRIMARY KEY (chat_id, message_id)
 );
 CREATE INDEX IF NOT EXISTS msg_log_chat ON msg_log(chat_id, message_id DESC);
+
+-- طلبات «يوت»: الحالة في الداتابيز، والملف في الريبو هو اللي بيشغّل الـworkflow.
+CREATE TABLE IF NOT EXISTS audio_jobs (
+  id         TEXT PRIMARY KEY,
+  chat_id    TEXT NOT NULL,
+  user_id    INTEGER,
+  query      TEXT NOT NULL,
+  status     TEXT NOT NULL DEFAULT 'pending',
+  url        TEXT,
+  error      TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);

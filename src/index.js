@@ -9,6 +9,7 @@ import { GROUP_WELCOME, sendCard } from './cards.js';
 import { handleConfessionDm } from './games.js';
 import { handleFileMessage } from './files.js';
 import { logMessage, pruneLog } from './purge.js';
+import { pollAudioJobs, resolveVideo, newJob, writeRequest } from './audio.js';
 import { handlePanelCallback, handlePanelText } from './panel.js';
 import { runDaily } from './daily.js';
 import { isChatAdmin } from './admins.js';
@@ -699,6 +700,18 @@ export default {
         const res = await purgeMessages(env, CHAT, n);
         return Response.json({ action, ...res });
       }
+      if (action === 'audio') {
+        const q = String(url.searchParams.get('q') || '').trim();
+        const found = await resolveVideo(q);
+        if (!found) return Response.json({ action, q, found: false });
+        const id = await newJob(env, { chatId: CHAT, userId: 0, query: q });
+        const wrote = await writeRequest(env, id, { id, url: found.url, query: q, chat_id: CHAT });
+        return Response.json({ action, q, found, via: found.via, url: found.url, id, wrote });
+      }
+      if (action === 'audiocheck') {
+        const res = await pollAudioJobs(env);
+        return Response.json({ action, res });
+      }
       if (action === 'raw') {
         // فحص حد تيليجرام نفسه: بنبعت النداء زي ما هو وبنجيب رد تيليجرام.
         const ids = String(url.searchParams.get('ids') || '').split(',').map((x) => Number(x)).filter(Boolean);
@@ -761,6 +774,8 @@ export default {
       ctx.waitUntil(cronTask(env, 'quiz_timeout', import('./autoquiz.js').then((m) => m.closeExpiredCards(env))));
       // نفس الحكاية لألعاب الأرينا اللي ليها تايمر (سؤال / صح-غلط).
       ctx.waitUntil(cronTask(env, 'game_timeout', import('./gamestate.js').then((m) => m.gameTimeout(env))));
+      // طلبات «يوت»: بنشوف لو الـworkflow خلّص وبنبعت الأغنية.
+      ctx.waitUntil(cronTask(env, 'audio', pollAudioJobs(env)));
       return;
     }
     // النشر المجدول مش هنا: كرون الدقيقة الواحدة هو المسؤول عنه، والاستدعاء التاني
