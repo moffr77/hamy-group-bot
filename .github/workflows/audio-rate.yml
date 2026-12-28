@@ -51,26 +51,34 @@ jobs:
           python3 - "$F" <<'PYEOF'
           import sys
           p = sys.argv[1]
-          s = open(p, 'rb').read().replace(b'\r\n', b'\n').replace(b'\r', b'\n')
-          if b'\t' in s and not s.lstrip().startswith(b'# Netscape'):
-              s = b'# Netscape HTTP Cookie File\n' + s
-          open(p, 'wb').write(s)
-          lines = s.decode('utf-8', 'replace').split('\n')
-          good, bad = [], 0
-          for l in lines:
+          raw = open(p, 'rb').read().replace(b'\r\n', b'\n').replace(b'\r', b'\n').decode('utf-8', 'replace')
+          out = []
+          for l in raw.split('\n'):
               if not l.strip():
                   continue
               if l.startswith('#'):
-                  good.append(l)
+                  out.append(l)
                   continue
               if l.count('\t') == 6:
-                  good.append(l)
+                  out.append(l)
+                  continue
+              parts = l.split()
+              if len(parts) >= 7:
+                  out.append('\t'.join(parts[:6] + [' '.join(parts[6:])]))
+              elif out and not out[-1].startswith('#'):
+                  merged = out[-1] + l.strip()
+                  mp = merged.split()
+                  out[-1] = '\t'.join(mp[:6] + [' '.join(mp[6:])]) if len(mp) >= 7 else merged
               else:
-                  bad += 1
+                  out.append(l)
+          good = [l for l in out if l.startswith('#') or l.count('\t') == 6]
+          bad = len([l for l in out if not l.startswith('#') and l.count('\t') != 6])
           s = ('\n'.join(good) + '\n').encode()
           open(p, 'wb').write(s)
-          rows = [l for l in good if l and not l.startswith('#')]
+          rows = [l for l in good if not l.startswith('#')]
+          names = sorted({r.split('\t')[5] for r in rows})
           print('cookies.txt bytes=%d entries=%d dropped_malformed=%d' % (len(s), len(rows), bad))
+          print('names: ' + ','.join(names[:40]))
           print('has __Secure-3PSID=%s | has LOGIN_INFO=%s | has SAPISID=%s' % (
               any('__Secure-3PSID' in r for r in rows),
               any('LOGIN_INFO' in r for r in rows),
