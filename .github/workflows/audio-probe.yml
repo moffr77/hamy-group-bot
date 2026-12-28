@@ -1,7 +1,11 @@
 # فحص: هل yt-dlp بيشتغل من رانر GitHub (مجاني) ولا يوتيوب بيحظره؟
 # بيتشغل بالإيد بس (workflow_dispatch) وبينزّل مقطع تجريبي ويطبع الحجم والوقت.
 name: audio-probe
+# تحديث: 2026-12-28 — تشغيل تلقائي عند تعديل الملف (توكن الدفع مش مسموح له dispatch)
 on:
+  push:
+    paths:
+      - '.github/workflows/audio-probe.yml'
   workflow_dispatch:
     inputs:
       url:
