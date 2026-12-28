@@ -73,10 +73,12 @@ jobs:
                   out.append(l)
           good = [l for l in out if l.startswith('#') or l.count('\t') == 6]
           bad = len([l for l in out if not l.startswith('#') and l.count('\t') != 6])
+          if not good or not good[0].startswith('#'):
+              good.insert(0, '# Netscape HTTP Cookie File')
           s = ('\n'.join(good) + '\n').encode()
           open(p, 'wb').write(s)
-          rows = [l for l in good if not l.startswith('#')]
-          names = sorted({r.split('\t')[5] for r in rows})
+          rows = [l.replace('#HttpOnly_', '', 1) for l in good if not l.startswith('#') or l.startswith('#HttpOnly_')]
+          names = sorted({r.split('\t')[5] for r in rows if r.count('\t') == 6})
           print('cookies.txt bytes=%d entries=%d dropped_malformed=%d' % (len(s), len(rows), bad))
           print('names: ' + ','.join(names[:40]))
           print('has __Secure-3PSID=%s | has LOGIN_INFO=%s | has SAPISID=%s' % (
