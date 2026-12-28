@@ -22,7 +22,8 @@ jobs:
         run: |
           curl -fsSL https://deno.land/install.sh | sh -s -- -y >/dev/null
           echo "$HOME/.deno/bin" >> "$GITHUB_PATH"
-      - run: python -m pip install --quiet --upgrade "yt-dlp[default]" yt-dlp-ejs
+      - name: yt-dlp nightly
+        run: python -m pip install --quiet --upgrade --pre "yt-dlp[default]" yt-dlp-ejs
       - name: تنزيل الطلبات ورفع الصوت
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -54,9 +55,11 @@ jobs:
               try:
                   # يوتيوب بيحظر رانرات GitHub ساعات («Sign in to confirm you're not a bot»)،
                   # فبنجرب كذا عميل وكذا مرة قبل ما نقول فشل.
-                  attempts = [[], ['--extractor-args', 'youtube:player_client=tv'],
-                              ['--extractor-args', 'youtube:player_client=android_vr'],
-                              ['--extractor-args', 'youtube:player_client=web_embedded']]
+                  attempts = [['--extractor-args', 'youtube:player_client=tv_embedded,mweb,web_embedded'],
+                              ['--extractor-args', 'youtube:player_client=android_vr', '-6'],
+                              ['--extractor-args', 'youtube:player_client=tv_embedded', '-6'],
+                              ['-6'],
+                              []]
                   last_err = ''
                   ok = False
                   for extra in attempts:
