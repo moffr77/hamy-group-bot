@@ -2,6 +2,7 @@
 // بس هنا على اللي البوت بيبعته فعلًا. أي سؤال بيخالف بوابة، السكربت بيرجّع فشل
 // (والـCI والنشر بيقفوا عليه) وبيطبع أول أمثلة عشان الإصلاح يبقى واضح.
 import { BANK } from '../src/bank.js';
+import { KHYARAK } from '../src/khyarak-data.js';
 
 const ARABIC = /[\u0621-\u064A]/g;
 // تعبير رياضي برمز بين رقمين: ده اللي بيتقلب في العربي RTL لو اتبعت زي ما هو
@@ -78,6 +79,53 @@ for (const q of BANK) {
   else seen.set(key, true);
 }
 if (dupes.length) failures.push({ gate: 'مفيش سؤال متكرر', count: dupes.length, hint: 'نفس نص السؤال موجود أكتر من مرة', examples: dupes.slice(0, 3) });
+
+// ---------------- بوابات «لو خيروك» ----------------
+// نفس مبدأ بوابات البنك: أي سؤال ناقص أو مكرر أو شبه سؤال تاني بيوقف النشر.
+const khyFailures = [];
+{
+  const cats = Object.keys(KHYARAK);
+  const all = cats.flatMap((c) => KHYARAK[c].map((q) => ({ c, ...q })));
+  if (cats.length < 10) khyFailures.push({ gate: 'لو خيروك: ١٠ أقسام على الأقل', count: cats.length, hint: 'الأقسام قلت' });
+  const bad = all.filter((q) => typeof q.a !== 'string' || typeof q.b !== 'string' || !q.a.trim() || !q.b.trim() || q.a.trim() === q.b.trim());
+  if (bad.length) khyFailures.push({ gate: 'لو خيروك: اختيارين نص ومختلفين', count: bad.length, hint: 'اختيار فاضي أو الاتنين نفس الكلام', examples: bad.slice(0, 3).map((q) => `${q.a} | ${q.b}`) });
+  const latin = all.filter((q) => !(q.a.match(ARABIC) || []).length || !(q.b.match(ARABIC) || []).length);
+  if (latin.length) khyFailures.push({ gate: 'لو خيروك: الاختيارات عربي', count: latin.length, hint: 'اختيار مش عربي', examples: latin.slice(0, 3).map((q) => `${q.a} | ${q.b}`) });
+  const seenK = new Map();
+  const dupK = [];
+  for (const q of all) {
+    const key = (q.a + '|' + q.b).replace(/\s+/g, ' ').trim();
+    if (seenK.has(key)) dupK.push(key);
+    else seenK.set(key, true);
+  }
+  if (dupK.length) khyFailures.push({ gate: 'لو خيروك: مفيش سؤال مكرر', count: dupK.length, hint: 'نفس السؤال مرتين', examples: dupK.slice(0, 3) });
+  // تشابه: نسبة الكلمات المشتركة (Jaccard) فوق ٠٫٨ يبقى السؤالين شبه بعض
+  const norm = (t) => t.replace(/[^\u0621-\u064A0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const toks = (t) => new Set(norm(t).split(' ').filter((w) => w.length > 1));
+  const close = [];
+  for (let i = 0; i < all.length; i++) {
+    const A = toks(all[i].a + ' ' + all[i].b);
+    for (let j = i + 1; j < all.length; j++) {
+      const B = toks(all[j].a + ' ' + all[j].b);
+      let inter = 0;
+      for (const w of A) if (B.has(w)) inter++;
+      const union = A.size + B.size - inter;
+      if (union && inter / union > 0.8) close.push(`${all[i].a} | ${all[i].b} ≈ ${all[j].a} | ${all[j].b}`);
+    }
+  }
+  if (close.length) khyFailures.push({ gate: 'لو خيروك: مفيش سؤالين متشابهين', count: close.length, hint: 'تشابه كلمات فوق ٨٠٪', examples: close.slice(0, 3) });
+  const thin = cats.filter((c) => KHYARAK[c].length < 12);
+  if (thin.length) khyFailures.push({ gate: 'لو خيروك: ١٢ سؤال على الأقل في كل قسم', count: thin.length, hint: 'قسم فيه أقل من ١٢', examples: thin });
+  if (!khyFailures.length) console.log(`✔ بوابات «لو خيروك» عدّت: ${all.length} سؤال، ${cats.length} أقسام، ٦ بوابات.`);
+  else {
+    console.error(`❌ بوابات «لو خيروك»: ${khyFailures.length} بوابة فشلت — البنك ${all.length} سؤال`);
+    for (const f of khyFailures) {
+      console.error(`\n- ${f.gate}: ${f.count} — ${f.hint}`);
+      for (const ex of f.examples || []) console.error(`    مثال: ${ex}`);
+    }
+    process.exit(1);
+  }
+}
 
 if (failures.length) {
   console.error(`❌ بوابات بنك الأسئلة: ${failures.length} بوابة فشلت من ${gates.length + 1} — البنك ${BANK.length} سؤال`);

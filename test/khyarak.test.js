@@ -21,11 +21,11 @@ async function fresh() {
   return { ...box, chat };
 }
 
-test('لو خيروك: البنك 120 سؤال، 10 أقسام، مفيش تكرار ومفيش سؤال ناقص', () => {
+test('لو خيروك: البنك 240 سؤال، 10 أقسام، مفيش تكرار ومفيش سؤال ناقص', () => {
   const cats = Object.keys(KHYARAK);
   assert.equal(cats.length, 10, 'عشرة أقسام');
   const all = cats.flatMap((c) => KHYARAK[c]);
-  assert.equal(all.length, 120, '120 سؤال');
+  assert.equal(all.length, 240, '240 سؤال');
   const seen = new Set();
   for (const q of all) {
     assert.equal(typeof q.a, 'string', 'اختيار أ نص');
