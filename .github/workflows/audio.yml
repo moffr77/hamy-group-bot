@@ -52,20 +52,23 @@ jobs:
               target = req.get('url') or ('ytsearch1:' + str(req.get('query', '')))
               started = time.time()
               try:
-                  subprocess.run(['yt-dlp', '-x', '--audio-format', 'mp3', '--audio-quality', '5',
+                  subprocess.run(['yt-dlp', '-f', 'bestaudio[ext=m4a]/bestaudio',
                                   '--no-playlist', '--max-filesize', '40M', '--js-runtimes', 'deno',
                                   '-o', rid + '.%(ext)s', target],
                                  check=True, capture_output=True, text=True, timeout=300)
-                  out = rid + '.mp3'
+                  import glob
+                  files = glob.glob(rid + '.*')
+                  out = files[0]
+                  ext = os.path.splitext(out)[1].lstrip('.') or 'm4a'
                   size = os.path.getsize(out)
                   data = open(out, 'rb').read()
                   up = urllib.request.Request(
-                      f'https://uploads.github.com/repos/{repo}/releases/{rel["id"]}/assets?name={rid}.mp3',
+                      f'https://uploads.github.com/repos/{repo}/releases/{rel["id"]}/assets?name={rid}.{ext}',
                       method='POST', data=data,
-                      headers={'Authorization': f'Bearer {tok}', 'Content-Type': 'audio/mpeg',
+                      headers={'Authorization': f'Bearer {tok}', 'Content-Type': 'audio/mp4',
                                'Accept': 'application/vnd.github+json'})
                   asset = json.loads(urllib.request.urlopen(up).read())
-                  done = {'id': rid, 'ok': True, 'url': asset['browser_download_url'],
+                  done = {'id': rid, 'ok': True, 'url': asset['browser_download_url'], 'ext': ext,
                           'size': size, 'seconds': round(time.time() - started, 1)}
               except Exception as e:
                   tail = (getattr(e, 'stderr', '') or getattr(e, 'output', '') or '')[-400:]
