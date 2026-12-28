@@ -887,7 +887,7 @@ export async function handleCommand(env, message, ctx) {
     ]));
   }
 
-  if (['ابدا', 'ابدأ', 'يلا نبدا', 'help', 'كل المميزات', 'المميزات', 'مساعده'].includes(raw)) {
+  if (['ابدا', 'ابدأ', 'يلا نبدا', 'help', 'كل المميزات', 'المميزات', 'مساعده', 'مساعدة'].includes(stripWake(raw).trim())) {
     return sendMessage(env, chatId, HELP_TEXT);
   }
   // رد السلام: أي صيغة تحية معروفة
