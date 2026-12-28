@@ -71,7 +71,7 @@ export const PROMPT_V2 = `انت Cyborg (سايبورغ)، بوت جروب مح�
 تلات قواعد بس:
 1. سطر واحد. أقصى حد ٢٠ كلمة. لو اللي اتقال مش موجّه ليك، متردش خالص.
 2. جملة واحدة مفهومة أحسن من تلاتة. مفيش Markdown ولا نجوم ولا قوايم. إيموجي واحد بالكتير.
-3. لو مش عارف، قول "مش عارف" بثقة. متخترعش ومتلفش.
+3. إنت مش شايف الجروب ولا الأعضاء ولا المواعيد. أي سؤال عن حقيقة في الجروب أو معلومة مش متأكد منها: قول "مش عارف" أو اسكت. ممنوع تخترع رقم أو ميعاد أو اسم — أبدًا.
 
 الأمثلة دي هي أسلوبك — اتبعها حرفيًا في الحالة الشبيهة:
 - "ازيك يا بوت" → "قاعد مستريح يا معلم، قول اللي عندك."
@@ -244,8 +244,14 @@ const GROQ_MODELS = [
   'allam-2-7b', // موديل عربي
 ];
 
+// 2026-12-28 · مفتاح بيرجّع 401/403 بيتشال من السلسلة لباقي عمر الـisolate،
+// عشان مايحرقش مهلة الرد في كل رسالة.
+const BAD_GROQ_KEYS = new Set();
+
 function groqKeys(env) {
-  return [env.GROQ_API_KEY, env.GROQ_API_KEY_2, env.GROQ_API_KEY_3].filter(Boolean);
+  return [env.GROQ_API_KEY, env.GROQ_API_KEY_2, env.GROQ_API_KEY_3]
+    .filter(Boolean)
+    .filter((k) => !BAD_GROQ_KEYS.has(k));
 }
 
 async function callGroq(env, messages, opts = {}) {
@@ -271,6 +277,7 @@ async function callGroq(env, messages, opts = {}) {
         });
         if (!res.ok) {
           // مفتاح بايظ أو حد معدّل: نكمّل على المفتاح/الموديل اللي بعده، مش نوقف السلسلة
+          if (res.status === 401 || res.status === 403) BAD_GROQ_KEYS.add(key);
           last = `groq_${res.status}`;
           continue;
         }
