@@ -71,3 +71,27 @@ test('التغذية من URL معطّلة لما المفتاح فاضي', asyn
   const off = await feedTask(env);
   assert.equal(off.skipped, 'off');
 });
+
+test('الكرون لو اشتغل مرتين في نفس الدقيقة البوست بيتبعت مرة واحدة بس', async () => {
+  const { env, calls } = makeEnv({ owner: 1 });
+  const now = new Date();
+  await enqueuePost(env, '<blockquote>آية</blockquote>\n\nhttps://youtu.be/y', new Date(now.getTime() - 60000).toISOString());
+  // الاتنين بيقروا نفس الطابور في نفس اللحظة — زي تريجر الدقيقة وتريجر العشر دقايق
+  const [a, b] = await Promise.all([sendDue(env, now), sendDue(env, now)]);
+  assert.equal(calls.filter((c) => c.method === 'sendMessage').length, 1, 'رسالة واحدة بس');
+  assert.equal(a.length + b.length, 1, 'عملية واحدة بس استلمت البوست');
+});
+
+test('لو البوست فشل، المحاولة التانية بتعيده من غير ما تكرره', async () => {
+  const { env, calls } = makeEnv({ owner: 1 });
+  const now = new Date();
+  await enqueuePost(env, 'بوست', new Date(now.getTime() - 60000).toISOString());
+  globalThis.__fail = { sendMessage: 'Too Many Requests: retry after 30' };
+  const first = await sendDue(env, now);
+  assert.equal(first[0].ok, false, 'فشل');
+  globalThis.__fail = null;
+  const afterRetryAt = new Date(Date.now() + 3 * 60 * 1000);
+  const second = await sendDue(env, afterRetryAt);
+  assert.equal(second[0].ok, true, 'نجح في المحاولة التانية');
+  assert.equal(calls.filter((c) => c.method === 'sendMessage').length, 2, 'محاولتين بالظبط');
+});

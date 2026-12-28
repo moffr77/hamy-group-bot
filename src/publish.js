@@ -39,7 +39,18 @@ export async function duePosts(env, now = new Date()) {
 export async function sendDue(env, now = new Date()) {
   const rows = await duePosts(env, now);
   const out = [];
+  const nowIso = now.toISOString();
   for (const row of rows) {
+    // استلام ذري: أول عملية بس هي اللي بتغيّر due_at، فلو الكرون اشتغل مرتين في نفس
+    // الدقيقة (تريجر الدقيقة + تريجر العشر دقايق) البوست مش بيتبعت مرتين.
+    const claimUntil = new Date(now.getTime() + 5 * 60 * 1000).toISOString();
+    const claim = await run(
+      env,
+      'UPDATE posts SET due_at = ? WHERE id = ? AND sent_at IS NULL AND error IS NULL AND due_at <= ?',
+      [claimUntil, row.id, nowIso],
+    );
+    const won = claim === true || (claim && claim.meta && claim.meta.changes === 1);
+    if (!won) continue;
     const res = await sendMessage(env, row.chat_id, row.body, {
       parse_mode: 'HTML',
       disable_web_page_preview: true,

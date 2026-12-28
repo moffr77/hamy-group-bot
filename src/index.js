@@ -708,7 +708,8 @@ export default {
       ctx.waitUntil(cronTask(env, 'game_timeout', import('./gamestate.js').then((m) => m.gameTimeout(env))));
       return;
     }
-    ctx.waitUntil(cronTask(env, 'posts', import('./publish.js').then((m) => m.sendDue(env))));
+    // النشر المجدول مش هنا: كرون الدقيقة الواحدة هو المسؤول عنه، والاستدعاء التاني
+    // في نفس الدقيقة كان ممكن يبعت نفس البوست مرتين.
     ctx.waitUntil(cronTask(env, 'feed', import('./publish.js').then((m) => m.feedTask(env))));
     ctx.waitUntil(cronTask(env, 'tags', drainTagQueue(env)));
     ctx.waitUntil(cronTask(env, 'reminders', drainReminders(env)));
