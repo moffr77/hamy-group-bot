@@ -3,9 +3,6 @@
 # بيتشغّل لما الملف ده نفسه يتعدّل.
 name: audio-rate
 on:
-  push:
-    paths:
-      - '.github/workflows/audio-rate.yml'
   workflow_dispatch:
 permissions:
   contents: write
@@ -38,12 +35,33 @@ jobs:
         env:
           YT_COOKIES: ${{ secrets.YT_COOKIES }}
         run: |
-          if [ -n "$YT_COOKIES" ]; then
-            printf '%s' "$YT_COOKIES" | base64 -d > "$RUNNER_TEMP/cookies.txt"
-            echo "cookies.txt bytes=$(wc -c < "$RUNNER_TEMP/cookies.txt") entries=$(grep -vc '^#' "$RUNNER_TEMP/cookies.txt" || true)"
-          else
-            echo "NO_YT_COOKIES_SECRET"
-          fi
+          if [ -z "$YT_COOKIES" ]; then echo "NO_YT_COOKIES_SECRET"; exit 0; fi
+          umask 077
+          F="$RUNNER_TEMP/cookies.txt"
+          case "$YT_COOKIES" in
+            '# Netscape HTTP Cookie File'*|*$'\t'*)
+              printf '%s\n' "$YT_COOKIES" > "$F" ;;
+            *)
+              if printf '%s' "$YT_COOKIES" | tr -d '\n\r' | base64 -d > "$F" 2>/dev/null; then
+                :
+              else
+                printf '%s\n' "$YT_COOKIES" > "$F"
+              fi ;;
+          esac
+          python3 - "$F" <<'PYEOF'
+          import sys
+          p = sys.argv[1]
+          s = open(p, 'rb').read().replace(b'\r\n', b'\n').replace(b'\r', b'\n')
+          if b'\t' in s and not s.lstrip().startswith(b'# Netscape'):
+              s = b'# Netscape HTTP Cookie File\n' + s
+          open(p, 'wb').write(s)
+          rows = [l for l in s.decode('utf-8', 'replace').split('\n') if l and not l.startswith('#')]
+          print('cookies.txt bytes=%d entries=%d' % (len(s), len(rows)))
+          print('has __Secure-3PSID=%s | has LOGIN_INFO=%s | has SAPISID=%s' % (
+              any('__Secure-3PSID' in r for r in rows),
+              any('LOGIN_INFO' in r for r in rows),
+              any('SAPISID' in r for r in rows)))
+          PYEOF
       - name: rate test
         run: |
           set +e
