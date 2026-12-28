@@ -1,0 +1,35 @@
+# فحص: هل yt-dlp بيشتغل من رانر GitHub (مجاني) ولا يوتيوب بيحظره؟
+# بيتشغل بالإيد بس (workflow_dispatch) وبينزّل مقطع تجريبي ويطبع الحجم والوقت.
+name: audio-probe
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'لينك يوتيوب'
+        required: false
+        default: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: تنزيل yt-dlp
+        run: python -m pip install --quiet --upgrade yt-dlp
+      - name: تنزيل الصوت
+        run: |
+          start=$(date +%s)
+          yt-dlp -f "bestaudio[ext=m4a]/bestaudio" --no-playlist -o "out.%(ext)s" "${{ inputs.url }}"
+          end=$(date +%s)
+          ls -l out.* || true
+          echo "SECONDS=$((end-start))" >> "$GITHUB_ENV"
+      - name: النتيجة
+        run: |
+          f=$(ls out.* | head -1)
+          echo "FILE=$f"
+          echo "BYTES=$(stat -c%s "$f")"
+          echo "SECONDS=$SECONDS"
+          file "$f"
