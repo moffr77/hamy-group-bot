@@ -34,6 +34,7 @@ jobs:
           echo "PING: $(curl -s http://127.0.0.1:4416/ping)"
       - name: rate test
         run: |
+          set +e
           mkdir -p audio-probe
           R=audio-probe/rate.md
           echo "# تقرير «يوت» على رانر GitHub" > "$R"
@@ -47,7 +48,7 @@ jobs:
               i=$((i+1))
               label="${cfg%%:*}"; args="${cfg#*:}"
               rm -f /tmp/o_$i.*
-              timeout 75 python -m yt_dlp -v -f 'bestaudio[ext=m4a]/bestaudio' --no-playlist \
+              timeout 60 python -m yt_dlp -v -f 'bestaudio[ext=m4a]/bestaudio' --no-playlist \
                 --max-filesize 40M --js-runtimes deno \
                 --extractor-args 'youtubepot-bgutilhttp:base_url=http://127.0.0.1:4416' \
                 --extractor-args "$args" \
