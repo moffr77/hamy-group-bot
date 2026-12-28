@@ -77,15 +77,16 @@ jobs:
                   for extra in attempts:
                       # PO token provider (HTTP) — بيتبعت مع كل محاولة
                       pot = ['--extractor-args', 'youtubepot-bgutilhttp:base_url=http://127.0.0.1:4416']
-                      cmd = ['yt-dlp', '-f', 'bestaudio[ext=m4a]/bestaudio',
+                      cmd = ['yt-dlp', '-v', '-f', 'bestaudio[ext=m4a]/bestaudio',
                              '--no-playlist', '--max-filesize', '40M', '--js-runtimes', 'deno',
                              '-o', rid + '.%(ext)s'] + pot + [target] + extra
                       try:
-                          subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=300)
+                          pr = subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=300)
+                          globals()['last_full'] = (pr.stderr or '') + (pr.stdout or '')
                           ok = True
                           break
                       except Exception as e:
-                          last_err = (getattr(e, 'stderr', '') or str(e))[-300:]
+                          last_err = ((getattr(e, 'stderr', '') or '') + (getattr(e, 'stdout', '') or '') or str(e))[-800:]
                           time.sleep(5)
                   if not ok:
                       raise RuntimeError(last_err)
@@ -105,7 +106,7 @@ jobs:
                           'size': size, 'seconds': round(time.time() - started, 1)}
               except Exception as e:
                   tail = (getattr(e, 'stderr', '') or getattr(e, 'output', '') or '')[-400:]
-                  done = {'id': rid, 'ok': False, 'error': str(e)[:160], 'log': str(tail)}
+                  done = {'id': rid, 'ok': False, 'error': str(e)[:160], 'log': (str(tail) + ' || ' + str(globals().get('last_full', ''))[-600:])[:900]}
                   # 2026-12-28 · لو الحظر رجع تاني، الكوكيز باظت ومحتاجة تحديث — بنعلّم النتيجة.
                   if 'Sign in to confirm' in (str(e) + tail):
                       done['cookies_needed'] = True
