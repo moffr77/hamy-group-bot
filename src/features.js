@@ -67,6 +67,7 @@ import {
   startAhkam,
 } from './arena.js';
 import { isOwner, primaryOwnerId } from './owner.js';
+import { startKhyarak, khyarakCallback, khyarakNext } from './khyarak.js';
 import { CARD, PRIVATE_QUICK, addButton, backButton, editCard, groupsCard, sendCard } from './cards.js';
 import { card as themed, btn, backRow, pairs } from './theme.js';
 import {
@@ -329,6 +330,7 @@ const GAME_BUTTONS = [
   ['🌍 عواصم', 'g:capital'],
   ['🎯 خمّن الإيموجي', 'g:emoji'],
   ['⚖️ أحكام', 'g:ahkam'],
+  ['🤔 لو خيروك', 'g:khyarak'],
 ];
 
 const LOCK_EMOJI = {
@@ -486,6 +488,11 @@ export async function handleCallback(env, cb, ctx) {
     return openGroupPanel(env, user.id, target, 'home', messageId, Boolean(cb.message?.photo));
   }
 
+  if (data.startsWith('khy:')) {
+    const [, qid, choice] = data.split(':');
+    if (qid === 'next') return khyarakNext(env, cb);
+    return khyarakCallback(env, cb, qid, choice);
+  }
   if (data.startsWith('g:')) {
     const [kind, arg] = data.slice(2).split(':');
     const fake = { chat: { id: chatId }, from: cb.from };
@@ -495,6 +502,7 @@ export async function handleCallback(env, cb, ctx) {
       password: startPassword, describe: startDescribe, xo: startXo, chain: startChain,
       tf: startTrueFalse, proverb: startProverb, flag: startFlag, capital: startCapital,
       ahkam: startAhkam,
+      khyarak: (e, m, st) => startKhyarak(e, m.chat.id),
     };
     if (kind === 'emoji') {
       await answerCallback(env, cb.id, 'يلا بينا 🎯');
@@ -829,6 +837,7 @@ export async function handleCommand(env, message, ctx) {
   if (['خمن الرقم', 'خمن رقم', 'رقم'].includes(raw)) return startNumGuess(env, message, settings);
   if (['لودو', 'ludo'].includes(raw)) return startLudo(env, message, settings);
   if (['احكام', 'أحكام'].includes(raw)) return startAhkam(env, message, settings);
+  if (['لو خيروك', 'لو خيرك', 'خيروك'].includes(raw)) return startKhyarak(env, chatId);
   if (['اكس او', 'إكس أو', 'xo'].includes(raw)) return startXo(env, message, settings);
   // تحدي عضوين بالرد على حد — إكس أو بين الاتنين على طول.
   if (raw === 'تحدي' && message.reply_to_message) return startXo(env, message, settings);
