@@ -45,8 +45,8 @@ export const STORIES = [
   'الشمس لو كانت على بعد خطوة أقرب كنا اتشوينا. الحمد لله إن حد ضبط المسافة.',
 ];
 
-// رد ثابت على «مين انت».
-export const INTRO = 'أنا سايبورغ 🤖 بوت جروب محمد. بشيل الإدارة (كتم، مسح، تحذيرات، قفل الدردشة) وبشغّل الألعاب والأسئلة. مش مساعد رسمي — ابن بلد بيظبط الجو.';
+// رد ثابت على «مين انت» / «اسمك اي» — الاسم أول كلمة.
+export const INTRO = 'اسمي Cyborg (سايبورغ) 🤖 — بوت جروب محمد. بشيل الإدارة (كتم، مسح، تحذيرات، قفل الدردشة) وبشغّل الألعاب والأسئلة.';
 
 export const HELLO = [
   'أخبار الدنيا زي ما هي، وأنا زي ما أنا 😄 قوللي عايز إيه وأنا معاك.',
@@ -57,8 +57,16 @@ export const HELLO = [
 const REQUESTS = [
   ['joke', /^(قولي |هات |قول |اسمع |اديني )?(نكته|ضحكني|ضحكه|هزار|فرفشني)$/],
   ['story', /^(احكيلي|قولي|هات) (حاجه|حكايه|قصه|معلومه)$/],
-  ['intro', /^(مين|مين انت|انت مين|انتا مين|عرفني بنفسك|انت ايه|مين انتا)$/],
+  ['intro', /^(مين|مين انت|انت مين|انتا مين|عرفني بنفسك|انت ايه|مين انتا)( يسطا| يا عم| بجد| يا معلم)?$/],
+  // أسئلة التعريف: «اسمك اي» لازم يرد بالاسم في أول كلمة
+  ['name', /^(ايه |إيه )?(اسمك|اسمك اي|اسمك ايه|اسمك ايه يسطا|اسم حضرتك)( ايه| اي| يسطا)?$/],
+  ['name', /^(انت|انتي) (بوت|روبوت)(\?|؟)?$/],
+  ['name', /^(مين) (عملك|عمله|سواك|صنعك)$/],
+  ['name', /^(بتعمل|بتشتغل) (ايه|اي)$/],
+  ['name', /^(your name|what is your name|who are you)$/i],
   ['hello', /^(ايه الاخبار|اخبارك|عامل ايه|عامله ايه|ازيك)$/],
+  // «ايه ده» مش مدح ولا هزار — بنسأل توضيح بدل ما نرد رد ملوش معنى.
+  ['what', /^(ايه ده|إيه ده|ده ايه|ايه دا)$/],
 ];
 
 const WAKE = /^(?:يا\s+)?(?:بوت|bot|سايبورغ|سايبروج|cyborg)(?:\s+|$)/i;
@@ -99,9 +107,10 @@ export async function handleBotRequest(env, message) {
   if (!called) return false;
   const who = `${message.chat.id}:${message.from?.id}`;
   let reply;
-  if (kind === 'joke') reply = pick(JOKES, `${who}:joke`);
+  if (kind === 'name' || kind === 'intro') reply = INTRO;
+  else if (kind === 'joke') reply = pick(JOKES, `${who}:joke`);
   else if (kind === 'story') reply = pick(STORIES, `${who}:story`);
-  else if (kind === 'intro') reply = INTRO;
+  else if (kind === 'what') reply = 'إيه ده إيه؟ وضّحلي عشان أفهم.';
   else reply = pick(HELLO, `${who}:hello`);
   await sendMessage(env, message.chat.id, reply, message.message_id
     ? { reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true } }

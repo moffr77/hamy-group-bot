@@ -951,7 +951,8 @@ export function sanitizeReply(text) {
   return raw;
 }
 
-const DULL_REPLY = 'مش فاهمك بصراحة، قولها بطريقة تانية.';
+// fallback بسأل سؤال محدد — مفيش «قول» ولا «أنا هنا» من غير محتوى.
+const DULL_REPLY = 'مش فاهم قصدك — تقصد تسألني سؤال، ولا هزار؟';
 
 async function replyTo(env, message, text) {
   // الرد الجاهز أولًا لو المولّد وقع في الفلتر — البوت بيسكت أحسن ما يقول كلام مكسور.
