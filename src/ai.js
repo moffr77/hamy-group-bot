@@ -1433,6 +1433,10 @@ export function groupQuestion(env, message) {
       return { question: withoutBot.replace(/^\/?\s*\S+\s*/, '').replace(/^[،,:]\s*/, '').trim() };
     }
   }
+  // ٢٠٢٦-١٢-٢٨ · «يا بوت <أي كلام>» = سؤال موجّه للبوت. قبل كده كان لازم كلمة
+  // «اسأل» أو منشن، فأسئلة كتير كانت بتسكت.
+  const wake = raw.match(/^\s*\/?\s*(?:يا\s+)?(?:بوت|bot|سايبورغ|سايبروج|cyborg)\s+([\s\S]+)$/i);
+  if (wake && wake[1].trim()) return { question: wake[1].trim() };
   if (mention.test(raw)) {
     return { question: raw.replace(mention, '').replace(/^\s*[،,]?\s*/, '').trim() };
   }
