@@ -1,5 +1,6 @@
-# قياس: كام أغنية بتنجح فعلًا من رانر GitHub؟ (٣ أغنيات × كونفيجين)
-# بيتشغل لما الملف ده نفسه يتعدّل، وبيكتب التقرير في audio-probe/rate.md
+# قياس: هل الكوكيز + PO token مع بعض بيكسروا حظر يوتيوب على رانر GitHub؟
+# ٣ أغنيات عربية × كونفيجين = ٦ محاولات، ولو ظهر SABR فيه محاولة إضافية بـmissing_pot.
+# بيتشغّل لما الملف ده نفسه يتعدّل.
 name: audio-rate
 on:
   push:
@@ -11,7 +12,7 @@ permissions:
 jobs:
   rate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -25,6 +26,7 @@ jobs:
         run: |
           python -m pip install --quiet --upgrade --pre "yt-dlp[default]" yt-dlp-ejs bgutil-ytdlp-pot-provider
           python -m yt_dlp --version
+          python -m pip show bgutil-ytdlp-pot-provider 2>/dev/null | head -2
       - name: PO provider
         run: |
           git clone --depth 1 https://github.com/Brainicism/bgutil-ytdlp-pot-provider.git /tmp/bgutil
@@ -32,39 +34,73 @@ jobs:
           nohup node build/main.js --port 4416 > /tmp/pot.log 2>&1 &
           for i in $(seq 1 40); do curl -fsS http://127.0.0.1:4416/ping >/dev/null 2>&1 && break; sleep 1; done
           echo "PING: $(curl -s http://127.0.0.1:4416/ping)"
+      - name: cookies
+        env:
+          YT_COOKIES: ${{ secrets.YT_COOKIES }}
+        run: |
+          if [ -n "$YT_COOKIES" ]; then
+            printf '%s' "$YT_COOKIES" | base64 -d > "$RUNNER_TEMP/cookies.txt"
+            echo "cookies.txt bytes=$(wc -c < "$RUNNER_TEMP/cookies.txt") entries=$(grep -vc '^#' "$RUNNER_TEMP/cookies.txt" || true)"
+          else
+            echo "NO_YT_COOKIES_SECRET"
+          fi
       - name: rate test
         run: |
           set +e
           mkdir -p audio-probe
           R=audio-probe/rate.md
-          echo "# تقرير «يوت» على رانر GitHub" > "$R"
-          echo "IP: $(curl -s -m 10 https://api.ipify.org)" >> "$R"
-          echo "yt-dlp: $(python -m yt_dlp --version)" >> "$R"
-          echo "deno: $($HOME/.deno/bin/deno --version 2>/dev/null | head -1)" >> "$R"
-          echo "" >> "$R"
-          i=0
+          {
+            echo "# تقرير «يوت» — كوكيز + PO token"
+            echo "IP: $(curl -s -m 10 https://api.ipify.org)"
+            echo "yt-dlp: $(python -m yt_dlp --version)"
+            echo "deno: $($HOME/.deno/bin/deno --version 2>/dev/null | head -1)"
+            if [ -f "$RUNNER_TEMP/cookies.txt" ]; then
+              echo "cookies: yes ($(grep -vc '^#' "$RUNNER_TEMP/cookies.txt" || true) entries)"
+            else
+              echo "cookies: NO"
+            fi
+            echo ""
+          } > "$R"
+          i=0; ok=0
+          CK=""
+          [ -f "$RUNNER_TEMP/cookies.txt" ] && CK="--cookies $RUNNER_TEMP/cookies.txt"
           for song in "تاملي معاك عمرو دياب" "محمد حماقي بشرة خير" "عمرو دياب نور العين"; do
-            for cfg in "mweb:youtube:player_client=mweb;fetch_pot=always" "tv:youtube:player_client=tv"; do
+            for cfg in "web_safari|youtube:player_client=web_safari,default" "mweb_pot|youtube:player_client=mweb;fetch_pot=always"; do
               i=$((i+1))
-              label="${cfg%%:*}"; args="${cfg#*:}"
-              rm -f /tmp/o_$i.*
-              timeout 60 python -m yt_dlp -v -f 'bestaudio[ext=m4a]/bestaudio' --no-playlist \
-                --max-filesize 40M --js-runtimes deno \
+              label="${cfg%%|*}"; args="${cfg#*|}"
+              rm -f /tmp/o_$i.* /tmp/o_${i}b.*
+              timeout 75 python -m yt_dlp -v -f 'bestaudio[ext=m4a]/bestaudio' --no-playlist \
+                --max-filesize 40M --js-runtimes deno $CK \
                 --extractor-args 'youtubepot-bgutilhttp:base_url=http://127.0.0.1:4416' \
                 --extractor-args "$args" \
                 -o "/tmp/o_$i.%(ext)s" "ytsearch1:$song" > /tmp/l_$i.txt 2>&1
               rc=$?
-              size=$(stat -c%s /tmp/o_$i.* 2>/dev/null || echo 0)
-              if [ "$rc" = "0" ]; then v=OK
+              size=$(stat -c%s /tmp/o_$i.* 2>/dev/null | head -1)
+              [ -z "$size" ] && size=0
+              if [ "$rc" = "0" ] && [ "$size" -gt 10000 ]; then v=OK; ok=$((ok+1))
               elif grep -q 'Sign in to confirm' /tmp/l_$i.txt; then v=BOT
-              elif grep -q 'SABR' /tmp/l_$i.txt; then v=SABR
+              elif grep -qi 'SABR' /tmp/l_$i.txt; then v=SABR
               elif grep -q 'Requested format is not available' /tmp/l_$i.txt; then v=NOFORMAT
               else v=OTHER; fi
               echo "## $i | $song | $label | rc=$rc | size=$size | $v" >> "$R"
-              grep -iE 'playability status|Sign in to confirm|SABR|Requested format|Destination|ERROR:' /tmp/l_$i.txt | head -3 | cut -c1-200 >> "$R"
+              grep -iE 'playability status|Sign in to confirm|SABR|Requested format|Destination|ERROR:|cookie' /tmp/l_$i.txt | head -4 | cut -c1-220 >> "$R"
+              if [ "$v" = "SABR" ]; then
+                timeout 75 python -m yt_dlp -f 'bestaudio/best' --no-playlist --max-filesize 40M --js-runtimes deno $CK \
+                  --no-check-formats \
+                  --extractor-args 'youtubepot-bgutilhttp:base_url=http://127.0.0.1:4416' \
+                  --extractor-args 'youtube:formats=missing_pot' \
+                  -o "/tmp/o_${i}b.%(ext)s" "ytsearch1:$song" > /tmp/l_${i}b.txt 2>&1
+                rc2=$?
+                size2=$(stat -c%s /tmp/o_${i}b.* 2>/dev/null | head -1)
+                [ -z "$size2" ] && size2=0
+                if [ "$rc2" = "0" ] && [ "$size2" -gt 10000 ]; then v2=OK_missing_pot; ok=$((ok+1)); else v2=FAIL_missing_pot; fi
+                echo "### ${i}b | missing_pot | rc=$rc2 | size=$size2 | $v2" >> "$R"
+                grep -iE 'Sign in to confirm|SABR|ERROR:' /tmp/l_${i}b.txt | head -3 | cut -c1-220 >> "$R"
+              fi
               echo "" >> "$R"
             done
           done
+          echo "TOTAL_OK=$ok" >> "$R"
           echo "--- done ---"; cat "$R"
       - name: commit report
         if: always()
@@ -72,4 +108,4 @@ jobs:
           git config user.name "cyborg-bot"
           git config user.email "bot@users.noreply.github.com"
           git add -A audio-probe
-          if git diff --cached --quiet; then echo "no change"; else git commit -m "audio-rate: تقرير قياس" && git push; fi
+          if git diff --cached --quiet; then echo "no change"; else git commit -m "audio-rate: قياس كوكيز + PO token" && git push; fi
