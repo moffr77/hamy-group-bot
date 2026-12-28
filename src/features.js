@@ -1283,7 +1283,8 @@ export async function handleCommand(env, message, ctx) {
       const mid = message.reply_to_message?.message_id;
       if (!mid) return sendMessage(env, chatId, 'ردّ على الرسالة اللي عايز تثبتها.');
       const res = adminAction === 'pin' ? await pinMessage(env, chatId, mid) : await unpinMessage(env, chatId, mid);
-      if (!res?.ok) return sendMessage(env, chatId, adminFail(adminAction === 'pin' ? 'تثبيت' : 'شيل التثبيت', 'الرسالة', res));
+      // فشل التثبيت بيتبعت في الخاص لصاحب الأمر، مش في الجروب.
+      if (!res?.ok) return sendMessage(env, user.id, adminFail(adminAction === 'pin' ? 'تثبيت' : 'شيل التثبيت', 'الرسالة', res));
       return sendMessage(env, chatId, adminAction === 'pin' ? '📌 ثبتّها.' : '📌 شلت التثبيت.');
     }
     const target = await adminTarget(env, message);
