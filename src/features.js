@@ -1280,7 +1280,7 @@ export async function handleCommand(env, message, ctx) {
   if (adminAction === 'warn') {
     if (!admin) return sendMessage(env, user.id, V.notAdmin());
     const who = message.reply_to_message?.from;
-    if (!who) return sendMessage(env, user.id, 'مين العضو؟ ردّ على رسالته واكتب «انذار».');
+    if (!who) return { ok: true }; // مفيش هدف = سكوت
     const res = await warnMember(env, chatId, who, settings);
     return sendTargetCard(env, chatId, who, res.text, res.hit ? '' : `⚠️ التحذيرات: ${ar(res.warnings)} من ${ar(settings.warn_limit || 3)}`);
   }
@@ -1288,7 +1288,7 @@ export async function handleCommand(env, message, ctx) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
     if (adminAction === 'pin' || adminAction === 'unpin') {
       const mid = message.reply_to_message?.message_id;
-      if (!mid) return sendMessage(env, user.id, 'ردّ على الرسالة اللي عايز تثبتها.');
+      if (!mid) return { ok: true }; // مفيش هدف = سكوت
       const res = adminAction === 'pin' ? await pinMessage(env, chatId, mid) : await unpinMessage(env, chatId, mid);
       // فشل التثبيت بيتبعت في الخاص لصاحب الأمر، مش في الجروب.
       if (!res?.ok) return sendMessage(env, user.id, adminFail(adminAction === 'pin' ? 'تثبيت' : 'شيل التثبيت', 'الرسالة', res));
@@ -1298,6 +1298,7 @@ export async function handleCommand(env, message, ctx) {
     if (!target) {
       const asked = (messageText(message).match(/@([A-Za-z0-9_]{4,32})/) || [])[1];
       // 2026-12-28 · التنبيه للخاص: رسالة «فشل/مين العضو» في جروب كبير بتفضح اللي بيحاول.
+      return { ok: true }; // مفيش هدف = سكوت تام (قرار محمد) — مفيش رسالة ولا في الخاص
       return sendMessage(
         env,
         user.id,

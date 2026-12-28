@@ -714,6 +714,113 @@ export default {
       return Response.json({ vid, clients: out, page: pageInfo });
     }
 
+    // فحص حقيقي على تيليجرام بجروب الاختبار بس: بيرجّع رد تيليجرام نفسه (message_id ونص).
+    // المفتاح من config زي /diag، والجروب مثبّت في الكود — مش ممكن يبعت لحتة تانية.
+    if (url.pathname === '/probe') {
+      const saved = await first(env, "SELECT value FROM config WHERE key = 'diag:key'").catch(() => null);
+      const key = String(saved?.value || '');
+      if (!key || url.searchParams.get('key') !== key) return new Response('forbidden', { status: 403 });
+      // جروب الاختبار بس: القيمة من config (probe:chat) وإلا الآيدي القديم.
+      const cfgChat = await first(env, "SELECT value FROM config WHERE key = 'probe:chat'").catch(() => null);
+      const CHAT = Number(cfgChat?.value || -5235880963);
+      const action = String(url.searchParams.get('action') || '');
+      const { logMessage: logIt, purgeMessages } = await import('./purge.js');
+      const { sendMyRank } = await import('./features.js');
+      const who = { id: Number(url.searchParams.get('user') || 0), first_name: String(url.searchParams.get('name') || 'عضو') };
+      if (action === 'rank') {
+        const res = await sendMyRank(env, CHAT, who);
+        return Response.json({ action, ok: res?.ok ?? false, message_id: res?.result?.message_id ?? null, text: res?.result?.text ?? null, error: res?.error ?? null });
+      }
+      if (action === 'seed') {
+        const n = Math.min(Number(url.searchParams.get('n') || 20), 200);
+        const ids = [];
+        for (let i = 0; i < n; i += 1) {
+          const res = await sendMessage(env, CHAT, `🧪 رسالة اختبار ${i + 1} من ${n} — هتتمسح.`);
+          if (res?.ok && res.result?.message_id) {
+            ids.push(res.result.message_id);
+            await logIt(env, CHAT, res.result.message_id, 0);
+          }
+        }
+        return Response.json({ action, asked: n, seeded: ids.length, first: ids[0] ?? null, last: ids[ids.length - 1] ?? null });
+      }
+      if (action === 'purge') {
+        const n = Number(url.searchParams.get('n') || 0);
+        const res = await purgeMessages(env, CHAT, n);
+        return Response.json({ action, ...res });
+      }
+      if (action === 'msg') {
+        // رسالة حقيقية في جروب الاختبار: بنشغّل نفس المسار وبنرجّع ردود تيليجرام الفعلية.
+        const text = String(url.searchParams.get('text') || '');
+        const uid = Number(url.searchParams.get('user') || 0);
+        const replyTo = Number(url.searchParams.get('reply') || 0);
+        const mid = Number(url.searchParams.get('mid') || 0) || Math.floor(Math.random() * 900000) + 100000;
+        const update = {
+          update_id: Date.now(),
+          message: {
+            message_id: mid,
+            date: Math.floor(Date.now() / 1000),
+            chat: { id: CHAT, type: 'supergroup', title: 'اختبار Cyborg' },
+            from: { id: uid, first_name: 'probe' + uid },
+            text,
+            ...(replyTo ? { reply_to_message: { message_id: replyTo, from: { id: 8222029829, first_name: 'member' } } } : {}),
+          },
+        };
+        const orig = globalThis.fetch;
+        const seen = [];
+        globalThis.fetch = async (u, init = {}) => {
+          const res = await orig(u, init);
+          try {
+            const body = typeof init.body === 'string' ? JSON.parse(init.body) : {};
+            seen.push({ method: String(u).split('/').pop(), body });
+          } catch {
+            seen.push({ method: String(u).split('/').pop(), body: {} });
+          }
+          return res;
+        };
+        try {
+          await handleUpdate(env, update);
+        } finally {
+          globalThis.fetch = orig;
+        }
+        const keep = ['sendMessage', 'sendPhoto', 'restrictChatMember', 'banChatMember', 'unbanChatMember', 'promoteChatMember', 'demoteChatMember', 'deleteMessage', 'deleteMessages', 'pinChatMessage', 'unpinChatMessage'];
+        const st = await getSettings(env, CHAT).catch(() => null);
+        return Response.json({
+          action,
+          text,
+          locked: Boolean(st?.locked),
+          calls: seen.filter((x) => keep.includes(x.method)).map((x) => ({ method: x.method, text: x.body.text || null, to: x.body.chat_id || null })),
+        });
+      }
+      if (action === 'audio') {
+        const q = String(url.searchParams.get('q') || '').trim();
+        const found = await resolveVideo(q);
+        if (!found) return Response.json({ action, q, found: false });
+        const id = await newJob(env, { chatId: CHAT, userId: 0, query: q });
+        const wrote = await writeRequest(env, id, { id, url: found.url, query: q, chat_id: CHAT });
+        return Response.json({ action, q, found, via: found.via, url: found.url, id, wrote });
+      }
+      if (action === 'audiocheck') {
+        const res = await pollAudioJobs(env);
+        return Response.json({ action, res });
+      }
+      if (action === 'raw') {
+        // فحص حد تيليجرام نفسه: بنبعت النداء زي ما هو وبنجيب رد تيليجرام.
+        const ids = String(url.searchParams.get('ids') || '').split(',').map((x) => Number(x)).filter(Boolean);
+        const res = await call(env, 'deleteMessages', { chat_id: CHAT, message_ids: ids });
+        return Response.json({ action, sent: ids.length, ok: Boolean(res?.ok), error: res?.ok ? null : String(res?.error || '') });
+      }
+      if (action === 'exists') {
+        const ids = String(url.searchParams.get('ids') || '').split(',').map((x) => Number(x)).filter(Boolean);
+        const out = [];
+        for (const id of ids) {
+          const res = await call(env, 'editMessageReplyMarkup', { chat_id: CHAT, message_id: id, reply_markup: { inline_keyboard: [] } });
+          out.push({ id, exists: Boolean(res?.ok), error: res?.ok ? null : String(res?.error || '').slice(0, 80) });
+        }
+        return Response.json({ action, results: out });
+      }
+      return Response.json({ action, error: 'unknown action' }, { status: 400 });
+    }
+
     if (url.pathname === '/setup') {
       if (!env.SETUP_KEY || url.searchParams.get('key') !== env.SETUP_KEY) {
         return new Response('forbidden', { status: 403 });

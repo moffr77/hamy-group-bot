@@ -135,12 +135,14 @@ test('الأمر بيشتغل بمنشن داخلي (text_mention)', async () =>
   assert.deepEqual(apiCalls(calls, b), ['banChatMember', 'unbanChatMember']);
 });
 
-test('من غير تحديد عضو: بيطلب تحديد واضح ومش بينفّذ حاجة', async () => {
+test('من غير هدف: سكوت تام — مفيش تنفيذ ومفيش أي رسالة', async () => {
   const { env, chat, calls } = await setup();
-  const b = calls.length;
-  await handleUpdate(env, msg(chat, ADMIN, 'كتم'));
-  assert.deepEqual(apiCalls(calls, b), []);
-  assert.match(said(calls, b), /@اليوزر|الآيدي/);
+  for (const cmd of ['كتم', 'طرد', 'حظر', 'رفع مشرف', 'ثبت', 'انذار']) {
+    const b = calls.length;
+    await handleUpdate(env, msg(chat, ADMIN, cmd));
+    assert.deepEqual(apiCalls(calls, b), [], `«${cmd}» من غير هدف مينفّذش`);
+    assert.equal(said(calls, b).trim(), '', `«${cmd}» من غير هدف لازم يسكت تمامًا`);
+  }
 });
 
 // ---------- كل الأوامر الإدارية: أدمن ينفّذ، عضو عادي يترفض ----------
