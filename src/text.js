@@ -125,6 +125,20 @@ export function escapeHtml(text) {
     .replace(/>/g, '&gt;');
 }
 
+/**
+ * سطر المراجع بتاع الموديل ([[REF: …]]) مالوش لازمة عند المستخدم.
+ * لو الموديل كتبه في نص الرد أو نسيه في مكان، بيتشال قبل الإرسال — مش بعدين.
+ */
+export function stripRefs(text) {
+  const s = String(text || '');
+  if (!/\[\[REF:/i.test(s)) return s;
+  return s
+    .replace(/\[\[REF:[\s\S]*?\]\]/gi, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 /** منشن حقيقي: بيفتح بروفايل العضو ويوصله إشعار — للأسامي اللي مش عندها يوزرنيم. */
 export function mention(id, name) {
   const uid = Number(id);

@@ -3,7 +3,7 @@
 import { call, deleteMessage, sendMessage } from './tg.js';
 import { all, first, run } from './store.js';
 import { rankOf } from './extra.js';
-import { escapeHtml, messageText } from './text.js';
+import { escapeHtml, messageText, stripRefs } from './text.js';
 import { wantsVoice } from './tts.js';
 import { JOKES, RIDDLES, STREET, BAIT, OCCASION } from './humor-bank.js';
 import { reactTo } from './persona.js';
@@ -593,7 +593,7 @@ export async function askAi(env, { text, context = '', maxChars = null, meta = '
           { role: 'user', content: 'Reply again fully in the same language as my question. No Arabic words at all.' },
         ]);
         const fixed = retry.ok ? cleanAiText(retry.text, maxChars || MAX_CHARS) : '';
-        if (fixed && mostly('ar', fixed) < 0.2) return { ok: true, text: fixed, provider: name };
+        if (fixed && mostly('ar', fixed) < 0.2) return { ok: true, text: stripRefs(fixed), rawText: fixed, provider: name };
         errors.push(`${name}_lang`);
         continue;
       }
@@ -604,7 +604,7 @@ export async function askAi(env, { text, context = '', maxChars = null, meta = '
         REPLY_CACHE.set(key, { text: forCache, at: Date.now() });
         await cachePut(env, key, forCache);
       }
-      return { ok: true, text: clean, provider: name };
+      return { ok: true, text: stripRefs(clean), rawText: clean, provider: name };
     }
     errors.push(res.error);
     // حصة خلصت أو مفتاح مرفوض: منجربوش تاني لمدة ساعة.
@@ -1414,7 +1414,7 @@ export async function answerQuestion(env, message, question, { context = '' } = 
     return res;
   }
   // سطر المراجع بيتشال قبل الإرسال، والكيانات بتتحفظ لبقية المحادثة
-  const parsed = parseRefs(res.text);
+  const parsed = parseRefs(res.rawText || res.text);
   res.text = parsed.text || res.text;
   const learned = parsed.refs.length ? parsed.refs : deriveRef(question, res.text);
   if (learned.length) await saveRefs(env, chatId, user.id, learned, question).catch(() => {});

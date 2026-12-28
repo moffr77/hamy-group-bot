@@ -1,12 +1,22 @@
 import { isOwner } from './owner.js';
+import { stripRefs } from './text.js';
 // Telegram Bot API client — thin, no dependencies.
 const BASE = 'https://api.telegram.org';
+
+// سطر المراجع بتاع الـAI بيتشال من أي نص خارج لتليجرام — شبكة أمان واحدة لكل المسارات.
+function withoutRefs(payload) {
+  const out = { ...payload };
+  for (const key of ['text', 'caption', 'question']) {
+    if (typeof out[key] === 'string') out[key] = stripRefs(out[key]);
+  }
+  return out;
+}
 
 export async function call(env, method, payload = {}) {
   const res = await fetch(`${BASE}/bot${env.BOT_TOKEN}/${method}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(payload),
+    body: JSON.stringify(withoutRefs(payload)),
   }).catch((e) => ({ ok: false, json: async () => ({ ok: false, description: String(e) }) }));
 
   let body;
@@ -39,7 +49,7 @@ export async function sendPhoto(env, chat_id, photo, caption, reply_markup) {
   if (typeof photo === 'string') form.append('photo', photo);
   else form.append('photo', new Blob([photo], { type: 'image/png' }), 'card.png');
   if (caption) {
-    form.append('caption', caption);
+    form.append('caption', stripRefs(caption));
     form.append('parse_mode', 'HTML');
   }
   if (reply_markup) form.append('reply_markup', JSON.stringify(reply_markup));
