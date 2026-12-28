@@ -52,11 +52,26 @@ jobs:
               target = req.get('url') or ('ytsearch1:' + str(req.get('query', '')))
               started = time.time()
               try:
-                  subprocess.run(['yt-dlp', '-f', 'bestaudio[ext=m4a]/bestaudio',
-                                  '--no-playlist', '--max-filesize', '40M', '--js-runtimes', 'deno',
-                                  '--extractor-args', 'youtube:player_client=web_safari,android',
-                                  '-o', rid + '.%(ext)s', target],
-                                 check=True, capture_output=True, text=True, timeout=300)
+                  # يوتيوب بيحظر رانرات GitHub ساعات («Sign in to confirm you're not a bot»)،
+                  # فبنجرب كذا عميل وكذا مرة قبل ما نقول فشل.
+                  attempts = [[], ['--extractor-args', 'youtube:player_client=tv'],
+                              ['--extractor-args', 'youtube:player_client=android_vr'],
+                              ['--extractor-args', 'youtube:player_client=web_embedded']]
+                  last_err = ''
+                  ok = False
+                  for extra in attempts:
+                      cmd = ['yt-dlp', '-f', 'bestaudio[ext=m4a]/bestaudio',
+                             '--no-playlist', '--max-filesize', '40M', '--js-runtimes', 'deno',
+                             '-o', rid + '.%(ext)s', target] + extra
+                      try:
+                          subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=300)
+                          ok = True
+                          break
+                      except Exception as e:
+                          last_err = (getattr(e, 'stderr', '') or str(e))[-300:]
+                          time.sleep(5)
+                  if not ok:
+                      raise RuntimeError(last_err)
                   import glob
                   files = glob.glob(rid + '.*')
                   out = files[0]
