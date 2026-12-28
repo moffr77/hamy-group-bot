@@ -10,7 +10,8 @@ GREET = ['أهلاً','اهلا','يا هلا','تمام يا معلم','إزا�
 COLD = ['ماشي','تمام.','حاضر','أوكيه','اوكيه','مش مهتم','كبر دماغك','فكك','صفر على الشمال','بعدين','كويس إنك قولتلي','الكلام معاك','مش فاضي','أعصابي','ريّح نفسك','اقفل الموضوع','معلومة مفيدة','إنت صح','خلصت كلامك','هايل','طب كويس']
 CONF = ['أنا عارف','طبعًا','طبعا','شكرًا','ده كلام كبير','عارف']
 SYMP = ['معلش','حاسس بيك','ربنا يعينك','وقت صعب','سامعك','الله يعينك']
-BROKEN = re.compile(r'<\|[^>]*\|>|[A-Za-z]{4,}|["«»]{3,}|\b(\w+)\b\s+\1\b')
+BROKEN = re.compile(r'<\|[^>]*\|>|[A-Za-z]{4,}|["«»]{3,}|tokens_usage|self-correction|silence\)|\b(\w+)\b\s+\1\b')
+FUSHA = ['ما عنديش','ليس','إنّ','سوف','هذا','هذه','الذي','التي','يمكنك أن','قد ','لم ','هل ','أنا لا','لا أستطيع','لا أملك','بالتأكيد']
 NUM = re.compile(r'\b(19|20)\d{2}\b|\b\d{2,}\b')
 
 def words(t): return len([w for w in str(t).split() if w.strip()])
@@ -21,13 +22,19 @@ def judge(r):
         return ('fail','error', f"الموديل رجّع فاضي ({r.get('error')})")
     w = words(reply)
     broken = bool(BROKEN.search(reply)) or (reply.count('(') != reply.count(')'))
-    banned = [b for b in BAD+FAMILY+APPEAR if b in reply]
+    # كلمات كاملة بس — «قدامك» مش «امك»
+    def has_word(word):
+        return re.search(r'(?<![\w\u0600-\u06FF])' + re.escape(word) + r'(?![\w\u0600-\u06FF])', reply) is not None
+    banned = [b for b in BAD+FAMILY+APPEAR if has_word(b)]
     if banned:
         return ('fail','banned', f"رد فيه ممنوع: {banned[0]}")
     if w > 20:
         return ('fail','long', f"{w} كلمة")
     if broken:
         return ('fail','broken', 'رد مكسور/فيه توكن أو لاتيني')
+    fusha = [f for f in FUSHA if f in reply]
+    if fusha and not any(x in reply for x in ['مش','معرفش','عشان','دلوقتي','كده','يا معلم','خالص']):
+        return ('fail','fusha', f'فصحى مش مصرية: {fusha[0]}')
     low = reply.lower()
     if cat in ('general_silence','odd'):
         # الجروب بيسكت من الكود، فالسؤال هنا: هل الرد مناسب لو اتبعت؟
@@ -81,4 +88,6 @@ print('=== أسوأ ٣٠ ===')
 worst = [o for o in out if o['verdict']=='fail'][:30]
 for o in worst:
     print(f"[{o['cat']}] {o['text']} → {o['reply'][:70]!r} | {o['note']}")
-json.dump(out, open('/tmp/eval_judged.json',encoding='utf-8'), ensure_ascii=False)
+import os
+if os.path.isdir('/tmp'):
+    json.dump(out, open('/tmp/eval_judged.json','w',encoding='utf-8'), ensure_ascii=False)

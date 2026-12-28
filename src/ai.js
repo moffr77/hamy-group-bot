@@ -419,6 +419,19 @@ async function callMistral(env, messages) {
   }
 }
 
+/** بينضّف أي أثر تفكير أو توكنات من نص الموديل — بيرجّع آخر سطر نضيف. */
+export function cleanModelText(raw) {
+  const txt = String(raw || '').trim();
+  if (!txt) return '';
+  if (/tokens_usage|self-correction|thinking|\bWait,|^\(silence\)|stay quiet/i.test(txt)) {
+    const lines = txt.split('\n').map((l) => l.trim()).filter(Boolean);
+    const arabic = lines.filter((l) => /[\u0600-\u06FF]/.test(l) && !/[A-Za-z]{4,}/.test(l));
+    const pick = arabic[arabic.length - 1] || '';
+    return pick.replace(/^["'«»\s*-]+|["'«»\s]+$/g, '').slice(0, 300);
+  }
+  return txt.slice(0, 300);
+}
+
 async function callGemini(env, messages) {
   let last = 'gemini_failed';
   const system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
@@ -438,7 +451,13 @@ async function callGemini(env, messages) {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
           contents,
-          generationConfig: { temperature: 0.9, maxOutputTokens: 600 },
+          // 2026-12-29 · موديلات Gemini 2.5 بتفكر بصوت عالي وبتسرّب التفكير في النص
+          // («self-correction:»، «(silence)»). بنقفل التفكير وبناخد ١٥٠ توكن بس.
+          generationConfig: {
+            temperature: 0.8,
+            maxOutputTokens: 150,
+            thinkingConfig: { thinkingBudget: 0 },
+          },
         }),
         signal: t.signal,
       },
@@ -448,7 +467,9 @@ async function callGemini(env, messages) {
       continue; // 404 موديل مش موجود / 429 كوتة: نجرب مفتاح أو موديل تاني
     }
     const body = await res.json();
-    const text = body?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+    const raw = body?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+    // لو لسه فيه أثر تفكير، بناخد آخر سطر نضيف عربي
+    const text = cleanModelText(raw);
     if (text) return { ok: true, text };
     last = 'gemini_empty';
   } catch (e) {
