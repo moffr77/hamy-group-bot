@@ -69,3 +69,42 @@ test('الأمر الإداري لسه أمر: «يا بوت اقفل الدرد
   assert.ok(out.length >= 1, 'رد إداري');
   for (const line of out) assert.ok(!JOKES.includes(line), 'طلع نكتة على أمر إداري');
 });
+
+test('٣ طلبات ورا بعض: نكتة واحدة بس والباقي كولداون، ومفيش تكرار', async () => {
+  const { env, chat, calls } = await setup();
+  const b = calls.length;
+  for (let i = 0; i < 3; i += 1) await handleUpdate(env, msg(chat, 71, 'يا بوت قولي نكتة'));
+  const out = sent(calls.slice(b), 'sendMessage').map(textOf);
+  assert.equal(out.length, 3, 'تلات ردود');
+  assert.ok(JOKES.includes(out[0]), 'الأول نكتة');
+  assert.match(out[1], /لسه قايل/, 'التاني كولداون');
+  assert.match(out[2], /لسه قايل/, 'التالت كولداون');
+});
+
+test('٥ طلبات متفرقة (الكولداون اتعدّى) → ٥ نكت مختلفة', async () => {
+  const { env, chat, db } = await setup();
+  const { nextJoke } = await import('../src/requests.js');
+  const seen = new Set();
+  for (let i = 0; i < 5; i += 1) {
+    const j = await nextJoke(env, chat, Date.now() + i * 31 * 60 * 1000);
+    assert.ok(j, `الطلب ${i + 1} رجع كولداون`);
+    seen.add(j.index);
+  }
+  assert.equal(seen.size, 5, '٥ نكت مختلفة');
+  // الحالة محفوظة في D1 (state) مش في الذاكرة
+  const row = db.prepare('SELECT value FROM state WHERE key = ?').get(`joke:${chat}`);
+  assert.ok(row?.value, 'الحالة محفوظة في قاعدة البيانات');
+  assert.equal(JSON.parse(row.value).used.length, 5);
+});
+
+test('«قولها فويس» = فويس، والطلب العادي = نص', async () => {
+  const { env, chat, calls } = await setup();
+  const { wantsVoice } = await import('../src/tts.js');
+  assert.equal(wantsVoice('يا بوت قولي نكتة بصوت'), true);
+  assert.equal(wantsVoice('يا بوت قولي نكتة'), false);
+  // الطلب العادي بيطلع نص (sendMessage) ومش بيبعت أي صوت
+  const b = calls.length;
+  await handleUpdate(env, msg(chat, 71, 'يا بوت قولي نكتة'));
+  assert.equal(sent(calls.slice(b), 'sendMessage').length, 1);
+  assert.deepEqual(sent(calls.slice(b), 'sendAudio'), []);
+});

@@ -2,6 +2,8 @@
 // بيتمسك قبل مسار الأوامر، وبنمط محدد عشان مياكلش أمر إداري.
 import { sendMessage } from './tg.js';
 import { messageText } from './text.js';
+import { first, run } from './store.js';
+import { sendVoiceText, wantsVoice } from './tts.js';
 
 // نكت مصرية قصيرة، من غير إساءة لأي حد ولا شكل ولا أهل.
 export const JOKES = [
@@ -31,6 +33,40 @@ export const JOKES = [
   'واحد بيسأل: إيه الفرق بين الحلم والواقع؟ قاله: في الحلم بتبقى مبسوط.',
   'واحد دخل محاضرة متأخر، قال للدكتور: أنا كنت بحلم. قاله: كمل نومك بره.',
   'واحد بيقول لأمه: أنا ناجح. قالتله: في إيه؟ قالها: في إني عايش.',
+  'واحد قال لصاحبه: أنا بحلم إني بشتغل. قاله: وأنا بحلم إني بصحى.',
+  'واحد راح للدكتور قاله: كل ما أشرب شاي أحس إني بقيت ديك. قاله: من إمتى؟ قاله: من وأنا كتكوت.',
+  'واحد بيسأل: إزاي أعرف إن الأكل بيحبق؟ قاله: لو سبع أشخاص قالوا مفيش ملح.',
+  'واحد فتح محل سماه «بكرة». محدش جاله. قال: أصلهم قالوا بكرة.',
+  'واحد بيقول لصاحبه: أنا اتعلمت الصبر. قاله: إمتى؟ قاله: لسه.',
+  'واحد اشترى تليفزيون كبير، قعد يتفرج على الحيطة.',
+  'واحد قال: أنا مش بخاف من التعب. قالوله: طب اشرب المية دي. قال: لا أنا كويس.',
+  'واحد بيقول: أنا بحب الرياضة جدًا. قالوله: بتعمل إيه؟ قال: بتابع.',
+  'واحد دخل الحمام، لقى اللافتة: ممنوع الكلام. قال: أخيرًا مكان محترم.',
+  'واحد بيقول لأخوه: أنا عرفت سر السعادة. قاله: إيه هو؟ قاله: مش هقولك.',
+  'واحد جاله تليفون من رقم غريب: إحنا بنقولك إنك كسبت. قال: كسبت إيه؟ قال: الطلب.',
+  'واحد راح يسأل عن شغلانة، قالوله: خبرتك إيه؟ قال: عندي خبرة ٢٠ سنة في إني أدور على شغل.',
+  'واحد قال: أنا مبصرفش كتير. قالوله: بتصرف كام؟ قال: على قد ما معايا.',
+  'واحد بيقول لمراته: إحنا محتاجين نتكلم. قالتله: عن إيه؟ قال: عن إني عايز آكل.',
+  'واحد نزل يشتري خبز، رجع بعد ساعتين ومعه جزمة. قال: الخبز كان خلص.',
+  'واحد بيقول: أنا بقيت بحس إن الوقت بيجري. قالوله: ده لأنك بتتأخر.',
+  'واحد بيقول لصاحبه: أنا شاطر في الرياضيات. قاله: كام ٧×٨؟ قاله: بتقولي كام؟',
+  'واحد بيسأل المدرس: أنا ممكن أنجح؟ قاله: ممكن، لو حد تاني غشالك.',
+  'واحد اشترى نضارة شمس، لبسها بالليل عشان محدش يشوفه بيبص.',
+  'واحد بيقول: أنا عندي خطة خمس سنين. قالوله: إيه هي؟ قال: أشوف إيه اللي هيحصل.',
+  'واحد راح لصاحبه ياخد منه سلفة، صاحبه قاله: للأسف ناسي الفلوس في البيت. قاله: ولا يهمك، هات المفتاح وأنا أجيبها.',
+  'واحد بيقول: أنا مش بحب القهوة، أنا بحب القعدة اللي حواليها.',
+  'واحد بيقول لصاحبه: أنا نمت بدري امبارح. قاله: إمتى؟ قاله: بعد الفجر.',
+  'واحد دخل يشتري موبايل، قال للبياع: ده بيعمل إيه؟ قاله: بيعمل نفس اللي في إيدك بس أغلى.',
+  'واحد قال: أنا مبزعلش. قالوله: طب خد الباقي ناقص. قال: ليه كده؟',
+  'واحد بيقول: أنا شخص منظم جدًا. فتح درجه، طلعت منه فاتورة من ٢٠١٩.',
+  'واحد بيسأل: إيه أحلى حاجة في الشغل عن بعد؟ قاله: إنك تبعت رسالة «تمام» وتقفل.',
+  'واحد بيقول لصاحبه: أنا عملت دايت. قاله: وخسيت كام؟ قاله: خسيت الأمل.',
+  'واحد دخل مطعم قال: عندكم أكل صحي؟ قاله: أيوه، بس لازم تصبر.',
+  'واحد بيقول: أنا بحب أقرا. قالوله: آخر كتاب؟ قال: اللافتة اللي على الباب.',
+  'واحد بيقول: أنا عندي موهبة إني أفهم الناس. قالوله: أنا مش مصدقك. قال: عارف.',
+  'واحد قعد يحسب مصاريفه، طلعله رقم غريب، قال: ده حساب حد تاني.',
+  'واحد قال: أنا مش زهقان. قعد يعمل ريفريش للصفحة ٤٠ مرة.',
+  'واحد بيقول: أنا هبدأ من بكرة. وبيقولها كل يوم.',
 ];
 
 // حكايات/غرائب قصيرة لما حد يقول «احكيلي حاجة».
@@ -84,6 +120,42 @@ export function requestKind(text) {
   return null;
 }
 
+// ---------------- النكت: مفيش تكرار في نفس الجروب، ونكتة كل ٣٠ دقيقة ----------------
+const JOKE_GAP_MS = 30 * 60 * 1000;
+
+/** حالة النكت لكل جروب من D1 (مش من الذاكرة — الذاكرة بتتمسح مع إعادة التشغيل). */
+export async function jokeState(env, chatId) {
+  const row = await first(env, 'SELECT value FROM state WHERE key = ?', [`joke:${chatId}`]).catch(() => null);
+  if (!row?.value) return { at: 0, used: [] };
+  try {
+    const parsed = JSON.parse(row.value);
+    return { at: Number(parsed.at) || 0, used: Array.isArray(parsed.used) ? parsed.used : [] };
+  } catch {
+    return { at: 0, used: [] };
+  }
+}
+
+async function saveJokeState(env, chatId, st) {
+  await run(
+    env,
+    `INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+    [`joke:${chatId}`, JSON.stringify(st), new Date().toISOString()],
+  ).catch(() => {});
+}
+
+/** بيرجّع نكتة جديدة، أو null لو الكولداون شغال. */
+export async function nextJoke(env, chatId, now = Date.now()) {
+  const st = await jokeState(env, chatId);
+  if (st.at && now - st.at < JOKE_GAP_MS) return null;
+  let used = st.used.filter((i) => Number.isInteger(i) && i >= 0 && i < JOKES.length);
+  if (used.length >= JOKES.length) used = []; // البنك خلص → نبدأ من الأول
+  const free = JOKES.map((_, i) => i).filter((i) => !used.includes(i));
+  const index = free[Math.floor(Math.random() * free.length)];
+  await saveJokeState(env, chatId, { at: now, used: [...used, index] });
+  return { index, text: JOKES[index] };
+}
+
 const LAST = new Map();
 
 function pick(list, who) {
@@ -105,15 +177,31 @@ export async function handleBotRequest(env, message) {
     || new RegExp(`@${botName}`, 'i').test(text)
     || Boolean(message.reply_to_message?.from?.is_bot);
   if (!called) return false;
-  const who = `${message.chat.id}:${message.from?.id}`;
+  const chatId = message.chat.id;
+  const replyExtra = message.message_id
+    ? { reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true } }
+    : {};
+  if (kind === 'joke') {
+    const joke = await nextJoke(env, chatId);
+    if (!joke) {
+      // كولداون ٣٠ دقيقة: مفيش تكرار ومفيش إزعاج
+      await sendMessage(env, chatId, 'لسه قايل واحدة، بعد شوية كمان 😄', replyExtra);
+      return true;
+    }
+    // النص هو الافتراضي — الفويس بس لو حد طلب «بصوت/فويس» صريح.
+    if (wantsVoice(text)) {
+      const ok = await sendVoiceText(env, chatId, joke.text).catch(() => false);
+      if (ok) return true;
+    }
+    await sendMessage(env, chatId, joke.text, replyExtra);
+    return true;
+  }
+  const who = `${chatId}:${message.from?.id}`;
   let reply;
   if (kind === 'name' || kind === 'intro') reply = INTRO;
-  else if (kind === 'joke') reply = pick(JOKES, `${who}:joke`);
   else if (kind === 'story') reply = pick(STORIES, `${who}:story`);
   else if (kind === 'what') reply = 'إيه ده إيه؟ وضّحلي عشان أفهم.';
   else reply = pick(HELLO, `${who}:hello`);
-  await sendMessage(env, message.chat.id, reply, message.message_id
-    ? { reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true } }
-    : {});
+  await sendMessage(env, chatId, reply, replyExtra);
   return true;
 }
