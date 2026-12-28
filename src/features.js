@@ -43,7 +43,7 @@ import {
   warningsFor,
 } from './store.js';
 import { mute, unmute } from './protect.js';
-import { matchAdminCommand, ambiguousAdminWord, isWakeOnly, strictAdminCommand, stripWake } from './admin-words.js';
+import { matchAdminCommand, ambiguousAdminWord, isWakeOnly, strictAdminCommand, stripWake, adminVerbOf, USAGE } from './admin-words.js';
 import { handleAiDm } from './ai.js';
 import { startConfess } from './games.js';
 import { findMedia, duration } from './media.js';
@@ -1329,6 +1329,11 @@ export async function handleCommand(env, message, ctx) {
 
   // أوامر الإدارة بالمعنى: أي صيغة قريبة بتشتغل
   const adminAction = strict?.action;
+  // ٢٠٢٦-١٢-٢٨ · أمر إداري بصيغة مش مفهومة = رسالة توضيح، مش سكوت.
+  if (!adminAction && admin) {
+    const verb = adminVerbOf(stripWake(raw));
+    if (verb && USAGE[verb]) return notifyAdmin(env, message, `الأمر مش واضح — اكتبه كده: <b>${escapeHtml(USAGE[verb])}</b>`);
+  }
   if (adminAction === 'warn') {
     if (!admin) return notifyAdmin(env, message, V.notAdmin());
     const who = message.reply_to_message?.from;
@@ -1340,7 +1345,12 @@ export async function handleCommand(env, message, ctx) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
     if (adminAction === 'pin' || adminAction === 'unpin') {
       const mid = message.reply_to_message?.message_id;
-      if (!mid) return { ok: true }; // مفيش هدف = سكوت
+      // ٢٠٢٦-١٢-٢٨ · الأمر لوحده = سكوت (قرار محمد). أمر + كلمة زيادة من غير رد = توضيح.
+      if (!mid) {
+        const bare = /^(?:ثبت|تثبيت|شيل التثبيت|الغاء التثبيت|الغي التثبيت)$/.test(stripWake(raw).trim());
+        if (bare) return { ok: true };
+        return notifyAdmin(env, message, `التثبيت بالرد على الرسالة — اعملي رد على الرسالة واكتب <b>${adminAction === 'pin' ? 'ثبت' : 'شيل التثبيت'}</b>.`);
+      }
       const res = adminAction === 'pin' ? await pinMessage(env, chatId, mid) : await unpinMessage(env, chatId, mid);
       // فشل التثبيت بيتبعت في الخاص لصاحب الأمر، مش في الجروب.
       if (!res?.ok) return notifyAdmin(env, message, adminFail(adminAction === 'pin' ? 'تثبيت' : 'شيل التثبيت', 'الرسالة', res));
@@ -1446,7 +1456,7 @@ export async function handleCommand(env, message, ctx) {
 
   // 2026-12-28 · طلب محمد: أدمن يكتب «مسح ١٠٠» يمسح آخر ١٠٠ رسالة على طول.
   const purgeText = toLatinDigits(cmdText).replace(/\s+/g, ' ');
-  const purgeMatch = purgeText.match(/^(?:مسح|امسح|احذف) (\d{1,5})$/);
+  const purgeMatch = purgeText.match(/^(?:مسح|امسح|احذف) (?:رسايل |رسائل |الرسايل )?(\d{1,5})$/);
   if (purgeMatch) {
     if (!(await canPurge(env, chatId, user.id))) {
       return sendMessage(env, chatId, pick(PURGE_LINES.denied)(escapeHtml(displayName(user))));

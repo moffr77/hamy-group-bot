@@ -117,6 +117,10 @@ export const FORBIDDEN = ['قفلت', 'فتحت', 'قفلها', 'فتحها', '�
 
 const TARGET_ONLY = /^@[A-Za-z0-9_]{1,32}$|^[A-Za-z0-9_]{2,32}$|^\d{4,}$/;
 
+// ٢٠٢٦-١٢-٢٨ · كلمات وصف مسموحة بعد أي أمر إداري: «كتم مشرف @يوزر» = كتم @يوزر.
+// قاعدة main: أمر معروف + هدف + كلمة وصف = ينفّذ. أي كلام تاني = رسالة توضيح.
+export const DESCRIPTOR_WORDS = ['مشرف', 'ادمن', 'عضو', 'مستخدم', 'رساله', 'رسايل', 'مخالف', 'العضو', 'المستخدم', 'المشرف'];
+
 /** الأمر الصارم: بيرجع {action, target} أو null. */
 export function strictAdminCommand(text, { allowObject = false } = {}) {
   const t = normalise(String(text || ''))
@@ -150,7 +154,7 @@ export function strictAdminCommand(text, { allowObject = false } = {}) {
   // ٢٠٢٦-١٢-٢٨ · «رفع مشرف @يوزر» و«تنزيل مشرف 123»: كلمة الهدف المسموحة تتشال
   // وبعدها الهدف. قبل كده كان بيرجع null فالأمر ماكانش بيوصل للمسار خالص.
   let parts = rest;
-  if (OBJECTS[best.action] && OBJECTS[best.action].includes(rest[0])) {
+  if ((OBJECTS[best.action] && OBJECTS[best.action].includes(rest[0])) || DESCRIPTOR_WORDS.includes(rest[0])) {
     parts = rest.slice(1);
     if (!parts.length) return { action: best.action, target: null };
   }
@@ -190,3 +194,38 @@ export function isWakeOnly(text) {
   if (!raw) return false;
   return stripWake(raw) === '';
 }
+
+/** الأمر لو الرسالة بتبدأ بفعل أمر إداري، حتى لو الباقي مش مفهوم — للتوضيح مش للتنفيذ. */
+export function adminVerbOf(text) {
+  const t = normalise(String(text || ''))
+    .replace(/[^\p{L}\p{N}@_ ]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!t) return null;
+  const words = t.split(' ');
+  if (FORBIDDEN.includes(words[0])) return null;
+  let best = null;
+  for (const [action, forms] of Object.entries(ACTION_WORDS)) {
+    for (const form of forms) {
+      const f = form.split(' ');
+      if (f.every((w, i) => words[i] === w) && (!best || f.length > best.len)) best = { action, len: f.length };
+    }
+  }
+  return best ? best.action : null;
+}
+
+/** صيغة الأمر الصح لكل فعل — بتتقال لما الأمر يبقى مش مفهوم. */
+export const USAGE = {
+  mute: 'كتم @اليوزر أو كتم 123456',
+  unmute: 'الغاء كتم @اليوزر',
+  kick: 'طرد @اليوزر',
+  ban: 'حظر @اليوزر',
+  unban: 'الغاء حظر @اليوزر',
+  promote: 'رفع مشرف @اليوزر',
+  demote: 'تنزيل مشرف @اليوزر',
+  pin: 'ثبت (بالرد على الرسالة)',
+  unpin: 'شيل التثبيت (بالرد على الرسالة)',
+  warn: 'انذار @اليوزر',
+  lock: 'قفل الدردشة',
+  unlock: 'فتح الدردشة',
+};

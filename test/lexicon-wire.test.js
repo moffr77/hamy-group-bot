@@ -231,3 +231,28 @@ test('«رفع مشرف» بالآيدي بيشتغل (المسار موصول �
   const promoted = sent(calls.slice(b), 'promoteChatMember').map((c) => c.body.user_id);
   assert.deepEqual(promoted, [7125429383], 'نداء الرفع اتبعت بالآيدي');
 });
+
+test('كل أمر إداري + كلمة وصف: ينفّذ أو يوضّح — مش يسكت', async () => {
+  const { env, chat, calls } = await setup();
+  const { rememberUser } = await import('../src/store.js');
+  await rememberUser(env, { id: 7125429383, username: 'ali_vx', first_name: 'علي' }, 'cmd:mute');
+  const CASES = [
+    ['كتم مشرف @ali_vx', 'restrictChatMember'],
+    ['طرد عضو 7125429383', 'banChatMember'],
+    ['حظر مستخدم @ali_vx', 'banChatMember'],
+    ['تحذير مخالف @ali_vx', null],
+    ['ثبت رسالة', null],
+    ['رفع مشرف @ali_vx', 'promoteChatMember'],
+    ['تنزيل مشرف @ali_vx', null],
+    ['كتم كلام كتير هنا', null],
+  ];
+  for (const [cmd, expectMethod] of CASES) {
+    const b = calls.length;
+    await handleUpdate(env, msg(chat, OWNER, cmd));
+    const after = calls.slice(b);
+    const api = after.filter((c) => !['sendMessage', 'sendPhoto', 'getChatMember', 'getMe', 'getUserProfilePhotos', 'getChatAdministrators', 'getChat'].includes(c.method));
+    const said = after.filter((c) => c.method === 'sendMessage' || c.method === 'sendPhoto').map((c) => c.body.text || c.body.caption || '').join(' ');
+    assert.ok(api.length > 0 || said.length > 0, `«${cmd}» سكت تمامًا`);
+    if (expectMethod) assert.ok(api.some((c) => c.method === expectMethod), `«${cmd}» منفّذش ${expectMethod}: ${api.map((c) => c.method)}`);
+  }
+});
