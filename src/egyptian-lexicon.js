@@ -3,6 +3,8 @@
 
 // ---------- فرانكو ----------
 // 2 = ء/ق · 3 = ع · 4 = ث · 5 = خ · 6 = ط · 7 = ح · 8 = غ · 9 = ص · sh/ch = ش
+import { BANTER_SAFE as BANTER, BANNED_AT_PERSON } from './banter.js';
+
 export const FRANCO_MAP = {
   2: 'ء', 3: 'ع', 4: 'ث', 5: 'خ', 6: 'ط', 7: 'ح', 8: 'غ', 9: 'ص',
   sh: 'ش', ch: 'ش', kh: 'خ', gh: 'غ', th: 'ث',
@@ -158,7 +160,9 @@ export const MO_SLANG = {
 };
 
 // كلمات البوت بيفهمها وميقولهاش أبدًا.
-export const NEVER_SAY = ['بضان', 'بضانك', 'يا حيوان', 'يا كلب', 'يا خول', 'عرص', 'شرموط'];
+// الممنوع: كلام محمد الأصلي + ٢٦ جملة سخرية على الشخص من ملف «قصف الجبهات».
+// البوت بيفهمها لو حد قالها، وميقولهاش أبدًا.
+export const NEVER_SAY = ['بضان', 'بضانك', 'يا حيوان', 'يا كلب', 'يا خول', 'عرص', 'شرموط', ...BANNED_AT_PERSON];
 
 // علامات إن الكلام جد ومحتاج تعاطف مش هزار.
 const DISTRESS = ['توفى', 'مات', 'مريض', 'مستشفى', 'تعبان', 'زعلان', 'مضايق', 'مش قادر', 'حزين', 'خسرت', 'فشلت', 'اتظلمت', 'طلق', 'مشكلة كبيرة',
@@ -239,7 +243,14 @@ export function replyTo(text, roll = Math.random()) {
   const mood = moodOf(text);
   // سؤال جد من غير كلمة من المعجم: سيب الرد للذكاء الصناعي بدل جملة ملهاش معنى.
   if (!mood && type === 'question' && isRealQuestion(String(text || ''), norm(text))) return null;
-  const slang = slangFor(mood || 'praise', roll);
+  // البرود هو القوة: الفئة ٢ (الباردة) هي الأصل، والهزار في حدود ٣٠٪.
+  const cold = () => pickFrom(BANTER.cold);
+  if (mood === 'mock') return roll < 0.7 ? cold() : pickFrom(BANTER.tease);
+  if (mood === 'praise') return roll < 0.5 ? cold() : pickFrom(BANTER.boast);
+  if (mood === 'fail') return roll < 0.5 ? pickFrom(BANTER.friends) : cold();
+  if (mood === 'trend') return roll < 0.5 ? cold() : pickFrom(BANTER.friends);
+  if (mood === 'surprise') return roll < 0.5 ? cold() : pickFrom(BANTER.tease);
+  const slang = slangFor('praise', roll);
   if (slang) return slang;
   return pickFrom(HUMOR.vague);
 }
