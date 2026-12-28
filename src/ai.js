@@ -1633,6 +1633,9 @@ export async function handleGroupHumor(env, message) {
   }
   // 2026-12-28 · معجم محمد: الموقف الحقيقي = تعاطف مش هزار، والباقي نية + هزار خفيف.
   // localBrain الأول (نكتة/لغز/بايت)، ومعجم محمد بديل لما مفيش رد محلي.
+  // ٢٠٢٦-١٢-٢٨ · الأسئلة الحقيقية بتتساب للذكاء الصناعي — مش رد جاهز من المعجم.
+  const asksInfo = /(ايه|إيه|ازاي|إزاي|ليه|فين|امتى|إمتى|كام|مين|هل|اشرح|اشرحلي|يعني ايه|اعمل ايه|ساعدني|اكتبلي|ازاى)/.test(text);
+  if (asksInfo && !needsSympathy(text)) return false;
   const reply = (needsSympathy(text) ? null : localBrain(text, message.from?.id)) || lexReply(text);
   if (!reply) return false;
   HUMOR_GAP.set(chatId, now + 5 * 1000);
