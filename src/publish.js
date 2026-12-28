@@ -28,7 +28,7 @@ export async function enqueuePost(env, text, dueAt, { chatId = CHANNEL, key = nu
 export async function duePosts(env, now = new Date()) {
   return all(
     env,
-    `SELECT id, chat_id, body FROM posts
+    `SELECT id, chat_id, body, due_at FROM posts
       WHERE sent_at IS NULL AND error IS NULL AND due_at <= ?
       ORDER BY due_at ASC LIMIT 10`,
     [now.toISOString()],
@@ -56,8 +56,10 @@ export async function sendDue(env, now = new Date()) {
       disable_web_page_preview: true,
     });
     if (res?.ok) {
-      await run(env, 'UPDATE posts SET sent_at = ?, message_id = ? WHERE id = ?', [
-        new Date().toISOString(), res.result?.message_id || null, row.id,
+      // due_at بيرجع لميعاده الأصلي بعد النجاح: الحجز المؤقت بتاع الاستلام الذري
+      // ميفضلش في السجل، فيبان في الطابور إن البوست اتبعت في وقته بالظبط.
+      await run(env, 'UPDATE posts SET sent_at = ?, message_id = ?, due_at = ? WHERE id = ?', [
+        new Date().toISOString(), res.result?.message_id || null, row.due_at, row.id,
       ]);
       out.push({ id: row.id, ok: true, message_id: res.result?.message_id || null });
     } else {

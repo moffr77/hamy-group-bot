@@ -95,3 +95,15 @@ test('لو البوست فشل، المحاولة التانية بتعيده م
   assert.equal(second[0].ok, true, 'نجح في المحاولة التانية');
   assert.equal(calls.filter((c) => c.method === 'sendMessage').length, 2, 'محاولتين بالظبط');
 });
+
+test('بعد الإرسال، due_at بيرجع لميعاده الأصلي والسجل بيبان صح', async () => {
+  const { env } = makeEnv({ owner: 1 });
+  const now = new Date();
+  const due = new Date(now.getTime() - 60000).toISOString();
+  await enqueuePost(env, 'بوست', due);
+  await sendDue(env, now);
+  const row = await first(env, 'SELECT due_at, sent_at, message_id FROM posts ORDER BY id LIMIT 1');
+  assert.equal(row.due_at, due, 'الميعاد الأصلي رجع زي ما هو');
+  assert.ok(row.sent_at, 'وقت البعت متسجل');
+  assert.ok(row.message_id, 'message_id متسجل');
+});
