@@ -18,7 +18,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install --quiet --upgrade yt-dlp
+      - name: تنزيل deno (لحل تحدي يوتيوب)
+        run: |
+          curl -fsSL https://deno.land/install.sh | sh -s -- -y >/dev/null
+          echo "$HOME/.deno/bin" >> "$GITHUB_PATH"
+      - run: python -m pip install --quiet --upgrade "yt-dlp[default]" yt-dlp-ejs
       - name: تنزيل الطلبات ورفع الصوت
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -49,7 +53,7 @@ jobs:
               started = time.time()
               try:
                   subprocess.run(['yt-dlp', '-x', '--audio-format', 'mp3', '--audio-quality', '5',
-                                  '--no-playlist', '--max-filesize', '40M', '--js-runtimes', 'node',
+                                  '--no-playlist', '--max-filesize', '40M', '--js-runtimes', 'deno',
                                   '-o', rid + '.%(ext)s', target],
                                  check=True, capture_output=True, text=True, timeout=300)
                   out = rid + '.mp3'
