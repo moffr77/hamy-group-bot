@@ -4,7 +4,7 @@ import { DESCRIBE_ITEMS } from './describe-data.js';
 import { TRUE_FALSE, PROVERBS } from './extra-games-data.js';
 import { COUNTRIES, ALIASES, flagEmoji } from './world-data.js';
 import { sendMessage, editMessage, answerCallback, deleteMessage } from './tg.js';
-import { escapeHtml, displayName, normalise, messageText } from './text.js';
+import { escapeHtml, displayName, normalise, messageText, mention } from './text.js';
 import { addPoints, getSettings, saveSettings, logGame, bumpStreak, resetStreak, first, run } from './store.js';
 import { loadGame, saveGame, dropGame, appendPlayer, findGameWithPlayer } from './gamestate.js';
 import { isChatAdmin } from './admins.js';
@@ -2060,7 +2060,7 @@ async function startAhkamImpl(env, message, settings) {
   return send(
     env,
     chatId,
-    `⚖️ <b>أحكام</b>\n${escapeHtml(displayName(message.from))} فتح اللعبة.\nاكتبوا <b>أنا</b> عشان تدخلوا، ولما تخلصوا اكتبوا <b>ابدا الحكم</b>.`,
+    `⚖️ <b>أحكام</b>\n${mention(message.from.id, displayName(message.from))} فتح اللعبة.\nاكتبوا <b>أنا</b> عشان تدخلوا، ولما تخلصوا اكتبوا <b>ابدا الحكم</b>.`,
   );
 }
 
@@ -2077,10 +2077,10 @@ async function ahkamMessage(env, message, state, text) {
 
   if (text === 'انا') {
     if (state.started) return send(env, chatId, 'الجولة بدأت خلاص — استنوا الجولة الجاية.').then(() => true);
-    if (state.players.some((p) => p.id === userId)) return send(env, chatId, `${escapeHtml(name)} إنت مسجل خلاص.`).then(() => true);
+    if (state.players.some((p) => p.id === userId)) return send(env, chatId, `${mention(userId, name)} إنت مسجل خلاص.`).then(() => true);
     state.players.push({ id: userId, name });
     await logGame(env, chatId, 'ahkam', 'join', { actor: userId });
-    return send(env, chatId, `✅ ${escapeHtml(name)} دخل — العدد بقى ${ar(state.players.length)}.`).then(() => true);
+    return send(env, chatId, `✅ ${mention(userId, name)} دخل — العدد بقى ${ar(state.players.length)}.`).then(() => true);
   }
 
   if (text === 'ابدا الحكم' || text === 'ابدأ الحكم') {
@@ -2098,7 +2098,7 @@ async function ahkamMessage(env, message, state, text) {
     return send(
       env,
       chatId,
-      `⚖️ <b>الجولة ${ar(state.round)}</b>\n👑 الحاكم: <b>${escapeHtml(judge.name)}</b>\n🎯 المحكوم عليه: <b>${escapeHtml(judged.name)}</b>\n\n${escapeHtml(judge.name)} احكم عليه، ولما تخلص اكتبوا <b>ابدا الحكم</b> تاني لجولة جديدة.`,
+      `⚖️ <b>الجولة ${ar(state.round)}</b>\n👑 الحاكم: <b>${mention(judge.id, judge.name)}</b>\n🎯 المحكوم عليه: <b>${mention(judged.id, judged.name)}</b>\n\n${mention(judge.id, judge.name)} احكم عليه، ولما تخلص اكتبوا <b>ابدا الحكم</b> تاني لجولة جديدة.`,
     ).then(() => {
       state.started = false;
       return true;

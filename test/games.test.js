@@ -113,6 +113,37 @@ test('أحكام: فتح، تسجيل، واختيار حاكم ومحكوم ع�
   assert.equal(arena.get(chat).round, 1);
 });
 
+test('أحكام: الأسامي بتطلع منشن حقيقي (tg://user) مش نص', async () => {
+  const { env, calls } = makeEnv({ owner: 1, admins: [1] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', 1);
+  const say = (id, name, text) => handleUpdate(env, { update_id: id, message: { message_id: id, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id, first_name: name }, text } });
+  const last = () => calls.filter((c) => c.method === 'sendMessage').at(-1).body.text;
+  await say(1, 'محمد', 'أحكام');
+  assert.match(last(), /<a href="tg:\/\/user\?id=1">محمد<\/a> فتح اللعبة/, 'اللي فتح اللعبة بيتشنن');
+  await say(2, 'سارة', 'أنا');
+  assert.match(last(), /<a href="tg:\/\/user\?id=2">سارة<\/a> دخل/, 'اللي بيدخل بيتشنن');
+  await say(3, 'أحمد', 'أنا');
+  await say(2, 'سارة', 'أنا');
+  assert.match(last(), /<a href="tg:\/\/user\?id=2">سارة<\/a> إنت مسجل خلاص/, 'التسجيل المكرر بيتشنن');
+  await say(1, 'محمد', 'ابدا الحكم');
+  const out = last();
+  const { judge, judged } = arena.get(chat).current;
+  assert.match(out, new RegExp(`<a href="tg://user\\?id=${judge}">`), 'الحاكم بيتشنن');
+  assert.match(out, new RegExp(`<a href="tg://user\\?id=${judged}">`), 'المحكوم عليه بيتشنن');
+});
+
+test('أحكام: اسم فيه HTML بيتهرّب جوه المنشن', async () => {
+  const { env, calls } = makeEnv({ owner: 1, admins: [1] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', 1);
+  await handleUpdate(env, { update_id: 1, message: { message_id: 1, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: 1, first_name: 'محمد' }, text: 'أحكام' } });
+  await handleUpdate(env, { update_id: 2, message: { message_id: 2, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: 5, first_name: '<b>خبيث</b>' }, text: 'أنا' } });
+  const out = calls.filter((c) => c.method === 'sendMessage').at(-1).body.text;
+  assert.match(out, /<a href="tg:\/\/user\?id=5">&lt;b&gt;خبيث&lt;\/b&gt;<\/a> دخل/);
+  assert.doesNotMatch(out, /<b>خبيث/, 'مفيش HTML داخل الاسم');
+});
+
 test('أحكام: أقل من لاعبين مفيش حكم', async () => {
   const { env, calls } = makeEnv({ owner: 1, admins: [1] });
   const chat = uniqueChat();

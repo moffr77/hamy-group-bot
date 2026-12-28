@@ -124,3 +124,11 @@ export function escapeHtml(text) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 }
+
+/** منشن حقيقي: بيفتح بروفايل العضو ويوصله إشعار — للأسامي اللي مش عندها يوزرنيم. */
+export function mention(id, name) {
+  const uid = Number(id);
+  const label = escapeHtml(name) || 'عضو';
+  if (!Number.isFinite(uid) || uid <= 0) return label;
+  return `<a href="tg://user?id=${uid}">${label}</a>`;
+}
