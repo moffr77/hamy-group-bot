@@ -19,6 +19,7 @@ import { fillWhisper } from './features.js';
 import { aiProvider, cleanupAiUsage, groupQuestion, handleAiGroup, handleMemoryCommand, handleReaction } from './ai.js';
 import { autoVoice, handleVoiceRequest, warnVoice } from './tts.js';
 import { handleGroupHumor } from './ai.js';
+import { handleBotRequest } from './requests.js';
 import { isQuizAnswer } from './autoquiz.js';
 import { addGateChannelSmart, getGate, isSubscribed, looksLikeBotUse, markChannelSeen, recheckGate, sendGate } from './subgate.js';
 import { openPage, openSurah, openSurahAudio, sendAyahOfDay, handleWhisperDm } from './features.js';
@@ -439,6 +440,10 @@ export async function handleUpdate(env, update) {
     .slice(0, 2)
     .join(' ')
     .slice(0, 40);
+  // 2026-12-28 · طلب موجّه للبوت («قولي نكتة»، «مين انت») قبل مسار الأوامر:
+  // ده طلب مش أمر، والبوت اللي يسكت على طلب يبقى بارد بشكل غلط.
+  if (await handleBotRequest(env, message)) return { ok: true };
+
   let handled = false;
   try {
     handled = await handleCommand(env, message, { state, settings });

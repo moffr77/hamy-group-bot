@@ -1,0 +1,71 @@
+// طلبات البوت: نكتة · حكاية · مين انت · الأخبار. النداء شرط، والأوامر الإدارية متتأثرش.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeEnv, uniqueChat, sent, textOf } from './fake.js';
+import { handleUpdate } from '../src/index.js';
+import { registerGroup } from '../src/store.js';
+import { JOKES, STORIES, HELLO, INTRO } from '../src/requests.js';
+
+const OWNER = 1;
+let n = 0;
+const msg = (chat, from, text) => ({
+  update_id: ++n,
+  message: { message_id: ++n, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: from, first_name: 'عضو' + from }, text },
+});
+
+async function setup() {
+  const box = makeEnv({ owner: OWNER, admins: [] });
+  const chat = uniqueChat();
+  await registerGroup(box.env, chat, 'احا', OWNER);
+  return { ...box, chat };
+}
+
+const said = async (text, from = 71) => {
+  const { env, chat, calls } = await setup();
+  const b = calls.length;
+  await handleUpdate(env, msg(chat, from, text));
+  return sent(calls.slice(b), 'sendMessage').map(textOf);
+};
+
+test('«يا بوت قولي نكتة» بيرد بنكتة', async () => {
+  const out = await said('يا بوت قولي نكتة');
+  assert.equal(out.length, 1, 'رد واحد');
+  assert.ok(JOKES.includes(out[0]), `الرد مش من النكت: ${out[0]}`);
+});
+
+test('«يا بوت احكيلي حاجة» بيرد بحكاية', async () => {
+  const out = await said('يا بوت احكيلي حاجة');
+  assert.equal(out.length, 1);
+  assert.ok(STORIES.includes(out[0]), `الرد مش من الحكايات: ${out[0]}`);
+});
+
+test('«يا بوت مين انت» بيرد بالتعريف الثابت', async () => {
+  const out = await said('يا بوت مين انت');
+  assert.deepEqual(out, [INTRO]);
+});
+
+test('«يا بوت ايه الاخبار» بيرد برد ودود', async () => {
+  const out = await said('يا بوت ايه الاخبار');
+  assert.equal(out.length, 1);
+  assert.ok(HELLO.includes(out[0]));
+});
+
+test('التنويع: نكتتين ورا بعض مش نفس النكتة', async () => {
+  const { env, chat, calls } = await setup();
+  const b = calls.length;
+  await handleUpdate(env, msg(chat, 71, 'يا بوت قولي نكتة'));
+  await handleUpdate(env, msg(chat, 71, 'يا بوت قولي نكتة'));
+  const out = sent(calls.slice(b), 'sendMessage').map(textOf);
+  assert.equal(out.length, 2, 'ردين');
+  assert.notEqual(out[0], out[1], 'نفس النكتة مرتين ورا بعض');
+});
+
+test('من غير نداء: «قولي نكتة» بيسكت', async () => {
+  assert.deepEqual(await said('قولي نكتة'), []);
+});
+
+test('الأمر الإداري لسه أمر: «يا بوت اقفل الدردشة» مش نكتة', async () => {
+  const out = await said('يا بوت اقفل الدردشة', OWNER);
+  assert.ok(out.length >= 1, 'رد إداري');
+  for (const line of out) assert.ok(!JOKES.includes(line), 'طلع نكتة على أمر إداري');
+});
