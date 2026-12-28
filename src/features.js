@@ -1288,7 +1288,7 @@ export async function handleCommand(env, message, ctx) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
     if (adminAction === 'pin' || adminAction === 'unpin') {
       const mid = message.reply_to_message?.message_id;
-      if (!mid) return sendMessage(env, chatId, 'ردّ على الرسالة اللي عايز تثبتها.');
+      if (!mid) return sendMessage(env, user.id, 'ردّ على الرسالة اللي عايز تثبتها.');
       const res = adminAction === 'pin' ? await pinMessage(env, chatId, mid) : await unpinMessage(env, chatId, mid);
       // فشل التثبيت بيتبعت في الخاص لصاحب الأمر، مش في الجروب.
       if (!res?.ok) return sendMessage(env, user.id, adminFail(adminAction === 'pin' ? 'تثبيت' : 'شيل التثبيت', 'الرسالة', res));
