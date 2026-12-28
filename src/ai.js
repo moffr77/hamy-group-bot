@@ -70,6 +70,14 @@ const FEWSHOT = [
   { role: 'assistant', content: 'المواسم الأولى جامدة، بعد كده بقى بيعيد نفسه.' },
 ];
 
+
+/** اختبار مباشر للموديل بنفس الـsystem prompt والأمثلة الحية — مش بيبعت تيليجرام. */
+export async function probeModel(env, { text } = {}) {
+  const messages = [{ role: 'system', content: SYSTEM_PROMPT }, ...FEWSHOT, { role: 'user', content: String(text || '').slice(0, 400) }];
+  const res = await callGroq(env, messages, { temperature: 0.8, maxTokens: 150 });
+  return { ok: Boolean(res?.ok), text: String(res?.text || '').trim(), error: res?.error || null };
+}
+
 const LIMIT_PER_MINUTE = 20;
 const MAX_CHARS = 700;
 
