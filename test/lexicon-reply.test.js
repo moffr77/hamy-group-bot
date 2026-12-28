@@ -32,9 +32,10 @@ test('البوت ميقولش أي كلمة من القايمة الممنوعة
 });
 
 test('التنويع: العامية في أقل من نص الردود', () => {
+  // توزيع ثابت مش عشوائي — الاختبار العشوائي كان بيفشل مرة كل كام تشغيل
   let slang = 0;
-  for (let i = 0; i < 100; i += 1) if (slangFor('praise', Math.random())) slang += 1;
-  assert.ok(slang < 40, `العامية ظهرت ${slang} من ١٠٠ — المفروض ٢٠–٣٠٪`);
+  for (let i = 0; i < 100; i += 1) if (slangFor('praise', i / 100)) slang += 1;
+  assert.ok(slang >= 20 && slang <= 31, `العامية ظهرت ${slang} من ١٠٠ — المفروض ٢٠–٣٠٪`);
   assert.equal(slangFor('praise', 0.9), null, 'الاحتمال العالي = كلام عادي');
 });
 
