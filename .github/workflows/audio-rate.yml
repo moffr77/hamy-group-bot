@@ -34,71 +34,102 @@ jobs:
       - name: cookies
         env:
           YT_COOKIES: ${{ secrets.YT_COOKIES }}
+          YT_COOKIES_GOOGLE: ${{ secrets.YT_COOKIES_GOOGLE }}
         run: |
-          if [ -z "$YT_COOKIES" ]; then echo "NO_YT_COOKIES_SECRET"; exit 0; fi
-          umask 077
-          F="$RUNNER_TEMP/cookies.txt"
-          case "$YT_COOKIES" in
-            '# Netscape HTTP Cookie File'*|*$'\t'*)
-              printf '%s\n' "$YT_COOKIES" > "$F" ;;
-            *)
-              if printf '%s' "$YT_COOKIES" | tr -d '\n\r' | base64 -d > "$F" 2>/dev/null; then
-                :
-              else
-                printf '%s\n' "$YT_COOKIES" > "$F"
-              fi ;;
-          esac
-          python3 - "$F" <<'PYEOF'
-          import sys
-          p = sys.argv[1]
-          raw = open(p, 'rb').read().replace(b'\r\n', b'\n').replace(b'\r', b'\n').decode('utf-8', 'replace')
-          out = []
-          for l in raw.split('\n'):
-              if not l.strip():
+          python3 - "$RUNNER_TEMP/cookies.txt" <<'PYEOF'
+          import base64, os, sys
+
+          F = sys.argv[1]
+
+          def normalize(raw):
+              txt = raw.replace('\r\n', '\n').replace('\r', '\n')
+              for ch in ('\ufeff', '\u200b', '\u2060'):
+                  txt = txt.replace(ch, '')
+              txt = txt.replace('\xa0', ' ')
+              out = []
+              for l in txt.split('\n'):
+                  if not l.strip():
+                      continue
+                  if l.startswith('#'):
+                      out.append(l)
+                      continue
+                  if l.count('\t') == 6:
+                      out.append(l)
+                      continue
+                  p = l.split()
+                  if len(p) >= 7:
+                      out.append('\t'.join(p[:6] + [' '.join(p[6:])]))
+                  elif out and not out[-1].startswith('#'):
+                      m = out[-1] + l.strip()
+                      mp = m.split()
+                      out[-1] = '\t'.join(mp[:6] + [' '.join(mp[6:])]) if len(mp) >= 7 else m
+              return out
+
+          def load(raw, label):
+              if not raw or not raw.strip():
+                  print('%s: absent' % label)
+                  return []
+              s = raw.strip()
+              if not (s.startswith('#') or '\t' in s):
+                  try:
+                      s = base64.b64decode(s.replace('\n', ''), validate=True).decode('utf-8', 'replace')
+                  except Exception:
+                      pass
+              return normalize(s)
+
+          def parse(lines):
+              out = []
+              for l in lines:
+                  if l.startswith('#'):
+                      l2 = l.replace('#HttpOnly_', '', 1)
+                      if l2.count('\t') == 6:
+                          out.append(l2)
+                  elif l.count('\t') == 6:
+                      out.append(l)
+              return out
+
+          yt = parse(load(os.environ.get('YT_COOKIES', ''), 'YT_COOKIES'))
+          gg = parse(load(os.environ.get('YT_COOKIES_GOOGLE', ''), 'YT_COOKIES_GOOGLE'))
+          print('parsed: youtube=%d google=%d' % (len(yt), len(gg)))
+
+          def dom(e):
+              return e.split('\t')[0]
+
+          def nm(e):
+              return e.split('\t')[5]
+
+          merged = {}
+          for e in yt:
+              d = dom(e)
+              if 'youtube.com' in d or 'google.com' in d:
+                  merged[(d, nm(e))] = e
+          for e in gg:
+              if 'google.com' not in dom(e):
                   continue
-              if l.startswith('#'):
-                  out.append(l)
-                  continue
-              if l.count('\t') == 6:
-                  out.append(l)
-                  continue
-              parts = l.split()
-              if len(parts) >= 7:
-                  out.append('\t'.join(parts[:6] + [' '.join(parts[6:])]))
-              elif out and not out[-1].startswith('#'):
-                  merged = out[-1] + l.strip()
-                  mp = merged.split()
-                  out[-1] = '\t'.join(mp[:6] + [' '.join(mp[6:])]) if len(mp) >= 7 else merged
-              else:
-                  out.append(l)
-          good = [l for l in out if l.startswith('#') or l.count('\t') == 6]
-          bad = len([l for l in out if not l.startswith('#') and l.count('\t') != 6])
-          good = [l for l in good if l.strip() != '# Netscape HTTP Cookie File' and l.strip() != '# HTTP Cookie File']
-          first_httponly = bool(good) and good[0].startswith('#HttpOnly_')
-          good.insert(0, '# Netscape HTTP Cookie File')
-          txt = '\n'.join(good) + '\n'
-          for ch in ('\ufeff', '\u200b', '\u2060'):
-              txt = txt.replace(ch, '')
-          txt = txt.replace('\xa0', ' ')
-          s = txt.encode('utf-8')
-          open(p, 'wb').write(s)
+              merged[(dom(e), nm(e))] = e
+              p = e.split('\t')
+              p[0] = '.youtube.com'
+              merged[('.youtube.com', p[5])] = '\t'.join(p)
+
+          entries = [merged[k] for k in sorted(merged)]
+          txt = '# Netscape HTTP Cookie File\n' + '\n'.join(entries) + '\n'
+          open(F, 'w', encoding='utf-8').write(txt)
+          names = sorted({nm(e) for e in entries})
+          print('cookies.txt entries=%d bytes=%d' % (len(entries), len(txt)))
+          print('names: ' + ','.join(names[:45]))
+          print('has __Secure-3PSID=%s | has LOGIN_INFO=%s | has SAPISID=%s | has HSID=%s | has SSID=%s' % (
+              any('__Secure-3PSID' == n for n in names),
+              'LOGIN_INFO' in names,
+              'SAPISID' in names,
+              'HSID' in names,
+              'SSID' in names))
           try:
               import http.cookiejar as cj
-              _jar = cj.MozillaCookieJar(p)
-              _jar.load(ignore_discard=True, ignore_expires=True)
-              print('cookiejar_ok cookies=%d' % len(list(_jar)))
+              j = cj.MozillaCookieJar(F)
+              j.load(ignore_discard=True, ignore_expires=True)
+              print('cookiejar_ok cookies=%d' % len(list(j)))
           except Exception as e:
               print('cookiejar_ERROR %s' % type(e).__name__)
-          print('head: ' + s[:30].decode('utf-8', 'replace'))
-          rows = [l.replace('#HttpOnly_', '', 1) for l in good if not l.startswith('#') or l.startswith('#HttpOnly_')]
-          names = sorted({r.split('\t')[5] for r in rows if r.count('\t') == 6})
-          print('cookies.txt bytes=%d entries=%d dropped_malformed=%d' % (len(s), len(rows), bad))
-          print('names: ' + ','.join(names[:40]))
-          print('first_line_httponly=%s header=%s' % (first_httponly, good[0]))
-          print('has __Secure-3PSID=%s | has LOGIN_INFO=%s | has SAPISID=%s' % (
-              any('__Secure-3PSID' in r for r in rows),
-              any('LOGIN_INFO' in r for r in rows),
-              any('SAPISID' in r for r in rows)))
           PYEOF
       - name: cookie auth check
         run: |
