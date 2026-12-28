@@ -1,0 +1,1 @@
+{"id": "t1", "ok": false, "error": "Command '['yt-dlp', '-x', '--audio-format', 'mp3', '--audio-quality', '5', '--no-playlist', '--max-filesize', '40M', '-o', 't1.%(ext)s', 'ytsearch1:Amr Diab Tamally Maak']' returned non-zero exit stat"}
