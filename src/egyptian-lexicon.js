@@ -178,6 +178,9 @@ const EMBARRASS = ['وقعت', 'اتكسفت', 'نسيت', 'لبست', 'اتخض
 // مدح حقيقي: البوت يمدح.
 const BOAST = ['الاول', 'جبت 100', 'جبت ميه', 'نجحت', 'كسبت', 'شاطر', 'اسطوره', 'احسن واحد', 'ناجح'];
 
+// تريقة على شكل البوت نفسه: مسموحة عليه، ممنوعة على أي عضو.
+const APPEARANCE = ['وشك', 'شكلك', 'خلقتك', 'منظرك'];
+
 // حاجة تكسف: تريقة على الترند نفسه، مش على الناس.
 const CRINGE = ['كريينج', 'تكسف', 'بيبوظ', 'فصيل', 'سحل نفسه', 'بيطبل'];
 
@@ -227,6 +230,9 @@ function isRealQuestion(raw, t) {
 /** نوع الرد المناسب للموقف: mock | fail | praise | trend | surprise | null. */
 export function moodOf(text) {
   const t = norm(text);
+  // أي كلمة من القايمة الممنوعة = تريقة، والرد برود مش مدح.
+  if (NEVER_SAY.some((w) => t.includes(norm(w)))) return 'mock';
+  if (hasAny(t, APPEARANCE)) return 'mock';
   if (hasAny(t, INSULT)) return 'mock';
   if (hasAny(t, EMBARRASS)) return 'fail';
   if (hasAny(t, BOAST)) return 'praise';
@@ -246,8 +252,10 @@ export function replyTo(text, roll = Math.random()) {
   // البرود هو القوة: الفئة ٢ (الباردة) هي الأصل، والهزار في حدود ٣٠٪.
   const cold = () => pickFrom(BANTER.cold);
   if (mood === 'mock') return roll < 0.7 ? cold() : pickFrom(BANTER.tease);
-  if (mood === 'praise') return roll < 0.5 ? cold() : pickFrom(BANTER.boast);
-  if (mood === 'fail') return roll < 0.5 ? pickFrom(BANTER.friends) : cold();
+  // مدح للبوت نفسه (مش تفاخر من العضو) = هزار خفيف، مش تريقة على حد.
+  const toBot = /انت|انتي|يا بوت/.test(norm(text));
+  if (mood === 'praise') return toBot ? pickFrom(BANTER.tease) : roll < 0.5 ? cold() : pickFrom(BANTER.boast);
+  if (mood === 'fail') return cold();
   if (mood === 'trend') return roll < 0.5 ? cold() : pickFrom(BANTER.friends);
   if (mood === 'surprise') return roll < 0.5 ? cold() : pickFrom(BANTER.tease);
   const slang = slangFor('praise', roll);

@@ -1570,7 +1570,11 @@ const HUMOR_GAP = new Map();
 
 export async function handleGroupHumor(env, message) {
   const text = String(message?.text || '').trim();
-  if (!text || text.length > 15) return false;
+  if (!text) return false;
+  // الرسالة اللي بتبدأ بنداء البوت مسموح تكون أطول — النداء نفسه هو الإذن.
+  // ملاحظة: \b مش بيشتغل مع العربي، فبنقفل النداء بمسافة أو آخر النص.
+  const wakey = /^(يا\s+)?(بوت|bot|سايبورغ|سايبروج|cyborg)(\s|$)|@\w+/i.test(text);
+  if (text.length > (wakey ? 40 : 15)) return false;
   // 2026-12-28 · قرار محمد: مفيش هزار على الكلام العام. الهزار بس لما حد ينادي البوت
   // أو يرد على رسالته — غير كده البوت بيسكت.
   const botName = String(env.BOT_USERNAME || 'HamyGroupBot');
