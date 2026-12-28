@@ -26,7 +26,7 @@ jobs:
       - name: تنزيل الصوت
         run: |
           start=$(date +%s)
-          yt-dlp -f "bestaudio[ext=m4a]/bestaudio" --no-playlist -o "out.%(ext)s" "${{ inputs.url }}"
+          yt-dlp -f "bestaudio[ext=m4a]/bestaudio" --no-playlist -o "out.%(ext)s" "${{ inputs.url || 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }}"
           end=$(date +%s)
           ls -l out.* || true
           echo "SECONDS=$((end-start))" >> "$GITHUB_ENV"
