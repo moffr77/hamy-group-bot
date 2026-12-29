@@ -1992,7 +1992,9 @@ export async function handleMemoryCommand(env, message) {
   const facts = String(profile || '')
     .split('\n')
     .map((l) => l.replace(/^\s*-\s*/, '').trim())
-    .filter((l) => l && !/حاله بخير|المستخدم بيحب|^مفيش$/i.test(l));
+    // 2026-12-29 · محمد: ممنوع قوالب فاضية («دايماً في أحسن حال») — حقائق ملموسة بس.
+    .filter((l) => l && l.length >= 8
+      && !/حاله بخير|أحسن حال|احسن حال|رايق|المستخدم بيحب|^مفيش$|^تمام$|^الحمد لله/i.test(l));
   if (facts.length) {
     lines.push('<b>حاجات قلتها بنفسك</b>');
     for (const f of facts.slice(0, 6)) lines.push(`• ${escapeHtml(f.slice(0, 120))}`);
