@@ -258,13 +258,16 @@ function messagesFor(text, context, meta = '') {
 // موديلات Gemini الموجودة فعلاً (٢٠٢٦): القديمة اتقفلت
 // ٢٠٢٦-١٢-٢٩ · flash-latest = gemini-3.8-flash وكوتته اليومية بتخلص بسرعة (٢٠ طلب/يوم لكل مشروع).
 // lite آخر احتياطي: كوتته لوحدها وردّه مقبول، أحسن من إن البوت يسكت.
-const GEMINI_MODELS = ['gemini-2.5-pro', 'gemini-3-flash-preview', 'gemini-flash-latest', 'gemini-3.5-flash-lite'];
+// ٢٠٢٦-١٢-٢٩ · lite الأول: هو الوحيد اللي بيرد على المفاتيح الجديدة (flash-latest كوتته ٢٠ طلب/يوم وخلصت).
+// كل محاولة فاشلة بتاكل جزء من الثانية، فترتيب الموديلات = سرعة رد البوت.
+const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-2.5-pro'];
 
 /** مفاتيح Gemini بالترتيب — كل مشروع ليه كوتة لوحده. */
 function geminiKeyList(env) {
   // المفاتيح الأحدث الأول: كل مشروع ليه كوتة لوحده
   return [
-    // ٦ = أحدث مشروع، فكوتته اليومية أوسع حاليًا
+    // ٧ و٦ = أحدث مشروعين، فكوتتهم اليومية أوسع حاليًا
+    ['gemini:7', env.GEMINI_API_KEY_7],
     ['gemini:6', env.GEMINI_API_KEY_6],
     ['gemini:4', env.GEMINI_API_KEY_4],
     ['gemini:3', env.GEMINI_API_KEY_3],
