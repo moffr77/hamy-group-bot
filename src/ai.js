@@ -1365,10 +1365,11 @@ export async function answerQuestion(env, message, question, { context = '' } = 
   if (person) ctxParts.push(`اللي بتكلمه دلوقتي: ${person}`);
   if (refsBlock.text) ctxParts.push(refsBlock.text);
   // ٢٠٢٦-١٢-٢٨ · حقائق العضو كمان للخاص بس: في الجروب كانت بتتكرر في كل رد.
+  // ٢٠٢٩-١٢-٢٩ · isGroup لازم تتعرف قبل أول استخدام ليها، وإلا كل رد لعضو عنده بروفايل بيقع.
+  const isGroup = message.chat?.type !== 'private';
   if (profile && !isGroup) ctxParts.push(`حقائق معروفة عنه (استخدمها طبيعي من غير ما تقول إنك بتفتكر من قبل، وتقدر تقول "إنت قلت قبل كده"):\n${profile}`);
   // ٢٠٢٦-١٢-٢٨ · في الجروبات مفيش ملخص محادثة قديمة: كان بيخلي البوت يرد على
   // سؤال قديم بدل اللي اتسأل دلوقتي. الملخص للخاص بس.
-  const isGroup = message.chat?.type !== 'private';
   if (mem.summary && !isGroup) ctxParts.push(`ملخص المحادثة القديمة مع الشخص ده:\n${mem.summary}`);
   if (lookup) ctxParts.push(`معلومة حديثة من بحث سريع (استخدمها لو مفيدة، ومتقولش إنك جبتها من بحث): ${lookup}`);
   if (history.length) {
