@@ -136,8 +136,12 @@ export function makeEnv({ maxGroups = 70, owner = 1, admins = [], channel = null
     SETUP_KEY: 'setup-key',
     DB: {
       prepare,
-      // زي D1 الحقيقي: مجموعة كتابات في رحلة واحدة.
-      batch: async (stmts) => Promise.all(stmts.map((st) => st.run())),
+      // زي D1 الحقيقي: مجموعة استعلامات/كتابات في رحلة واحدة، وكل عنصر بيرجع
+      // { results: [...] } — نفس شكل رد D1 بالظبط (الاختبارات بتقرا results[0]).
+      batch: async (stmts) => Promise.all(stmts.map(async (st) => {
+        const out = await st.all();
+        return { results: (out && out.results) || [], success: true };
+      })),
     },
     SETTINGS: {
       get: async (key, type) => {

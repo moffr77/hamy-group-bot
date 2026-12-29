@@ -60,11 +60,17 @@ export async function call(env, method, payload = {}) {
   if (env.__t0 && !env.__tPre && (method === 'sendMessage' || method === 'sendPhoto' || method === 'editMessageText')) {
     env.__tPre = Date.now();
   }
+  const tgT = env.__t0 ? Date.now() : 0;
   const res = await fetch(`${BASE}/bot${env.BOT_TOKEN}/${method}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(outgoing),
   }).catch((e) => ({ ok: false, json: async () => ({ ok: false, description: String(e) }) }));
+  // 2026-12-30 · تشخيص: عدد نداءات تيليجرام وزمنها (شبكة) لكل رسالة.
+  if (tgT) {
+    env.__tgN = (env.__tgN || 0) + 1;
+    env.__tgMs = (env.__tgMs || 0) + (Date.now() - tgT);
+  }
 
   let body;
   try {

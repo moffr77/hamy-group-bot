@@ -892,10 +892,18 @@ export default {
         // ms = كل شغل الوركر · ms_to_send = لحد ما الرد اتبعت لتيليجرام (اللي المستخدم بيحسه)
         const msToSend = env.__tSend ? env.__tSend - t0 : null;
         const msPre = env.__tPre ? env.__tPre - t0 : null;
+        // 2026-12-30 · تفصيل التكلفة: كام نداء D1 (وزمنهم) وكام نداء تيليجرام (وزنهم).
+        // ده اللي بيقولنا السرعة رايحة فين بدل التخمين.
+        const db = { n: env.__dbN || 0, ms: env.__dbMs || 0 };
+        const tg = { n: env.__tgN || 0, ms: env.__tgMs || 0 };
         delete env.__t0;
         delete env.__tSend;
         delete env.__tPre;
-        return new Response(JSON.stringify({ ok: true, text, ms: Date.now() - t0, ms_pre_send: msPre, ms_to_send: msToSend, out }), { headers: { 'content-type': 'application/json' } });
+        delete env.__dbN;
+        delete env.__dbMs;
+        delete env.__tgN;
+        delete env.__tgMs;
+        return new Response(JSON.stringify({ ok: true, text, ms: Date.now() - t0, ms_pre_send: msPre, ms_to_send: msToSend, db, tg, out }), { headers: { 'content-type': 'application/json' } });
       }
       // 2026-12-29 · تشخيص: إيه اللي بيرجع من handleCommand مباشرة للأمر ده.
       if (url.searchParams.get('why')) {

@@ -168,10 +168,20 @@ export function dbCountFinish() {
   return n;
 }
 
+// 2026-12-30 · تشخيص السرعة: كل نداء D1 بيتحسب (عدد + زمن) لما /diag بيشغّل رسالة.
+// بره التشخيص env.__t0 مش موجود، فالتكلفة صفر.
+function dbTrace(env, ms) {
+  if (!env || !env.__t0) return;
+  env.__dbN = (env.__dbN || 0) + 1;
+  env.__dbMs = (env.__dbMs || 0) + ms;
+}
+
 export async function first(env, sql, args = []) {
+  const t = Date.now();
   try {
     const row = await env.DB.prepare(sql).bind(...args).first();
     dbHealth.ops += 1;
+    dbTrace(env, Date.now() - t);
     return row;
   } catch (e) {
     noteError(env, 'first', sql, e);
@@ -180,9 +190,11 @@ export async function first(env, sql, args = []) {
 }
 
 export async function all(env, sql, args = []) {
+  const t = Date.now();
   try {
     const res = await env.DB.prepare(sql).bind(...args).all();
     dbHealth.ops += 1;
+    dbTrace(env, Date.now() - t);
     return res?.results || [];
   } catch (e) {
     noteError(env, 'all', sql, e);
@@ -191,9 +203,11 @@ export async function all(env, sql, args = []) {
 }
 
 export async function run(env, sql, args = []) {
+  const t = Date.now();
   try {
     const res = await env.DB.prepare(sql).bind(...args).run();
     dbHealth.ops += 1;
+    dbTrace(env, Date.now() - t);
     // بنرجّع عدد الصفوف اللي اتغيّرت لما يكون معروف — عليه بيتحدد لو الكتابة المشروطة نجحت.
     if (res && res.meta && typeof res.meta.changes === 'number') return { ok: true, meta: res.meta };
     return true;
@@ -491,7 +505,9 @@ export async function prefetchRows(env, items) {
   const todo = (items || []).filter((it) => it && it.name && !map.has(`row:${it.name}`));
   if (!todo.length) return;
   const stmts = todo.map((it) => env.DB.prepare(it.sql).bind(...(it.params || [])));
+  const t = Date.now();
   const out = await env.DB.batch(stmts).catch(() => null);
+  dbTrace(env, Date.now() - t);
   todo.forEach((it, i) => {
     const res = out?.[i];
     const row = res?.results?.[0] ?? null;
