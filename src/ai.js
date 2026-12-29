@@ -269,7 +269,8 @@ const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3
 function geminiKeyList(env) {
   // المفاتيح الأحدث الأول: كل مشروع ليه كوتة لوحده
   return [
-    // ٧ و٦ = أحدث مشروعين، فكوتتهم اليومية أوسع حاليًا
+    // ٨ و٧ و٦ = أحدث المشاريع، فكوتتهم اليومية أوسع حاليًا
+    ['gemini:8', env.GEMINI_API_KEY_8],
     ['gemini:7', env.GEMINI_API_KEY_7],
     ['gemini:6', env.GEMINI_API_KEY_6],
     ['gemini:4', env.GEMINI_API_KEY_4],
