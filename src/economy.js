@@ -312,11 +312,14 @@ export async function propsCard(env, chatId, userId, { now = Date.now() } = {}) 
 
 // ---------------- الأوامر ----------------
 
-const BANK_COMMANDS = ['فلوسي', 'البنك', 'راتب', 'كنز', 'عقارات', 'اسرق', 'شرطة'];
+const BANK_COMMANDS = ['فلوسي', 'البنك', 'راتب', 'كنز', 'عقارات', 'اسرق', 'شرطة', 'ممتلكاتي', 'توب الفلوس'];
+
+const AMOUNT_CMD = /^(تحويل|بقشيش|شيك)\s+([\d٠-٩]+)$/;
 
 export async function handleBankCommand(env, message, ctx = {}) {
   const raw = String(ctx?.raw || '').trim();
-  if (!BANK_COMMANDS.includes(raw)) return false;
+  const amountMatch = raw.match(AMOUNT_CMD);
+  if (!BANK_COMMANDS.includes(raw) && !amountMatch) return false;
   const chatId = message.chat.id;
   const user = message.from || {};
   if (message.chat.type === 'private' || Number(chatId) > 0) {
@@ -375,6 +378,45 @@ export async function handleBankCommand(env, message, ctx = {}) {
       caught: `🚨 اتقبض عليك! غرامة <b>${money(res.fine)}</b> وبقيت مطلوب مستوى ${ar(res.wanted)}.`,
     }[res.reason] || 'مش هينفع.';
     return sendMessage(env, chatId, why);
+  }
+
+  // تحويل / بقشيش <المبلغ> بالرد على الشخص
+  if (amountMatch) {
+    const kind = amountMatch[1];
+    const amount = Number(String(amountMatch[2]).replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))));
+    const target = message.reply_to_message?.from;
+    if (!target) return sendMessage(env, chatId, kind === 'بقشيش' ? 'رد على اللي هتديله بقشيش — «بقشيش 100» لوحدها مش بتنفع.' : 'رد على اللي هتحوّل له — «تحويل 100» لوحدها مش بتنفع.');
+    if (Number(target.id) === Number(user.id)) return sendMessage(env, chatId, kind === 'بقشيش' ? 'بقشيش لنفسك؟ 😅' : 'بتحوّل لنفسك؟ 😅');
+    if (!Number.isFinite(amount) || amount <= 0) return sendMessage(env, chatId, 'اكتب مبلغ صحيح — مثال: «تحويل 500».');
+    const acc = await ensureAccount(env, chatId, user.id);
+    const cash = Number(acc.cash) || 0;
+    const fee = kind === 'تحويل' ? Math.max(1, Math.round(amount * 0.02)) : 0;
+    if (cash < amount + fee) return sendMessage(env, chatId, `معاك ${money(cash)} بس — مش كفاية${fee ? ` (وفيه رسوم تحويل ${money(fee)})` : ''}.`);
+    await ensureAccount(env, chatId, target.id);
+    await addCash(env, chatId, user.id, -(amount + fee));
+    await addCash(env, chatId, target.id, amount);
+    if (kind === 'بقشيش') {
+      return sendMessage(env, chatId, `💵 ${mention(user.id, displayName(user))} دفع بقشيش <b>${money(amount)}</b> لـ ${mention(target.id, displayName(target))} 👏`);
+    }
+    return sendMessage(env, chatId, `🏦 ${mention(user.id, displayName(user))} حوّل <b>${money(amount)}</b> لـ ${mention(target.id, displayName(target))}${fee ? `\n<i>رسوم التحويل: ${money(fee)}</i>` : ''}`);
+  }
+
+  // ممتلكاتي — كل العقارات اللي باسمك وإيجارها
+  if (raw === 'ممتلكاتي') {
+    const mine = await propsOf(env, chatId, user.id);
+    if (!mine.length) return sendMessage(env, chatId, 'مفيش عقارات باسمك لسه — اكتب «عقارات» واشتري حاجة.');
+    const lines = mine.map((p) => `${p.prop.emoji} ${p.prop.name} — إيجار ${money(p.prop.rent)}/يوم`);
+    return sendMessage(env, chatId, `🏠 <b>ممتلكاتك (${ar(mine.length)})</b>\n${lines.join('\n')}\n<i>حصّل الإيجار بزر «تحصيل الإيجار» في «عقارات».</i>`);
+  }
+
+  // توب الفلوس — أغنى ١٠ في الجروب (كاش + حصالة)
+  if (raw === 'توب الفلوس') {
+    const rows = await q(env, 'SELECT user_id, cash, vault FROM bank WHERE chat_id = ? ORDER BY (cash + vault) DESC LIMIT 10', [String(chatId)]);
+    if (!rows?.length) return sendMessage(env, chatId, 'مفيش حسابات بنكية لسه — اكتب «فلوسي» تفتح حساب.');
+    const names = await q(env, 'SELECT user_id, first_name FROM members WHERE chat_id = ?', [String(chatId)]);
+    const byId = new Map((names || []).map((m) => [Number(m.user_id), m.first_name]));
+    const body = rows.map((r, i) => `${ar(i + 1)}. ${byId.get(Number(r.user_id)) || 'عضو'} — ${money(Number(r.cash) + Number(r.vault))}`).join('\n');
+    return sendMessage(env, chatId, `💰 <b>توب الفلوس</b>\n${body}`);
   }
 
   // شرطة
