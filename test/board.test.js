@@ -97,6 +97,10 @@ test('سلم وتعبان: حركة اللوحة — سلم · تعبان · ر�
 test('سلم وتعبان: اللعبة بتخلص بفوز أو خسارة', async () => {
   const { env, calls, chat } = await scene();
   await startSnakes(env, chat, { id: 11, first_name: 'عضو' });
+  // 2026-12-29 · التست كان بيقع عشوائيًا في CI: النرد عشوائي واللاعب على 95 ممكن
+  // يعدّي 100 مرات. بنثبّت النرد على ٥ (95 + 5 = 100 بالظبط) فاللعبة تخلص من أول حركة.
+  const realRandom = Math.random;
+  Math.random = () => 0.7;
   let p1 = 95;
   for (let i = 0; i < 60; i += 1) {
     await boardCallback(env, { id: 'cb' + i, data: `bd:s:${p1}:0:11`, from: { id: 11, first_name: 'عضو' }, message: { message_id: 9, chat: { id: chat } } });
@@ -107,6 +111,7 @@ test('سلم وتعبان: اللعبة بتخلص بفوز أو خسارة', as
     if (!next.startsWith('bd:s:')) break;
     p1 = Number(next.split(':')[2]);
   }
+  Math.random = realRandom;
   const final = String(calls.filter((c) => c.method === 'editMessageText').at(-1)?.body.text || '');
   assert.match(final, /كسب|البوت وصل/, 'اللعبة مخلصتش');
 });
