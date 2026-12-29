@@ -98,3 +98,39 @@ export async function purgeMessages(env, chatId, n, now = new Date()) {
     calls: Math.ceil(ids.length / CHUNK),
   };
 }
+
+/**
+ * 2026-12-29 · محمد: «مسح» لازم يمسح كل حاجة في الجروب — كل رسالة من أي حد،
+ * ورسايل البوت نفسه كمان. بيرجع نفس أرقام purgeMessages.
+ * السرعة: ٤ نداءات متوازية بدل واحد ورا التاني (تيليجرام بيسمح ١٠٠ آي دي في النداء).
+ */
+export async function purgeAll(env, chatId, now = new Date()) {
+  const started = Date.now();
+  const ids = await recentIds(env, chatId, MAX_PURGE, now);
+  // رسايل البوت متسجلة في state مش في msg_log — بنضمها عشان تمسح هي كمان.
+  const { botMessages } = await import('./botlog.js');
+  const mine = await botMessages(env, chatId, 48).catch(() => []);
+  const seen = new Set(ids);
+  for (const m of mine) {
+    const id = Number(m.id);
+    if (Number.isFinite(id) && id > 0 && !seen.has(id)) {
+      seen.add(id);
+      ids.push(id);
+    }
+  }
+  const cutoff = new Date(now.getTime() - WINDOW_MS).toISOString();
+  const oldRow = await first(env, 'SELECT COUNT(*) AS c FROM msg_log WHERE chat_id = ? AND at < ?', [String(chatId), cutoff]).catch(() => null);
+  const chunks = [];
+  for (let i = 0; i < ids.length; i += CHUNK) chunks.push(ids.slice(i, i + CHUNK));
+  let deleted = 0;
+  let failed = 0;
+  for (let i = 0; i < chunks.length; i += 4) {
+    const wave = chunks.slice(i, i + 4);
+    const results = await Promise.all(wave.map((c) => deleteMessages(env, chatId, c).catch(() => null)));
+    results.forEach((r, j) => {
+      if (r?.ok) deleted += wave[j].length;
+      else failed += wave[j].length;
+    });
+  }
+  return { found: ids.length, deleted, failed, older: Number(oldRow?.c || 0), seconds: ((Date.now() - started) / 1000).toFixed(1) };
+}

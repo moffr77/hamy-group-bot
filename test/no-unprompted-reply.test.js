@@ -44,12 +44,12 @@ test('إيموجي لوحدها في جروب ⇒ مفيش رد (السبب ال
   }
 });
 
-test('السلام عليكم في جروب ⇒ مفيش رد — لا لوحدها ولا بالمنشن', async () => {
+test('السلام عليكم في جروب ⇒ رد ثابت (لوحدها وبالمنشن)', async () => {
   for (const line of ['السلام عليكم', 'السلام عليكم @HamyGroupBot']) {
     const { env, calls, chat } = await scene();
     const before = calls.length;
     await say(env, chat, line);
-    assert.equal(chatReplies(calls.slice(before), chat).length, 0, `ردّ على «${line}»`);
+    assert.equal(chatReplies(calls.slice(before), chat).length, 1, `«${line}»: رد واحد بالظبط`);
   }
 });
 

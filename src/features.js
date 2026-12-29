@@ -86,7 +86,7 @@ import { handleRiddle, handleRiddleCommand } from './riddle.js';
 import { handleCeleb, handleCelebCommand } from './celeb.js';
 import { handleRulesCommand } from './rules.js';
 import { handleOrdersCommand } from './orders.js';
-import { CONFIRM_FROM, MAX_PURGE, purgeMessages } from './purge.js';
+import { CONFIRM_FROM, MAX_PURGE, purgeAll, purgeMessages } from './purge.js';
 import { newJob, resolveVideo, serviceDownload, writeRequest } from './audio.js';
 import { startKhyarak, khyarakCallback, khyarakNext } from './khyarak.js';
 import { CARD, PRIVATE_QUICK, addButton, backButton, editCard, groupsCard, sendCard } from './cards.js';
@@ -191,17 +191,27 @@ export async function runPurge(env, chatId, n, user) {
   const who = escapeHtml(displayName(user));
   // المعلومة الأول وبعدين الهزار — اللي بيمسح عايز يعرف العدد قبل أي حاجة.
   if (!res.found) return sendMessage(env, chatId, pick(PURGE_LINES.none)());
+  // 2026-12-29 · محمد: التأكيد قصير وجاف — «اتمسح كذا» وبس، مفيش هزار ولا كلام زيادة.
   if (res.deleted && !res.failed) {
-    const line = pick(PURGE_LINES.done)(ar(n), ar(res.deleted), ar(res.found), ar(res.seconds));
     const extra = [];
-    if (res.found < n) extra.push(`سجلي فيه ${ar(res.found)} رسالة بس في آخر ٤٨ ساعة.`);
-    if (res.older) extra.push(`وفيه ${ar(res.older)} رسالة أقدم من ٤٨ ساعة — تيليجرام مش بيسمح بمسحها.`);
-    return sendMessage(env, chatId, [line, ...extra].join('\n'));
+    if (res.found < n) extra.push(`(السجل فيه ${ar(res.found)} رسالة في آخر ٤٨ ساعة)`);
+    if (res.older) extra.push(`فيه ${ar(res.older)} رسالة أقدم من ٤٨ ساعة تيليجرام مش بيسمح بمسحها.`);
+    return sendMessage(env, chatId, [`✅ اتمسح ${ar(res.deleted)} رسالة.`, ...extra].join('\n'));
   }
   if (res.failed) {
     return sendMessage(env, chatId, `${pick(PURGE_LINES.fail)(who)}\nاتمسح ${ar(res.deleted)} وفشل ${ar(res.failed)}.`);
   }
   return sendMessage(env, chatId, pick(PURGE_LINES.none)());
+}
+
+/** مسح شامل: كل رسالة في الجروب من أي حد + رسايل البوت. الرد سطر واحد جاف. */
+async function wipeChat(env, chatId) {
+  const res = await purgeAll(env, chatId);
+  if (!res.found) return sendMessage(env, chatId, 'مفيش رسايل في السجل أمسحها.');
+  const lines = [`✅ اتمسح ${ar(res.deleted)} رسالة.`];
+  if (res.failed) lines.push(`فشل ${ar(res.failed)} — تيليجرام رفضها.`);
+  if (res.older) lines.push(`فيه ${ar(res.older)} رسالة أقدم من ٤٨ ساعة تيليجرام مش بيسمح بمسحها.`);
+  return sendMessage(env, chatId, lines.join('\n'));
 }
 
 async function canPurge(env, chatId, userId) {
@@ -231,6 +241,9 @@ export async function sendMyRank(env, chatId, user) {
 
 const WHISPER_TTL_MS = 24 * 60 * 60 * 1000; // الهمسة بتقعد يوم واحد
 const SALAM_REPLY = 'وعليكم السلام ورحمة الله وبركاته 🌿';
+// 2026-12-29 · محمد: الصلاة على النبي ﷺ نص ثابت (مش ذكاء صناعي) — بيرد على الصيغ المعروفة.
+const SALAT_REPLY = 'ﷺ اللهم صلِّ وسلِّم على نبينا محمد 🌿';
+const SALAT_RE = /(?:صل[ىي]?\s*الله|اللهم\s*صل[ىي]?|صل[ىي]?\s*علي\s*النبي|صلوا\s*علي\s*النبي|صلا[ةه]\s*علي\s*النبي|صل[ىي]?\s*علي\s*محمد)/;
 const SALAM_RE = /^(?:ال)?سلام\s*عليكم(?:\s*ورحمه\s*الله(?:\s*وبركاته)?)?$/;
 
 const BOT_NOT_ADMIN = 'مش قادر أنفّذ — لازم أكون مشرف في الجروب بصلاحية «تقييد الأعضاء». ارفعني مشرف وجرّب تاني.';
@@ -935,10 +948,11 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, `🤫 <b>آخر ${rows.length} همسة</b>\n\n${lines.join('\n')}`);
   }
 
-  // 2026-12-29 · طلب محمد: «مسح» بدون رقم ⇒ شكل الاستخدام الصح.
-  if (raw === 'مسح') {
+  // 2026-12-29 · محمد: «مسح» لوحدها تمسح كل الجروب — كل الرسايل من أي حد،
+  // ورسايل البوت نفسه كمان. مفيش رقم مطلوب، والرد سطر واحد جاف.
+  if (raw === 'مسح' || ['مسح الكل', 'مسح الجروب', 'مسح كل حاجة', 'مسح كل الرسايل', 'امسح الكل'].includes(raw)) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
-    return sendMessage(env, chatId, 'اكتب: مسح ٥ (من ١ لـ١٠٠) — وبالرد على الرسالة لو عايز تمسح رسالة واحدة.');
+    return wipeChat(env, chatId);
   }
 
   // 2026-12-29 · طلب محمد: أسامي أوامر إدارية متوقعة ⇒ نفس الوظائف الموجودة.
@@ -1090,10 +1104,8 @@ export async function handleCommand(env, message, ctx) {
   // المنشن في آخر التحية («السلام عليكم @HamyGroupBot») ميكسرش مطابقة التحية.
   const greetRaw = raw.replace(/@\S+/g, '').replace(/\s+/g, ' ').replace(/[!؟?.,،؛;:…]+$/, '').trim();
   if (SALAM_RE.test(greetRaw)) {
-    // التحية في الجروب برضه محتاجة منشن أو رد على البوت — مفيش ردود على كل سلام.
-    if (message.chat?.type !== 'private' && !addressedToBot(message)) return { ok: true };
-    // 2026-12-29 · محمد: البوت ميتكلمش في الجروبات خالص — رد السلام كلام برضه.
-    if (message.chat?.type !== 'private' && !(await aiGroupsOn(env))) return { ok: true };
+    // 2026-12-29 · محمد: «في حاجات ثابتة تتنفذ برضو لو حد قال سلام عليكم أو أي صيغة
+    // سلام يرد» — رد السلام نص ثابت مش ذكاء صناعي، فشغال في الجروب حتى من غير منشن.
     return sendMessage(env, chatId, SALAM_REPLY);
   }
 
@@ -1112,6 +1124,11 @@ export async function handleCommand(env, message, ctx) {
       chatId,
       on ? '🌿 تذكير الصلاة على النبي شغال — كل ١٧ ساعة تقريبًا.' : '🔕 قفلت تذكير الصلاة على النبي في الجروب ده.',
     );
+  }
+
+  // 2026-12-29 · محمد: «صلاه عل النبي برضو» — نص ثابت مش ذكاء صناعي، شغال في الجروبات.
+  if (SALAT_RE.test(greetRaw) && greetRaw.length <= 40) {
+    return sendMessage(env, chatId, SALAT_REPLY);
   }
 
   // 2026-12-29 · محمد: «استفتاء» لوحدها كانت بتسكت — بقت تقول الصيغة.

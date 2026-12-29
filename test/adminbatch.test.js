@@ -29,17 +29,31 @@ const said = (calls, from) => [...texts(calls, from), ...captions(calls, from)].
 // ---------- رد السلام ----------
 
 // 2026-12-29 · محمد: مفيش رد في الجروب غير على منشن أو رد على رسالة البوت.
-// 2026-12-29 · محمد: «البوت ميتكلمش في الجروبات خالص» — التحية كلام، فمفيش رد
-// حتى لو بمنشن. الرد لسه شغال في الخاص.
-test('التحية في الجروب مالهاش رد خالص — حتى بالمنشن', async () => {
+// 2026-12-29 · محمد: «في حاجات ثابتة تتنفذ برضو لو حد قال سلام عليكم أو أي صيغة
+// سلام يرد» — رد السلام نص ثابت، فشغال في الجروب حتى من غير منشن.
+test('التحية في الجروب بترد — من غير منشن كمان', async () => {
   const { env, chat, calls } = await setup();
   for (const hello of ['السلام عليكم', 'سلام عليكم', 'السَّلامُ عَلَيكُم', 'سلام عليكم ورحمة الله وبركاته']) {
     for (const line of [hello, `${hello} @HamyGroupBot`]) {
       const b = calls.length;
       await handleUpdate(env, msg(chat, MEMBER, line));
-      assert.equal(said(calls, b), '', `«${line}» أخد رد في الجروب`);
+      assert.match(said(calls, b), /وعليكم السلام ورحمة الله وبركاته/, `«${line}» مردش`);
     }
   }
+});
+
+// 2026-12-29 · محمد: «صلاه عل النبي برضو» — نص ثابت في الجروبات.
+test('الصلاة على النبي: رد ثابت على الصيغ المعروفة', async () => {
+  const { env, chat, calls } = await setup();
+  for (const line of ['صلي على النبي', 'صلى الله على محمد', 'اللهم صل على محمد', 'صلاة على النبي', 'صلوا على النبي']) {
+    const b = calls.length;
+    await handleUpdate(env, msg(chat, MEMBER, line));
+    assert.match(said(calls, b), /اللهم صلِّ وسلِّم على نبينا محمد/, `«${line}» مردش`);
+  }
+  // كلام عادي فيه «صل» مش صلاة على النبي — مفيش رد
+  const b2 = calls.length;
+  await handleUpdate(env, msg(chat, MEMBER, 'هو صلى امتى النهاردة؟'));
+  assert.doesNotMatch(said(calls, b2), /وسلِّم على نبينا محمد/);
 });
 
 test('التحية في الخاص لسه بترد', async () => {
@@ -53,10 +67,10 @@ test('كلام عادي مش تحية مش بياخد رد السلام', async 
   const { env, chat, calls } = await setup();
   const b = calls.length;
   await handleUpdate(env, msg(chat, MEMBER, 'السلام عليكم ورحمة الله @HamyGroupBot'));
-  assert.equal(said(calls, b), '', 'ردّ على تحية في الجروب');
+  assert.match(said(calls, b), /وعليكم السلام/, 'التحية لازم تترد');
   const b2 = calls.length;
   await handleUpdate(env, msg(chat, MEMBER, 'عليكم السلام'));
-  assert.equal(said(calls, b2), '', 'ردّ على «عليكم السلام»');
+  assert.doesNotMatch(said(calls, b2), /وعليكم السلام/, '«عليكم السلام» مش تحية تتبادل');
 });
 
 test('«السلام عليكم» في الخاص بيرد برضه — وعلامة الترقيم مش بتكسرها', async () => {

@@ -37,7 +37,7 @@ test('مسح ١٠٠: الأدمن بيمسح من السجل، والعدد ال
   await handleUpdate(env, msg(chat, ADMIN, 'مسح 100'));
   const call = sent(calls, 'deleteMessages')[0];
   assert.equal(call.body.message_ids.length, 100, '١٠٠ آي دي في النداء الواحد');
-  assert.match(lastText(calls), /<b>100<\/b>/, 'العدد اللي اتمسح ظاهر في الرد');
+  assert.match(lastText(calls), /اتمسح 100 رسالة/, 'العدد اللي اتمسح ظاهر في الرد');
   // الـ١٠٠ اللي اتمسحوا اتشالوا من السجل؛ فضل ٢٠ + رسالة الأمر نفسها
   assert.equal((await recentIds(env, chat, 500)).length, 21, 'الـ١٠٠ اللي اتمسحوا اتشالوا من السجل');
 });
@@ -88,7 +88,7 @@ test('مسح: «مسح 1000» بالأرقام العربية كمان شغال�
   const { env, chat, calls } = await fresh();
   for (let i = 1; i <= 20; i += 1) await logMessage(env, chat, 3000 + i, MEMBER);
   await handleUpdate(env, msg(chat, ADMIN, 'مسح ١٠'));
-  assert.match(lastText(calls), /<b>10<\/b>/, 'الرقم العربي اتحول لاتيني واتنفذ');
+  assert.match(lastText(calls), /اتمسح 10 رسالة/, 'الرقم العربي اتحول لاتيني واتنفذ');
   await handleUpdate(env, msg(chat, ADMIN, 'مسح 99999'));
   assert.match(lastText(calls), /أكبر عدد/);
 });
@@ -97,4 +97,39 @@ test('سجل الرسايل بيتسجل لوحده لما أي حد يكتب ف
   const { env, chat } = await fresh();
   await handleUpdate(env, msg(chat, MEMBER, 'أهلا', 777));
   assert.deepEqual(await recentIds(env, chat, 10), [777]);
+});
+
+// 2026-12-29 · محمد: «مسح» لوحدها تمسح كل حاجة في الجروب — من أي حد، ورسايل البوت كمان.
+test('مسح لوحدها: بتمسح كل رسايل الجروب + رسايل البوت، والرد سطر جاف', async () => {
+  const { env, chat, calls } = await fresh();
+  const { logBotMessage } = await import('../src/botlog.js');
+  for (let i = 1; i <= 250; i += 1) await logMessage(env, chat, 5000 + i, i % 2 ? MEMBER : ADMIN);
+  for (let i = 1; i <= 3; i += 1) await logBotMessage(env, chat, 9000 + i, 'رسالة من البوت');
+  const before = calls.length;
+  await handleUpdate(env, msg(chat, ADMIN, 'مسح'));
+  const dels = sent(calls.slice(before), 'deleteMessages');
+  const ids = dels.flatMap((c) => c.body.message_ids.map(Number));
+  assert.ok(ids.length >= 250, `لازم يمسح كل الرسايل، مسح ${ids.length}`);
+  for (const botId of [9001, 9002, 9003]) assert.ok(ids.includes(botId), 'رسالة البوت اتسابت');
+  const said = lastText(calls);
+  assert.match(said, /اتمسح \d+ رسالة/, `الرد مش بلدي: ${said}`);
+  assert.doesNotMatch(said, /ساحر|نضيف|الصالون|المود|😎|✨/, 'لسه فيه هزار في التأكيد');
+});
+
+test('مسح الكل: نفس المسح الشامل', async () => {
+  const { env, chat, calls } = await fresh();
+  for (let i = 1; i <= 30; i += 1) await logMessage(env, chat, 7000 + i, MEMBER);
+  const before = calls.length;
+  await handleUpdate(env, msg(chat, ADMIN, 'مسح الكل'));
+  const ids = sent(calls.slice(before), 'deleteMessages').flatMap((c) => c.body.message_ids);
+  assert.ok(ids.length >= 30, 'مسح الكل مش شامل');
+});
+
+test('مسح لوحدها: العضو العادي بيترفض', async () => {
+  const { env, chat, calls } = await fresh();
+  for (let i = 1; i <= 5; i += 1) await logMessage(env, chat, 8000 + i, MEMBER);
+  const before = calls.length;
+  await handleUpdate(env, msg(chat, MEMBER, 'مسح'));
+  assert.equal(sent(calls.slice(before), 'deleteMessages').length, 0);
+  assert.match(lastText(calls), /أدمن/);
 });
