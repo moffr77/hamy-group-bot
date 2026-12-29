@@ -25,7 +25,7 @@ import {
   chatPermissions,
   restoreChatPermissions,
 } from './tg.js';
-import { displayName, escapeHtml, menuKey, messageText, normalise } from './text.js';
+import { displayName, escapeHtml, mention, menuKey, messageText, normalise } from './text.js';
 import {
   addPoints,
   all,
@@ -1300,9 +1300,10 @@ export async function handleCommand(env, message, ctx) {
     return sendTargetCard(env, chatId, target, res.hit ? res.text : head, res.hit ? head : '');
   }
 
-  if ((raw === 'كارت' || raw === 'عضو') && message.reply_to_message) {
-    if (!admin) return sendMessage(env, chatId, V.notAdmin());
-    const target = message.reply_to_message.from;
+  // 2026-12-29 · «كارت» بدون رد ⇒ كارت اللي كتب الأمر. على حد تاني ⇒ للمشرفين بس.
+  if (raw === 'كارت' || raw === 'عضو') {
+    if (message.reply_to_message && !admin) return sendMessage(env, chatId, V.notAdmin());
+    const target = message.reply_to_message?.from || user;
     if (target.is_bot) return sendMessage(env, chatId, 'ده بوت مش عضو.');
     const warns = await warningsFor(env, chatId, target.id);
     const row = await first(env, 'SELECT points FROM members WHERE chat_id = ? AND user_id = ?', [chatId, target.id]);
