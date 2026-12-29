@@ -109,9 +109,9 @@ const TABLE = {
 };
 
 export const RARITY = {
-  common: { key: 'common', label: 'عادي', emoji: '⚪️', weight: 65 },
-  rare: { key: 'rare', label: 'نادر', emoji: '🔷', weight: 28 },
-  legend: { key: 'legend', label: 'اسطوري', emoji: '👑', weight: 7 },
+  common: { key: 'common', label: 'عادي', emoji: '🟢', weight: 65 },
+  rare: { key: 'rare', label: 'نادر', emoji: '🔵', weight: 28 },
+  legend: { key: 'legend', label: 'اسطوري', emoji: '🟡', weight: 7 },
 };
 
 export const STAR_CARDS = Object.entries(TABLE)
@@ -416,9 +416,9 @@ export async function handleStarsCommand(env, message, ctx = {}) {
       [
         `🃏 <b>كروت النجوم — ${ar(TOTAL_CARDS)} كارت</b>`,
         RULE,
-        `⚪️ عادي — ${ar(STAR_CARDS.filter((c) => c.rarity === 'common').length)} كارت`,
-        `🔷 نادر — ${ar(STAR_CARDS.filter((c) => c.rarity === 'rare').length)} كارت`,
-        `👑 اسطوري — ${ar(STAR_CARDS.filter((c) => c.rarity === 'legend').length)} كارت`,
+        `🟢 عادي — ${ar(STAR_CARDS.filter((c) => c.rarity === 'common').length)} كارت`,
+        `🔵 نادر — ${ar(STAR_CARDS.filter((c) => c.rarity === 'rare').length)} كارت`,
+        `🟡 اسطوري — ${ar(STAR_CARDS.filter((c) => c.rarity === 'legend').length)} كارت`,
         RULE,
         '<b>إزاي تاخد كارت</b>',
         `البوت بينزّل كارت من غير اسم — تصنيف وعدد حروف. أول واحد يكتب اسم النجم في دقيقتين ياخده، وبعد ${ar(45)} ثانية بينزل أول حرف، وبعد ${ar(90)} ثانية آخر حرف.`,
@@ -449,7 +449,7 @@ export async function handleStarsCommand(env, message, ctx = {}) {
   const lines = [
     `🃏 <b>كروتك — ${ar(mine.unique)} من ${ar(TOTAL_CARDS)}</b>`,
     RULE,
-    `⚪️ عادي ${ar(mine.by.common)} · 🔷 نادر ${ar(mine.by.rare)} · 👑 اسطوري ${ar(mine.by.legend)}`,
+    `🟢 عادي ${ar(mine.by.common)} · 🔵 نادر ${ar(mine.by.rare)} · 🟡 اسطوري ${ar(mine.by.legend)}`,
   ];
   if (mine.total > mine.unique) lines.push(`فيه ${ar(mine.total - mine.unique)} مكرر — اهديهم بالرد: «اهدي كارت &lt;الاسم&gt;»`);
   lines.push(RULE);

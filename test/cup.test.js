@@ -116,3 +116,14 @@ test('أمر «كاس الجروبات» بيعرض الترتيب، و«كاس�
   await handleUpdate(env, msg(chat, MEMBER, 'كاس الجروبات'));
   assert.match(String(calls.filter((c) => c.method === 'sendMessage').at(-1).body.text), /كاس الجروبات الليلي/);
 });
+
+test('بداية الكاس كارت واحد: الترحيب فوق أول سؤال (مش رسالتين)', async () => {
+  const { env, calls, chat } = await scene();
+  await startCup(env, chat);
+  const sends = calls.filter((c) => c.method === 'sendMessage');
+  assert.equal(sends.length, 1, 'بداية الكاس لازم تبقى رسالة واحدة');
+  const text = String(sends[0].body.text);
+  assert.match(text, /كاس الجروبات الليلي بدأ/);
+  assert.match(text, /سؤال 1 من 5/);
+  assert.ok(sends[0].body.reply_markup, 'لازم أزرار الإجابة');
+});

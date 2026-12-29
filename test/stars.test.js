@@ -321,3 +321,14 @@ test('الكرون بينزّل ٤ كروت في الدقيقة بحد أقصى'
   const more = calls.filter((c) => c.method === 'sendMessage' && /كارت نزل في الجروب/.test(String(c.body.text)));
   assert.equal(more.length, 7, 'الدورة التانية كمّلت الباقي (٧ جروبات في الحالة)');
 });
+
+test('إيموجي التصنيفات مضمونة في تيليجرام (مش مربعات فاضية)', async () => {
+  const { env, calls, chat } = await scene();
+  await handleStarsCommand(env, msg(chat, 11, 'كروت النجوم'), { raw: 'كروت النجوم' });
+  const text = String(calls.at(-1).body.text);
+  assert.match(text, /🟢 عادي/);
+  assert.match(text, /🔵 نادر/);
+  assert.match(text, /🟡 اسطوري/);
+  assert.ok(!text.includes('⚪'), 'مفيش ⚪️');
+  assert.ok(!text.includes('🔷'), 'مفيش 🔷');
+});

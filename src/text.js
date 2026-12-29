@@ -113,6 +113,17 @@ export function containsBadWord(text, settings, wholeWordOnly = false) {
   return null;
 }
 
+/** عدّ عربي مظبوط: ١ مفرد، ٢ مثنى، ٣–١٠ جمع، ١١+ مفرد. */
+export function countWith(n, forms) {
+  const value = Math.abs(Number(n) || 0);
+  if (value === 1) return forms.one;
+  if (value === 2) return forms.two;
+  return `${value} ${value >= 3 && value <= 10 ? forms.few : forms.many}`;
+}
+
+export const memberCount = (n) => countWith(n, { one: 'عضو واحد', two: 'عضوين', few: 'أعضاء', many: 'عضو' });
+export const messageCount = (n) => countWith(n, { one: 'رسالة واحدة', two: 'رسالتين', few: 'رسائل', many: 'رسالة' });
+
 export function displayName(user) {
   if (!user) return 'حد';
   return [user.first_name, user.last_name].filter(Boolean).join(' ') || user.username || 'حد';

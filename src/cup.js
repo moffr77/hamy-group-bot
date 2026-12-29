@@ -55,9 +55,12 @@ async function roundOf(env, chatId, day) {
   return one(env, 'SELECT step, message_id, started_at FROM cup_rounds WHERE day = ? AND chat_id = ?', [day, String(chatId)]);
 }
 
-function questionCard(question, step, total) {
+function questionCard(question, step, total, intro = null) {
+  const head = intro
+    ? `🏆 <b>كاس الجروبات الليلي بدأ</b>\n${intro}\n${RULE}\n<b>سؤال ${ar(step + 1)} من ${ar(total)}</b>`
+    : `🏆 <b>كاس الجروبات الليلي</b> — سؤال ${ar(step + 1)} من ${ar(total)}`;
   return [
-    `🏆 <b>كاس الجروبات الليلي</b> — سؤال ${ar(step + 1)} من ${ar(total)}`,
+    head,
     RULE,
     escapeHtml(question.q),
     RULE,
@@ -72,11 +75,11 @@ function optionKeyboard(step, options) {
   };
 }
 
-async function postQuestion(env, chatId, day, step) {
+async function postQuestion(env, chatId, day, step, intro = null) {
   const questions = questionsOf(day);
   const question = questions[step];
   if (!question) return null;
-  const sent = await sendMessage(env, chatId, questionCard(question, step, questions.length), {
+  const sent = await sendMessage(env, chatId, questionCard(question, step, questions.length, intro), {
     reply_markup: optionKeyboard(step, question.options),
   });
   if (!sent?.ok) return null;
@@ -90,12 +93,8 @@ export async function startCup(env, chatId, { day = dayKey() } = {}) {
   const existing = await roundOf(env, chatId, day);
   if (existing) return false;
   await w(env, 'INSERT OR IGNORE INTO cup_scores (day, chat_id, score, players, at) VALUES (?, ?, 0, 0, ?)', [day, String(chatId), iso()]);
-  await sendMessage(
-    env,
-    chatId,
-    `🏆 <b>كاس الجروبات الليلي بدأ</b>\n${RULE}\n${ar(CUP_QUESTIONS)} أسئلة، نفسها في كل الجروبات النهاردة.\nكل إجابة صح = نقطة لجروبك.\n${RULE}\nيلا نبدأ 👇`,
-  ).catch(() => {});
-  await postQuestion(env, chatId, day, 0);
+  // كارت واحد: الترحيب والقواعد فوق أول سؤال — رسالتين لبداية واحدة كانت زحمة.
+  await postQuestion(env, chatId, day, 0, `${ar(CUP_QUESTIONS)} أسئلة، نفسها في كل الجروبات النهاردة · كل إجابة صح = نقطة لجروبك.`);
   return true;
 }
 

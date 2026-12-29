@@ -5,6 +5,7 @@ import { makeEnv, uniqueChat } from './fake.js';
 import { handleUpdate } from '../src/index.js';
 import { registerGroup } from '../src/store.js';
 import { cairoAtHour, kingsFor, runKings } from '../src/kings.js';
+import { memberCount, messageCount } from '../src/text.js';
 
 const OWNER = 1;
 let n = 0;
@@ -87,4 +88,41 @@ test('أمر «ملوك الكلام» بيعرض الترتيب الحالي', 
   db.prepare('INSERT INTO msg_log (chat_id, message_id, user_id, at) VALUES (?, ?, ?, ?)').run(String(chat), 900, 11, at(since));
   await handleUpdate(env, msg(chat, 11, 'ملوك الكلام'));
   assert.match(String(calls.filter((c) => c.method === 'sendMessage').at(-1).body.text), /مين بيتكلم دلوقتي/);
+});
+
+test('العدّ بالعربي مظبوط: «222 رسالة من 7 أعضاء» مش «7 عضو»', async () => {
+  const { env, calls, db, chat } = await scene();
+  const since = new Date(Date.now() - 3600 * 1000);
+  const insert = db.prepare('INSERT INTO msg_log (chat_id, message_id, user_id, at) VALUES (?, ?, ?, ?)');
+  let mid = 900;
+  for (let i = 0; i < 222; i += 1) insert.run(String(chat), ++mid, 11 + (i % 8), at(since));
+  const res = await runKings(env, chat);
+  assert.equal(res.ok, true);
+  const said = calls.filter((c) => c.method === 'sendMessage' && Number(c.body.chat_id) === chat).at(-1);
+  assert.match(String(said.body.text), /222 رسالة من 8 أعضاء/);
+  assert.ok(!/8 عضو(\s|$)/.test(String(said.body.text)), 'مفيش «8 عضو»');
+
+});
+
+test('لما الشرط ميكملش: «لسه مكملناش الشرط» بالجمع الصح', async () => {
+  const { env, calls, db, chat } = await scene();
+  const since = new Date(Date.now() - 3600 * 1000);
+  const insert = db.prepare('INSERT INTO msg_log (chat_id, message_id, user_id, at) VALUES (?, ?, ?, ?)');
+  let mid = 1200;
+  for (let i = 0; i < 100; i += 1) insert.run(String(chat), ++mid, 11 + (i % 8), at(since));
+  await handleUpdate(env, msg(chat, 11, 'ملوك الكلام'));
+  const live = calls.filter((c) => c.method === 'sendMessage' && Number(c.body.chat_id) === chat).at(-1);
+  assert.match(String(live.body.text), /10\d رسالة من 8 أعضاء/); // الأمر نفسه بيتسجل
+  assert.match(String(live.body.text), /الشرط: 150 رسالة من 8 أعضاء — لسه مكملناش الشرط/);
+});
+
+test('المثنى والمفرد في العدّ', () => {
+  assert.equal(memberCount(1), 'عضو واحد');
+  assert.equal(memberCount(2), 'عضوين');
+  assert.equal(memberCount(3), '3 أعضاء');
+  assert.equal(memberCount(11), '11 عضو');
+  assert.equal(messageCount(1), 'رسالة واحدة');
+  assert.equal(messageCount(2), 'رسالتين');
+  assert.equal(messageCount(5), '5 رسائل');
+  assert.equal(messageCount(150), '150 رسالة');
 });

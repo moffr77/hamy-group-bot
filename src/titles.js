@@ -3,7 +3,7 @@
 // الصلاحية، وإلا بيتخزن عندنا وبيظهر في رسايل البوت.
 import { sendMessage, answerCallback, call } from './tg.js';
 import { all, first, run, getSettings } from './store.js';
-import { displayName, escapeHtml, mention } from './text.js';
+import { displayName, escapeHtml, mention, messageCount } from './text.js';
 import { ar } from './voice.js';
 import { RULE } from './theme.js';
 
@@ -99,7 +99,7 @@ export async function awardTitles(env, chatId) {
       userId,
       [
         `🏅 <b>إنت من أكتر ٣ تفاعلوا في الجروب الأسبوع ده</b>`,
-        `المركز ${ar(i + 1)} بـ ${ar(Number(top[i].n) || 0)} رسالة.`,
+        `المركز ${ar(i + 1)} بـ ${messageCount(Number(top[i].n) || 0)}.`,
         RULE,
         'اختار لقبك وهيظهر جنب اسمك أسبوع كامل:',
       ].join('\n'),
@@ -220,7 +220,7 @@ export async function handleTitlesCommand(env, message) {
   for (let i = 0; i < top.length; i += 1) {
     const name = await nameOf(env, chatId, top[i].user_id);
     const title = await titleOf(env, chatId, top[i].user_id);
-    lines.push(`${ar(i + 1)}. ${mention(top[i].user_id, name)} — ${ar(Number(top[i].n) || 0)} رسالة${title ? ` · «${escapeHtml(title)}»` : ''}`);
+    lines.push(`${ar(i + 1)}. ${mention(top[i].user_id, name)} — ${messageCount(Number(top[i].n) || 0)}${title ? ` · «${escapeHtml(title)}»` : ''}`);
   }
   if (!(await canTag(env, chatId))) {
     lines.push(RULE, '<i>التاج الرسمي جنب الاسم محتاج صلاحية «إدارة التاجات» للبوت — من غيرها اللقب بيظهر في رسايلي.</i>');

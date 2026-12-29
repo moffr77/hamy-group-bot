@@ -2,7 +2,7 @@
 // حقيقية (١٥٠ رسالة من ٨ أعضاء على الأقل)، وكارت بطل في الخاص لكل واحد فيهم.
 import { sendMessage } from './tg.js';
 import { all, first, run, getSettings } from './store.js';
-import { escapeHtml, mention } from './text.js';
+import { escapeHtml, memberCount, mention, messageCount } from './text.js';
 import { ar } from './voice.js';
 import { RULE } from './theme.js';
 
@@ -86,12 +86,12 @@ export async function runKings(env, chatId, { since = kingsSince().toISOString()
 
   const lines = [
     '👑 <b>ملوك الكلام النهاردة</b>',
-    `<i>من ٨ بالليل · ${ar(data.messages)} رسالة من ${ar(data.members)} عضو</i>`,
+    `<i>من ٨ بالليل · ${messageCount(data.messages)} من ${memberCount(data.members)}</i>`,
     RULE,
   ];
   for (let i = 0; i < kings.length; i += 1) {
     const name = await nameOf(env, chatId, kings[i].userId);
-    lines.push(`${i === 0 ? '🥇' : '🥈'} ${mention(kings[i].userId, name)} — ${ar(kings[i].count)} رسالة`);
+    lines.push(`${i === 0 ? '🥇' : '🥈'} ${mention(kings[i].userId, name)} — ${messageCount(kings[i].count)}`);
   }
   lines.push(RULE, 'بكرة التاج ممكن يكون لحد تاني 👀');
   await sendMessage(env, chatId, lines.join('\n')).catch(() => {});
@@ -104,7 +104,7 @@ export async function runKings(env, chatId, { since = kingsSince().toISOString()
       [
         `👑 <b>مبروك يا ${escapeHtml(String(name).split(' ')[0])}!</b>`,
         RULE,
-        `إنت ${i === 0 ? 'ملك الكلام' : 'وصيف ملك الكلام'} النهاردة — ${ar(kings[i].count)} رسالة بعد ٨ بالليل.`,
+        `إنت ${i === 0 ? 'ملك الكلام' : 'وصيف ملك الكلام'} النهاردة — ${messageCount(kings[i].count)} بعد ٨ بالليل.`,
         'كارت البطل ده ليك 🏅',
       ].join('\n'),
     ).catch(() => {});
@@ -138,13 +138,13 @@ export async function handleKingsCommand(env, message) {
   if (!settings.games?.enabled) return false;
   const data = await kingsFor(env, chatId, kingsSince().toISOString());
   if (!data.top.length) return sendMessage(env, chatId, 'لسه محدش اتكلم بعد ٨ بالليل.');
-  const lines = ['👑 <b>مين بيتكلم دلوقتي</b>', `<i>من ٨ بالليل · ${ar(data.messages)} رسالة من ${ar(data.members)} عضو</i>`, RULE];
+  const lines = ['👑 <b>مين بيتكلم دلوقتي</b>', `<i>من ٨ بالليل · ${messageCount(data.messages)} من ${memberCount(data.members)}</i>`, RULE];
   for (let i = 0; i < Math.min(3, data.top.length); i += 1) {
     const name = await nameOf(env, chatId, data.top[i].userId);
     lines.push(`${ar(i + 1)}. ${mention(data.top[i].userId, name)} — ${ar(data.top[i].count)}`);
   }
   if (data.messages < MIN_MESSAGES || data.members < MIN_MEMBERS) {
-    lines.push(RULE, `الشرط: ${ar(MIN_MESSAGES)} رسالة من ${ar(MIN_MEMBERS)} عضو — لسه مكملينش.`);
+    lines.push(RULE, `الشرط: ${messageCount(MIN_MESSAGES)} من ${memberCount(MIN_MEMBERS)} — لسه مكملناش الشرط.`);
   }
   return sendMessage(env, chatId, lines.join('\n'));
 }
