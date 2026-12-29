@@ -3,25 +3,6 @@ import { stripRefs } from './text.js';
 // Telegram Bot API client — thin, no dependencies.
 const BASE = 'https://api.telegram.org';
 
-// —— وضع الاختبار الذاتي (dry run) ——
-// الاعتراض بيحصل هنا، قبل أي fetch: كل نداء بيتسجل ويرجع رد ناجح شكلي،
-// فمفيش أي رسالة بتوصل تيليجرام. مستخدم في /diag?selftest=… بس.
-let dryRun = null;
-
-export function startDryRun(options = {}) {
-  if (dryRun) return null;
-  dryRun = { calls: [], isAdmin: Boolean(options.isAdmin), botId: Number(options.botId || 42) };
-  return dryRun;
-}
-
-export function stopDryRun() {
-  const calls = dryRun ? dryRun.calls.slice() : [];
-  dryRun = null;
-  return calls;
-}
-
-export const isDryRun = () => Boolean(dryRun);
-
 // سطر المراجع بتاع الـAI بيتشال من أي نص خارج لتليجرام — شبكة أمان واحدة لكل المسارات.
 function withoutRefs(payload) {
   const out = { ...payload };
@@ -31,29 +12,24 @@ function withoutRefs(payload) {
   return out;
 }
 
+// كيبورد الجروب («كيبورد زر١ | زر٢»): أي رسالة نص عادية بتاخده لو مفيش زراير inline،
+// عشان الأزرار تفضل ظاهرة تحت خانة الكتابة زي ما العضو ظبطها.
+let keyboardProvider = null;
+
+export function setKeyboardProvider(fn) {
+  keyboardProvider = fn;
+}
+
 export async function call(env, method, payload = {}) {
-  if (dryRun) {
-    // العضوية بتتسأل من نفس بيانات الاختبار، مش من تيليجرام.
-    if (method === 'getChatMember') {
-      return {
-        ok: true,
-        result: {
-          status: dryRun.isAdmin ? 'administrator' : 'member',
-          user: { id: payload.user_id, first_name: 'عضو' + payload.user_id },
-          can_restrict_members: true,
-          can_promote_members: true,
-        },
-      };
-    }
-    if (method === 'getMe') return { ok: true, result: { id: dryRun.botId, username: 'HamyGroupBot', is_bot: true } };
-    if (method === 'getChat') return { ok: true, result: { id: payload.chat_id, type: 'supergroup', title: 'جروب الاختبار', permissions: {} } };
-    dryRun.calls.push({ method, payload: withoutRefs(payload) });
-    return { ok: true, result: { message_id: 9000 + dryRun.calls.length, chat: { id: payload.chat_id } } };
+  let outgoing = withoutRefs(payload);
+  if (method === 'sendMessage' && !outgoing.reply_markup && keyboardProvider) {
+    const keyboard = await keyboardProvider(env, outgoing.chat_id).catch(() => null);
+    if (keyboard) outgoing = { ...outgoing, reply_markup: { keyboard, resize_keyboard: true } };
   }
   const res = await fetch(`${BASE}/bot${env.BOT_TOKEN}/${method}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(withoutRefs(payload)),
+    body: JSON.stringify(outgoing),
   }).catch((e) => ({ ok: false, json: async () => ({ ok: false, description: String(e) }) }));
 
   let body;
@@ -81,10 +57,6 @@ export const editMessage = (env, chat_id, message_id, text, extra = {}) =>
   call(env, 'editMessageText', { chat_id, message_id, text, parse_mode: 'HTML', ...extra });
 
 export async function sendPhoto(env, chat_id, photo, caption, reply_markup) {
-  if (dryRun) {
-    dryRun.calls.push({ method: 'sendPhoto', payload: { chat_id, photo: typeof photo === 'string' ? photo : '[bytes]', caption: stripRefs(caption || ''), reply_markup } });
-    return { ok: true, result: { message_id: 9000 + dryRun.calls.length, chat: { id: chat_id } } };
-  }
   const form = new FormData();
   form.append('chat_id', String(chat_id));
   if (typeof photo === 'string') form.append('photo', photo);

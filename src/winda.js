@@ -3,7 +3,7 @@
 // الملف ده مستقل عن باقي البوت: بيقرا الإعدادات من settings.extras (مفتاح جديد
 // مالوش علاقة بالمفاتيح القديمة)، وكل جدوله في schema.sql، وكل أمر بيرجع true
 // لو اتنفّذ عشان features.js مايكملش معالجة.
-import { sendMessage, sendPhoto, deleteMessage, editMessage, answerCallback, call } from './tg.js';
+import { sendMessage, sendPhoto, deleteMessage, editMessage, answerCallback, call, setKeyboardProvider } from './tg.js';
 import { all, first, run, saveSettings, findUserByName, defaultExtras } from './store.js';
 import { displayName, escapeHtml, normalise, mention } from './text.js';
 import { ar } from './voice.js';
@@ -84,6 +84,8 @@ const WORDS_TTL = 60 * 1000;
 // جداول الردود بتتقرا على كل رسالة — كاش دقيقة بدل ٣ قرايات D1 لكل رسالة.
 const replyCache = new Map(); // chatId -> { at, special, inline, custom }
 const REPLY_TTL = 60 * 1000;
+// جروب لسه مفيهوش ردود: الكاش بيقعد ٥ ثواني بس.
+const REPLY_TTL_EMPTY = 5 * 1000;
 
 function dropReplyCache(chatId) {
   replyCache.delete(String(chatId));
@@ -92,7 +94,10 @@ function dropReplyCache(chatId) {
 async function replyTables(env, chatId) {
   const key = String(chatId);
   const hit = replyCache.get(key);
-  if (hit && Date.now() - hit.at < REPLY_TTL) return hit;
+  if (hit) {
+    const empty = !hit.special.length && !hit.inline.length && !hit.custom.length;
+    if (Date.now() - hit.at < (empty ? REPLY_TTL_EMPTY : REPLY_TTL)) return hit;
+  }
   const [special, inline, custom] = await Promise.all([
     q(env, 'SELECT keyword, text FROM special_replies WHERE chat_id = ?', [chatId]),
     q(env, 'SELECT keyword, text, label, url FROM inline_replies WHERE chat_id = ?', [chatId]),
@@ -311,6 +316,24 @@ async function printCommand(env, message, raw, admin) {
     if (lines.length > 14) break;
   }
   return sendMessage(env, chatId, lines.join('\n'));
+}
+
+// ======================= ١ب) قفل وفتح التعديل كأمر شات =======================
+async function editGuardToggle(env, message, raw, admin, settings) {
+  const chatId = message.chat.id;
+  const on = ['قفل التعديل', 'قفل تعديل الرسايل'].includes(raw);
+  const off = ['فتح التعديل', 'فتح تعديل الرسايل'].includes(raw);
+  if (!on && !off) return false;
+  if (!admin) return sendMessage(env, chatId, 'الأمر ده للمشرفين بس.');
+  const extras = extrasOf(settings);
+  await saveExtras(env, chatId, settings, { edit_guard: { ...extras.edit_guard, enabled: on } });
+  return sendMessage(
+    env,
+    chatId,
+    on
+      ? '🔒 قفل التعديل اتفعّل — أي تعديل على وسائط أو لينك بيتحذف، وتعديل الكلام العادي بيعدي.'
+      : '🔓 قفل التعديل اتفقفل — التعديل مسموح تاني.',
+  );
 }
 
 // ======================= ٤ب) تفعيل أسباب العقوبات =======================
@@ -561,12 +584,14 @@ async function inlineCommand(env, message, raw, admin) {
   if (add) {
     if (!admin) return sendMessage(env, chatId, 'الأمر ده للمشرفين بس.');
     const parts = afterWords(message, 3).split('|').map((s) => s.trim()).filter(Boolean);
-    if (parts.length < 3) return sendMessage(env, chatId, 'الصيغة: «اضف رد انلاين الكلمة | نص الزرار | الرابط».');
-    const [keyword, label, ...urlParts] = parts;
-    const url = urlParts.join(' | ');
+    if (parts.length < 3) return sendMessage(env, chatId, 'الصيغة: «اضف رد انلاين الكلمة | نص الزرار | الرابط | نص الرسالة (اختياري)».');
+    const [keyword, label, ...rest] = parts;
+    // الجزء الرابع اختياري: نص الرسالة. من غيره بنبعت كلام مفهوم مش الكلمة نفسها.
+    const url = rest[0] || '';
+    const messageText2 = rest.slice(1).join(' | ').trim() || 'اتفضل 👇';
     if (!/^https?:\/\//i.test(url)) return sendMessage(env, chatId, 'الرابط لازم يبدأ بـ http أو https.');
     await w(env, 'INSERT OR REPLACE INTO inline_replies (chat_id, keyword, text, label, url, at) VALUES (?, ?, ?, ?, ?, ?)', [
-      chatId, normalise(keyword), keyword, label.slice(0, 40), url.slice(0, 500), iso(),
+      chatId, normalise(keyword), messageText2.slice(0, 300), label.slice(0, 40), url.slice(0, 500), iso(),
     ]);
     dropReplyCache(chatId);
     return sendMessage(env, chatId, `✅ الرد الانلاين على «${escapeHtml(keyword)}» اتضاف بزرار «${escapeHtml(label)}».`);
@@ -595,6 +620,7 @@ async function keyboardCommand(env, message, raw, admin) {
   if (['كيبورد مسح', 'مسح الكيبورد'].includes(raw)) {
     if (!admin) return sendMessage(env, chatId, 'الأمر ده للمشرفين بس.');
     await w(env, 'DELETE FROM keyboards WHERE chat_id = ?', [chatId]);
+    dropKeyboard(chatId);
     return sendMessage(env, chatId, '⌨️ شلت الكيبورد.', { reply_markup: { remove_keyboard: true } });
   }
   const add = raw.match(/^كيبورد\s+([\s\S]+)$/);
@@ -604,6 +630,7 @@ async function keyboardCommand(env, message, raw, admin) {
     if (!rows.length) return sendMessage(env, chatId, 'الصيغة: «كيبورد زر1 | زر2 | زر3»');
     const keyboard = rows.map((label) => [{ text: label.slice(0, 30) }]);
     await w(env, 'INSERT OR REPLACE INTO keyboards (chat_id, rows, at) VALUES (?, ?, ?)', [chatId, rows.join(' | '), iso()]);
+    dropKeyboard(chatId);
     return sendMessage(env, chatId, '⌨️ الكيبورد اتظبط.', { reply_markup: { keyboard, resize_keyboard: true } });
   }
   return false;
@@ -632,6 +659,33 @@ async function genderCommand(env, message, raw) {
   }
   return false;
 }
+
+// كيبورد الجروب: بيتقرا مرة ويتكاش، وأي كتابة بتفضّي الكاش.
+const keyboardCache = new Map();
+const KEYBOARD_TTL = 60 * 1000;
+
+function dropKeyboard(chatId) {
+  keyboardCache.delete(String(chatId));
+}
+
+async function keyboardRows(env, chatId) {
+  const id = Number(chatId);
+  if (!Number.isFinite(id) || id > 0) return null; // الجروبات بس، مش الخاص
+  const key = String(chatId);
+  const hit = keyboardCache.get(key);
+  if (hit && Date.now() - hit.at < KEYBOARD_TTL) return hit.rows;
+  const row = await one(env, 'SELECT rows FROM keyboards WHERE chat_id = ?', [chatId]);
+  const rows = row?.rows ? String(row.rows).split('|').map((x) => x.trim()).filter(Boolean).slice(0, 3) : null;
+  keyboardCache.set(key, { rows, at: Date.now() });
+  if (keyboardCache.size > 500) keyboardCache.clear();
+  return rows;
+}
+
+// tg.js بيستخدم المزوّد ده على كل sendMessage من غير reply_markup.
+setKeyboardProvider(async (env, chatId) => {
+  const rows = await keyboardRows(env, chatId);
+  return rows ? rows.map((label) => [{ text: label }]) : null;
+});
 
 // ======================= ١٠) متفاعلين =======================
 async function interactionCommand(env, message, raw, admin, settings) {
@@ -725,6 +779,7 @@ export async function handleExtrasCommand(env, message, ctx) {
   const chatId = message.chat.id;
 
   const handlers = [
+    () => editGuardToggle(env, message, raw, admin, settings),
     () => reasonsToggle(env, message, raw, admin, settings),
     () => wordCommand(env, message, raw, admin),
     () => channelCommand(env, message, raw, admin, settings),

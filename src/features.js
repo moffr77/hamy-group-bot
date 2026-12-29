@@ -1348,7 +1348,13 @@ export async function handleCommand(env, message, ctx) {
   // ٢٠٢٦-١٢-٢٨ · أمر إداري بصيغة مش مفهومة = رسالة توضيح، مش سكوت.
   if (!adminAction && admin) {
     const verb = adminVerbOf(stripWake(raw));
-    if (verb && USAGE[verb]) return notifyAdmin(env, message, `الأمر مش واضح — اكتبه كده: <b>${escapeHtml(USAGE[verb])}</b>`);
+    if (verb && USAGE[verb]) {
+      // «قفل» و«فتح» مالهمش أمر واحد: التوجيه بيقول الشكل العام مش اسم أمر تاني.
+      const hint = verb === 'lock' || verb === 'unlock'
+        ? `${verb === 'lock' ? 'قفل' : 'فتح'} + اسم الحاجة: الروابط · التوجيه · المعرفات · الكلام · الصور · الملصقات · التعديل`
+        : USAGE[verb];
+      return notifyAdmin(env, message, `الأمر مش واضح — اكتبه كده: <b>${escapeHtml(hint)}</b>`);
+    }
   }
   if (adminAction === 'warn') {
     if (!admin) return notifyAdmin(env, message, V.notAdmin());

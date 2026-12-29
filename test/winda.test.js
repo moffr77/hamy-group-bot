@@ -219,3 +219,61 @@ test('من غير تفعيل الأسباب: الكلام الزيادة مش أ
   await handleUpdate(env, msg(chat, ADMIN, 'كتم مسبب مشاكل', { reply_to_message: target }));
   assert.equal(calls.slice(before).some((c) => c.method === 'restrictChatMember'), false);
 });
+
+// ---------------- إصلاحات بعد الاختبار التشخيصي ----------------
+
+test('رد مميز: بيشتغل فورًا بعد الإضافة (من غير ما الكاش يعلّق)', async () => {
+  const { env, calls, chat } = await scene();
+  await handleUpdate(env, msg(chat, ADMIN, 'اضف رد مميز تجربة | رد التجربة'));
+  await handleUpdate(env, msg(chat, MEMBER, 'عايز تجربة'));
+  assert.match(lastText(calls), /رد التجربة/);
+});
+
+test('كيبورد: الأزرار بتروح مع رسالة عادية كمان، مش بس رسالة التأكيد', async () => {
+  const { env, calls, chat } = await scene();
+  await handleUpdate(env, msg(chat, ADMIN, 'كيبورد زر١ | زر٢'));
+  await handleUpdate(env, msg(chat, MEMBER, 'نقاطي'));
+  const last = calls.filter((c) => c.method === 'sendMessage').at(-1);
+  assert.equal(last.body.reply_markup?.keyboard?.[0]?.[0]?.text, 'زر١');
+});
+
+test('كيبورد مسح: الأزرار بتختفي من الرسايل اللي بعدها', async () => {
+  const { env, calls, chat } = await scene();
+  await handleUpdate(env, msg(chat, ADMIN, 'كيبورد زر١ | زر٢'));
+  await handleUpdate(env, msg(chat, ADMIN, 'كيبورد مسح'));
+  await handleUpdate(env, msg(chat, MEMBER, 'نقاطي'));
+  const last = calls.filter((c) => c.method === 'sendMessage').at(-1);
+  assert.equal(last.body.reply_markup?.keyboard, undefined);
+});
+
+test('قفل التعديل: أمر شات بيرد في الجروب وبيمنع تعديل اللينك', async () => {
+  const { env, calls, chat } = await scene();
+  await handleUpdate(env, msg(chat, ADMIN, 'قفل التعديل'));
+  assert.match(lastText(calls), /قفل التعديل اتفعّل/);
+
+  const before = calls.length;
+  await handleUpdate(env, { update_id: ++n, edited_message: m(chat, MEMBER, 'شوف https://x.example') });
+  assert.ok(calls.slice(before).some((c) => c.method === 'deleteMessage'));
+
+  await handleUpdate(env, msg(chat, ADMIN, 'فتح التعديل'));
+  const before2 = calls.length;
+  await handleUpdate(env, { update_id: ++n, edited_message: m(chat, MEMBER, 'شوف https://x.example') });
+  assert.equal(calls.slice(before2).some((c) => c.method === 'deleteMessage'), false);
+});
+
+test('رد انلاين: بيبعت كلام مفهوم مش الكلمة المفتاحية', async () => {
+  const { env, calls, chat } = await scene();
+  await handleUpdate(env, msg(chat, ADMIN, 'اضف رد انلاين موقع | افتح | https://example.com'));
+  await handleUpdate(env, msg(chat, MEMBER, 'فين موقع'));
+  const last = calls.filter((c) => c.method === 'sendMessage').at(-1);
+  assert.equal(last.body.text, 'اتفضل 👇');
+  assert.equal(last.body.reply_markup?.inline_keyboard?.[0]?.[0]?.url, 'https://example.com');
+});
+
+test('رد انلاين: النص الرابع الاختياري بيتستخدم لو موجود', async () => {
+  const { env, calls, chat } = await scene();
+  await handleUpdate(env, msg(chat, ADMIN, 'اضف رد انلاين موقع | افتح | https://example.com | اتفضل الموقع بتاعنا'));
+  await handleUpdate(env, msg(chat, MEMBER, 'فين موقع'));
+  const last = calls.filter((c) => c.method === 'sendMessage').at(-1);
+  assert.equal(last.body.text, 'اتفضل الموقع بتاعنا');
+});
