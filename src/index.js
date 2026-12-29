@@ -32,6 +32,7 @@ import { challengeCallback } from './challenge.js';
 import { cupAnswer, cupTick } from './cup.js';
 import { kingsTick } from './kings.js';
 import { titlesCallback, titlesTick } from './titles.js';
+import { cardsTick, checkCardAnswer } from './stars.js';
 import { answerQuizText, handleArenaCallback, handleArenaMessage } from './arena.js';
 import {
   drainTagQueue,
@@ -453,6 +454,8 @@ export async function handleUpdate(env, update, ctx = null) {
   const readOnly = READ_ONLY_WHILE_GAME.includes(normalise(messageText(message)).trim());
   if (!adminWhileGame && !readOnly && (await handleArenaMessage(env, message))) return { ok: true };
   if (await handleFileMessage(env, message, { settings })) return { ok: true };
+  // كارت نجم نازل؟ أول واحد يكتب اسمه ياخده — قبل الأوامر وقبل الـAI.
+  if (await checkCardAnswer(env, message)) return { ok: true };
 
 
   // عدّاد الأوامر: بنقيس الاستخدام والفشل لكل أمر عشان نعرف فين الوجع الحقيقي.
@@ -766,6 +769,8 @@ export default {
       ctx.waitUntil(cronTask(env, 'game_timeout', import('./gamestate.js').then((m) => m.gameTimeout(env))));
       // طلبات «يوت»: بنشوف لو الـworkflow خلّص وبنبعت الأغنية.
       ctx.waitUntil(cronTask(env, 'audio', pollAudioJobs(env)));
+      // كروت النجوم: تلميح أول حرف وآخر حرف، قفل المنتهي، ونزول كارت جديد.
+      ctx.waitUntil(cronTask(env, 'cards', cardsTick(env)));
       return;
     }
     // النشر المجدول مش هنا: كرون الدقيقة الواحدة هو المسؤول عنه، والاستدعاء التاني

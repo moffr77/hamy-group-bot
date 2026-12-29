@@ -524,3 +524,31 @@ CREATE TABLE IF NOT EXISTS member_titles (
   expires_at TEXT NOT NULL,
   PRIMARY KEY (chat_id, user_id)
 );
+
+-- ===== كروت النجوم (٦٩ كارت) =====
+-- كارت مع كل عضو: qty > 1 يعني عنده مكرر يقدر يهديه.
+CREATE TABLE IF NOT EXISTS star_cards (
+  chat_id  TEXT NOT NULL,
+  user_id  INTEGER NOT NULL,
+  card_id  TEXT NOT NULL,
+  qty      INTEGER NOT NULL DEFAULT 1,
+  first_at TEXT NOT NULL,
+  PRIMARY KEY (chat_id, user_id, card_id)
+);
+CREATE INDEX IF NOT EXISTS star_cards_user ON star_cards (chat_id, user_id);
+
+-- الكارت النازل: closed_at فاضي = لسه شغال. won_by فاضي = محدش خده.
+CREATE TABLE IF NOT EXISTS card_drops (
+  chat_id     TEXT NOT NULL,
+  drop_id     TEXT NOT NULL,
+  card_id     TEXT NOT NULL,
+  created_at  TEXT NOT NULL,
+  expires_at  TEXT NOT NULL,
+  hint_stage  INTEGER NOT NULL DEFAULT 0,
+  message_id  INTEGER,
+  won_by      INTEGER,
+  won_at      TEXT,
+  closed_at   TEXT,
+  PRIMARY KEY (chat_id, drop_id)
+);
+CREATE INDEX IF NOT EXISTS card_drops_open ON card_drops (chat_id, closed_at);

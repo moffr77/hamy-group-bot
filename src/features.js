@@ -75,6 +75,7 @@ import { handleChallengeCommand } from './challenge.js';
 import { handleCupCommand } from './cup.js';
 import { handleKingsCommand } from './kings.js';
 import { handleTitlesCommand } from './titles.js';
+import { handleStarsCommand } from './stars.js';
 import { CONFIRM_FROM, MAX_PURGE, purgeMessages } from './purge.js';
 import { newJob, resolveVideo, serviceDownload, writeRequest } from './audio.js';
 import { startKhyarak, khyarakCallback, khyarakNext } from './khyarak.js';
@@ -854,6 +855,9 @@ export async function handleCommand(env, message, ctx) {
 
   // الألقاب الأسبوعية (أكتر ٣ تفاعلوا بيختاروا لقب من ١٢)
   if (await handleTitlesCommand(env, message)) return true;
+
+  // كروت النجوم (٦٩ كارت · أول واحد يكتب اسم النجم ياخده)
+  if (await handleStarsCommand(env, message, { raw, admin, settings })) return true;
 
   // قنوات الاشتراك الإجباري — للمالك بس.
   if (isOwner(env, user.id)) {
