@@ -6,6 +6,9 @@ import { deleteMessages } from './tg.js';
 import { cairoDayHour } from './memberstats.js';
 
 export const WINDOW_MS = 48 * 60 * 60 * 1000;
+// 2026-12-29 · محمد: نحتفظ بآي دي الرسايل ٧ أيام مش ٤٨ ساعة — عشان نعرف آي دي
+// الرسالة القديمة لو احتجنا نجرّب/نمسح. المسح نفسه لسه محدود بنافذة تيليجرام (٤٨ ساعة).
+export const ID_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_PURGE = 5000;
 export const CHUNK = 100; // حد تيليجرام في النداء الواحد
 export const CONFIRM_FROM = 500; // من الرقم ده وطالع بنسأل «متأكد؟» الأول
@@ -42,7 +45,8 @@ export async function logMessage(env, chatId, messageId, userId, at = new Date()
 
 /** بينضف السجل من اللي عدّى ٤٨ ساعة — مش ممكن مسحه عند تيليجرام أصلًا. */
 export async function pruneLog(env, now = new Date()) {
-  const cutoff = new Date(now.getTime() - WINDOW_MS).toISOString();
+  // 2026-12-29 · الاحتفاظ بالآي دي بقى ٧ أيام (كان ٤٨ ساعة) — نفس مدة نص الرسالة.
+  const cutoff = new Date(now.getTime() - ID_RETENTION_MS).toISOString();
   const textCutoff = new Date(now.getTime() - TEXT_TTL_MS).toISOString();
   await run(env, 'DELETE FROM msg_text WHERE at < ?', [textCutoff]).catch(() => false);
   return run(env, 'DELETE FROM msg_log WHERE at < ?', [cutoff]).catch(() => false);

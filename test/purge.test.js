@@ -133,3 +133,25 @@ test('مسح لوحدها: العضو العادي بيترفض', async () => {
   assert.equal(sent(calls.slice(before), 'deleteMessages').length, 0);
   assert.match(lastText(calls), /أدمن/);
 });
+
+// 2026-12-29 · محمد: نحتفظ بآي دي الرسايل ٧ أيام — عشان نعرف آي دي رسالة قديمة.
+// المسح نفسه لسه على نافذة تيليجرام (٤٨ ساعة) وبيرفض يبعت القديم لتيليجرام.
+test('الاحتفاظ بالآي دي ٧ أيام، والمسح لسه ٤٨ ساعة بس', async () => {
+  const { pruneLog } = await import('../src/purge.js');
+  const { env, chat, calls, db } = await fresh();
+  const old = new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString(); // ٣ أيام
+  const ancient = new Date(Date.now() - 9 * 24 * 60 * 60 * 1000).toISOString(); // ٩ أيام
+  await logMessage(env, chat, 4001, MEMBER, old);
+  await logMessage(env, chat, 4002, MEMBER, ancient);
+  await logMessage(env, chat, 4003, MEMBER);
+  await pruneLog(env, new Date());
+  const rows = db.prepare('SELECT message_id FROM msg_log WHERE chat_id = ?').all(String(chat));
+  const kept = rows.map((r) => Number(r.message_id));
+  assert.ok(kept.includes(4001), 'آي دي ٣ أيام اتمسح — المفروض يفضل');
+  assert.equal(kept.includes(4002), false, 'آي دي ٩ أيام المفروض يتمسح');
+  const before = calls.length;
+  const res = await purgeMessages(env, chat, 100);
+  const sentIds = sent(calls.slice(before), 'deleteMessages').flatMap((c) => c.body.message_ids.map(Number));
+  assert.equal(sentIds.includes(4001), false, 'رسالة أقدم من ٤٨ ساعة اتبعتت لتيليجرام');
+  assert.ok(res.older >= 1, 'القديم مااتحسبش في older');
+});
