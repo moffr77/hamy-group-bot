@@ -93,6 +93,7 @@ import { startDots } from './dots.js';
 import { handleInfoQuiz, infoQuizCallback } from './infoquiz.js';
 import { handleWordle, handleWordleCommand, wordleCallback } from './wordle.js';
 import { handleMillionCommand, millionCallback } from './million.js';
+import { handleStudy, studyCallback } from './study.js';
 import { card as themed, btn, backRow, pairs } from './theme.js';
 import {
   LOCK_LABELS,
@@ -628,6 +629,7 @@ export async function handleCallback(env, cb, ctx) {
   if (data.startsWith('iq:')) return infoQuizCallback(env, cb);
   if (data.startsWith('wd:')) return wordleCallback(env, cb);
   if (data.startsWith('ml:')) return millionCallback(env, cb);
+  if (data.startsWith('st:')) return studyCallback(env, cb);
   if (data.startsWith('g:')) {
     const [kind, arg] = data.slice(2).split(':');
     const fake = { chat: { id: chatId }, from: cb.from };
@@ -1589,6 +1591,7 @@ export async function handleCommand(env, message, ctx) {
   if (await handleInfoQuiz(env, message, { raw })) return { ok: true };
   if (await handleWordleCommand(env, message, { raw })) return { ok: true };
   if (await handleMillionCommand(env, message, { raw })) return { ok: true };
+  if (await handleStudy(env, message, { raw })) return { ok: true };
 
   if (await handleMemberStats(env, message, { raw })) return { ok: true };
 

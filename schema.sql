@@ -639,3 +639,27 @@ CREATE TABLE IF NOT EXISTS million_games (
   json    TEXT NOT NULL,
   at      TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS study_sessions (
+  chat_id    TEXT PRIMARY KEY,
+  started_by INTEGER,
+  minutes    INTEGER NOT NULL,
+  ends_at    TEXT NOT NULL,
+  at         TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS study_people (
+  chat_id TEXT NOT NULL,
+  user_id INTEGER NOT NULL,
+  name    TEXT,
+  at      TEXT NOT NULL,
+  PRIMARY KEY (chat_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS study_log (
+  chat_id TEXT NOT NULL,
+  user_id INTEGER NOT NULL,
+  name    TEXT,
+  minutes INTEGER NOT NULL,
+  at      TEXT NOT NULL
+);
