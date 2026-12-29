@@ -673,3 +673,12 @@ CREATE TABLE IF NOT EXISTS khatma (
   at      TEXT NOT NULL,
   PRIMARY KEY (chat_id, juz)
 );
+
+CREATE TABLE IF NOT EXISTS tasbeeh (
+  chat_id TEXT NOT NULL,
+  user_id INTEGER NOT NULL,
+  kind    TEXT NOT NULL,
+  n       INTEGER NOT NULL DEFAULT 0,
+  at      TEXT NOT NULL,
+  PRIMARY KEY (chat_id, user_id, kind)
+);
