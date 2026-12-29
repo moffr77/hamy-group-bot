@@ -792,6 +792,24 @@ export default {
         return new Response(JSON.stringify({ name, status: r.status, body: txt.slice(0, 300) }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-29 · بروفة أوامر في جروب الاختبار: نبعت الأمر ونقرا رد البوت الحرفي.
+      // مقفول على جروب الاختبار بس — مفيش إرسال لأي جروب تاني من هنا.
+      if (url.searchParams.get('say')) {
+        const TEST_CHAT = '-1005903404886';
+        const chat = String(url.searchParams.get('chat') || TEST_CHAT);
+        if (chat !== TEST_CHAT) return new Response(JSON.stringify({ ok: false, error: 'only_test_chat' }), { status: 403, headers: { 'content-type': 'application/json' } });
+        const text = String(url.searchParams.get('say')).slice(0, 200);
+        const { handleUpdate } = await import('./index.js');
+        const out = await handleUpdate(env, { update_id: Date.now(), message: { message_id: Math.floor(Date.now() / 1000), date: Math.floor(Date.now() / 1000), chat: { id: Number(chat), type: 'supergroup', title: 'اختبار Cyborg' }, from: { id: Number(url.searchParams.get('as') || 1), first_name: 'Mohamed', is_bot: false }, text } }).catch((e) => ({ error: String(e).slice(0, 120) }));
+        return new Response(JSON.stringify({ ok: true, text, out }), { headers: { 'content-type': 'application/json' } });
+      }
+      if (url.searchParams.get('botmsgs')) {
+        const chat = String(url.searchParams.get('botmsgs'));
+        const { botMessages } = await import('./botlog.js');
+        const list = await botMessages(env, chat, Number(url.searchParams.get('hours') || 1));
+        return new Response(JSON.stringify({ count: list.length, msgs: list.slice(-20).map((m) => m.t) }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // ٢٠٢٦-١٢-٢٩ · تشخيص صورة اللاعب: اللينك اللي طلع من ويكيبيديا، ورد تيليجرام عليه.
       if (url.searchParams.get('psend')) {
         const name = String(url.searchParams.get('psend'));

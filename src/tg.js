@@ -57,7 +57,7 @@ export async function call(env, method, payload = {}) {
         && Number(payload?.chat_id) < 0 && body.result?.message_id) {
       try {
         const { logBotMessage } = await import('./botlog.js');
-        await logBotMessage(env, payload.chat_id, body.result.message_id);
+        await logBotMessage(env, payload.chat_id, body.result.message_id, String(payload.text || payload.caption || ''));
       } catch { /* السجل مش حرج */ }
     }
     return body;

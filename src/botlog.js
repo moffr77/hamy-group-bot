@@ -25,10 +25,10 @@ async function writeList(env, chatId, list) {
 }
 
 /** بيتنادى بعد أي رسالة بوت في جروب. */
-export async function logBotMessage(env, chatId, messageId) {
+export async function logBotMessage(env, chatId, messageId, text = '') {
   if (!chatId || !messageId || Number(chatId) > 0) return false;
   const list = await readList(env, chatId);
-  list.push({ id: Number(messageId), at: Date.now() });
+  list.push({ id: Number(messageId), at: Date.now(), t: String(text || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) });
   return writeList(env, chatId, list);
 }
 
