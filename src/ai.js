@@ -103,7 +103,7 @@ const FEWSHOT = [
 
 
 /** اختبار مباشر للموديل بنفس الـsystem prompt والأمثلة الحية — مش بيبعت تيليجرام. */
-export async function probeModel(env, { text } = {}) {
+export async function probeModel(env, { text, provider } = {}) {
   const messages = [{ role: 'system', content: SYSTEM_PROMPT }, ...FEWSHOT, { role: 'user', content: String(text || '').slice(0, 400) }];
   // ٢٠٢٦-١٢-٢٩ · الاختبارات الكبيرة (الـ١٠٠٠) بتحرق كوتة اليوم للمفتاح الأساسي.
   // لو فيه GEMINI_EVAL_KEY، البروب بيستخدمه هو لوحده.
@@ -115,8 +115,10 @@ export async function probeModel(env, { text } = {}) {
   // نفس سلسلة المزوّدين الحقيقية: لو Groq وقع أو رجّع 429 نكمّل على اللي بعده.
   let last = 'none';
   // ٢٠٢٦-١٢-٢٩ · بنرجّع سبب فشل كل مزوّد — من غير كده بنعرف إن الرد فشل بس مش ليه.
+  // provider محدّد = نجرّب ده لوحده، عشان نعرف مزوّد بعينه شغال ولا لأ.
   const tried = [];
-  for (const name of providerChain(env)) {
+  const chain = provider && CALLERS[provider] ? [provider] : providerChain(env);
+  for (const name of chain) {
     const caller = CALLERS[name];
     if (!caller) continue;
     const res = await caller(env, messages).catch((e) => ({ ok: false, error: String(e).slice(0, 60) }));
