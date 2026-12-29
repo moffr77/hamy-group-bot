@@ -21,3 +21,21 @@ export async function gameOpen(env, chatId) {
   const row = await first(env, 'SELECT value FROM state WHERE key = ?', [key(chatId)]).catch(() => null);
   return Number(row?.value || 0) > Date.now();
 }
+
+/**
+ * 2026-12-29 · استعلام واحد بدل أربعة: هل فيه أي حالة لعبة/كارت شغالة في الجروب؟
+ * (celeb · riddle · deen · card_drops) — الرسالة العادية بقت تدفع استعلام واحد بدل ٤.
+ */
+export async function anyChatState(env, chatId) {
+  if (!chatId) return 0;
+  const row = await first(
+    env,
+    `SELECT (SELECT COUNT(*) FROM celeb_games WHERE chat_id = ?)
+          + (SELECT COUNT(*) FROM riddle_games WHERE chat_id = ?)
+          + (SELECT COUNT(*) FROM deen_games WHERE chat_id = ?)
+          + (SELECT COUNT(*) FROM card_drops WHERE chat_id = ? AND closed_at IS NULL AND expires_at > ?) AS n`,
+    [String(chatId), String(chatId), String(chatId), String(chatId), new Date().toISOString()],
+  ).catch(() => null);
+  if (!row) return 1; // الاستعلام فشل ⇒ نكمّل زي الأول، مش نسكت
+  return Number(row.n || 0);
+}

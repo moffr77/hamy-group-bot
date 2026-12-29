@@ -141,3 +141,15 @@ test('budget reports degraded once the daily share is used', async () => {
   assert.equal(first.share, 75000);
   assert.equal(first.groupsCap, 70);
 });
+
+// 2026-12-29 · محمد: استعلام واحد بدل أربعة — الرسالة العادية بتدفع استعلام واحد
+// لحالة الألعاب، ولعبة شغالة لسه بترد عادي (البوابة مش بتكسر حاجة).
+test('أي حالة لعبة: استعلام واحد، واللعبة الشغالة لسه بترد', async () => {
+  const { anyChatState } = await import('../src/game-flag.js');
+  const { makeEnv, uniqueChat } = await import('./fake.js');
+  const { env } = makeEnv({ owner: 1, admins: [] });
+  const chat = uniqueChat();
+  assert.equal(await anyChatState(env, chat), 0, 'جروب فاضي قال فيه لعبة');
+  await env.DB.prepare('INSERT INTO celeb_games (chat_id, name, at) VALUES (?, ?, ?)').bind(String(chat), 'تفاحة', new Date().toISOString()).run();
+  assert.ok(await anyChatState(env, chat) > 0, 'اللعبة الشغالة مش ظاهرة');
+});

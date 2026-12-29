@@ -41,6 +41,7 @@ import { bankCallback } from './economy.js';
 import { zakhrafaCallback } from './zakhrafa.js';
 import { answerQuizText, handleArenaCallback, handleArenaMessage } from './arena.js';
 import { fastGameCallback, handleFastGames, ringCallback } from './fastgames.js';
+import { anyChatState } from './game-flag.js';
 import { boardCallback, handleBoardGames } from './board.js';
 import { handleDeen, deenCallback } from './deen.js';
 import { handleRiddle, riddleCallback } from './riddle.js';
@@ -509,12 +510,16 @@ async function handleUpdateInner(env, update, ctx = null) {
   const READ_ONLY_WHILE_GAME = ['التوب', 'توب', 'توب عام', 'التوب العام', 'توب الاسبوع', 'نقاطي', 'نقطي', 'معلوماتي', 'جروباتي'];
   const readOnly = READ_ONLY_WHILE_GAME.includes(normalise(messageText(message)).trim());
   // لعبة «دين»: الإجابة بتتكتب نص عادي — لازم نتشيك قبل الألعاب والـAI.
-  if (!adminWhileGame && (await handleCeleb(env, message))) return { ok: true };
-  if (!adminWhileGame && (await handleRiddle(env, message))) return { ok: true };
-  if (!adminWhileGame && (await handleDeen(env, message))) return { ok: true };
+  // 2026-12-29 · استعلام واحد بدل أربعة: مفيش لعبة/كارت مفتوح ⇒ منسألش كل لعبة عن حالتها.
+  const anyState = await anyChatState(env, chatId);
+  if (anyState) {
+    if (!adminWhileGame && (await handleCeleb(env, message))) return { ok: true };
+    if (!adminWhileGame && (await handleRiddle(env, message))) return { ok: true };
+    if (!adminWhileGame && (await handleDeen(env, message))) return { ok: true };
+  }
   if (await handleFileMessage(env, message, { settings })) return { ok: true };
   // كارت نجم نازل؟ أول واحد يكتب اسمه ياخده — قبل الأوامر وقبل الـAI.
-  if (await checkCardAnswer(env, message)) return { ok: true };
+  if (anyState && (await checkCardAnswer(env, message))) return { ok: true };
 
 
   // عدّاد الأوامر: بنقيس الاستخدام والفشل لكل أمر عشان نعرف فين الوجع الحقيقي.
