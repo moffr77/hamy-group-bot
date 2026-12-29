@@ -2119,12 +2119,13 @@ async function startAhkamImpl(env, message, settings) {
     started: false,
     deadline: Date.now() + 10 * 60 * 1000,
   });
-  await logGame(env, chatId, 'ahkam', 'open', { actor: message.from.id });
-  return send(
+  const opened = send(
     env,
     chatId,
     `⚖️ <b>أحكام</b>\n${mention(message.from.id, displayName(message.from))} فتح اللعبة.\nاكتبوا <b>أنا</b> عشان تدخلوا، ولما تخلصوا اكتبوا <b>ابدا الحكم</b>.`,
   );
+  await logGame(env, chatId, 'ahkam', 'open', { actor: message.from.id }).catch(() => {});
+  return opened;
 }
 
 async function ahkamMessage(env, message, state, text) {
@@ -2142,8 +2143,11 @@ async function ahkamMessage(env, message, state, text) {
     if (state.started) return send(env, chatId, 'الجولة بدأت خلاص — استنوا الجولة الجاية.').then(() => true);
     if (state.players.some((p) => p.id === userId)) return send(env, chatId, `${mention(userId, name)} إنت مسجل خلاص.`).then(() => true);
     state.players.push({ id: userId, name });
-    await logGame(env, chatId, 'ahkam', 'join', { actor: userId });
-    return send(env, chatId, `✅ ${mention(userId, name)} دخل — العدد بقى ${ar(state.players.length)}.`).then(() => true);
+    // 2026-12-30 · محمد: «اللاعب يكتب أنا ويقعد يستنى» — الرد بيتبعت في نفس وقت
+    // تسجيل اللوج بدل ما يستنى وراه (رحلتين شبكة بالتوازي مش ورا بعض).
+    const joined = send(env, chatId, `✅ ${mention(userId, name)} دخل — العدد بقى ${ar(state.players.length)}.`);
+    await logGame(env, chatId, 'ahkam', 'join', { actor: userId }).catch(() => {});
+    return joined.then(() => true);
   }
 
   if (text === 'ابدا الحكم' || text === 'ابدأ الحكم') {
