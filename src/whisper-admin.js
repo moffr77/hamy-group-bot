@@ -1,0 +1,105 @@
+// شاشة الهمسات للمشرفين (طلب محمد 2026-12-29): عرض · صفحات · مسح المقروء.
+// الحماية في مكانين: الزرار مبيظهرش لغير المشرفين، والـcallback نفسه بيتحقق تاني.
+import { first, all, run, getSettings } from './store.js';
+import { sendMessage, answerCallback, editMessage } from './tg.js';
+import { escapeHtml } from './text.js';
+
+const PAGE = 20;
+const KEEP_DAYS = 30;
+const KEEP_ROWS = 500;
+
+export function whisperListButton() {
+  return { text: '📜 عرض الهمسات', callback_data: 'wa:0' };
+}
+
+function whenLabel(iso) {
+  const t = new Date(iso).getTime();
+  if (!Number.isFinite(t)) return '';
+  const mins = Math.max(0, Math.round((Date.now() - t) / 60000));
+  if (mins < 60) return `قبل ${mins} دقيقة`;
+  const hrs = Math.round(mins / 60);
+  if (hrs < 24) return `قبل ${hrs} ساعة`;
+  const days = Math.round(hrs / 24);
+  return days === 1 ? 'امبارح' : `قبل ${days} يوم`;
+}
+
+/** آخر همسات الجروب في صفحة واحدة + أزرار التنقل والمسح. */
+export async function whisperScreen(env, chatId, page = 0) {
+  const total = Number((await first(env, 'SELECT COUNT(*) AS n FROM whispers WHERE chat_id = ?', [chatId]).catch(() => null))?.n || 0);
+  const pages = Math.max(1, Math.ceil(total / PAGE));
+  const p = Math.min(Math.max(0, Number(page) || 0), pages - 1);
+  const rows = await all(
+    env,
+    'SELECT id, from_id, to_id, body, to_name, created_at, opened_at FROM whispers WHERE chat_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?',
+    [chatId, PAGE, p * PAGE],
+  ).catch(() => []);
+  const head = `<b>📜 همسات الجروب</b> — ${total} همسة${pages > 1 ? ` · صفحة ${p + 1} من ${pages}` : ''}`;
+  const lines = rows.length
+    ? rows.map((r, i) => {
+      const n = p * PAGE + i + 1;
+      const open = r.opened_at ? '📖' : '🕯';
+      return `${n}. ${open} من <code>${r.from_id}</code> لـ <b>${escapeHtml(r.to_name || String(r.to_id))}</b> · ${whenLabel(r.created_at)}\n   «${escapeHtml(String(r.body || '').slice(0, 120))}»`;
+    }).join('\n')
+    : 'مفيش همسات متسجلة في الجروب ده.';
+  const kb = [];
+  const nav = [];
+  if (p > 0) nav.push({ text: '⬅️ الأحدث', callback_data: `wa:${p - 1}` });
+  if (p < pages - 1) nav.push({ text: 'الأقدم ➡️', callback_data: `wa:${p + 1}` });
+  if (nav.length) kb.push(nav);
+  kb.push([{ text: '🧹 مسح المقروء', callback_data: 'wa:clear' }]);
+  return { text: `${head}\n\n${lines}`, keyboard: { inline_keyboard: kb } };
+}
+
+/** يقص الهمسات القديمة: أقدم من ٣٠ يوم أو بعد أول ٥٠٠ في الجروب. */
+export async function trimWhispers(env, chatId) {
+  const cutoff = new Date(Date.now() - KEEP_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  await run(env, 'DELETE FROM whispers WHERE chat_id = ? AND created_at < ?', [chatId, cutoff]).catch(() => null);
+  await run(
+    env,
+    'DELETE FROM whispers WHERE chat_id = ? AND id NOT IN (SELECT id FROM whispers WHERE chat_id = ? ORDER BY created_at DESC LIMIT ?)',
+    [chatId, chatId, KEEP_ROWS],
+  ).catch(() => null);
+}
+
+// 2026-12-29 · محمد: شاشة الهمسات لصاحب البوت بس (OWNER_ID) — مش لكل المشرفين.
+async function isAdminHere(env, chatId, userId) {
+  const { isOwner } = await import('./owner.js');
+  return isOwner(env, userId);
+}
+
+/** كل ضغطات wa:* — التحقق من المشرف هنا، مش في الزرار بس. */
+export async function handleWhisperAdmin(env, cb, arg) {
+  const chatId = cb.message?.chat?.id;
+  const user = cb.from || {};
+  if (!chatId) return { ok: true };
+  if (!(await isAdminHere(env, chatId, user.id))) {
+    await answerCallback(env, cb.id, 'مش متاح');
+    return { ok: true };
+  }
+  if (arg === 'clear') {
+    const before = Number((await first(env, "SELECT COUNT(*) AS n FROM whispers WHERE chat_id = ? AND opened_at IS NOT NULL", [chatId]).catch(() => null))?.n || 0);
+    await run(env, 'DELETE FROM whispers WHERE chat_id = ? AND opened_at IS NOT NULL', [chatId]).catch(() => null);
+    await answerCallback(env, cb.id, before ? `اتمسح ${before} همسة مقروءة` : 'مفيش همسات مقروءة');
+    const screen = await whisperScreen(env, chatId, 0);
+    const mid = cb.message?.message_id;
+    if (mid) await editMessage(env, chatId, mid, screen.text, { reply_markup: screen.keyboard }).catch(() => null);
+    return { ok: true };
+  }
+  if (arg.startsWith('one:')) {
+    const row = await first(env, 'SELECT * FROM whispers WHERE id = ? AND chat_id = ?', [arg.slice(4), chatId]).catch(() => null);
+    if (!row) return answerCallback(env, cb.id, 'الهمسة مش موجودة').then(() => ({ ok: true }));
+    await sendMessage(env, chatId, `🤫 <b>همسة</b> من <code>${row.from_id}</code> لـ <b>${escapeHtml(row.to_name || String(row.to_id))}</b> · ${whenLabel(row.created_at)}\n\n«${escapeHtml(String(row.body || ''))}»`);
+    return answerCallback(env, cb.id, 'اتفضل').then(() => ({ ok: true }));
+  }
+  const screen = await whisperScreen(env, chatId, Number(arg) || 0);
+  const mid = cb.message?.message_id;
+  if (mid) await editMessage(env, chatId, mid, screen.text, { reply_markup: screen.keyboard }).catch(() => null);
+  else await sendMessage(env, chatId, screen.text, { reply_markup: screen.keyboard });
+  await answerCallback(env, cb.id, '');
+  return { ok: true };
+}
+
+export async function whispersEnabled(env, chatId) {
+  const s = await getSettings(env, chatId).catch(() => null);
+  return Boolean(s?.whisper?.enabled);
+}

@@ -803,6 +803,23 @@ export default {
         const out = await handleUpdate(env, { update_id: Date.now(), message: { message_id: Math.floor(Date.now() / 1000), date: Math.floor(Date.now() / 1000), chat: { id: Number(chat), type: 'supergroup', title: 'اختبار Cyborg' }, from: { id: Number(url.searchParams.get('as') || 1), first_name: 'Mohamed', is_bot: false }, text } }).catch((e) => ({ error: String(e).slice(0, 120) }));
         return new Response(JSON.stringify({ ok: true, text, out }), { headers: { 'content-type': 'application/json' } });
       }
+      // 2026-12-29 · بروفة أزرار في جروب الاختبار: بنضغط الـcallback كأن مستخدم ضغطه.
+      if (url.searchParams.get('cb')) {
+        const TEST_CHAT = '-1005903404886';
+        const chat = String(url.searchParams.get('chat') || TEST_CHAT);
+        if (chat !== TEST_CHAT) return new Response(JSON.stringify({ ok: false, error: 'only_test_chat' }), { status: 403, headers: { 'content-type': 'application/json' } });
+        const { handleCallback } = await import('./features.js');
+        const data = String(url.searchParams.get('cb')).slice(0, 64);
+        const as = Number(url.searchParams.get('as') || 1);
+        const out = await handleCallback(env, {
+          id: `diag-${Date.now()}`,
+          data,
+          from: { id: as, first_name: 'diag', is_bot: false },
+          message: { message_id: Math.floor(Date.now() / 1000), chat: { id: Number(chat), type: 'supergroup', title: 'اختبار Cyborg' } },
+        }).catch((e) => ({ error: String(e).slice(0, 120) }));
+        return new Response(JSON.stringify({ ok: true, data, as, out }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-29 · نوع الشات الحرفي (private/group/supergroup/channel).
       if (url.searchParams.get('chatinfo')) {
         const ids = String(url.searchParams.get('chatinfo')).split(',').map((x) => x.trim()).filter(Boolean).slice(0, 6);

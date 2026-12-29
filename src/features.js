@@ -479,7 +479,7 @@ export function panelText(settings, chatId) {
   });
 }
 
-export function panelKeyboard(settings) {
+export function panelKeyboard(settings, opts = {}) {
   const rows = [];
   const keys = Object.keys(LOCK_LABELS);
   for (let i = 0; i < keys.length; i += 2) {
@@ -490,15 +490,17 @@ export function panelKeyboard(settings) {
   rows.push([btn('🪶 حماية خفيفة', 'pre:light'), btn('⚖️ متوسطة', 'pre:medium')]);
   rows.push([btn('🛡 قوية', 'pre:strong'), btn(`⚖️ العقوبة: ${PENALTY_LABELS[settings.penalty] || settings.penalty}`, 'p:next')]);
   rows.push([btn('👋 الترحيب', 'w:toggle'), btn('🤫 الهمسة', 'h:toggle')]);
+  if (opts.owner) rows.push([{ text: '📜 عرض الهمسات', callback_data: 'wa:0' }]); // 2026-12-29 · لصاحب البوت بس
   rows.push([btn('✖️ اقفل', 'x:close')]);
   return { inline_keyboard: rows };
 }
 
 
-export async function openPanel(env, chatId, messageId = null) {
+export async function openPanel(env, chatId, messageId = null, viewerId = null) {
   const settings = await getSettings(env, chatId);
+  const owner = viewerId != null && isOwner(env, viewerId);
   const text = panelText(settings, chatId);
-  const keyboard = panelKeyboard(settings);
+  const keyboard = panelKeyboard(settings, { owner });
   if (messageId) return editMessage(env, chatId, messageId, text, { reply_markup: keyboard });
   return sendMessage(env, chatId, text, { reply_markup: keyboard });
 }
@@ -667,7 +669,7 @@ export async function handleCallback(env, cb, ctx) {
         return { ok: true };
       }
       await answerCallback(env, cb.id, '');
-      return openPanel(env, chatId, messageId);
+      return openPanel(env, chatId, messageId, cb.from?.id);
     }
     await answerCallback(env, cb.id, 'يلا بينا 🎮');
     const s2 = cb.message?.chat?.type === 'private' ? null : await getSettings(env, chatId);
@@ -675,6 +677,10 @@ export async function handleCallback(env, cb, ctx) {
     if (kind === 'quiz') return startQuiz(env, fake, s2);
     if (kind === 'fast') return startFast(env, fake, s2);
     if (kind === 'confess') return startConfess(env, fake, s2);
+  }
+  if (data.startsWith('wa:')) {
+    const { handleWhisperAdmin } = await import('./whisper-admin.js');
+    return handleWhisperAdmin(env, cb, data.slice(3));
   }
   if (data.startsWith('wh:')) return openWhisper(env, cb, data.slice(3));
   if (data.startsWith('cf:')) return confessReplyStart(env, cb, data.slice(3));
@@ -725,7 +731,7 @@ export async function handleCallback(env, cb, ctx) {
     await answerCallback(env, cb.id, settings.whisper.enabled ? 'الهمسة شغالة، ابعتها وأنا هوصلها' : 'قفلت الهمسة');
   }
   if (dmChat) return dmPanel(env, chatId, user.id, messageId, Boolean(cb.message?.photo));
-  if (messageId) await openPanel(env, chatId, messageId);
+  if (messageId) await openPanel(env, chatId, messageId, user.id);
   return { ok: true };
 }
 
@@ -908,7 +914,7 @@ export async function handleCommand(env, message, ctx) {
   // 2026-12-29 · طلب محمد: أسامي أوامر إدارية متوقعة ⇒ نفس الوظائف الموجودة.
   if (raw === 'ضبط') {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
-    return openPanel(env, chatId);
+    return openPanel(env, chatId, null, user.id);
   }
   if (raw === 'الطرد') {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
@@ -1023,7 +1029,7 @@ export async function handleCommand(env, message, ctx) {
   }
   if (alias === 'settings') {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
-    return openPanel(env, chatId);
+    return openPanel(env, chatId, null, user.id);
   }
   if (alias === 'top') {
     const rows = await topMembers(env, chatId, 10);
@@ -1226,12 +1232,12 @@ export async function handleCommand(env, message, ctx) {
 
   if (['الاعدادات', 'اعدادات', 'لوحة التحكم', 'لوحه التحكم', 'التحكم', 'cyborg', 'سايبورج', 'حامي'].map(normalise).includes(raw)) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
-    return openPanel(env, chatId);
+    return openPanel(env, chatId, null, user.id);
   }
 
   if (raw === 'حمايه جاهزه') {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
-    return openPanel(env, chatId);
+    return openPanel(env, chatId, null, user.id);
   }
 
   if (raw.startsWith('عدد الانذارات')) {
@@ -1398,7 +1404,7 @@ export async function handleCommand(env, message, ctx) {
 
   if (['الحمايه', 'حمايه', 'الحماية'].map(normalise).includes(raw)) {
     if (!admin) return sendMessage(env, chatId, '🛡 الحماية شغالة: روابط · سبام · شتيمة · تحذيرات. الأدمن بس يقدر يظبطها.');
-    return openPanel(env, chatId);
+    return openPanel(env, chatId, null, user.id);
   }
 
   if (['قوانين', 'القوانين', 'القانون'].includes(raw)) {
@@ -1836,7 +1842,7 @@ export async function beginWhisper(env, message, settings) {
   await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [
     `wpend:${chatId}:${message.from.id}`, id, new Date().toISOString(),
   ]).catch(() => {});
-  return sendMessage(env, chatId, `✍️ <b>اكتب همستك</b>\n\nاكتبها في الخانة اللي فتحتلك تحت — وهتتبعت لـ <b>${escapeHtml(name)}</b> هنا في الجروب على طول، والإدارة بتشوف كل الهمسات.`, {
+  return sendMessage(env, chatId, `✍️ <b>اكتب همستك</b>\n\nاكتبها في الخانة اللي فتحتلك تحت.`, {
     reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true },
     reply_markup: { force_reply: true, selective: true, input_field_placeholder: 'اكتب الهمسة…' },
   });
@@ -2391,7 +2397,13 @@ export async function fillWhisper(env, message, id) {
   // ٢٠٢٦-١٢-٢٩ · الهمسة بتتبعت في الجروب نفسه، والمُرسِل بياخد تأكيد في نفس الجروب.
   const out = await deliverWhisper(env, { ...row, body });
   if (out.ok) {
-    await sendMessage(env, message.chat.id, `✅ همستك وصلت لـ <b>${escapeHtml(row.to_name || 'العضو')}</b>.`).catch(() => {});
+    const isAdminSender = isAdminRole(await roleOf(env, message.chat.id, message.from.id).catch(() => 'member'));
+    await sendMessage(
+      env,
+      message.chat.id,
+      `✅ همستك وصلت لـ <b>${escapeHtml(row.to_name || 'العضو')}</b>.`,
+      isAdminSender ? { reply_markup: { inline_keyboard: [[{ text: '📜 عرض الهمسة', callback_data: `wa:one:${row.id}` }]] } } : {},
+    ).catch(() => {});
   }
   return true;
 }
