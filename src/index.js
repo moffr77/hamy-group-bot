@@ -40,6 +40,7 @@ import { zakhrafaCallback } from './zakhrafa.js';
 import { answerQuizText, handleArenaCallback, handleArenaMessage } from './arena.js';
 import { fastGameCallback, handleFastGames, ringCallback } from './fastgames.js';
 import { boardCallback, handleBoardGames } from './board.js';
+import { handleDeen, deenCallback } from './deen.js';
 import {
   drainTagQueue,
   handlePrivate,
@@ -307,6 +308,7 @@ export async function handleUpdate(env, update, ctx = null) {
     if (await starsCallback(env, cq)) return { ok: true };
     if (await ordersCallback(env, cq)) return { ok: true };
     if (await zakhrafaCallback(env, cq)) return { ok: true };
+    if (await deenCallback(env, cq)) return { ok: true };
     if (await boardCallback(env, cq)) return { ok: true };
     if (await ringCallback(env, cq)) return { ok: true };
     if (await fastGameCallback(env, cq)) return { ok: true };
@@ -473,6 +475,8 @@ export async function handleUpdate(env, update, ctx = null) {
   // المنع بيتسيب للأوامر اللي بتفتح لعبة جديدة.
   const READ_ONLY_WHILE_GAME = ['التوب', 'توب', 'توب عام', 'التوب العام', 'توب الاسبوع', 'نقاطي', 'نقطي', 'معلوماتي', 'جروباتي'];
   const readOnly = READ_ONLY_WHILE_GAME.includes(normalise(messageText(message)).trim());
+  // لعبة «دين»: الإجابة بتتكتب نص عادي — لازم نتشيك قبل الألعاب والـAI.
+  if (!adminWhileGame && (await handleDeen(env, message))) return { ok: true };
   if (!adminWhileGame && !readOnly && (await handleArenaMessage(env, message))) return { ok: true };
   if (await handleFileMessage(env, message, { settings })) return { ok: true };
   // كارت نجم نازل؟ أول واحد يكتب اسمه ياخده — قبل الأوامر وقبل الـAI.

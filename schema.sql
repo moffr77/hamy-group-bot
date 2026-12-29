@@ -590,3 +590,10 @@ CREATE TABLE IF NOT EXISTS msg_daily (
 );
 
 CREATE INDEX IF NOT EXISTS idx_msg_daily_chat_day ON msg_daily (chat_id, day);
+
+CREATE TABLE IF NOT EXISTS deen_games (
+  chat_id  TEXT PRIMARY KEY,
+  question TEXT NOT NULL,
+  answer   TEXT NOT NULL,
+  at       TEXT NOT NULL
+);
