@@ -265,7 +265,8 @@ function messagesFor(text, context, meta = '') {
 // lite آخر احتياطي: كوتته لوحدها وردّه مقبول، أحسن من إن البوت يسكت.
 // ٢٠٢٦-١٢-٢٩ · lite الأول: هو الوحيد اللي بيرد على المفاتيح الجديدة (flash-latest كوتته ٢٠ طلب/يوم وخلصت).
 // كل محاولة فاشلة بتاكل جزء من الثانية، فترتيب الموديلات = سرعة رد البوت.
-const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-2.5-pro'];
+// ٢٠٢٦-١٢-٢٩ · lite أساسي (٥٠٠ RPD) · gemma-4 احتياطي ضخم (١٤٤٠٠ RPD) · 3.1-lite (٥٠٠) · 3.8-flash (٢٠)
+const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemma-4-31b-it', 'gemini-3.1-flash-lite', 'gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-2.5-pro'];
 
 /** مفاتيح Gemini بالترتيب — كل مشروع ليه كوتة لوحده. */
 function geminiKeyList(env) {
