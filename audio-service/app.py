@@ -38,7 +38,7 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 SEM = threading.Semaphore(MAX_CONCURRENT)
 STARTED = time.time()
 STATE = {"cookies_entries": 0, "logged_in": None, "checked_at": None}
-BUILD = "2026-12-29-chunk"
+BUILD = "2026-12-29-potfirst"
 
 
 # ---------------------------------------------------------------- cookies
@@ -186,17 +186,17 @@ def fetch_audio(query, workdir):
     out = os.path.join(workdir, "audio.%(ext)s")
     base = ["yt-dlp", "--no-playlist", "--no-progress", "--no-warnings",
             "-f", "bestaudio[ext=m4a]/bestaudio", "--max-filesize", "40M",
-            # يوتيوب بيخنق التنزيل على الاتصال الواحد؛ التقسيم لطلبات ranged بيكسر الخنق.
-            "--http-chunk-size", "1M",
             "--concurrent-fragments", "4",
             "-o", out]
     if os.path.exists(COOKIES):
         base += ["--cookies", COOKIES]
     if shutil.which("deno"):
         base += ["--js-runtimes", "deno"]
+    # الترتيب مبني على قياس: missing_pot أسرع (~٦ ثواني) من web_safari (~١٠)،
+    # وweb_safari بيفضل احتياطي لو missing_pot رجع فاضي.
     attempts = [
-        ["--extractor-args", "youtube:player_client=web_safari,default"],
         ["--extractor-args", "youtube:formats=missing_pot", "--no-check-formats"],
+        ["--extractor-args", "youtube:player_client=web_safari,default"],
     ]
     last = ""
     trace = []
