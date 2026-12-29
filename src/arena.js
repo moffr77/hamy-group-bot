@@ -1672,11 +1672,13 @@ export async function withChat(env, chatId, fn) {
   if (!chatId) return fn();
   const loaded = await hydrate(env, chatId);
   const out = await fn();
-  await persist(env, chatId, loaded);
-  // 2026-12-29 · مفتاح «فيه لعبة مفتوحة» لكل بدايات ألعاب الأرينا (كلها بتعدي من هنا).
+  // 2026-12-30 · محمد: الألعاب بطيئة — كتابة الحالة وكتابة مفتاح «لعبة مفتوحة» كانوا
+  // رحلتين ورا بعض؛ بقوا في نفس الوقت (رحلتين متوازيتين مش متتاليتين).
+  const writes = [persist(env, chatId, loaded)];
   if (arena.has(chatId)) {
-    await import('./game-flag.js').then((m) => m.markGameOpen(env, chatId)).catch(() => null);
+    writes.push(import('./game-flag.js').then((m) => m.markGameOpen(env, chatId)).catch(() => null));
   }
+  await Promise.all(writes);
   return out;
 }
 

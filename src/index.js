@@ -430,11 +430,14 @@ async function handleUpdateInner(env, update, ctx = null) {
   // 2026-12-30 · محمد: «الألعاب بطيئة» — كل استعلام D1 رحلة شبكة كاملة (الوركر في
   // منطقة والداتابيز في منطقة تانية)، فالاستعلامات المستقلة بتتنفذ مع بعض مش ورا بعض.
   // قبل كده: إعدادات ← كتم ← رد كويز ← حالة ألعاب ← برومبت همسة = ٥ رحلات متتالية.
-  const [settings, muted, quizHit, anyState] = await Promise.all([
+  const wpendKey = user?.id ? `wpend:${chatId}:${user.id}` : null;
+  const [settings, muted, quizHit, anyState, whisperPend] = await Promise.all([
     getSettings(env, chatId),
     isMuted(env, chatId, user.id),
     answerQuizText(env, message).catch(() => false),
     anyChatState(env, chatId),
+    // برومبت الهمسة المعلّق — كان استعلام لوحده بعد كل ده؛ بقى في نفس الدفعة.
+    wpendKey ? first(env, 'SELECT value FROM state WHERE key = ?', [wpendKey]).catch(() => null) : Promise.resolve(null),
   ]);
   if (muted && message.message_id) {
     await deleteMessage(env, chatId, message.message_id);
@@ -490,8 +493,8 @@ async function handleUpdateInner(env, update, ctx = null) {
 
   // رد على برومبت الهمسة (force_reply): النص ده هو الهمسة نفسها.
   if (message.from && !message.from.is_bot && message.text) {
-    const pendKey = `wpend:${chatId}:${message.from.id}`;
-    const pend = await first(env, 'SELECT value FROM state WHERE key = ?', [pendKey]).catch(() => null);
+    const pendKey = wpendKey;
+    const pend = whisperPend;
     // 2026-12-29 · الخانة مربوطة برسالة البرومبت: أي كلام تاني العضو يكتبه في الجروب
     // مش همسة. لازم تكون الرسالة رد على البرومبت نفسه.
     const promptRow = pend?.value ? await first(env, 'SELECT value FROM state WHERE key = ?', [`wprompt:${chatId}:${message.from.id}`]).catch(() => null) : null;
