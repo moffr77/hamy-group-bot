@@ -34,7 +34,7 @@ import { ordersCallback } from './orders.js';
 import { cupAnswer, cupTick } from './cup.js';
 import { kingsTick } from './kings.js';
 import { titlesCallback, titlesTick } from './titles.js';
-import { cardsTick, checkCardAnswer, starsCallback } from './stars.js';
+import { cardsTick, checkCardAnswer, starsCallback, startDrop } from './stars.js';
 import { bankCallback } from './economy.js';
 import { zakhrafaCallback } from './zakhrafa.js';
 import { answerQuizText, handleArenaCallback, handleArenaMessage } from './arena.js';
@@ -710,6 +710,13 @@ export default {
       const saved = await first(env, "SELECT value FROM config WHERE key = 'diag:key'").catch(() => null);
       const key = String(saved?.value || '');
       if (!key || url.searchParams.get('key') !== key) return new Response('forbidden', { status: 403 });
+
+      // ٢٠٢٦-١٢-٢٩ · تنزيل كارت نجم في جروب الاختبار للتأكد إنه بينزل بصورة وأزرار.
+      if (url.searchParams.get('drop')) {
+        const chatId = Number(url.searchParams.get('drop'));
+        const started = await startDrop(env, chatId).catch((e) => ({ error: String(e).slice(0, 120) }));
+        return new Response(JSON.stringify({ chat_id: chatId, started }), { headers: { 'content-type': 'application/json' } });
+      }
 
       // ٢٠٢٦-١٢-٢٩ · تجربة موديل واحد وبودي واحد، وبنرجّع رد جوجل الحرفي (status + body).
       if (url.searchParams.get('try')) {

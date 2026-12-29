@@ -95,12 +95,14 @@ test('الكارت بينزل من غير اسم النجم — تصنيف وح�
   const { env, calls, db, chat } = await scene();
   const started = await startDrop(env, chat, { cardId: SALAH, now: Date.now() });
   assert.equal(started.card.name, 'محمد صلاح');
-  const sent = calls.find((c) => c.method === 'sendMessage');
-  assert.ok(sent, 'مفيش رسالة نزلت');
-  assert.ok(!String(sent.body.text).includes('محمد صلاح'), 'الاسم اتكشف في الكارت');
-  assert.match(String(sent.body.text), /اسطوري/);
-  assert.match(String(sent.body.text), /لاعب كورة/);
-  assert.match(String(sent.body.text), /دقيقتين/);
+  const sent = calls.find((c) => c.method === 'sendPhoto');
+  assert.ok(sent, 'مفيش كارت بصورة نزل');
+  assert.ok(sent.body.photo && sent.body.photo.size > 500, 'الصورة مش جاهزة');
+  assert.ok(!String(sent.body.caption).includes('محمد صلاح'), 'الاسم اتكشف في الكارت');
+  assert.match(String(sent.body.caption), /اسطوري/);
+  assert.match(String(sent.body.caption), /لاعب كورة/);
+  assert.match(String(sent.body.caption), /دقيقتين/);
+  assert.ok(String(sent.body.reply_markup || '').includes('st:top'), 'مفيش أزرار حقيقية على الكارت');
   const row = db.prepare('SELECT * FROM card_drops WHERE chat_id = ?').get(String(chat));
   assert.equal(row.card_id, SALAH);
   assert.equal(row.hint_stage, 0);
@@ -126,7 +128,7 @@ test('أول واحد يكتب الاسم ياخده — والتاني بعدي
 
   assert.equal(await checkCardAnswer(env, msg(chat, 22, 'محمد صلاح')), false);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM star_cards WHERE chat_id = ?').get(String(chat)).n, 1);
-  assert.ok(calls.some((c) => /خد كارت/.test(String(c.body.text))));
+  assert.ok(calls.some((c) => /خد كارت/.test(String(c.body.caption || c.body.text))));
 });
 
 test('الكارت اللي عدّى دقيقتين مش بيتاخد', async () => {
@@ -140,20 +142,20 @@ test('تلميحات متدرجة: أول حرف عند ٤٥ ثانية وآخر
   const { env, calls, chat } = await scene();
   const now = Date.now();
   await startDrop(env, chat, { cardId: SALAH, now });
-  const edits = () => calls.filter((c) => c.method === 'editMessageText');
+  const edits = () => calls.filter((c) => c.method === 'editMessageCaption');
 
   await cardsTick(env, { now: now + 20 * 1000 });
   assert.equal(edits().length, 0);
 
   await cardsTick(env, { now: now + 50 * 1000 });
   assert.equal(edits().length, 1);
-  assert.match(String(edits()[0].body.text), /أول حرف/);
-  assert.ok(!String(edits()[0].body.text).includes('محمد صلاح'));
+  assert.match(String(edits()[0].body.caption), /أول حرف/);
+  assert.ok(!String(edits()[0].body.caption).includes('محمد صلاح'));
 
   await cardsTick(env, { now: now + 95 * 1000 });
   assert.equal(edits().length, 2);
-  assert.match(String(edits()[1].body.text), /آخر حرف/);
-  assert.ok(!String(edits()[1].body.text).includes('محمد صلاح'));
+  assert.match(String(edits()[1].body.caption), /آخر حرف/);
+  assert.ok(!String(edits()[1].body.caption).includes('محمد صلاح'));
 });
 
 test('الوقت خلص: الكارت بيتقفل والاسم بيتكشف', async () => {
@@ -164,19 +166,19 @@ test('الوقت خلص: الكارت بيتقفل والاسم بيتكشف', a
   const row = db.prepare('SELECT * FROM card_drops WHERE chat_id = ?').get(String(chat));
   assert.ok(row.closed_at);
   assert.equal(row.won_by, null);
-  const said = calls.filter((c) => c.method === 'editMessageText').at(-1);
-  assert.match(String(said.body.text), /محمد صلاح/);
-  assert.match(String(said.body.text), /محدش/);
+  const said = calls.filter((c) => c.method === 'editMessageCaption').at(-1);
+  assert.match(String(said.body.caption), /محمد صلاح/);
+  assert.match(String(said.body.caption), /محدش/);
 });
 
 test('الكرون بينزّل كارت لما وقته يجي، وبيقف لو الألعاب مقفولة', async () => {
   const { env, calls, db, chat } = await scene();
   await cardsTick(env, { now: Date.now() });
-  assert.equal(calls.filter((c) => c.method === 'sendMessage').length, 1);
+  assert.equal(calls.filter((c) => c.method === 'sendPhoto').length, 1);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM card_drops WHERE chat_id = ?').get(String(chat)).n, 1);
 
   await cardsTick(env, { now: Date.now() });
-  assert.equal(calls.filter((c) => c.method === 'sendMessage').length, 1);
+  assert.equal(calls.filter((c) => c.method === 'sendPhoto').length, 1);
 
   const { env: env2, calls: calls2, chat: chat2 } = await scene();
   const { saveSettings, defaultSettings, forgetSettings } = await import('../src/store.js');
@@ -185,7 +187,7 @@ test('الكرون بينزّل كارت لما وقته يجي، وبيقف ل�
   await saveSettings(env2, chat2, s);
   forgetSettings(chat2);
   await cardsTick(env2, { now: Date.now() });
-  assert.equal(calls2.filter((c) => c.method === 'sendMessage').length, 0);
+  assert.equal(calls2.filter((c) => c.method === 'sendPhoto').length, 0);
 });
 
 test('الهدية: للمكرر بس، وبالرد، ومش لنفسك', async () => {
@@ -267,10 +269,10 @@ test('«نزل كارت» للمشرفين بس، ومش فوق كارت شغا�
   const { env, calls, chat } = await scene();
   await handleStarsCommand(env, msg(chat, 11, 'نزل كارت'), { raw: 'نزل كارت', admin: false });
   assert.match(String(calls.at(-1).body.text), /للمشرفين/);
-  assert.equal(calls.filter((c) => c.method === 'sendMessage' && /كارت نزل في الجروب/.test(String(c.body.text))).length, 0);
+  assert.equal(calls.filter((c) => c.method === 'sendPhoto' && /كارت نزل في الجروب/.test(String(c.body.caption))).length, 0);
 
   await handleStarsCommand(env, msg(chat, 1, 'نزل كارت'), { raw: 'نزل كارت', admin: true });
-  assert.equal(calls.filter((c) => c.method === 'sendMessage' && /كارت نزل في الجروب/.test(String(c.body.text))).length, 1);
+  assert.equal(calls.filter((c) => c.method === 'sendPhoto' && /كارت نزل في الجروب/.test(String(c.body.caption))).length, 1);
 
   await handleStarsCommand(env, msg(chat, 1, 'نزل كارت'), { raw: 'نزل كارت', admin: true });
   assert.match(String(calls.at(-1).body.text), /فيه كارت شغال/);
@@ -328,10 +330,10 @@ test('الكرون بينزّل ٤ كروت في الدقيقة بحد أقصى'
     chats.push(chat);
   }
   await cardsTick(env, { now: Date.now() });
-  const drops = calls.filter((c) => c.method === 'sendMessage' && /كارت نزل في الجروب/.test(String(c.body.text)));
+  const drops = calls.filter((c) => c.method === 'sendPhoto' && /كارت نزل في الجروب/.test(String(c.body.caption)));
   assert.equal(drops.length, 4);
   await cardsTick(env, { now: Date.now() + 1000 });
-  const more = calls.filter((c) => c.method === 'sendMessage' && /كارت نزل في الجروب/.test(String(c.body.text)));
+  const more = calls.filter((c) => c.method === 'sendPhoto' && /كارت نزل في الجروب/.test(String(c.body.caption)));
   assert.equal(more.length, 7, 'الدورة التانية كمّلت الباقي (٧ جروبات في الحالة)');
 });
 

@@ -3,11 +3,12 @@
 //
 // الرسالة بتفضل لغز: مفيش اسم في الكارت، بس التصنيف وعدد الحروف، وبعدها أول حرف
 // وآخر حرف. كده اللي يعرف النجم فعلاً هو اللي ياخده، مش اللي بيلقط كلام.
-import { sendMessage, editMessage, answerCallback } from './tg.js';
+import { sendMessage, editMessage, editCaption, sendPhoto, answerCallback } from './tg.js';
 import { all, first, run, getSettings } from './store.js';
 import { displayName, escapeHtml, mention, menuKey, messageCount, messageText } from './text.js';
 import { ar } from './voice.js';
 import { RULE } from './theme.js';
+import { cardImage } from './cardimage.js';
 
 const q = (env, sql, p = []) => all(env, sql, p).catch(() => []);
 const one = (env, sql, p = []) => first(env, sql, p).catch(() => null);
@@ -226,10 +227,26 @@ function nextGap(rng = Math.random) {
 }
 
 /** ينزّل كارت دلوقتي. cardId للتجربة، وسيبها فاضية في الشغل العادي. */
+// أزرار الكارت: ليبلات حقيقية بدل ما الكارت ينزل من غير أي زرار مفهوم.
+const DROP_KEYBOARD = {
+  inline_keyboard: [
+    [
+      { text: '🟢 عادي', callback_data: 'st:r:common' },
+      { text: '🔵 نادر', callback_data: 'st:r:rare' },
+      { text: '🟡 اسطوري', callback_data: 'st:r:legend' },
+    ],
+    [{ text: '🏆 توب المجمّعين', callback_data: 'st:top' }],
+  ],
+};
+
 export async function startDrop(env, chatId, { cardId = null, now = Date.now(), rng = Math.random } = {}) {
   const card = cardId ? cardById(cardId) : pickCard(rng);
   if (!card) return null;
-  const sent = await sendMessage(env, chatId, dropText(card, 0), { disable_web_page_preview: true }).catch(() => null);
+  // ٢٠٢٦-١٢-٢٩ · الكارت بينزل بصورة. لو الصورة مش جاهزة أو فشلت، مش بنبعت كارت ناقص.
+  const img = await cardImage({ rarity: card.rarity, letters: lettersOf(card.name) }).catch(() => null);
+  if (!img) return null;
+  const sent = await sendPhoto(env, chatId, img, dropText(card, 0), DROP_KEYBOARD).catch(() => null);
+  if (!sent?.ok) return null;
   const messageId = sent?.result?.message_id ?? null;
   const dropId = `d${now.toString(36)}${Math.floor(rng() * 1e6).toString(36)}`;
   await w(
@@ -251,8 +268,11 @@ async function closeDrop(env, drop, { winner = null, now = Date.now() } = {}) {
   if (!card) return;
   const text = winner ? wonText(card, winner, winner.meta) : `🃏 الوقت خلص — محدش كتب اسم النجم.\nالنجم كان: <b>${escapeHtml(card.name)}</b> ${RARITY[card.rarity].emoji} ${RARITY[card.rarity].label}`;
   if (drop.message_id) {
-    const edited = await editMessage(env, Number(drop.chat_id), drop.message_id, text).catch(() => null);
+    // الكارت صورة، فالكشف بيتعدّل في الكابشن. لو مش صورة، نرجع للنص.
+    const edited = await editCaption(env, Number(drop.chat_id), drop.message_id, text).catch(() => null);
     if (edited?.ok) return;
+    const asText = await editMessage(env, Number(drop.chat_id), drop.message_id, text).catch(() => null);
+    if (asText?.ok) return;
   }
   await sendMessage(env, Number(drop.chat_id), text).catch(() => {});
 }
@@ -302,7 +322,8 @@ export async function cardsTick(env, { now = Date.now(), rng = Math.random } = {
     if (nextStage === stage) continue;
     await w(env, 'UPDATE card_drops SET hint_stage = ? WHERE chat_id = ? AND drop_id = ?', [nextStage, String(chatId), drop.drop_id]);
     if (drop.message_id) {
-      await editMessage(env, chatId, drop.message_id, dropText(card, nextStage), { disable_web_page_preview: true }).catch(() => null);
+      // الكارت بقى صورة، فالتلميح بيتعدّل في الكابشن مش في نص الرسالة.
+      await editCaption(env, chatId, drop.message_id, dropText(card, nextStage), { reply_markup: DROP_KEYBOARD }).catch(() => null);
     }
   }
 
