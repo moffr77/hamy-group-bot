@@ -313,6 +313,22 @@ jobs:
               except urllib.error.HTTPError as e:
                   detail = e.read().decode('utf-8', 'replace')[:300]
                   print('upload_failed', rid, e.code, detail)
+                  # 422 = اسم الأصل موجود بالفعل (إعادة محاولة لنفس الطلب) — نستخدمه بدل ما نفشل.
+                  existing = None
+                  if e.code == 422:
+                      try:
+                          for a in gh('/releases/' + str(rel['id']) + '/assets') or []:
+                              if a.get('name') == rid + '.' + ext:
+                                  existing = a.get('browser_download_url')
+                                  break
+                      except Exception:
+                          pass
+                  if existing:
+                      done = {'id': rid, 'ok': True, 'url': existing, 'ext': ext,
+                              'size': size, 'seconds': round(time.time() - started, 1)}
+                      finish(rid, done)
+                      print('done', rid, True, size, 'reused')
+                      continue
                   finish(rid, {'id': rid, 'ok': False, 'error': 'upload_failed', 'log': detail})
                   print('done', rid, 'failed')
                   continue
