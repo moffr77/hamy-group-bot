@@ -9,9 +9,20 @@ export const MAX_PURGE = 5000;
 export const CHUNK = 100; // حد تيليجرام في النداء الواحد
 export const CONFIRM_FROM = 500; // من الرقم ده وطالع بنسأل «متأكد؟» الأول
 
-/** بيسجل رسالة شافها البوت في جروب — آي دي ووقت بس، من غير أي نص. */
-export async function logMessage(env, chatId, messageId, userId, at = new Date().toISOString()) {
+/** نص الرسالة بيتحفظ ٧ أيام بس — للتشخيص (كان مستحيل نعرف البوت بيهلوس ليه من غير نص). */
+export const TEXT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** بيسجل رسالة شافها البوت في جروب — آي دي ووقت، ونص لمدة ٧ أيام. */
+export async function logMessage(env, chatId, messageId, userId, at = new Date().toISOString(), text = '') {
   if (!messageId) return false;
+  const body = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 500);
+  if (body) {
+    await run(
+      env,
+      'INSERT OR REPLACE INTO msg_text (chat_id, message_id, user_id, text, at) VALUES (?, ?, ?, ?, ?)',
+      [String(chatId), Number(messageId), userId ?? null, body, at],
+    ).catch(() => false);
+  }
   return run(
     env,
     'INSERT OR REPLACE INTO msg_log (chat_id, message_id, user_id, at) VALUES (?, ?, ?, ?)',
@@ -22,6 +33,8 @@ export async function logMessage(env, chatId, messageId, userId, at = new Date()
 /** بينضف السجل من اللي عدّى ٤٨ ساعة — مش ممكن مسحه عند تيليجرام أصلًا. */
 export async function pruneLog(env, now = new Date()) {
   const cutoff = new Date(now.getTime() - WINDOW_MS).toISOString();
+  const textCutoff = new Date(now.getTime() - TEXT_TTL_MS).toISOString();
+  await run(env, 'DELETE FROM msg_text WHERE at < ?', [textCutoff]).catch(() => false);
   return run(env, 'DELETE FROM msg_log WHERE at < ?', [cutoff]).catch(() => false);
 }
 

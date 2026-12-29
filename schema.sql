@@ -444,3 +444,13 @@ CREATE TABLE IF NOT EXISTS challenge_cards (
   at         TEXT NOT NULL,
   PRIMARY KEY (chat_id, day)
 );
+
+-- ٢٠٢٦-١٢-٢٩ · نص الرسايل ٧ أيام للتشخيص (msg_log بيفضل آي دي ووقت بس).
+CREATE TABLE IF NOT EXISTS msg_text (
+  chat_id    TEXT NOT NULL,
+  message_id INTEGER NOT NULL,
+  user_id    INTEGER,
+  text       TEXT NOT NULL,
+  at         TEXT NOT NULL,
+  PRIMARY KEY (chat_id, message_id)
+);

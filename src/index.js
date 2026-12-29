@@ -362,7 +362,7 @@ export async function handleUpdate(env, update, ctx = null) {
 
   maybeTouch(env, chatId, user);
   // سجل آي دي الرسايل (من غير نص) — أساس أمر «مسح <رقم>».
-  await logMessage(env, chatId, message.message_id, user?.id).catch(() => {});
+  await logMessage(env, chatId, message.message_id, user?.id, new Date().toISOString(), message.text || message.caption || '').catch(() => {});
 
   const muted = await isMuted(env, chatId, user.id);
   if (muted && message.message_id) {
