@@ -718,6 +718,16 @@ export default {
         return new Response(JSON.stringify({ chat_id: chatId, ok: Boolean(out?.ok) }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // ٢٠٢٦-١٢-٢٩ · ويكيبيديا من جوّه الـWorker: الحالة والنص اللي راجع فعلًا.
+      if (url.searchParams.get('wiki')) {
+        const name = String(url.searchParams.get('wiki'));
+        const r = await fetch(`https://ar.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(name)}`, {
+          headers: { accept: 'application/json', 'user-agent': 'CyborgBot/1.0 (https://t.me/HamyGroupBot)' },
+        }).catch((e) => ({ status: 'ERR', text: async () => String(e) }));
+        const txt = await r.text().catch(() => '');
+        return new Response(JSON.stringify({ name, status: r.status, body: txt.slice(0, 300) }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // ٢٠٢٦-١٢-٢٩ · تشخيص صورة اللاعب: اللينك اللي طلع من ويكيبيديا، ورد تيليجرام عليه.
       if (url.searchParams.get('psend')) {
         const name = String(url.searchParams.get('psend'));

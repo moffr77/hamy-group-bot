@@ -263,9 +263,13 @@ export async function wikiPhoto(env, name) {
   const url = src
     ? `https://wsrv.nl/?url=${encodeURIComponent(src)}&w=480&h=480&fit=cover&blur=${PHOTO_BLUR}&output=png`
     : null;
-  try {
-    await env.SETTINGS.put(cacheKey, url || 'none', { expirationTtl: 30 * 24 * 3600 });
-  } catch {}
+  // بنكاش اللينك اللي لقياه بس. «مفيش صورة» مش بنخزنه ٣٠ يوم —
+  // لو ويكيبيديا ردت غلط مرة، البوت كان هيفضل شايف اللاعب من غير صورة.
+  if (url) {
+    try {
+      await env.SETTINGS.put(cacheKey, url, { expirationTtl: 30 * 24 * 3600 });
+    } catch {}
+  }
   return url;
 }
 
