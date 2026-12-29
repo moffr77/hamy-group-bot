@@ -140,6 +140,14 @@ async function botWasAdded(env, chatId, chatTitle, addedBy) {
 export async function handleUpdate(env, update, ctx = null) {
   if (!update) return { ok: true };
 
+  // 2026-12-29 · فلتر رخيص أول حاجة: رسالة من غير أي حرف/رقم (إيموجي أو علامات بس).
+  {
+    const m = update.message || update.edited_message;
+    const txt = String(m?.text || m?.caption || '');
+    const repliedToBot = Boolean(m?.reply_to_message?.from?.is_bot);
+    if (m && m.chat && m.chat.type !== 'private' && !repliedToBot && txt && !/[\u0621-\u064Aa-zA-Z0-9]/.test(txt)) return { ok: true };
+  }
+
   // 2026-12-29 · جروب مكتوم = صفر ردود. بيتشيّك قبل أي معالجة خالص.
   const mutedChat = update.message?.chat?.id ?? update.edited_message?.chat?.id ?? update.callback_query?.message?.chat?.id ?? null;
   if (mutedChat !== null && (await isMutedChat(env, mutedChat))) return { ok: true };
