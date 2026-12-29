@@ -711,6 +711,13 @@ export default {
       const key = String(saved?.value || '');
       if (!key || url.searchParams.get('key') !== key) return new Response('forbidden', { status: 403 });
 
+      // ٢٠٢٦-١٢-٢٩ · شيل كيبورد قديم عالق في جروب (زي «زر1 | زر2» من تجربة).
+      if (url.searchParams.get('rmkb')) {
+        const chatId = Number(url.searchParams.get('rmkb'));
+        const out = await sendMessage(env, chatId, '⌨️ شلت الكيبورد القديم.', { reply_markup: { remove_keyboard: true } }).catch(() => null);
+        return new Response(JSON.stringify({ chat_id: chatId, ok: Boolean(out?.ok) }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // ٢٠٢٦-١٢-٢٩ · تنزيل كارت نجم في جروب الاختبار للتأكد إنه بينزل بصورة وأزرار.
       if (url.searchParams.get('drop')) {
         const chatId = Number(url.searchParams.get('drop'));
