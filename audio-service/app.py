@@ -38,7 +38,7 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 SEM = threading.Semaphore(MAX_CONCURRENT)
 STARTED = time.time()
 STATE = {"cookies_entries": 0, "logged_in": None, "checked_at": None}
-BUILD = "2026-12-29-diag2"
+BUILD = "2026-12-29-tv"
 
 
 # ---------------------------------------------------------------- cookies
@@ -197,6 +197,8 @@ def fetch_audio(query, workdir):
     attempts = [
         ["--extractor-args", "youtube:formats=missing_pot", "--no-check-formats"],
         ["--extractor-args", "youtube:player_client=web_safari,default"],
+        # لما يوتيوب يبطّل يرجّع player URL للـIP (بعد كمية تنزيل)، الـtv client بيرجّعه.
+        ["--extractor-args", "youtube:player_client=tv,web_embedded"],
     ]
     last = ""
     trace = []
