@@ -619,7 +619,8 @@ async function keyboardCommand(env, message, raw, admin) {
   }
   if (['كيبورد مسح', 'مسح الكيبورد'].includes(raw)) {
     if (!admin) return sendMessage(env, chatId, 'الأمر ده للمشرفين بس.');
-    await w(env, 'DELETE FROM keyboards WHERE chat_id = ?', [chatId]);
+    // '-' = الكيبورد الافتراضي مقفول في الجروب ده (مش بنمسح الصف عشان مايرجعش).
+    await w(env, "INSERT OR REPLACE INTO keyboards (chat_id, rows, at) VALUES (?, '-', ?)", [chatId, iso()]);
     dropKeyboard(chatId);
     return sendMessage(env, chatId, '⌨️ شلت الكيبورد.', { reply_markup: { remove_keyboard: true } });
   }
@@ -668,6 +669,10 @@ function dropKeyboard(chatId) {
   keyboardCache.delete(String(chatId));
 }
 
+// ٢٠٢٦-١٢-٢٩ · كيبورد افتراضي زي دارك: الالعاب · كروتي · نقاطي · مسح الكيبورد.
+// الأدمن يقدر يشيله بـ«مسح الكيبورد» (بنخزّن '-' عشان مايرجعش لوحده).
+const DEFAULT_KEYS = ['الالعاب', 'كروتي', 'نقاطي', 'مسح الكيبورد'];
+
 async function keyboardRows(env, chatId) {
   const id = Number(chatId);
   if (!Number.isFinite(id) || id > 0) return null; // الجروبات بس، مش الخاص
@@ -675,7 +680,10 @@ async function keyboardRows(env, chatId) {
   const hit = keyboardCache.get(key);
   if (hit && Date.now() - hit.at < KEYBOARD_TTL) return hit.rows;
   const row = await one(env, 'SELECT rows FROM keyboards WHERE chat_id = ?', [chatId]);
-  const rows = row?.rows ? String(row.rows).split('|').map((x) => x.trim()).filter(Boolean).slice(0, 3) : null;
+  let rows;
+  if (row && String(row.rows) === '-') rows = null; // اتشال بطلب الأدمن
+  else if (row?.rows) rows = String(row.rows).split('|').map((x) => x.trim()).filter(Boolean).slice(0, 4);
+  else rows = DEFAULT_KEYS;
   keyboardCache.set(key, { rows, at: Date.now() });
   if (keyboardCache.size > 500) keyboardCache.clear();
   return rows;

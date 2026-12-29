@@ -743,6 +743,21 @@ export default {
         return new Response(JSON.stringify({ name, photo, sent: sent && { ok: sent.ok, error: sent.error } }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // ٢٠٢٦-١٢-٢٩ · زرار «افتح التطبيق» في بروفايل البوت (OPEN APP) — من غير BotFather.
+      // setChatMenuButton متاحة للبوت نفسه، فمش محتاجين حساب محمد.
+      if (url.searchParams.get('menubtn')) {
+        const action = String(url.searchParams.get('menubtn'));
+        if (action === 'get') {
+          const out = await call(env, 'getChatMenuButton', {}).catch(() => null);
+          return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json' } });
+        }
+        const out = await call(env, 'setChatMenuButton', {
+          menu_button: { type: 'web_app', text: 'افتح سايبرج', web_app: { url: 'https://hamy-group-bot.moffr77.workers.dev/app' } },
+        }).catch(() => null);
+        const after = await call(env, 'getChatMenuButton', {}).catch(() => null);
+        return new Response(JSON.stringify({ set: out, after }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // ٢٠٢٦-١٢-٢٩ · تجربة لعبة سريعة في جروب الاختبار: ?fg=روليت&chat=-100...
       if (url.searchParams.get('fg')) {
         const chatId = Number(url.searchParams.get('chat') || 0);
