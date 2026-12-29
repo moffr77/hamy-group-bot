@@ -38,7 +38,7 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 SEM = threading.Semaphore(MAX_CONCURRENT)
 STARTED = time.time()
 STATE = {"cookies_entries": 0, "logged_in": None, "checked_at": None}
-BUILD = "2026-12-29-potfirst"
+BUILD = "2026-12-29-shrink"
 
 
 # ---------------------------------------------------------------- cookies
@@ -351,6 +351,17 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(502, {"ok": False, "error": "download_failed",
                                             "log": err, "seconds": round(time.time() - started, 1)})
                 size = os.path.getsize(path_file)
+                if size > MAX_BYTES:
+                    # مقاطع طويلة (ألبوم/ميكس) بتعدي حد تيليجرام: بنضغطها بدل ما نرفضها.
+                    small = os.path.join(workdir, "small.m4a")
+                    try:
+                        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path_file,
+                                        "-vn", "-c:a", "aac", "-b:a", "64k", "-ac", "1", small],
+                                       check=True, capture_output=True, timeout=120)
+                        path_file = small
+                        size = os.path.getsize(small)
+                    except Exception:
+                        pass
                 if size > MAX_BYTES:
                     return self._json(413, {"ok": False, "error": "too_big", "bytes": size})
                 if dry:
