@@ -74,6 +74,7 @@ import { handleExtrasCommand, likeCount, recordReason } from './winda.js';
 import { handleChallengeCommand } from './challenge.js';
 import { handleCupCommand } from './cup.js';
 import { handleKingsCommand } from './kings.js';
+import { handleTitlesCommand } from './titles.js';
 import { CONFIRM_FROM, MAX_PURGE, purgeMessages } from './purge.js';
 import { newJob, resolveVideo, serviceDownload, writeRequest } from './audio.js';
 import { startKhyarak, khyarakCallback, khyarakNext } from './khyarak.js';
@@ -850,6 +851,9 @@ export async function handleCommand(env, message, ctx) {
 
   // ملوك الكلام (أكتر اتنين اتكلموا بعد ٨ بالليل)
   if (await handleKingsCommand(env, message)) return true;
+
+  // الألقاب الأسبوعية (أكتر ٣ تفاعلوا بيختاروا لقب من ١٢)
+  if (await handleTitlesCommand(env, message)) return true;
 
   // قنوات الاشتراك الإجباري — للمالك بس.
   if (isOwner(env, user.id)) {

@@ -31,6 +31,7 @@ import { channelGuard, extrasCallback, handleExtrasMessage, onEdit, pornGuard } 
 import { challengeCallback } from './challenge.js';
 import { cupAnswer, cupTick } from './cup.js';
 import { kingsTick } from './kings.js';
+import { titlesCallback, titlesTick } from './titles.js';
 import { answerQuizText, handleArenaCallback, handleArenaMessage } from './arena.js';
 import {
   drainTagQueue,
@@ -286,6 +287,7 @@ export async function handleUpdate(env, update, ctx = null) {
     if (await extrasCallback(env, cq)) return { ok: true };
     if (await challengeCallback(env, cq)) return { ok: true };
     if (await cupAnswer(env, cq)) return { ok: true };
+    if (await titlesCallback(env, cq)) return { ok: true };
     if (await handleArenaCallback(env, cq)) return { ok: true };
     return handleCallback(env, cq, {});
   }
@@ -786,6 +788,8 @@ export default {
     ctx.waitUntil(cronTask(env, 'cup', cupTick(env)));
     // ملوك الكلام: الساعة ١١ بالليل بتوقيت القاهرة
     ctx.waitUntil(cronTask(env, 'kings', kingsTick(env)));
+    // الألقاب الأسبوعية: لقطة نشاط يومية + توزيع أسبوعي + تنظيف المنتهي
+    ctx.waitUntil(cronTask(env, 'titles', titlesTick(env)));
     // تحدي اليوم: كارت النهاردة + قفل اليوم اللي فات وتوزيع الجوايز
     ctx.waitUntil(cronTask(env, 'challenge', import('./challenge.js').then((m) => m.challengeTick(env))));
     // سؤال تلقائي كل ١٠ دقايق في الجروبات النشطة
