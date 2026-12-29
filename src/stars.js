@@ -234,7 +234,8 @@ export async function wikiPhoto(env, name) {
   const cacheKey = `photo:${name}`;
   try {
     const hit = await env.SETTINGS.get(cacheKey);
-    if (hit) return hit === 'none' ? null : hit;
+    // 'none' قديمة من نسخة قبل كده: بنتجاهلها ونحاول تاني بدل ما نحبس اللاعب من غير صورة.
+    if (hit && hit !== 'none') return hit;
   } catch {}
 
   const summary = async (title) => {
