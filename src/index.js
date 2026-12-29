@@ -420,7 +420,6 @@ async function handleUpdateInner(env, update, ctx = null) {
     return res;
   }
 
-  const settings = await getSettings(env, message.chat.id);
   const chatId = message.chat.id;
   const user = message.from;
 
@@ -428,7 +427,15 @@ async function handleUpdateInner(env, update, ctx = null) {
   // سجل آي دي الرسايل (من غير نص) — أساس أمر «مسح <رقم>».
   await logMessage(env, chatId, message.message_id, user?.id, new Date().toISOString(), message.text || message.caption || '').catch(() => {});
 
-  const muted = await isMuted(env, chatId, user.id);
+  // 2026-12-30 · محمد: «الألعاب بطيئة» — كل استعلام D1 رحلة شبكة كاملة (الوركر في
+  // منطقة والداتابيز في منطقة تانية)، فالاستعلامات المستقلة بتتنفذ مع بعض مش ورا بعض.
+  // قبل كده: إعدادات ← كتم ← رد كويز ← حالة ألعاب ← برومبت همسة = ٥ رحلات متتالية.
+  const [settings, muted, quizHit, anyState] = await Promise.all([
+    getSettings(env, chatId),
+    isMuted(env, chatId, user.id),
+    answerQuizText(env, message).catch(() => false),
+    anyChatState(env, chatId),
+  ]);
   if (muted && message.message_id) {
     await deleteMessage(env, chatId, message.message_id);
     return { ok: true };
@@ -496,8 +503,8 @@ async function handleUpdateInner(env, update, ctx = null) {
     }
   }
 
-  // إجابة كويز بالكتابة بدل الزرار — قبل أي معالجة تانية.
-  if (await answerQuizText(env, message).catch(() => false)) return { ok: true };
+  // إجابة كويز بالكتابة بدل الزرار — اتنفذت فوق مع البارallel.
+  if (quizHit) return { ok: true };
 
   // الاشتراك الإجباري: الأدمن بيكمل عادي، والباقي بيتقفل عليه استخدام البوت.
   // قاعدة محمد: الجروبات بتشتغل على طول. البوابة في الخاص بس — فمفيش أي فحص
@@ -515,8 +522,7 @@ async function handleUpdateInner(env, update, ctx = null) {
   const READ_ONLY_WHILE_GAME = ['التوب', 'توب', 'توب عام', 'التوب العام', 'توب الاسبوع', 'نقاطي', 'نقطي', 'معلوماتي', 'جروباتي'];
   const readOnly = READ_ONLY_WHILE_GAME.includes(normalise(messageText(message)).trim());
   // لعبة «دين»: الإجابة بتتكتب نص عادي — لازم نتشيك قبل الألعاب والـAI.
-  // 2026-12-29 · استعلام واحد بدل أربعة: مفيش لعبة/كارت مفتوح ⇒ منسألش كل لعبة عن حالتها.
-  const anyState = await anyChatState(env, chatId);
+  // 2026-12-29 · استعلام واحد بدل أربعة (اتنفذ فوق بالتوازي مع الباقي).
   if (anyState) {
     if (!adminWhileGame && (await handleCeleb(env, message))) return { ok: true };
     if (!adminWhileGame && (await handleRiddle(env, message))) return { ok: true };
