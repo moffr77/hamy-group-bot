@@ -1889,7 +1889,7 @@ export async function beginWhisper(env, message, settings) {
     const botUser = String(env.BOT_USERNAME || 'HamyGroupBot');
     const sentPrompt = await sendMessage(env, chatId, `🔒 <b>همسة لـ ${escapeHtml(name)}</b>`, {
       reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true },
-      reply_markup: { inline_keyboard: [[{ text: '✍️ امسك هنا', url: `https://t.me/${botUser}?start=whisper_${token}` }]] },
+      reply_markup: { inline_keyboard: [[{ text: '✍️ اهمس هنا', url: `https://t.me/${botUser}?start=whisper_${token}` }]] },
     }).catch(() => null);
     // بنخزّن آيدي رسالة الزرار كمان: بتتمسح أول ما العضو يدوس (الجروب يفضل نضيف).
     const payload = JSON.stringify({
