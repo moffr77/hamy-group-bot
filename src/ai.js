@@ -451,12 +451,14 @@ async function callGitHub(env, messages) {
 }
 
 // نماذج مفتوحة المصدر مجانية على OpenRouter — بنجرّب بالترتيب.
+// ٢٠٢٦-١٢-٢٩ · القايمة دي من /api/v1/models الحقيقي، مش من الذاكرة:
+// deepseek-v4.1 و qwen3.8-235b و llama-4-scout و kimi-k3.1 مش موجودين كـfree خلاص (400 invalid model ID).
 const OPENROUTER_MODELS = [
-  'deepseek/deepseek-v4.1:free',
-  'qwen/qwen3.8-235b:free',
   'z-ai/glm-5.3:free',
-  'meta-llama/llama-4-scout:free',
-  'moonshotai/kimi-k3.1:free',
+  'nvidia/nemotron-3-ultra-550b-a55b:free',
+  'google/gemma-4-31b-it:free',
+  'particle-ai/particle-1:free',
+  'prime-intellect/intellect-4:free',
 ];
 
 async function callOpenRouter(env, messages) {
