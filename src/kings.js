@@ -1,0 +1,150 @@
+// ملوك الكلام: أكتر اتنين اتكلموا بعد ٨ بالليل — بشرط إن الجروب كان فيه حركة
+// حقيقية (١٥٠ رسالة من ٨ أعضاء على الأقل)، وكارت بطل في الخاص لكل واحد فيهم.
+import { sendMessage } from './tg.js';
+import { all, first, run, getSettings } from './store.js';
+import { escapeHtml, mention } from './text.js';
+import { ar } from './voice.js';
+import { RULE } from './theme.js';
+
+const q = (env, sql, p = []) => all(env, sql, p).catch(() => []);
+const one = (env, sql, p = []) => first(env, sql, p).catch(() => null);
+const w = (env, sql, p = []) => run(env, sql, p).catch(() => null);
+const iso = () => new Date().toISOString();
+
+export const KINGS_FROM_HOUR = 20; // بعد ٨ بالليل
+export const KINGS_HOUR = 23; // بنحسب وننشر الساعة ١١
+export const MIN_MESSAGES = 150;
+export const MIN_MEMBERS = 8;
+
+/** فرق التوقيت الحقيقي لتوقيت القاهرة (بيتعامل مع التوقيت الصيفي من نفسه). */
+export function tzOffsetMinutes(date, timeZone = 'Africa/Cairo') {
+  const dtf = new Intl.DateTimeFormat('en-US', {
+    timeZone, hour12: false,
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+  });
+  const parts = Object.fromEntries(dtf.formatToParts(date).map((p) => [p.type, p.value]));
+  const asUTC = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second));
+  return (asUTC - date.getTime()) / 60000;
+}
+
+/** النهاردة الساعة كام بتوقيت القاهرة، كـDate في UTC. */
+export function cairoAtHour(hour, now = new Date()) {
+  const offset = tzOffsetMinutes(now);
+  const local = new Date(now.getTime() + offset * 60000);
+  const utcMidnight = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), hour, 0, 0);
+  return new Date(utcMidnight - offset * 60000);
+}
+
+/**
+ * بداية نافذة «بعد ٨ بالليل» الصح: آخر ٨ بالليل عدّت.
+ * بعد نص الليل لحد ٨ بالليل، الليلة اللي بتتحسب هي ليلة أمس مش ليلة جاية.
+ */
+export function kingsSince(now = new Date()) {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', hour12: false }).format(now));
+  const base = hour < KINGS_FROM_HOUR ? new Date(now.getTime() - 24 * 3600 * 1000) : now;
+  return cairoAtHour(KINGS_FROM_HOUR, base);
+}
+
+export function cairoDay(now = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
+
+/** مين اتكلم من الساعة ٨: العدد الكلي، عدد الأعضاء، وأول اتنين. */
+export async function kingsFor(env, chatId, since) {
+  const rows = await q(
+    env,
+    'SELECT user_id, COUNT(*) AS n FROM msg_log WHERE chat_id = ? AND at >= ? AND user_id IS NOT NULL GROUP BY user_id ORDER BY n DESC, user_id ASC LIMIT 5',
+    [String(chatId), since],
+  );
+  const total = await one(env, 'SELECT COUNT(*) AS n, COUNT(DISTINCT user_id) AS m FROM msg_log WHERE chat_id = ? AND at >= ? AND user_id IS NOT NULL', [
+    String(chatId), since,
+  ]);
+  return {
+    top: rows.map((r) => ({ userId: Number(r.user_id), count: Number(r.n) || 0 })),
+    messages: Number(total?.n) || 0,
+    members: Number(total?.m) || 0,
+  };
+}
+
+function nameOf(env, chatId, userId) {
+  return one(env, 'SELECT first_name FROM members WHERE chat_id = ? AND user_id = ?', [chatId, userId]).then(
+    (row) => row?.first_name || `عضو ${userId}`,
+  );
+}
+
+/**
+ * بينشر نتيجة الليلة. بيرجّع { ok, kings } — ok=false لو الجروب ماستحقش
+ * (مفيش حركة كفاية)، وساعتها مفيش أي رسالة بتتبعت.
+ */
+export async function runKings(env, chatId, { since = kingsSince().toISOString(), minMessages = MIN_MESSAGES, minMembers = MIN_MEMBERS } = {}) {
+  const data = await kingsFor(env, chatId, since);
+  if (data.messages < minMessages || data.members < minMembers) {
+    return { ok: false, reason: 'quiet', messages: data.messages, members: data.members };
+  }
+  const kings = data.top.slice(0, 2);
+  if (!kings.length) return { ok: false, reason: 'empty' };
+
+  const lines = [
+    '👑 <b>ملوك الكلام النهاردة</b>',
+    `<i>من ٨ بالليل · ${ar(data.messages)} رسالة من ${ar(data.members)} عضو</i>`,
+    RULE,
+  ];
+  for (let i = 0; i < kings.length; i += 1) {
+    const name = await nameOf(env, chatId, kings[i].userId);
+    lines.push(`${i === 0 ? '🥇' : '🥈'} ${mention(kings[i].userId, name)} — ${ar(kings[i].count)} رسالة`);
+  }
+  lines.push(RULE, 'بكرة التاج ممكن يكون لحد تاني 👀');
+  await sendMessage(env, chatId, lines.join('\n')).catch(() => {});
+
+  for (let i = 0; i < kings.length; i += 1) {
+    const name = await nameOf(env, chatId, kings[i].userId);
+    await sendMessage(
+      env,
+      kings[i].userId,
+      [
+        `👑 <b>مبروك يا ${escapeHtml(String(name).split(' ')[0])}!</b>`,
+        RULE,
+        `إنت ${i === 0 ? 'ملك الكلام' : 'وصيف ملك الكلام'} النهاردة — ${ar(kings[i].count)} رسالة بعد ٨ بالليل.`,
+        'كارت البطل ده ليك 🏅',
+      ].join('\n'),
+    ).catch(() => {});
+  }
+  return { ok: true, kings, messages: data.messages, members: data.members };
+}
+
+/** الكرون: الساعة ١١ بالليل بتوقيت القاهرة، مرة واحدة في اليوم لكل جروب. */
+export async function kingsTick(env) {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', hour12: false }).format(new Date()));
+  if (hour !== KINGS_HOUR) return false;
+  const day = cairoDay();
+  const groups = await q(env, 'SELECT chat_id FROM groups WHERE active = 1 LIMIT 200');
+  for (const row of groups) {
+    const chatId = row.chat_id;
+    const settings = await getSettings(env, chatId).catch(() => null);
+    if (!settings?.games?.enabled) continue;
+    const done = await one(env, 'SELECT value FROM config WHERE key = ?', [`kings:done:${chatId}:${day}`]);
+    if (done) continue;
+    await w(env, 'INSERT OR REPLACE INTO config (key, value) VALUES (?, ?)', [`kings:done:${chatId}:${day}`, iso()]);
+    await runKings(env, chatId).catch(() => {});
+  }
+  return true;
+}
+
+export async function handleKingsCommand(env, message) {
+  const raw = String(message.text || '').trim();
+  if (!['ملوك الكلام', 'ملك الكلام'].includes(raw)) return false;
+  const chatId = message.chat.id;
+  const settings = await getSettings(env, chatId);
+  if (!settings.games?.enabled) return false;
+  const data = await kingsFor(env, chatId, kingsSince().toISOString());
+  if (!data.top.length) return sendMessage(env, chatId, 'لسه محدش اتكلم بعد ٨ بالليل.');
+  const lines = ['👑 <b>مين بيتكلم دلوقتي</b>', `<i>من ٨ بالليل · ${ar(data.messages)} رسالة من ${ar(data.members)} عضو</i>`, RULE];
+  for (let i = 0; i < Math.min(3, data.top.length); i += 1) {
+    const name = await nameOf(env, chatId, data.top[i].userId);
+    lines.push(`${ar(i + 1)}. ${mention(data.top[i].userId, name)} — ${ar(data.top[i].count)}`);
+  }
+  if (data.messages < MIN_MESSAGES || data.members < MIN_MEMBERS) {
+    lines.push(RULE, `الشرط: ${ar(MIN_MESSAGES)} رسالة من ${ar(MIN_MEMBERS)} عضو — لسه مكملينش.`);
+  }
+  return sendMessage(env, chatId, lines.join('\n'));
+}

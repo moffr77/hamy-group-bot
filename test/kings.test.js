@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { makeEnv, uniqueChat } from './fake.js';
+import { handleUpdate } from '../src/index.js';
+import { registerGroup } from '../src/store.js';
+import { cairoAtHour, kingsFor, runKings } from '../src/kings.js';
+
+const OWNER = 1;
+let n = 0;
+const msg = (chat, from, text) => ({
+  update_id: ++n,
+  message: {
+    message_id: ++n,
+    date: 1,
+    chat: { id: chat, type: 'supergroup', title: 'احا' },
+    from: { id: from, first_name: 'عضو' + from },
+    text,
+  },
+});
+
+async function scene() {
+  const { env, calls, db } = makeEnv({ owner: OWNER, admins: [] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', OWNER);
+  return { env, calls, db, chat };
+}
+
+const at = (date) => date.toISOString();
+
+test('توقيت القاهرة: ٨ بالليل النهاردة', () => {
+  const since = cairoAtHour(20, new Date('2026-12-29T21:30:00Z'));
+  const cairo = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hour12: false }).format(since);
+  assert.equal(cairo, '20:00');
+});
+
+test('كلام قليل: مفيش كارت ومفيش رسايل', async () => {
+  const { env, calls, db, chat } = await scene();
+  const since = new Date(Date.now() - 3600 * 1000);
+  db.prepare('INSERT INTO msg_log (chat_id, message_id, user_id, at) VALUES (?, ?, ?, ?)').run(String(chat), 1, 5, at(since));
+  const res = await runKings(env, chat, { since: at(since) });
+  assert.equal(res.ok, false);
+  assert.equal(calls.filter((c) => c.method === 'sendMessage').length, 0);
+});
+
+test('حركة كفاية: كارت في الجروب وكارت بطل في الخاص للاتنين', async () => {
+  const { env, calls, db, chat } = await scene();
+  const since = new Date(Date.now() - 3600 * 1000);
+  const insert = db.prepare('INSERT INTO msg_log (chat_id, message_id, user_id, at) VALUES (?, ?, ?, ?)');
+  let mid = 100;
+  const plan = [[11, 40], [22, 35], [33, 20], [44, 15], [55, 15], [66, 15], [77, 10], [88, 10]];
+  for (const [userId, count] of plan) {
+    for (let i = 0; i < count; i += 1) insert.run(String(chat), ++mid, userId, at(since));
+  }
+  const data = await kingsFor(env, chat, at(since));
+  assert.equal(data.messages, 160);
+  assert.equal(data.members, 8);
+  assert.equal(data.top[0].userId, 11);
+  assert.equal(data.top[1].userId, 22);
+
+  const res = await runKings(env, chat, { since: at(since) });
+  assert.equal(res.ok, true);
+  const groupCards = calls.filter((c) => c.method === 'sendMessage' && String(c.body.chat_id) === String(chat));
+  assert.equal(groupCards.length, 1);
+  assert.match(String(groupCards[0].body.text), /ملوك الكلام/);
+  const dms = calls.filter((c) => c.method === 'sendMessage' && Number(c.body.chat_id) === 11);
+  assert.ok(dms.some((c) => /مبروك/.test(String(c.body.text))), 'لازم رسالة بطل في الخاص');
+});
+
+test('شرط الأعضاء: رسايل كتير من ٣ أعضاء = مفيش كارت', async () => {
+  const { env, calls, db, chat } = await scene();
+  const since = new Date(Date.now() - 3600 * 1000);
+  const insert = db.prepare('INSERT INTO msg_log (chat_id, message_id, user_id, at) VALUES (?, ?, ?, ?)');
+  let mid = 500;
+  for (const userId of [11, 22, 33]) {
+    for (let i = 0; i < 70; i += 1) insert.run(String(chat), ++mid, userId, at(since));
+  }
+  const res = await runKings(env, chat, { since: at(since) });
+  assert.equal(res.ok, false);
+  assert.equal(res.reason, 'quiet');
+  assert.equal(calls.filter((c) => c.method === 'sendMessage').length, 0);
+});
+
+test('أمر «ملوك الكلام» بيعرض الترتيب الحالي', async () => {
+  const { env, calls, db, chat } = await scene();
+  const since = new Date(Date.now() - 1800 * 1000);
+  db.prepare('INSERT INTO msg_log (chat_id, message_id, user_id, at) VALUES (?, ?, ?, ?)').run(String(chat), 900, 11, at(since));
+  await handleUpdate(env, msg(chat, 11, 'ملوك الكلام'));
+  assert.match(String(calls.filter((c) => c.method === 'sendMessage').at(-1).body.text), /مين بيتكلم دلوقتي/);
+});

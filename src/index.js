@@ -30,6 +30,7 @@ import { isOwner } from './owner.js';
 import { channelGuard, extrasCallback, handleExtrasMessage, onEdit, pornGuard } from './winda.js';
 import { challengeCallback } from './challenge.js';
 import { cupAnswer, cupTick } from './cup.js';
+import { kingsTick } from './kings.js';
 import { answerQuizText, handleArenaCallback, handleArenaMessage } from './arena.js';
 import {
   drainTagQueue,
@@ -783,6 +784,8 @@ export default {
     ctx.waitUntil(cronTask(env, 'salah', import('./salah-reminder.js').then((m) => m.runSalahReminder(env))));
     // كاس الجروبات الليلي: بيبدأ لوحده الساعة ٩ بالليل بتوقيت القاهرة
     ctx.waitUntil(cronTask(env, 'cup', cupTick(env)));
+    // ملوك الكلام: الساعة ١١ بالليل بتوقيت القاهرة
+    ctx.waitUntil(cronTask(env, 'kings', kingsTick(env)));
     // تحدي اليوم: كارت النهاردة + قفل اليوم اللي فات وتوزيع الجوايز
     ctx.waitUntil(cronTask(env, 'challenge', import('./challenge.js').then((m) => m.challengeTick(env))));
     // سؤال تلقائي كل ١٠ دقايق في الجروبات النشطة

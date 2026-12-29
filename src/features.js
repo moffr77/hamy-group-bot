@@ -73,6 +73,7 @@ import { isOwner, primaryOwnerId } from './owner.js';
 import { handleExtrasCommand, likeCount, recordReason } from './winda.js';
 import { handleChallengeCommand } from './challenge.js';
 import { handleCupCommand } from './cup.js';
+import { handleKingsCommand } from './kings.js';
 import { CONFIRM_FROM, MAX_PURGE, purgeMessages } from './purge.js';
 import { newJob, resolveVideo, serviceDownload, writeRequest } from './audio.js';
 import { startKhyarak, khyarakCallback, khyarakNext } from './khyarak.js';
@@ -846,6 +847,9 @@ export async function handleCommand(env, message, ctx) {
 
   // كاس الجروبات الليلي (نفس الأسئلة لكل الجروبات + ترتيب جروبات)
   if (await handleCupCommand(env, message, { raw, admin, settings })) return true;
+
+  // ملوك الكلام (أكتر اتنين اتكلموا بعد ٨ بالليل)
+  if (await handleKingsCommand(env, message)) return true;
 
   // قنوات الاشتراك الإجباري — للمالك بس.
   if (isOwner(env, user.id)) {
