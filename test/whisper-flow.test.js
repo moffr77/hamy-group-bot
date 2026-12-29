@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { makeEnv, uniqueChat, sent } from './fake.js';
 import { registerGroup } from '../src/store.js';
 import { handleUpdate } from '../src/index.js';
-import { handleCallback } from '../src/features.js';
+import { handleCallback, handleWhisperDm } from '../src/features.js';
 
 const OWNER = 1, SENDER = 21, TARGET = 22, OTHER = 23;
 let n = 0;
@@ -42,35 +42,37 @@ test('همسة بالنص: رسالة في الجروب من غير النص + �
   assert.match(JSON.stringify(last.body.reply_markup || {}), /رؤية الهمسة/);
 });
 
-// 2026-12-29 · محمد (تصميم ويندا): «همس» لوحدها = سطر واحد + خانة كتابة، وبعد الكتابة
-// الخانة ورسالة العضو بيتشالوا فورًا، والنص بيبان لصاحبه بس.
-test('همس لوحدها: خانة كتابة، وبعد النص الخانة والرسالة بيتشالوا والكارت بينزل', async () => {
+// 2026-12-29 · محمد: «همس» لوحدها = سطر واحد + زرار URL للخاص. صفر كتابة في الجروب،
+// والنص بيتكتب في الخاص وبس، وبعدها كارت الهمسة بينزل في الجروب من غير النص.
+test('همس لوحدها: زرار للخاص، والنص في الخاص، والكارت في الجروب', async () => {
   const { env, calls, db, chat } = await scene();
   let before = calls.length;
   await send(env, chat, SENDER, 'همسه', replyTo(TARGET));
   const prompt = sent(calls.slice(before), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat));
   assert.equal(prompt.length, 1, 'لازم سطر واحد بس في الجروب');
-  assert.equal(prompt[0].body.reply_markup?.force_reply, true, 'مفيش خانة كتابة');
-  const promptId = Number(db.prepare("SELECT value FROM state WHERE key LIKE 'wprompt:%'").get()?.value || 0);
-  assert.ok(promptId > 0, 'الخانة مش مربوطة برسالة برومبت');
-  // العضو كتب الهمسة كرد على الخانة
+  assert.equal(prompt[0].body.reply_markup?.force_reply, undefined, 'لسه فيه خانة كتابة في الجروب');
+  const url = JSON.stringify(prompt[0].body.reply_markup || {});
+  assert.match(url, /start=whisper_/, 'مفيش زرار يفتح الخاص');
+  const token = (url.match(/start=whisper_([A-Za-z0-9]+)/) || [])[1];
+  assert.ok(token, 'التوكن مش موجود في الزرار');
   before = calls.length;
-  await handleUpdate(env, {
-    update_id: ++n,
-    message: {
-      message_id: 888, date: 1, chat: { id: chat, type: 'supergroup', title: 'x' },
-      from: { id: SENDER, first_name: 'عضو' + SENDER }, text: 'الكلام السري',
-      reply_to_message: { message_id: promptId, from: { id: 1, is_bot: true }, text: 'همسة' },
-    },
-  });
-  const del = sent(calls.slice(before), 'deleteMessage').map((c) => String(c.body.message_id));
-  assert.ok(del.includes('888'), 'رسالة العضو ماتشالتش');
-  const card = sent(calls.slice(before), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat));
-  assert.ok(card.length >= 1, 'كارت الهمسة مانزلش');
-  assert.doesNotMatch(String(card.at(-1).body.text), /الكلام السري/, 'النص ظاهر في الجروب!');
-  assert.match(JSON.stringify(card.at(-1).body.reply_markup || {}), /رؤية الهمسة/);
+  await handleWhisperDm(env, { message_id: 900, chat: { id: SENDER, type: 'private' }, from: { id: SENDER, first_name: 'عضو' + SENDER }, text: `/start whisper_${token}` });
+  const dm = sent(calls.slice(before), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(SENDER));
+  assert.equal(dm.length, 1, 'لازم رسالة واحدة في الخاص');
+  assert.match(String(dm[0].body.text), /اكتب همستك لـ/);
+  before = calls.length;
+  await handleWhisperDm(env, { message_id: 901, chat: { id: SENDER, type: 'private' }, from: { id: SENDER, first_name: 'عضو' + SENDER }, text: 'الكلام السري' });
+  const group = sent(calls.slice(before), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat));
+  assert.ok(group.length >= 1, 'كارت الهمسة مانزلش في الجروب');
+  assert.doesNotMatch(String(group.at(-1).body.text), /الكلام السري/, 'النص ظاهر في الجروب!');
+  assert.match(JSON.stringify(group.at(-1).body.reply_markup || {}), /رؤية الهمسة/);
+  const done = sent(calls.slice(before), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(SENDER));
+  assert.match(String(done.at(-1)?.body.text || ''), /تم/, 'مفيش تأكيد في الخاص');
   const row = db.prepare('SELECT body FROM whispers ORDER BY created_at DESC LIMIT 1').get();
   assert.equal(row.body, 'الكلام السري');
+  before = calls.length;
+  await handleWhisperDm(env, { message_id: 902, chat: { id: SENDER, type: 'private' }, from: { id: SENDER }, text: 'تاني' });
+  assert.equal(sent(calls.slice(before), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat)).length, 0, 'التوكن اشتغل مرتين');
 });
 
 

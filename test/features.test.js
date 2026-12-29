@@ -48,7 +48,7 @@ test('whisper works in a fresh group with no setup, and an admin can still close
 });
 
 // 2026-12-29 · محمد (تصميم ويندا): «همس» لوحدها = سطر واحد + خانة كتابة، ومفيش نص في الجروب.
-test('«همس» لوحدها بتنزّل سطر واحد وخانة كتابة بس', async () => {
+test('«همس» لوحدها بتنزّل سطر واحد وزرار يفتح الخاص بس', async () => {
   const { env, calls } = makeEnv();
   const chat = uniqueChat();
   const settings = await getSettings(env, chat);
@@ -60,10 +60,11 @@ test('«همس» لوحدها بتنزّل سطر واحد وخانة كتابة
     settings,
   );
   const out = sent(calls.slice(before), 'sendMessage').filter((m) => m.body?.chat_id === chat);
-  assert.equal(out.length, 1, 'لازم رسالة واحدة بس (السطر + الخانة)');
+  assert.equal(out.length, 1, 'لازم رسالة واحدة بس (السطر + زرار)');
   assert.match(String(out[0].body.text), /همسة لـ/);
   assert.doesNotMatch(String(out[0].body.text), /كلام مش بتاعي/, 'نص الرسالة المردود عليها ظهر');
-  assert.equal(out[0].body.reply_markup?.force_reply, true, 'مفيش خانة كتابة');
+  assert.equal(out[0].body.reply_markup?.force_reply, undefined, 'لسه فيه خانة كتابة في الجروب');
+  assert.match(JSON.stringify(out[0].body.reply_markup || {}), /start=whisper_/, 'مفيش زرار يفتح الخاص');
 });
 
 

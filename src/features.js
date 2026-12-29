@@ -1883,21 +1883,21 @@ export async function beginWhisper(env, message, settings) {
     [id, chatId, message.from.id, target.id, inline || DRAFT, name, new Date().toISOString()],
   );
   if (!inline) {
-    // 2026-12-29 · محمد (تصميم ويندا بالنص): «همس» لوحدها بتنزّل **سطر واحد** + خانة كتابة
-    // صغيرة (force_reply). النص مش مكتوب في الجروب، والرسالة والخانة بيتشالوا أول ما يكتب.
-    const prompt = await sendMessage(env, chatId, `🔒 <b>همسة لـ ${escapeHtml(name)}</b>`, {
+    // 2026-12-29 · محمد: مفيش خانة كتابة في الجروب خالص — أي خانة = رسالة بتظهر للكل.
+    // الحل: زرار URL بيفتح شات البوت في الخاص بتوكن قصير، والكتابة بتحصل في الخاص بس.
+    const token = `${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
+    const botUser = String(env.BOT_USERNAME || 'HamyGroupBot');
+    const sentPrompt = await sendMessage(env, chatId, `🔒 <b>همسة لـ ${escapeHtml(name)}</b>`, {
       reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true },
-      reply_markup: { force_reply: true, selective: true, input_field_placeholder: '✍️ امسك هنا' },
+      reply_markup: { inline_keyboard: [[{ text: '✍️ امسك هنا', url: `https://t.me/${botUser}?start=whisper_${token}` }]] },
     }).catch(() => null);
-    const mid = prompt?.result?.message_id;
-    if (!mid) {
-      await run(env, 'DELETE FROM whispers WHERE id = ?', [id]).catch(() => null);
-      return { ok: false };
-    }
-    const setState = (k, v) => run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [k, v, new Date().toISOString()]).catch(() => null);
-    await setState(`wpend:${chatId}:${message.from.id}`, id);
-    await setState(`wprompt:${chatId}:${message.from.id}`, String(mid));
-    return prompt;
+    // بنخزّن آيدي رسالة الزرار كمان: بتتمسح أول ما العضو يدوس (الجروب يفضل نضيف).
+    const payload = JSON.stringify({
+      chat: chatId, from: message.from.id, to: target.id, to_name: name, id,
+      mid: sentPrompt?.result?.message_id || null, exp: Date.now() + 10 * 60 * 1000,
+    });
+    await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [`wtok:${token}`, payload, new Date().toISOString()]).catch(() => null);
+    return sentPrompt;
   }
   {
     const row = { id, chat_id: chatId, from_id: message.from.id, to_id: target.id, body: inline, to_name: name, from_name: displayName(message.from) };
@@ -1915,9 +1915,51 @@ export async function beginWhisper(env, message, settings) {
   return { ok: true };
 }
 
-/** ٢٠٢٦-١٢-٢٩ · طلب محمد: الهمسة مالهاش مسار في الخاص خالص — اتشال. */
-export async function handleWhisperDm() {
-  return false;
+/**
+ * 2026-12-29 · محمد: «همس» مابتبعتش في الشات — الكتابة بتحصل في الخاص.
+ * ١) /start whisper_<token> ⇒ البوت يطلب النص في الخاص.
+ * ٢) النص في الخاص ⇒ كارت الهمسة في الجروب (من غير النص) + «تم ✓» في الخاص.
+ */
+export async function handleWhisperDm(env, message) {
+  const uid = message?.from?.id;
+  if (!uid) return false;
+  const text = String(messageText(message) || '').trim();
+  const started = text.match(/^\/start(?:@\w+)?\s+whisper_([A-Za-z0-9]+)/);
+  if (started) {
+    const token = started[1];
+    const row = await first(env, 'SELECT value FROM state WHERE key = ?', [`wtok:${token}`]).catch(() => null);
+    const info = row?.value ? safeJson(row.value) : null;
+    if (!info || Number(info.exp) < Date.now() || Number(info.from) !== Number(uid)) {
+      await sendMessage(env, uid, 'الهمسة دي انتهت — اعمل همسة جديدة من الجروب.').catch(() => null);
+      return true;
+    }
+    await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [`wtokpend:${uid}`, token, new Date().toISOString()]).catch(() => null);
+    // أسرع رد أولًا (الخاص)، وبعده مسح رسالة الزرار من الجروب.
+    await sendMessage(env, uid, `اكتب همستك لـ ${escapeHtml(info.to_name || 'العضو')}`).catch(() => null);
+    if (info.mid) await deleteMessage(env, info.chat, info.mid).catch(() => null);
+    return true;
+  }
+  const pend = await first(env, 'SELECT value FROM state WHERE key = ?', [`wtokpend:${uid}`]).catch(() => null);
+  if (!pend?.value) return false;
+  await run(env, 'DELETE FROM state WHERE key = ?', [`wtokpend:${uid}`]).catch(() => null);
+  const row = await first(env, 'SELECT value FROM state WHERE key = ?', [`wtok:${pend.value}`]).catch(() => null);
+  const info = row?.value ? safeJson(row.value) : null;
+  const body = text.slice(0, 1000);
+  if (!info || !body || Number(info.exp) < Date.now() || Number(info.from) !== Number(uid)) {
+    await run(env, 'DELETE FROM state WHERE key = ?', [`wtok:${pend.value}`]).catch(() => null);
+    await sendMessage(env, uid, 'الهمسة دي انتهت — اعمل همسة جديدة من الجروب.').catch(() => null);
+    return true;
+  }
+  await run(env, 'DELETE FROM state WHERE key = ?', [`wtok:${pend.value}`]).catch(() => null);
+  await run(env, 'UPDATE whispers SET body = ? WHERE id = ?', [body, info.id]).catch(() => null);
+  await deliverWhisper(env, { id: info.id, chat_id: info.chat, from_id: info.from, to_id: info.to, to_name: info.to_name, body, from_name: displayName(message.from) });
+  await sendMessage(env, uid, 'تم ✓').catch(() => null);
+  return true;
+}
+
+/** JSON آمن — أي قيمة بايظة بترجع null بدل ما ترمي. */
+function safeJson(v) {
+  try { return JSON.parse(String(v)); } catch { return null; }
 }
 
 // 2026-12-29 · طلب محمد: برومبت الهمسة (force_reply) في الجروب بيتمسح بعد دقيقة.
