@@ -68,17 +68,22 @@ export async function startMeaning(env, chatId, { rng = Math.random } = {}) {
 
 // «لغز»: الإجابة لازم تكون رد على رسالة اللغز نفسها (مش أي رسالة).
 export const LEGZ = [
-  ['اسم حيوان اذا قمت بتغيير اول حرف منه اصبح اهم عضو في جسم الإنسان؟', 'قرد'],
   ['شيء تملكه انت ولكن يستخدمه الآخرون اكثر منك؟', 'اسمك'],
-  ['شيء اذا لمسته صرخ؟', 'الجرس'],
-  ['كلما اخدت منه كبر، ايه هو؟', 'الحفرة'],
+  ['اسم حيوان اذا قمت بتغيير اول حرف منه اصبح اهم عضو في جسم الإنسان؟', 'قرد'],
+  ['شيء يغلبك دون ان يؤذيك؟', 'النوم'],
+  ['ماهو الشئ الموجود في كل شيء؟', 'الاسم'],
+  ['شيء يمكن قياسه لكن لايمكن رؤيته؟', 'الوقت'],
+  ['شئ قلبه ابيض ويرتدي قبعة خضراء لكن لونه اسود؟', 'الباذنجان'],
+  ['ما هي الكلمة الوحيدة التي تلفظ غلط دائمًا؟', 'غلط'],
 ];
 
 export async function startLegz(env, chatId, { rng = Math.random } = {}) {
   await clear(env, chatId);
   const i = Math.floor(rng() * LEGZ.length) % LEGZ.length;
   const [q, a] = LEGZ[i];
-  const sent = await sendMessage(env, chatId, `🧩\n${escapeHtml(q)}\n\nجاوب بالرد على الرساله دي`).catch(() => null);
+  const sent = await sendMessage(env, chatId, `🧩\n${escapeHtml(q)}\n\nجاوب بالرد على الرساله دي`, {
+    reply_markup: { inline_keyboard: [[{ text: '🤫 همسة', callback_data: 'c:whisper' }]] },
+  }).catch(() => null);
   const messageId = sent?.result?.message_id ?? null;
   await run(
     env,

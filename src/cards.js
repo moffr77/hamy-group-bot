@@ -27,8 +27,20 @@ export function resetCardCache() {
   fileIds.clear();
 }
 
-function markupOf(card) {
-  if (card.buttons) return { inline_keyboard: card.buttons };
+// ٢٠٢٦-١٢-٢٩ · تيليجرام بترفض أزرار web_app بره الخاص، فالكارت اللي بينزل في جروب
+// بيحوّل زرار الواجهة لرابط عادي — وإلا الرسالة كلها بتفشل ومفيش أي رد.
+function groupSafe(rows, chatId) {
+  if (!(Number(chatId) < 0)) return rows;
+  return rows.map((row) => row.map((b) => {
+    if (!b.web_app) return b;
+    const out = { text: b.text, url: b.web_app.url };
+    if (b.style) out.style = b.style;
+    return out;
+  }));
+}
+
+function markupOf(card, chatId) {
+  if (card.buttons) return { inline_keyboard: groupSafe(card.buttons, chatId) };
   if (card.replyKeyboard) {
     return { keyboard: card.replyKeyboard, resize_keyboard: true, is_persistent: true };
   }
@@ -38,7 +50,7 @@ function markupOf(card) {
 /** يبعت كارت: صورة + كابشن + أزرار. لو تيليجرام رفض الصورة ينزل نص بنفس التنسيق. */
 export async function sendCard(env, chatId, card) {
   const kind = card.banner || 'main';
-  const markup = markupOf(card);
+  const markup = markupOf(card, chatId);
   const photo = fileIds.get(kind) || bannerBytes(kind);
   const res = await sendPhoto(env, chatId, photo, card.caption, markup);
   if (res.ok) {
@@ -51,7 +63,7 @@ export async function sendCard(env, chatId, card) {
 
 /** يعدّل كارت موجود بدل ما يبعت واحد جديد. */
 export async function editCard(env, chatId, messageId, card, isPhoto) {
-  const markup = markupOf(card);
+  const markup = markupOf(card, chatId);
   const extra = markup ? { reply_markup: markup } : {};
   if (isPhoto) return editCaption(env, chatId, messageId, card.caption, extra);
   return editMessage(env, chatId, messageId, card.caption, extra);
