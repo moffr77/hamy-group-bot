@@ -70,3 +70,24 @@ test('معاني: أمر معاني بيفتح اللعبة', async () => {
   assert.equal(await handleRiddleCommand(env, msg(chat, 11, 'معاني'), { raw: 'معاني' }), true);
   assert.match(lastText(calls), /الاموشن/);
 });
+
+test('لغز: مفيش قبول لإجابة مش رد على رسالة اللغز', async () => {
+  const { startLegz, LEGZ } = await import('../src/riddle.js');
+  const { env, calls, chat } = await scene();
+  await startLegz(env, chat, { rng: () => 0 });
+  const before = calls.filter((c) => c.method === 'sendMessage').length;
+  assert.equal(await handleRiddle(env, msg(chat, 11, LEGZ[0][1])), false, 'إجابة مش بالرد المفروض تترفض');
+  assert.equal(calls.filter((c) => c.method === 'sendMessage').length, before);
+});
+
+test('لغز: غلط بالرد = لا مش دي، وصح بالرد = نقطة', async () => {
+  const { startLegz, LEGZ } = await import('../src/riddle.js');
+  const { env, calls, db, chat } = await scene();
+  const started = await startLegz(env, chat, { rng: () => 0 });
+  const reply = (text) => ({ message_id: ++n, date: 1, chat: { id: chat, type: 'supergroup' }, from: { id: 11, first_name: 'عضو' }, text, reply_to_message: { message_id: started.messageId } });
+  assert.equal(await handleRiddle(env, reply('حاجة غلط')), true);
+  assert.match(lastText(calls), /لا، مش دي/);
+  assert.equal(await handleRiddle(env, reply(LEGZ[0][1])), true);
+  assert.match(lastText(calls), /مبروك/);
+  assert.equal(Number(db.prepare('SELECT points FROM members WHERE chat_id = ? AND user_id = 11').get(String(chat))?.points), 1);
+});

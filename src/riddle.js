@@ -48,6 +48,31 @@ export async function startMeaning(env, chatId, { rng = Math.random } = {}) {
   return { i, emoji, answer };
 }
 
+
+// «لغز»: الإجابة لازم تكون رد على رسالة اللغز نفسها (مش أي رسالة).
+export const LEGZ = [
+  ['اسم حيوان اذا قمت بتغيير اول حرف منه اصبح اهم عضو في جسم الإنسان؟', 'قرد'],
+  ['شيء تملكه انت ولكن يستخدمه الآخرون اكثر منك؟', 'اسمك'],
+  ['شيء اذا لمسته صرخ؟', 'الجرس'],
+  ['كلما اخدت منه كبر، ايه هو؟', 'الحفرة'],
+];
+
+export async function startLegz(env, chatId, { rng = Math.random } = {}) {
+  await clear(env, chatId);
+  const i = Math.floor(rng() * LEGZ.length) % LEGZ.length;
+  const [q, a] = LEGZ[i];
+  const sent = await sendMessage(env, chatId, `🧩\n${escapeHtml(q)}\n\nجاوب بالرد على الرساله دي`).catch(() => null);
+  const messageId = sent?.result?.message_id ?? null;
+  await run(
+    env,
+    'INSERT OR REPLACE INTO riddle_games (chat_id, idx, q, a, at, message_id) VALUES (?, ?, ?, ?, ?, ?)',
+    [String(chatId), 200 + i, q, a, new Date().toISOString(), messageId],
+  ).catch(() => false);
+  return { i, q, messageId };
+}
+
+
+// «لغز»: الإجابة لازم تكون رد على رسالة اللغز نفسها (مش أي رسالة).
 const active = (env, chatId) => first(env, 'SELECT * FROM riddle_games WHERE chat_id = ?', [String(chatId)]).catch(() => null);
 const clear = (env, chatId) => run(env, 'DELETE FROM riddle_games WHERE chat_id = ?', [String(chatId)]).catch(() => false);
 
@@ -75,6 +100,42 @@ export async function handleRiddle(env, message) {
   if (!chatId || !user || user.is_bot || !text) return false;
   const row = await active(env, chatId);
   if (!row) return false;
+  if (Number(row.idx) >= 200) {
+    const replied = message?.reply_to_message?.message_id;
+    if (!replied || Number(replied) !== Number(row.message_id)) return false;
+    if (['استسلم', 'استسلام'].includes(normAnswer(text))) {
+      await clear(env, chatId);
+      await sendMessage(env, chatId, `الإجابة كانت: <b>${escapeHtml(row.a)}</b>\nعشان تلعب تاني ابعت » لغز`);
+      return true;
+    }
+    if (normAnswer(text) !== normAnswer(row.a)) {
+      await sendMessage(env, chatId, 'لا، مش دي — جرّب تاني — او رد بـ«استسلم»');
+      return true;
+    }
+    await clear(env, chatId);
+    await addPoints(env, chatId, user.id, 1, user.first_name || null).catch(() => null);
+    await sendMessage(env, chatId, `🎉 مبروك يا ${escapeHtml(displayName(user))}! كسبت نقطه\nعشان تلعب تاني ابعت » لغز`);
+    return true;
+  }
+
+  if (Number(row.idx) >= 200) {
+    const replied = message?.reply_to_message?.message_id;
+    if (!replied || Number(replied) !== Number(row.message_id)) return false;
+    if (['استسلم', 'استسلام'].includes(normAnswer(text))) {
+      await clear(env, chatId);
+      await sendMessage(env, chatId, `الإجابة كانت: <b>${escapeHtml(row.a)}</b>\nعشان تلعب تاني ابعت » لغز`);
+      return true;
+    }
+    if (normAnswer(text) !== normAnswer(row.a)) {
+      await sendMessage(env, chatId, 'لا، مش دي — جرّب تاني — او رد بـ«استسلم»');
+      return true;
+    }
+    await clear(env, chatId);
+    await addPoints(env, chatId, user.id, 1, user.first_name || null).catch(() => null);
+    await sendMessage(env, chatId, `🎉 مبروك يا ${escapeHtml(displayName(user))}! كسبت نقطه\nعشان تلعب تاني ابعت » لغز`);
+    return true;
+  }
+
   const isMeaning = Number(row.idx) >= 100;
   const again = isMeaning ? 'المعاني' : 'الفزوره';
   if (normAnswer(text) !== normAnswer(row.a)) {
@@ -100,6 +161,14 @@ export async function handleRiddleCommand(env, message, ctx = {}) {
   // بنقبل الأربعة أشكال (بالتاء والهاء، بـ«ال» ومن غيرها) — دارك بيقبل واحد بس.
   if (['فزورة', 'فزوره', 'الفزورة', 'الفزوره'].includes(raw)) {
     await startRiddle(env, chatId);
+    return true;
+  }
+  if (['لغز', 'اللغز', 'الغاز', 'ألغاز'].includes(raw)) {
+    await startLegz(env, chatId);
+    return true;
+  }
+  if (['لغز', 'اللغز', 'الغاز', 'ألغاز'].includes(raw)) {
+    await startLegz(env, chatId);
     return true;
   }
   if (['معاني', 'المعاني', 'معنى'].includes(raw)) {
