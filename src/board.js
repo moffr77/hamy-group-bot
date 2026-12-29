@@ -3,6 +3,7 @@
 import { sendMessage, editMessage, answerCallback } from './tg.js';
 import { ar } from './voice.js';
 import { RULE } from './theme.js';
+import { startDots, dotsCallback } from './dots.js';
 
 const rnd = (n) => Math.floor(Math.random() * n);
 const dice = () => 1 + rnd(6);
@@ -43,33 +44,12 @@ export async function startSnakes(env, chatId) {
   return sendMessage(env, chatId, snakeView(0, 0, 1), { reply_markup: snakeButtons(0, 0, 1) });
 }
 
-// المربعات: ٩ مربعات مخفية، كل واحد فيه نقط أو فخ. إنت والبوت بتبدلوا، واللي يجمع أكتر يفوز.
-function squareView(bits, p, b, turn) {
-  const lines = ['🟦 <b>المربعات</b>', RULE, `إنت: <b>${ar(p)}</b> · البوت: <b>${ar(b)}</b>`, turn ? 'اختار مربع.' : 'دور البوت...', ''];
-  return lines.join('\n');
-}
-
-function squareButtons(bits, p, b, turn) {
-  const rows = [];
-  for (let i = 0; i < 9; i += 3) {
-    const row = [];
-    for (let k = i; k < i + 3; k += 1) {
-      const open = bits[k] === '1';
-      row.push({ text: open ? '⬜' : '❔', callback_data: `bd:q:${bits}:${p}:${b}:${k}` });
-    }
-    rows.push(row);
-  }
-  return { inline_keyboard: rows };
-}
-
-export async function startSquares(env, chatId) {
-  return sendMessage(env, chatId, squareView('000000000', 0, 0, 1), { reply_markup: squareButtons('000000000', 0, 0, 1) });
-}
-
 /** أزرار ألعاب اللوحة — بترجّع true لو اتعاملت مع الضغطة. */
 export async function boardCallback(env, cq) {
   const data = String(cq?.data || '');
   if (!data.startsWith('bd:')) return false;
+  // المربعات (٦×٦ نقط) ليها محركها في dots.js — حالة في D1 وتايمر من الكرون.
+  if (data.startsWith('bd:q:')) return dotsCallback(env, cq);
   const chatId = cq.message?.chat?.id;
   const messageId = cq.message?.message_id;
   if (!chatId || !messageId) return false;
@@ -110,46 +90,6 @@ export async function boardCallback(env, cq) {
     return true;
   }
 
-  // ---- المربعات ----
-  if (parts[1] === 'q') {
-    const bits = parts[2];
-    let p = Number(parts[3]) || 0;
-    let b = Number(parts[4]) || 0;
-    const idx = Number(parts[5]);
-    if (!bits || bits.length !== 9 || Number.isNaN(idx) || bits[idx] === '1') {
-      await answerCallback(env, cq.id, 'المربع ده مفتوح خلاص').catch(() => null);
-      return true;
-    }
-    const points = 1 + rnd(5);
-    const trap = rnd(10) === 0;
-    p += trap ? 0 : points;
-    let next = bits.slice(0, idx) + '1' + bits.slice(idx + 1);
-    let note = trap ? `💥 فخ! مفيش نقط` : `✅ ${ar(points)} نقط`;
-
-    // دور البوت: بيفتح أول مربع فاضي.
-    const free = [...next].map((v, i) => (v === '0' ? i : -1)).filter((i) => i >= 0);
-    if (free.length) {
-      const botIdx = free[rnd(free.length)];
-      const botPoints = 1 + rnd(5);
-      const botTrap = rnd(10) === 0;
-      b += botTrap ? 0 : botPoints;
-      next = next.slice(0, botIdx) + '1' + next.slice(botIdx + 1);
-      note += ` · البوت ${botTrap ? 'وقع في فخ' : `خد ${ar(botPoints)}`}`;
-    }
-
-    if (!next.includes('0')) {
-      const won = p > b;
-      await editMessage(env, chatId, messageId, `${squareView(next, p, b, false)}\n\n${note}\n\n${won ? `🏆 ${who} كسب ${ar(p)} مقابل ${ar(b)}` : p === b ? `🤝 تعادل ${ar(p)}` : `😅 البوت كسب ${ar(b)} مقابل ${ar(p)}`}`, {
-        reply_markup: { inline_keyboard: [[{ text: '🔁 لعبة جديدة', callback_data: 'bd:q:000000000:0:0:0' }]] },
-      }).catch(() => null);
-      await answerCallback(env, cq.id, won ? 'كسبت 🏆' : 'خلصت').catch(() => null);
-      return true;
-    }
-    await editMessage(env, chatId, messageId, `${squareView(next, p, b, true)}\n\n${note}`, { reply_markup: squareButtons(next, p, b, true) }).catch(() => null);
-    await answerCallback(env, cq.id, note.slice(0, 60)).catch(() => null);
-    return true;
-  }
-
   return false;
 }
 
@@ -162,7 +102,7 @@ export async function handleBoardGames(env, message, ctx = {}) {
     return true;
   }
   if (['المربعات', 'مربعات'].includes(raw)) {
-    await startSquares(env, chatId);
+    await startDots(env, chatId, message.from);
     return true;
   }
   return false;

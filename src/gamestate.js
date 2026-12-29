@@ -110,6 +110,12 @@ export async function gameTimeout(env, now = Date.now()) {
     try { state = JSON.parse(row.json); } catch { continue; }
     const deadline = Number(state?.deadline || 0);
     if (!deadline || now < deadline) continue;
+    // ٢٠٢٦-١٢-٢٩ · المربعات: دور اللاعب خلص وقته — البوت بيلعب مكانه (٢٥ ثانية).
+    if (state.type === 'dots') {
+      const played = await import('./dots.js').then((m) => m.dotsTimeout(env, row.chat_id, state)).catch(() => false);
+      if (played) closed += 1;
+      continue;
+    }
     if (state.type === 'quiz' && state.q) {
       const right = Number(state.q.answer);
       const answer = Array.isArray(state.q.options) ? state.q.options[right] : '';
