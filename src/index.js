@@ -39,7 +39,7 @@ import { bankCallback } from './economy.js';
 import { zakhrafaCallback } from './zakhrafa.js';
 import { answerQuizText, handleArenaCallback, handleArenaMessage } from './arena.js';
 import { fastGameCallback, handleFastGames, ringCallback } from './fastgames.js';
-import { boardCallback } from './board.js';
+import { boardCallback, handleBoardGames } from './board.js';
 import {
   drainTagQueue,
   handlePrivate,
@@ -764,7 +764,10 @@ export default {
       if (url.searchParams.get('fg')) {
         const chatId = Number(url.searchParams.get('chat') || 0);
         const raw = String(url.searchParams.get('fg'));
-        const handled = await handleFastGames(env, { chat: { id: chatId, type: 'supergroup' }, from: { id: 1, first_name: 'اختبار' } }, { raw }).catch((e) => 'ERR:' + String(e).slice(0, 100));
+        const fake = { chat: { id: chatId, type: 'supergroup' }, from: { id: 1, first_name: 'اختبار' } };
+        const fast = await handleFastGames(env, fake, { raw }).catch((e) => 'ERR:' + String(e).slice(0, 100));
+        const board = fast ? true : await handleBoardGames(env, fake, { raw }).catch((e) => 'ERR:' + String(e).slice(0, 100));
+        const handled = fast || board;
         return new Response(JSON.stringify({ chat_id: chatId, raw, handled }), { headers: { 'content-type': 'application/json' } });
       }
 
