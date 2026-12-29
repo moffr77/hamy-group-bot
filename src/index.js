@@ -803,6 +803,18 @@ export default {
         const out = await handleUpdate(env, { update_id: Date.now(), message: { message_id: Math.floor(Date.now() / 1000), date: Math.floor(Date.now() / 1000), chat: { id: Number(chat), type: 'supergroup', title: 'اختبار Cyborg' }, from: { id: Number(url.searchParams.get('as') || 1), first_name: 'Mohamed', is_bot: false }, text } }).catch((e) => ({ error: String(e).slice(0, 120) }));
         return new Response(JSON.stringify({ ok: true, text, out }), { headers: { 'content-type': 'application/json' } });
       }
+      // 2026-12-29 · نوع الشات الحرفي (private/group/supergroup/channel).
+      if (url.searchParams.get('chatinfo')) {
+        const ids = String(url.searchParams.get('chatinfo')).split(',').map((x) => x.trim()).filter(Boolean).slice(0, 6);
+        const out = [];
+        for (const id of ids) {
+          const res = await call(env, 'getChat', { chat_id: id }).catch((e) => ({ ok: false, error: String(e).slice(0, 80) }));
+          const r = res?.result || {};
+          out.push({ id, ok: Boolean(res?.ok), type: r.type || null, is_forum: r.is_forum ?? null, title: r.title || null, username: r.username || null, error: res?.error || null });
+        }
+        return new Response(JSON.stringify({ chats: out }), { headers: { 'content-type': 'application/json' } });
+      }
+
       if (url.searchParams.get('botmsgs')) {
         const chat = String(url.searchParams.get('botmsgs'));
         const { botMessages } = await import('./botlog.js');

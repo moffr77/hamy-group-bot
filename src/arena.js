@@ -1477,6 +1477,18 @@ async function handleArenaMessageImpl(env, message) {
     await send(env, chatId, NUDGE.wrongAnswer());
     return true;
   }
+  // 2026-12-29 · أمر معروف بيعدي عادي — اللعبة مش بتاكله.
+  {
+    const { isKnownCommand } = await import('./features.js');
+    if (isKnownCommand(String(message?.text || message?.caption || ''))) return false;
+  }
+  // 2026-12-29 · محمد: الكلام العادي في الجروب ميردش عليه — حتى لو لعبة مفتوحة.
+  // الرد بس لو الرسالة موجهة للبوت (منشن · رد على رسالته · «يا بوت + كلام»).
+  const said = String(message?.text || message?.caption || '');
+  const addressed = /@[A-Za-z0-9_]*bot\b/i.test(said)
+    || Boolean(message?.reply_to_message?.from?.is_bot)
+    || /^\s*(?:يا\s+)?(?:بوت|bot|سايبورغ|سايبروج|cyborg)\s+\S/i.test(said);
+  if (!addressed) return true;
   await send(env, chatId, NUDGE.useButtons());
   return true;
 }
