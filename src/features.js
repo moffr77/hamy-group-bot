@@ -82,6 +82,7 @@ import { handleFastGames } from './fastgames.js';
 import { handleBoardGames } from './board.js';
 import { handleDeen, handleDeenCommand } from './deen.js';
 import { handleRiddle, handleRiddleCommand } from './riddle.js';
+import { handleCeleb, handleCelebCommand } from './celeb.js';
 import { handleRulesCommand } from './rules.js';
 import { handleOrdersCommand } from './orders.js';
 import { CONFIRM_FROM, MAX_PURGE, purgeMessages } from './purge.js';
@@ -1554,6 +1555,7 @@ export async function handleCommand(env, message, ctx) {
   // ٢٠٢٦-١٢-٢٩ · أوامر الأعضاء (رسائلي · تفاعلي · احصائياتي · معلوماته · المجموعه · نشاط الجروب · سمعتي · الاختصارات)
   // ٢٠٢٦-١٢-٢٩ · ألعاب دارك السريعة: النرد · روليت · الخيل · الرياضيات · العكس · مفرد وجمع · المختلف · رتب · الذاكرة
   if (await handleFastGames(env, message, { raw })) return { ok: true };
+  if (await handleCelebCommand(env, message, { raw })) return { ok: true };
   if (await handleRiddleCommand(env, message, { raw })) return { ok: true };
   if (await handleDeenCommand(env, message, { raw })) return { ok: true };
   if (await handleBoardGames(env, message, { raw })) return { ok: true };

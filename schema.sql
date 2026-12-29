@@ -606,3 +606,9 @@ CREATE TABLE IF NOT EXISTS riddle_games (
   at         TEXT NOT NULL,
   message_id INTEGER
 );
+
+CREATE TABLE IF NOT EXISTS celeb_games (
+  chat_id TEXT PRIMARY KEY,
+  name    TEXT NOT NULL,
+  at      TEXT NOT NULL
+);

@@ -42,6 +42,7 @@ import { fastGameCallback, handleFastGames, ringCallback } from './fastgames.js'
 import { boardCallback, handleBoardGames } from './board.js';
 import { handleDeen, deenCallback } from './deen.js';
 import { handleRiddle, riddleCallback } from './riddle.js';
+import { handleCeleb, celebCallback } from './celeb.js';
 import {
   drainTagQueue,
   handlePrivate,
@@ -309,6 +310,7 @@ export async function handleUpdate(env, update, ctx = null) {
     if (await starsCallback(env, cq)) return { ok: true };
     if (await ordersCallback(env, cq)) return { ok: true };
     if (await zakhrafaCallback(env, cq)) return { ok: true };
+    if (await celebCallback(env, cq)) return { ok: true };
     if (await riddleCallback(env, cq)) return { ok: true };
     if (await deenCallback(env, cq)) return { ok: true };
     if (await boardCallback(env, cq)) return { ok: true };
@@ -478,6 +480,7 @@ export async function handleUpdate(env, update, ctx = null) {
   const READ_ONLY_WHILE_GAME = ['التوب', 'توب', 'توب عام', 'التوب العام', 'توب الاسبوع', 'نقاطي', 'نقطي', 'معلوماتي', 'جروباتي'];
   const readOnly = READ_ONLY_WHILE_GAME.includes(normalise(messageText(message)).trim());
   // لعبة «دين»: الإجابة بتتكتب نص عادي — لازم نتشيك قبل الألعاب والـAI.
+  if (!adminWhileGame && (await handleCeleb(env, message))) return { ok: true };
   if (!adminWhileGame && (await handleRiddle(env, message))) return { ok: true };
   if (!adminWhileGame && (await handleDeen(env, message))) return { ok: true };
   if (!adminWhileGame && !readOnly && (await handleArenaMessage(env, message))) return { ok: true };
