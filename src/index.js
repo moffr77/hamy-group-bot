@@ -541,7 +541,9 @@ export async function handleUpdate(env, update, ctx = null) {
     const { isKnownCommand } = await import('./features.js');
     const { looksLikeGuess } = await import('./game-gate.js');
     const asks = /^\s*(?:\/)?\s*(?:اسال|اسأل|اشرح|اشرحلي|فسر|يعني ايه|ايه معنى)/i.test(said);
-    if (!addressed && !asks && !isKnownCommand(said) && !looksLikeGuess(said)) {
+    // TODO(2026-12-29): نستخدم game-flag هنا بعد ما نربط markGameOpen بكل بدايات الألعاب.
+    const maybeGuess = looksLikeGuess(said);
+    if (!addressed && !asks && !isKnownCommand(said) && !maybeGuess) {
       awardMessageXp(env, chatId, user, settings).catch(() => {});
       return { ok: true };
     }

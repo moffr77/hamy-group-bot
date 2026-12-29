@@ -103,6 +103,8 @@ function millionButtons(st) {
 }
 
 export async function startMillion(env, chatId, user, { rng = Math.random } = {}) {
+  // 2026-12-29 · مفتاح «فيه لعبة مفتوحة» عشان منسألش كل لعبة في كل رسالة.
+  await import('./game-flag.js').then((m) => m.markGameOpen(env, chatId)).catch(() => null);
   const open = await load(env, chatId);
   if (open) await drop(env, chatId);
   // كل سؤال: 4 اختيارات = الصح + 3 غلط، مبعوجين عشان مكان الصح ميتوقعش.

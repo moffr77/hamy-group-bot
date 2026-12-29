@@ -51,6 +51,8 @@ const active = (env, chatId) => first(env, 'SELECT * FROM info_games WHERE chat_
 const clear = (env, chatId) => run(env, 'DELETE FROM info_games WHERE chat_id = ?', [String(chatId)]).catch(() => false);
 
 export async function startInfoQuiz(env, chatId, user) {
+  // 2026-12-29 · مفتاح «فيه لعبة مفتوحة» عشان منسألش كل لعبة في كل رسالة.
+  await import('./game-flag.js').then((m) => m.markGameOpen(env, chatId)).catch(() => null);
   await clear(env, chatId);
   await run(
     env,

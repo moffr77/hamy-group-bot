@@ -138,9 +138,11 @@ const firstName = (from) => String(from?.first_name || displayName(from) || 'ي�
 const send = (env, chatId, text, extra = {}) => sendMessage(env, chatId, text, withGameButtons(chatId, extra));
 const edit = (env, chatId, messageId, text, extra = {}) => editMessage(env, chatId, messageId, text, withGameButtons(chatId, extra));
 
-function setGame(chatId, game) {
+function setGame(chatId, game, env = null) {
   // كل لعبة ليها مهلة: 5 دقايق من غير تفاعل وتقفل لوحدها
   arena.set(chatId, { ...game, at: Date.now(), expiresAt: game.expiresAt || Date.now() + GAME_TTL_MS });
+  // 2026-12-29 · مفتاح «فيه لعبة مفتوحة» عشان الرسايل العادية متفحصش كل لعبة.
+  if (env) import('./game-flag.js').then((m) => m.markGameOpen(env, chatId)).catch(() => null);
   return arena.get(chatId);
 }
 

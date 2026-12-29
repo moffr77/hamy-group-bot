@@ -1,0 +1,23 @@
+// 2026-12-29 · مفتاح واحد: «فيه لعبة مفتوحة في الجروب ده؟» — عشان منسألش كل لعبة
+// عن حالتها في كل رسالة (كان ٢٧ استعلام D1 للرسالة العادية في جروب كبير).
+import { first, run } from './store.js';
+
+const TTL_MS = 30 * 60 * 1000;
+const key = (chatId) => `gameopen:${chatId}`;
+
+export async function markGameOpen(env, chatId, ttl = TTL_MS) {
+  if (!chatId) return false;
+  const until = String(Date.now() + ttl);
+  return run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [key(chatId), until, new Date().toISOString()]).catch(() => false);
+}
+
+export async function clearGameOpen(env, chatId) {
+  if (!chatId) return false;
+  return run(env, 'DELETE FROM state WHERE key = ?', [key(chatId)]).catch(() => false);
+}
+
+export async function gameOpen(env, chatId) {
+  if (!chatId) return false;
+  const row = await first(env, 'SELECT value FROM state WHERE key = ?', [key(chatId)]).catch(() => null);
+  return Number(row?.value || 0) > Date.now();
+}

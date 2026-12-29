@@ -46,6 +46,8 @@ const active = (env, chatId) => first(env, 'SELECT * FROM celeb_games WHERE chat
 const clear = (env, chatId) => run(env, 'DELETE FROM celeb_games WHERE chat_id = ?', [String(chatId)]).catch(() => false);
 
 export async function startCeleb(env, chatId, { rng = Math.random, index = null } = {}) {
+  // 2026-12-29 · مفتاح «فيه لعبة مفتوحة» عشان منسألش كل لعبة في كل رسالة.
+  await import('./game-flag.js').then((m) => m.markGameOpen(env, chatId)).catch(() => null);
   const open = await active(env, chatId);
   if (open) {
     await sendMessage(env, chatId, 'فيه لعبه «مشاهير» شغاله دلوقتي');

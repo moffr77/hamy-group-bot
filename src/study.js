@@ -26,6 +26,8 @@ export function parseMinutes(raw) {
 }
 
 export async function startStudy(env, chatId, user, raw) {
+  // 2026-12-29 · مفتاح «فيه لعبة مفتوحة» عشان منسألش كل لعبة في كل رسالة.
+  await import('./game-flag.js').then((m) => m.markGameOpen(env, chatId)).catch(() => null);
   const minutes = parseMinutes(raw);
   if (minutes == null) return false;
   const open = await sessionOf(env, chatId);

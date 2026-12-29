@@ -194,6 +194,8 @@ async function save(env, chatId, state, version) {
 }
 
 export async function startDots(env, chatId, from, mode = 'bot') {
+  // 2026-12-29 · مفتاح «فيه لعبة مفتوحة» عشان منسألش كل لعبة في كل رسالة.
+  await import('./game-flag.js').then((m) => m.markGameOpen(env, chatId)).catch(() => null);
   const state = newState(from, mode);
   state.deadline = Date.now() + TURN_MS;
   const sent = await sendMessage(env, chatId, dotsView(state), { reply_markup: dotsButtons(state) });

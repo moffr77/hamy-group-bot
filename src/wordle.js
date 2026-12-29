@@ -138,6 +138,8 @@ async function saveState(env, userId, state, now = Date.now()) {
 }
 
 export async function startWordle(env, chatId, user) {
+  // 2026-12-29 · مفتاح «فيه لعبة مفتوحة» عشان منسألش كل لعبة في كل رسالة.
+  await import('./game-flag.js').then((m) => m.markGameOpen(env, chatId)).catch(() => null);
   const state = await loadState(env, user.id);
   if (!state.active) await saveState(env, user.id, state);
   const sent = await sendMessage(env, chatId, wordleCard(state), { reply_markup: buttons() });
