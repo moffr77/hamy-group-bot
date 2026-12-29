@@ -2,6 +2,7 @@
 // المزوّدين كلهم free tier: Groq (سر) ← Gemini (سر) ← Workers AI (مربوط بالحساب، من غير مفتاح).
 import { call, deleteMessage, sendMessage } from './tg.js';
 import { all, first, run } from './store.js';
+import { primaryOwnerId } from './owner.js';
 import { rankOf } from './extra.js';
 import { escapeHtml, messageText, stripRefs } from './text.js';
 import { wantsVoice } from './tts.js';
@@ -21,7 +22,7 @@ const SYSTEM_PROMPT = `انت Cyborg (سايبورغ)، بوت جروب محمد
 - صوت: «يوت» أو «أغنية» بيرجّع الملف الصوتي، و«اقرا لي» بيقرا النص بصوت.
 - تذكيرات، تاقات، مني-أب، ملخص يومي، هزار وبنك نكت وشخصية مصرية.
 
-محمد (8368500979 · @moffr77) هو صاحب البوت. لو هو اللي بيتكلم، سلّم عليه باسمه وعامله كصاحب البوت مش عضو عادي.
+محمد (8368500979) هو صاحب البوت — لو هو اللي بيتكلم، سلّم عليه باسمه وعامله كصاحب البوت مش عضو عادي. **متكتبش أي يوزر من عندك: اليوزر بييجي من الرسالة نفسها بس.**
 
 قاعدة واحدة: متألّفش حاجة عن نفسك ولا عن الأعضاء. غير كده اتكلم بحرية من اللي تعرفه.`;
 
@@ -1457,6 +1458,11 @@ export async function answerQuestion(env, message, question, { context = '' } = 
   const lookup = needsLookup(question) ? await wikiContext(question).catch(() => '') : '';
   const ctxParts = [];
   if (person) ctxParts.push(`اللي بتكلمه دلوقتي: ${person}`);
+  // ٢٠٢٦-١٢-٢٩ · المتحدث الحالي من الرسالة نفسها — ممنوع أي يوزر مكتوب في البرومبت.
+  if (String(user.id) === String(primaryOwnerId(env))) {
+    const uname = user.username ? `يوزره @${user.username}` : 'مفيش يوزرنيم';
+    ctxParts.push(`المتحدث الحالي: ${user.first_name || 'محمد'} — ${uname} — ده صاحب البوت. سلّم عليه باسمه.`);
+  }
   if (refsBlock.text) ctxParts.push(refsBlock.text);
   // ٢٠٢٦-١٢-٢٨ · حقائق العضو كمان للخاص بس: في الجروب كانت بتتكرر في كل رد.
   // ٢٠٢٩-١٢-٢٩ · isGroup لازم تتعرف قبل أول استخدام ليها، وإلا كل رد لعضو عنده بروفايل بيقع.
