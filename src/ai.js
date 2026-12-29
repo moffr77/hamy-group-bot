@@ -348,7 +348,10 @@ async function callGroq(env, messages, opts = {}) {
         if (!res.ok) {
           // مفتاح بايظ أو حد معدّل: نكمّل على المفتاح/الموديل اللي بعده، مش نوقف السلسلة
           if (res.status === 401 || res.status === 403) BAD_GROQ_KEYS.add(key);
-          if (res.status === 429) await markKeyDead(env, gid, 'groq_429');
+          if (res.status === 429) {
+            const detail = await res.text().catch(() => '');
+            if (/quota|exceeded|per day|daily/i.test(detail)) await markKeyDead(env, gid, 'groq_429');
+          }
           last = `groq_${res.status}`;
           continue;
         }
@@ -548,7 +551,11 @@ async function callGemini(env, messages) {
     if (!res.ok) {
       last = `gemini_${res.status}`;
       // 429 = كوتة المفتاح خلصت: علّمه لبكرة وروح على اللي بعده
-      if (res.status === 429 || res.status === 403) await markKeyDead(env, kid, `gemini_${res.status}`);
+      // 429 ممكن يكون حد每分钟 مش كوتة اليوم — بنعلّم المفتاح «مستهلك» بس لو الرسالة بتقول كوتة.
+      if (res.status === 429 || res.status === 403) {
+        const detail = await res.text().catch(() => '');
+        if (/quota|exceeded|billing|limit/i.test(detail)) await markKeyDead(env, kid, `gemini_${res.status}`);
+      }
       continue; // 404 موديل مش موجود / 429 كوتة: نجرب مفتاح أو موديل تاني
     }
     const body = await res.json();
