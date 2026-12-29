@@ -875,9 +875,15 @@ export default {
             ? { reply_to_message: { message_id: Math.floor(Date.now() / 1000) - 1, from: { id: replyUid, first_name: 'عضو' + replyUid, is_bot: false }, text: 'رسالة العضو', chat: { id: Number(chat), type: 'supergroup' } } }
             : {};
         const t0 = Date.now();
+        env.__t0 = t0;
+        env.__tSend = 0;
         const out = await handleUpdate(env, { update_id: Date.now(), message: { message_id: Math.floor(Date.now() / 1000), date: Math.floor(Date.now() / 1000), chat: { id: Number(chat), type: 'supergroup', title: 'اختبار Cyborg' }, from: { id: Number(url.searchParams.get('as') || 1), first_name: 'Mohamed', is_bot: false }, text, ...replyTo } }).catch((e) => ({ error: String(e).slice(0, 120) }));
         // 2026-12-30 · قياس زمن المعالجة جوه الوركر (من غير شبكة) — محمد بيقول الألعاب بطيئة.
-        return new Response(JSON.stringify({ ok: true, text, ms: Date.now() - t0, out }), { headers: { 'content-type': 'application/json' } });
+        // ms = كل شغل الوركر · ms_to_send = لحد ما الرد اتبعت لتيليجرام (اللي المستخدم بيحسه)
+        const msToSend = env.__tSend ? env.__tSend - t0 : null;
+        delete env.__t0;
+        delete env.__tSend;
+        return new Response(JSON.stringify({ ok: true, text, ms: Date.now() - t0, ms_to_send: msToSend, out }), { headers: { 'content-type': 'application/json' } });
       }
       // 2026-12-29 · تشخيص: إيه اللي بيرجع من handleCommand مباشرة للأمر ده.
       if (url.searchParams.get('why')) {

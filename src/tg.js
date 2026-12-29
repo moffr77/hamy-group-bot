@@ -75,6 +75,10 @@ export async function call(env, method, payload = {}) {
     if ((method === 'sendMessage' || method === 'sendPhoto' || method === 'sendVideo' || method === 'sendDocument')
         && Number(resChat) < 0 && body.result?.message_id) {
       try {
+        // 2026-12-30 · أول لحظة بيرد فيها البوت = اللي المستخدم بيحسها.
+        if (env.__t0 && !env.__tSend && (method === 'sendMessage' || method === 'sendPhoto' || method === 'editMessageText')) {
+          env.__tSend = Date.now();
+        }
         const { logBotMessage } = await import('./botlog.js');
         await logBotMessage(env, resChat, body.result.message_id, String(body.result.caption || body.result.text || ''));
       } catch { /* السجل مش حرج */ }
