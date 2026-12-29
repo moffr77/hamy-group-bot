@@ -278,11 +278,13 @@ jobs:
                       ok = True
                       break
                   except Exception as e:
-                      last_err = ((getattr(e, 'stderr', '') or '') + (getattr(e, 'stdout', '') or '') or str(e))[-800:]
+                      full = ((getattr(e, 'stderr', '') or '') + (getattr(e, 'stdout', '') or '') or str(e))
+                      last_err = full[-800:]
+                      print('attempt_failed', rid, extra[1][:40], full.strip().splitlines()[-1][:200] if full.strip() else '')
                       time.sleep(3)
 
               if not ok:
-                  done = {'id': rid, 'ok': False, 'error': 'download_failed', 'log': last_err[-400:]}
+                  done = {'id': rid, 'ok': False, 'error': 'download_failed', 'log': last_err[-400:][-400:]}
                   if 'Sign in to confirm' in last_err:
                       done['cookies_needed'] = True
                   finish(rid, done)
