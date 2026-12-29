@@ -7,6 +7,7 @@ import { makeEnv, uniqueChat, sent, textOf } from './fake.js';
 import { handleUpdate } from '../src/index.js';
 import { registerGroup } from '../src/store.js';
 import { SYMPATHY, NEVER_SAY } from '../src/egyptian-lexicon.js';
+import { setAiGroups } from '../src/ai-switch.js';
 
 const OWNER = 1;
 let n = 0;
@@ -26,6 +27,8 @@ async function setup() {
   const box = makeEnv({ owner: OWNER, admins: [] });
   const chat = uniqueChat();
   await registerGroup(box.env, chat, 'احا', OWNER);
+  // 2026-12-29 · كلام البوت في الجروبات مقفول افتراضيًا؛ التستات دي بتقيس المحرّك.
+  await setAiGroups(box.env, true);
   return { ...box, chat };
 }
 

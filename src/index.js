@@ -20,6 +20,7 @@ import { awardMessageXp, drainReminders } from './extra.js';
 import { fillWhisper } from './features.js';
 import { aiProvider, cleanupAiUsage, groupQuestion, handleAiGroup, handleMemoryCommand, handleReaction, probeModel, pruneMemory } from './ai.js';
 import { autoVoice, handleVoiceRequest, warnVoice } from './tts.js';
+import { aiGroupsOn } from './ai-switch.js';
 import { handleGroupHumor } from './ai.js';
 import { handleBotRequest } from './requests.js';
 import { isQuizAnswer } from './autoquiz.js';
@@ -411,7 +412,7 @@ async function handleUpdateInner(env, update, ctx = null) {
       }
     }
     await logJoins(env, message, settings);
-    await autoVoice(env, message, { newMember: true }).catch(() => {});
+    if (await aiGroupsOn(env)) await autoVoice(env, message, { newMember: true }).catch(() => {});
     return res;
   }
 
@@ -584,11 +585,16 @@ async function handleUpdateInner(env, update, ctx = null) {
     })
     .catch(() => {});
 
-  if (await handleVoiceRequest(env, message)) return { ok: true };
-  if (await handleGroupHumor(env, message)) return { ok: true };
-  await autoVoice(env, message).catch(() => {});
+  // 2026-12-29 · محمد: البوت ميتكلمش في الجروبات خالص — الأوامر بس.
+  // كل حاجة تحت السطر ده كلام (ذكاء صناعي · هزار · صوت)، والافتراضي مقفول.
+  const talk = await aiGroupsOn(env);
+  if (talk) {
+    if (await handleVoiceRequest(env, message)) return { ok: true };
+    if (await handleGroupHumor(env, message)) return { ok: true };
+    await autoVoice(env, message).catch(() => {});
+  }
   if (await handleMemoryCommand(env, message)) return { ok: true };
-  if (await handleAiGroup(env, message, { state })) return { ok: true };
+  if (talk && (await handleAiGroup(env, message, { state }))) return { ok: true };
   return { ok: true };
 }
 

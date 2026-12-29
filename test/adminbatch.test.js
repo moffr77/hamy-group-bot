@@ -29,23 +29,34 @@ const said = (calls, from) => [...texts(calls, from), ...captions(calls, from)].
 // ---------- رد السلام ----------
 
 // 2026-12-29 · محمد: مفيش رد في الجروب غير على منشن أو رد على رسالة البوت.
-test('«السلام عليكم» في الجروب بيرد بوعليكم السلام (بمنشن)', async () => {
+// 2026-12-29 · محمد: «البوت ميتكلمش في الجروبات خالص» — التحية كلام، فمفيش رد
+// حتى لو بمنشن. الرد لسه شغال في الخاص.
+test('التحية في الجروب مالهاش رد خالص — حتى بالمنشن', async () => {
   const { env, chat, calls } = await setup();
   for (const hello of ['السلام عليكم', 'سلام عليكم', 'السَّلامُ عَلَيكُم', 'سلام عليكم ورحمة الله وبركاته']) {
-    const b = calls.length;
-    await handleUpdate(env, msg(chat, MEMBER, `${hello} @HamyGroupBot`));
-    assert.match(said(calls, b), /وعليكم السلام ورحمة الله وبركاته/, `«${hello}» لازم يترد عليه`);
+    for (const line of [hello, `${hello} @HamyGroupBot`]) {
+      const b = calls.length;
+      await handleUpdate(env, msg(chat, MEMBER, line));
+      assert.equal(said(calls, b), '', `«${line}» أخد رد في الجروب`);
+    }
   }
+});
+
+test('التحية في الخاص لسه بترد', async () => {
+  const { env, calls } = await setup();
+  const b = calls.length;
+  await handlePrivate(env, { chat: { id: MEMBER, type: 'private' }, from: { id: MEMBER, first_name: 'u' }, text: 'السلام عليكم' });
+  assert.match(said(calls, b), /وعليكم السلام/);
 });
 
 test('كلام عادي مش تحية مش بياخد رد السلام', async () => {
   const { env, chat, calls } = await setup();
   const b = calls.length;
   await handleUpdate(env, msg(chat, MEMBER, 'السلام عليكم ورحمة الله @HamyGroupBot'));
-  assert.match(said(calls, b), /وعليكم السلام/);
+  assert.equal(said(calls, b), '', 'ردّ على تحية في الجروب');
   const b2 = calls.length;
   await handleUpdate(env, msg(chat, MEMBER, 'عليكم السلام'));
-  assert.doesNotMatch(said(calls, b2), /وعليكم السلام ورحمة الله وبركاته/, '«عليكم السلام» مش تحية تتبادل');
+  assert.equal(said(calls, b2), '', 'ردّ على «عليكم السلام»');
 });
 
 test('«السلام عليكم» في الخاص بيرد برضه — وعلامة الترقيم مش بتكسرها', async () => {

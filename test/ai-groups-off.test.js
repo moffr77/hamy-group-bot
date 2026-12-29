@@ -1,0 +1,60 @@
+// 2026-12-29 · محمد: «وقف الذكاء الصناعي في الجروبات خالص، خليه شغال في الخاص،
+// البوت ميتكلمش خالص، بس الأوامر كلها تشتغل».
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeEnv, uniqueChat, sent, textOf } from './fake.js';
+import { handleUpdate } from '../src/index.js';
+import { registerGroup } from '../src/store.js';
+import { aiGroupsOn, setAiGroups } from '../src/ai-switch.js';
+
+const OWNER = 1, MEMBER = 77;
+let n = 0;
+const group = (chat, text) => ({ update_id: ++n, message: { message_id: ++n, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: MEMBER, first_name: 'عضو' }, text } });
+const dm = (text) => ({ update_id: ++n, message: { message_id: ++n, date: 1, chat: { id: MEMBER, type: 'private' }, from: { id: MEMBER, first_name: 'محمد' }, text } });
+
+async function scene() {
+  const { env, calls } = makeEnv({ owner: OWNER, admins: [] });
+  env.AI = { run: async () => ({ response: 'رد من الموديل' }) };
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', OWNER);
+  return { env, calls, chat };
+}
+const groupMsgs = (calls, chat) => sent(calls, 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat));
+
+test('الافتراضي: مفتاح كلام الجروبات مقفول', async () => {
+  const { env } = await scene();
+  assert.equal(await aiGroupsOn(env), false);
+});
+
+test('سؤال للبوت في الجروب (بمنشن) ⇒ صفر رد', async () => {
+  const { env, calls, chat } = await scene();
+  for (const line of ['اسأل 2 زايد 2 كام', '@HamyGroupBot اسأل 2 زايد 2 كام', 'يا بوت اشرحلي الحاجة دي']) {
+    const b = calls.length;
+    await handleUpdate(env, group(chat, line));
+    assert.equal(groupMsgs(calls.slice(b), chat).length, 0, `ردّ على «${line}»`);
+  }
+});
+
+test('الخاص زي ما هو: الرد من الموديل شغال', async () => {
+  const { env, calls } = await scene();
+  const b = calls.length;
+  await handleUpdate(env, dm('عايز أتعلم برمجة منين'));
+  const out = sent(calls.slice(b), 'sendMessage').map(textOf).join(' | ');
+  assert.match(out, /رد من الموديل|تحت أمرك|برمجة/);
+});
+
+test('لما المفتاح يتفتح، الجروب بيرجع يرد (يعني المفتاح هو الحاجز الوحيد)', async () => {
+  const { env, calls, chat } = await scene();
+  await setAiGroups(env, true);
+  assert.equal(await aiGroupsOn(env), true);
+  const b = calls.length;
+  await handleUpdate(env, group(chat, 'اسأل 2 زايد 2 كام'));
+  assert.ok(groupMsgs(calls.slice(b), chat).length >= 1, 'مردش بعد ما فتحنا المفتاح');
+});
+
+test('الأوامر شغالة والذكاء مقفول', async () => {
+  const { env, calls, chat } = await scene();
+  const b = calls.length;
+  await handleUpdate(env, group(chat, 'نقاطي'));
+  assert.ok(groupMsgs(calls.slice(b), chat).length >= 1, 'الأمر ماشتغلش');
+});

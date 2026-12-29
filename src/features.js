@@ -70,6 +70,7 @@ import {
   startAhkam,
 } from './arena.js';
 import { isOwner, primaryOwnerId } from './owner.js';
+import { aiGroupsOn } from './ai-switch.js';
 import { handleExtrasCommand, likeCount, recordReason } from './winda.js';
 import { handleChallengeCommand } from './challenge.js';
 import { handleCupCommand } from './cup.js';
@@ -888,7 +889,13 @@ export function addressedToBot(message) {
 
 export async function handleCommand(env, message, ctx) {
   // الناس بتكتب علامات ترقيم في الآخر («الاعدادات؟» · «سؤال!») — بنشيلها قبل مطابقة الأوامر
-  const rawBase = normalise(messageText(message)).replace(/^\//, '');
+  // 2026-12-29 · محمد: مفيش كلام في الجروبات، فالناس هتكتب «@البوت نقاطي» —
+  // المنشن بيتشال قبل مطابقة الأوامر عشان الأمر ينفّذ.
+  const rawBase = normalise(messageText(message))
+    .replace(/(^|\s)@[A-Za-z0-9_]*bot\b/gi, ' ')
+    .replace(/^\//, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   // 2026-12-27 · أسماء سلاش إنجليزية للأوامر الإدارية — نفس المنطق العربي بالظبط.
   const SLASH_LATIN = { kick: 'طرد', ban: 'حظر', mute: 'كتم', warn: 'انذار', delete: 'مسح' };
   const firstWord = String(rawBase.split(/\s+/)[0] || '').toLowerCase();
@@ -1085,6 +1092,8 @@ export async function handleCommand(env, message, ctx) {
   if (SALAM_RE.test(greetRaw)) {
     // التحية في الجروب برضه محتاجة منشن أو رد على البوت — مفيش ردود على كل سلام.
     if (message.chat?.type !== 'private' && !addressedToBot(message)) return { ok: true };
+    // 2026-12-29 · محمد: البوت ميتكلمش في الجروبات خالص — رد السلام كلام برضه.
+    if (message.chat?.type !== 'private' && !(await aiGroupsOn(env))) return { ok: true };
     return sendMessage(env, chatId, SALAM_REPLY);
   }
 

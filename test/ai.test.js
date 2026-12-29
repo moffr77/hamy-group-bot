@@ -5,6 +5,7 @@ import { makeEnv, uniqueChat, sent, textOf } from './fake.js';
 import { handleUpdate } from '../src/index.js';
 import { registerGroup } from '../src/store.js';
 import { aiProvider, aiReady, askAi, cleanAiText, groupQuestion, aiRateOk, handleAiGroup } from '../src/ai.js';
+import { setAiGroups } from '../src/ai-switch.js';
 
 const OWNER = 1;
 const MEMBER = 77;
@@ -27,6 +28,9 @@ const stubAi = (env, reply) => {
 async function scene(reply = 'أهلاً بيك يا غالي، تمام الحمد لله.') {
   const { env, calls, db } = makeEnv({ owner: OWNER, admins: [] });
   stubAi(env, reply);
+  // 2026-12-29 · محمد: الذكاء في الجروبات مقفول افتراضيًا — التستات دي بتقيس
+  // المحرّك نفسه لما يتفتح، فبنفتحه هنا صريح.
+  await setAiGroups(env, true);
   const chat = uniqueChat();
   await registerGroup(env, chat, 'احا', OWNER);
   return { env, calls, db, chat };

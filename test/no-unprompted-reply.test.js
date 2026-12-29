@@ -1,6 +1,6 @@
 // محمد: البوت بعت في جروب من غير ما حد يوجهله كلام.
-// السبب الحقيقي: رسالة إيموجي لوحدها (😂) كانت بتتحسب «نداء للبوت» فيرد «معاك يا معلم».
-// القاعدة الجديدة: في الجروبات مفيش رد غير على منشن أو رد على رسالة البوت أو نداء باسمه.
+// 2026-12-29 · القاعدة النهائية: في الجروبات مفيش كلام خالص — لا رد على منشن،
+// ولا رد على الرد عليه، ولا نداء بالاسم. الأوامر بس هي اللي بتتنفذ.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeEnv, uniqueChat, sent } from './fake.js';
@@ -44,18 +44,12 @@ test('إيموجي لوحدها في جروب ⇒ مفيش رد (السبب ال
   }
 });
 
-test('السلام عليكم لوحدها في جروب ⇒ مفيش رد، ومع المنشن ⇒ رد', async () => {
-  {
+test('السلام عليكم في جروب ⇒ مفيش رد — لا لوحدها ولا بالمنشن', async () => {
+  for (const line of ['السلام عليكم', 'السلام عليكم @HamyGroupBot']) {
     const { env, calls, chat } = await scene();
     const before = calls.length;
-    await say(env, chat, 'السلام عليكم');
-    assert.equal(chatReplies(calls.slice(before), chat).length, 0, 'ردّ على السلام من غير منشن');
-  }
-  {
-    const { env, calls, chat } = await scene();
-    const before = calls.length;
-    await say(env, chat, 'السلام عليكم @HamyGroupBot');
-    assert.ok(chatReplies(calls.slice(before), chat).length >= 1, 'مردش على السلام مع المنشن');
+    await say(env, chat, line);
+    assert.equal(chatReplies(calls.slice(before), chat).length, 0, `ردّ على «${line}»`);
   }
 });
 
@@ -66,7 +60,7 @@ test('نداء البوت بالاسم لوحده في الجروب ⇒ صفر (
   assert.equal(chatReplies(calls.slice(before), chat).length, 0, 'ردّ على الاسم من غير منشن');
 });
 
-test('رد على رسالة البوت في الجروب ⇒ رد', async () => {
+test('رد على رسالة البوت في الجروب ⇒ مفيش رد', async () => {
   const { env, calls, chat } = await scene();
   const before = calls.length;
   await handleUpdate(env, {
@@ -79,7 +73,7 @@ test('رد على رسالة البوت في الجروب ⇒ رد', async () =>
       reply_to_message: { message_id: 5, from: { id: 42, is_bot: true, first_name: 'Cyborg' }, text: 'حاجة' },
     },
   });
-  assert.ok(chatReplies(calls.slice(before), chat).length >= 1, 'مردش على الرد المباشر على رسالته');
+  assert.equal(chatReplies(calls.slice(before), chat).length, 0, 'ردّ على الرد المباشر على رسالته');
 });
 
 test('الخاص زي ما هو: إيموجي لوحدها بترد', async () => {
@@ -90,4 +84,14 @@ test('الخاص زي ما هو: إيموجي لوحدها بترد', async () =
     message: { message_id: ++n, date: 1, chat: { id: OWNER, type: 'private' }, from: { id: OWNER, first_name: 'محمد' }, text: '😂' },
   });
   assert.ok(sent(calls.slice(before), 'sendMessage').length >= 1, 'الخاص بقى ساكت على الإيموجي');
+});
+
+// 2026-12-29 · «بس الأوامر كلها تشتغل» — الأمر بينفّذ حتى لو مكتوب مع منشن.
+test('الأوامر لسه بتشتغل في الجروب — بالمنشن ومن غيره', async () => {
+  for (const line of ['نقاطي', '@HamyGroupBot نقاطي', 'نقاطي @HamyGroupBot']) {
+    const { env, calls, chat } = await scene();
+    const before = calls.length;
+    await say(env, chat, line);
+    assert.ok(chatReplies(calls.slice(before), chat).length >= 1, `«${line}» مردش — الأمر لازم يشتغل`);
+  }
 });
