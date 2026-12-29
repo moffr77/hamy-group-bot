@@ -85,11 +85,6 @@ export const editCaption = (env, chat_id, message_id, caption, extra = {}) =>
 
 export async function sendVoice(env, chat_id, bytes, extra = {}) {
   const { mime = 'audio/ogg', filename = 'voice.ogg', ...rest } = extra;
-  // الاختبار الذاتي: الفويس بيمشي بـfetch مش بـcall، فلازم يتعترض هنا كمان — وإلا الرسالة بتوصل تيليجرام فعلًا.
-  if (dryRun) {
-    dryRun.calls.push({ method: 'sendVoice', payload: { chat_id, voice: '[bytes]', ...rest } });
-    return { ok: true, result: { message_id: 9000 + dryRun.calls.length, chat: { id: chat_id } } };
-  }
   const form = new FormData();
   form.append('chat_id', String(chat_id));
   form.append('voice', new Blob([bytes], { type: mime }), filename);
@@ -108,10 +103,6 @@ export const sendAudio = (env, chat_id, audio, caption) =>
 /** ملف صوت من بايتات (MP3 مثلاً) — بيشتغل في تيليجرام وبيبان معاه وقته. */
 export async function sendAudioBytes(env, chat_id, bytes, extra = {}) {
   const { mime = 'audio/mpeg', filename = 'voice.mp3', ...rest } = extra;
-  if (dryRun) {
-    dryRun.calls.push({ method: 'sendAudio', payload: { chat_id, audio: '[bytes]', ...rest } });
-    return { ok: true, result: { message_id: 9000 + dryRun.calls.length, chat: { id: chat_id } } };
-  }
   const form = new FormData();
   form.append('chat_id', String(chat_id));
   form.append('audio', new Blob([bytes], { type: mime }), filename);
