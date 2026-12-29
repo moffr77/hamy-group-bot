@@ -1563,6 +1563,63 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, `✅ مسحت إنذارات ${escapeHtml(displayName(target))} — كانت <b>${ar(before)}</b> وبقت <b>0</b>.`);
   }
 
+  // 2026-12-29 · محمد: المشرفين اللي اترفعوا قبل كده أخدوا صلاحيات كاملة بالغلط.
+  // «صلاحيات المشرفين» = عرض بس. «... الكل» أو «... @يوزر» = بيرجّعهم لل٤ صلاحيات.
+  const RIGHTS_CMDS = ['صلاحيات المشرفين', 'ظبط المشرفين', 'مشرفين زيادة'];
+  const rcmd = RIGHTS_CMDS.find((c) => raw === c || raw.startsWith(`${c} `));
+  if (rcmd) {
+    if (!isOwner(env, user.id)) return notifyAdmin(env, message, 'صلاحيات المشرفين لصاحب البوت بس.');
+    if (!(await botCanRestrict(env, chatId, true))) {
+      return notifyAdmin(env, message, 'محتاج أكون مشرف بصلاحية «إضافة مشرفين» عشان أظبط صلاحيات حد.');
+    }
+    const rest = raw.slice(rcmd.length).trim();
+    const adminsRes = await call(env, 'getChatAdministrators', { chat_id: chatId }).catch(() => null);
+    const adminList = Array.isArray(adminsRes?.result) ? adminsRes.result : [];
+    // صلاحيات زيادة = أي حاجة غير الأربعة (حذف · تقييد · دعوة · تثبيت).
+    const extraOf = (a) => Boolean(a.can_promote_members || a.can_change_info || a.can_manage_chat || a.can_manage_video_chats);
+    const editable = adminList.filter((a) => a.status === 'administrator' && a.user && !a.user.is_bot && !isOwner(env, a.user.id));
+    const over = editable.filter(extraOf);
+    const ALL_WORDS = ['الكل', 'كلهم', 'جميعهم'];
+    // الرد على رسالة المشرف كفاية لوحده — مش لازم يكتب @يوزر.
+    if (!rest && !message.reply_to_message?.from) {
+      if (!over.length) {
+        return sendMessage(env, chatId, '✅ كل المشرفين صلاحياتهم على ال٤ بس: حذف رسائل · تقييد أعضاء · دعوة · تثبيت. مفيش حاجة تتظبط.');
+      }
+      const names = over.slice(0, 15).map((a) => escapeHtml(displayName(a.user))).join(' · ');
+      const more = over.length > 15 ? ` (+${ar(over.length - 15)})` : '';
+      return notifyAdmin(env, message, `⚠️ مشرفين صلاحياتهم زيادة عن ال٤: ${names}${more}\nعايز أرجّعهم لل٤؟ اكتب <b>«صلاحيات المشرفين الكل»</b> — أو <b>«صلاحيات المشرفين @اليوزر»</b> لو واحد بس.`);
+    }
+    let targets = [];
+    if (ALL_WORDS.includes(rest)) {
+      targets = over.map((a) => a.user);
+      if (!targets.length) return sendMessage(env, chatId, '✅ كل المشرفين صلاحياتهم على ال٤ بس — مفيش حاجة اتغيّرت.');
+    } else {
+      const who = await adminTarget(env, message);
+      if (!who) return notifyAdmin(env, message, 'مش لاقي العضو — رد على رسالته أو اكتب «صلاحيات المشرفين @اليوزر».');
+      const isAdmin = editable.some((a) => String(a.user.id) === String(who.id));
+      if (!isAdmin) return notifyAdmin(env, message, `${escapeHtml(displayName(who))} مش مشرف عادي أقدر أعدّله.`);
+      targets = [who];
+    }
+    const fixed = [];
+    const failed = [];
+    for (const t of targets) {
+      const res = await promoteMember(env, chatId, t.id, PROMOTE_RIGHTS);
+      if (res?.ok) {
+        fixed.push(displayName(t));
+        await run(env, 'INSERT INTO admin_log (chat_id, actor, action, target, at) VALUES (?, ?, ?, ?, ?)', [
+          chatId, user.id, 'fix_rights', t.id, new Date().toISOString(),
+        ]).catch(() => {});
+      } else {
+        failed.push(`${displayName(t)} (${res?.description || 'رفض من تيليجرام'})`);
+      }
+    }
+    const head = fixed.length
+      ? `✅ ظبطت صلاحيات ${ar(fixed.length)} مشرف: ${fixed.map((x) => escapeHtml(x)).join(' · ')} — بقوا على ال٤ بس: حذف رسائل · تقييد أعضاء · دعوة · تثبيت.`
+      : '⚠️ محصلش تغيير.';
+    const tail = failed.length ? `\nوفشل مع: ${failed.map((x) => escapeHtml(x)).join(' · ')}` : '';
+    return sendMessage(env, chatId, head + tail);
+  }
+
   if (adminAction === 'warn') {
     if (!admin) return notifyAdmin(env, message, V.notAdmin());
     const who = message.reply_to_message?.from;

@@ -58,6 +58,12 @@ export function makeEnv({ maxGroups = 70, owner = 1, admins = [], channel = null
         status = (channels[String(body.chat_id)] || []).includes(body.user_id) ? 'member' : 'left';
       }
       result = { status, can_restrict_members: status === 'creator' || status === 'administrator', can_promote_members: status === 'creator' || status === 'administrator', user: { id: body.user_id, first_name: 'اسم' + body.user_id } };
+    } else if (method === 'getChatAdministrators') {
+      // 2026-12-29 · المشرفين اللي تيليجرام بيرجّعهم: الاختبار بيحطهم في __chatAdmins.
+      result = globalThis.__chatAdmins ?? [
+        { status: 'creator', user: { id: owner, first_name: 'u' + owner } },
+        { status: 'administrator', can_promote_members: true, can_change_info: true, can_manage_chat: true, user: { id: admins[0] || 2, first_name: 'u' + (admins[0] || 2) } },
+      ];
     } else if (method === 'getChatMemberCount') {
       result = 137;
     } else if (method === 'getChat') {
