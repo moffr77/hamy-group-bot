@@ -66,16 +66,44 @@ async function nameOf(env, chatId, userId) {
   return row?.first_name || `عضو ${userId}`;
 }
 
-/** هل البوت عنده صلاحية التاجات؟ */
+/**
+ * 2026-12-29 · اسم ولقب كل الفايزين باستعلامين بس (بدل استعلامين لكل واحد).
+ * بيرجّع Map: userId → { name, title }. مفيش صف في members ⇒ «عضو <id>».
+ */
+async function namesAndTitles(env, chatId, ids) {
+  const list = ids.filter((x) => x !== null && x !== undefined);
+  const out = new Map();
+  if (!list.length) return out;
+  const marks = list.map(() => '?').join(',');
+  const [memberRows, titleRows] = await Promise.all([
+    q(env, `SELECT user_id, first_name FROM members WHERE chat_id = ? AND user_id IN (${marks})`, [chatId, ...list]).catch(() => []),
+    q(env, `SELECT user_id, title, expires_at FROM member_titles WHERE chat_id = ? AND user_id IN (${marks})`, [String(chatId), ...list]).catch(() => []),
+  ]);
+  for (const row of memberRows) out.set(Number(row.user_id), { name: row.first_name || `عضو ${row.user_id}`, title: null });
+  for (const row of titleRows) {
+    const live = row.title && (!row.expires_at || Date.parse(row.expires_at) > Date.now());
+    const cur = out.get(Number(row.user_id)) || { name: `عضو ${row.user_id}`, title: null };
+    out.set(Number(row.user_id), { ...cur, title: live ? row.title : null });
+  }
+  return out;
+}
+
+const TAG_CACHE = new Map(); // chatId → { ok, at } — getMe + getChatMember نداءين لكل أمر
+
+/** هل البوت عنده صلاحية التاجات؟ (بكاش ١٠ دقايق — الصلاحية مش بتتغير كل ثانية) */
 export async function canTag(env, chatId) {
+  const hit = TAG_CACHE.get(String(chatId));
+  if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.ok;
   const me = await call(env, 'getMe', {}).catch(() => null);
   const botId = me?.result?.id;
   if (!botId) return false;
   const member = await call(env, 'getChatMember', { chat_id: chatId, user_id: botId }).catch(() => null);
   const res = member?.result;
   if (!res) return false;
-  if (res.status === 'creator') return true;
-  return Boolean(res.can_manage_tags ?? res.can_change_info);
+  const ok = res.status === 'creator' ? true : Boolean(res.can_manage_tags ?? res.can_change_info);
+  TAG_CACHE.set(String(chatId), { ok, at: Date.now() });
+  if (TAG_CACHE.size > 500) TAG_CACHE.clear();
+  return ok;
 }
 
 export function titleKeyboard(chatId, userId) {
@@ -91,9 +119,10 @@ export async function awardTitles(env, chatId) {
   const top = await weeklyTop(env, chatId);
   if (!top.length) return 0;
   let sent = 0;
+  const info = await namesAndTitles(env, chatId, top.map((t) => t.user_id));
   for (let i = 0; i < top.length; i += 1) {
     const userId = top[i].user_id;
-    const name = await nameOf(env, chatId, userId);
+    const name = (info.get(Number(userId)) || {}).name || `عضو ${userId}`;
     const ok = await sendMessage(
       env,
       userId,
@@ -217,10 +246,10 @@ export async function handleTitlesCommand(env, message) {
   const top = await weeklyTop(env, chatId, 5);
   if (!top.length) return sendMessage(env, chatId, 'لسه مفيش تفاعل مسجل الأسبوع ده.');
   const lines = ['🏅 <b>أكتر الناس تفاعلًا الأسبوع ده</b>', RULE];
+  const info = await namesAndTitles(env, chatId, top.map((t) => t.user_id));
   for (let i = 0; i < top.length; i += 1) {
-    const name = await nameOf(env, chatId, top[i].user_id);
-    const title = await titleOf(env, chatId, top[i].user_id);
-    lines.push(`${ar(i + 1)}. ${mention(top[i].user_id, name)} — ${messageCount(Number(top[i].n) || 0)}${title ? ` · «${escapeHtml(title)}»` : ''}`);
+    const row = info.get(Number(top[i].user_id)) || { name: `عضو ${top[i].user_id}`, title: null };
+    lines.push(`${ar(i + 1)}. ${mention(top[i].user_id, row.name)} — ${messageCount(Number(top[i].n) || 0)}${row.title ? ` · «${escapeHtml(row.title)}»` : ''}`);
   }
   if (!(await canTag(env, chatId))) {
     lines.push(RULE, '<i>التاج الرسمي جنب الاسم محتاج صلاحية «إدارة التاجات» للبوت — من غيرها اللقب بيظهر في رسايلي.</i>');
