@@ -44,13 +44,13 @@ export function nameMatches(guess, answer, forms = []) {
 const active = (env, chatId) => first(env, 'SELECT * FROM celeb_games WHERE chat_id = ?', [String(chatId)]).catch(() => null);
 const clear = (env, chatId) => run(env, 'DELETE FROM celeb_games WHERE chat_id = ?', [String(chatId)]).catch(() => false);
 
-export async function startCeleb(env, chatId, { rng = Math.random } = {}) {
+export async function startCeleb(env, chatId, { rng = Math.random, index = null } = {}) {
   const open = await active(env, chatId);
   if (open) {
     await sendMessage(env, chatId, 'فيه لعبه «مشاهير» شغاله دلوقتي');
     return { started: false };
   }
-  const i = Math.floor(rng() * HINTS.length) % HINTS.length;
+  const i = index != null ? Number(index) % HINTS.length : Math.floor(rng() * HINTS.length) % HINTS.length;
   const [hint, name] = HINTS[i];
   await run(
     env,
@@ -92,6 +92,9 @@ export async function handleCeleb(env, message, { now = Date.now() } = {}) {
     chatId,
     `اجابه صح\n\nالمشهور: ${escapeHtml(row.name)}\nالفايز: ${escapeHtml(displayName(user))}\nاللعبه: مشاهير\nاتزودت نقطه في رصيدك`,
   );
+  // 2026-12-29 · طلب محمد: الجولة بتكمّل لوحدها — تلميح جديد على طول بعد الإجابة الصح.
+  const next = HINTS.findIndex((h) => h[1] === row.name) + 1;
+  if (next > 0 && next < HINTS.length) await startCeleb(env, chatId, { index: next });
   return true;
 }
 

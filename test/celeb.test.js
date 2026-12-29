@@ -32,7 +32,10 @@ test('مشاهير: الاسم الصح بيدي نقطة', async () => {
   const { env, calls, db, chat } = await scene();
   const res = await startCeleb(env, chat, { rng: () => 0 });
   assert.equal(await handleCeleb(env, msg(chat, 11, res.name)), true);
-  assert.match(lastText(calls), /اجابه صح/);
+  const all = calls.filter((c) => c.method === 'sendMessage').map((c) => String(c.body.text)).join(' | ');
+  assert.match(all, /اجابه صح/);
+  // والجولة بتكمّل لوحدها بتلميح جديد
+  assert.match(all, /مشاهير · 2 من 10/);
   assert.equal(Number(db.prepare('SELECT points FROM members WHERE chat_id = ? AND user_id = 11').get(String(chat))?.points), 1);
 });
 

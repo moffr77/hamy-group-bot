@@ -40,7 +40,11 @@ export function normAnswer(text) {
     .replace(/[إأآا]/g, 'ا')
     .replace(/ى/g, 'ي')
     .replace(/ة/g, 'ه')
-    .replace(/[«»"'().،؟?!]/g, ' ')
+    // 2026-12-29: تطبيع موحد لكل الألعاب — نشيل التشكيل والنقط والمسافات الزيادة.
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[ؤ]/g, 'و')
+    .replace(/[ئ]/g, 'ي')
+    .replace(/[«»"'()\[\]{}.,،؛:؟?!…\-–—_]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   t = t.replace(/^سوره /, '').replace(/^سورة /, '');
