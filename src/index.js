@@ -30,6 +30,7 @@ import { isOwner } from './owner.js';
 import { channelGuard, extrasCallback, handleExtrasMessage, onEdit, pornGuard } from './winda.js';
 import { challengeCallback } from './challenge.js';
 import { rulesCallback } from './rules.js';
+import { ordersCallback } from './orders.js';
 import { cupAnswer, cupTick } from './cup.js';
 import { kingsTick } from './kings.js';
 import { titlesCallback, titlesTick } from './titles.js';
@@ -302,6 +303,7 @@ export async function handleUpdate(env, update, ctx = null) {
     if (await titlesCallback(env, cq)) return { ok: true };
     if (await bankCallback(env, cq)) return { ok: true };
     if (await starsCallback(env, cq)) return { ok: true };
+    if (await ordersCallback(env, cq)) return { ok: true };
     if (await zakhrafaCallback(env, cq)) return { ok: true };
     if (await handleArenaCallback(env, cq)) return { ok: true };
     return handleCallback(env, cq, {});
