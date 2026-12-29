@@ -3,6 +3,7 @@
 import { DESCRIBE_ITEMS } from './describe-data.js';
 import { TRUE_FALSE, PROVERBS } from './extra-games-data.js';
 import { COUNTRIES, ALIASES, flagEmoji } from './world-data.js';
+import { isGameAttempt } from './game-gate.js';
 import { sendMessage, editMessage, answerCallback, deleteMessage } from './tg.js';
 import { escapeHtml, displayName, normalise, messageText, mention } from './text.js';
 import { addPoints, getSettings, saveSettings, logGame, bumpStreak, resetStreak, first, run } from './store.js';

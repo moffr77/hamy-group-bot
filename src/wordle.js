@@ -1,5 +1,6 @@
 // «كلمه اليوم» — ووردل عربي: كلمة سرية من ٥ حروف، ٦ محاولات، والكارت بيتحدّث في مكانه.
 // القاموس: بنقبل الكلمة بس لو موجودة في القاموس ده — غير كده مابتتحسبش محاولة.
+import { isGameAttempt } from './game-gate.js';
 import { sendMessage, editMessage, answerCallback } from './tg.js';
 import { first, run, addPoints } from './store.js';
 import { escapeHtml, messageText, normalise } from './text.js';
@@ -147,6 +148,12 @@ export async function handleWordle(env, message) {
   if (!state.active || state.done) return false;
   if (['كلمه اليوم', 'كلمة اليوم', 'ووردل', 'wordle'].includes(normalise(text))) return false;
   const word = norm(text);
+  // 2026-12-29 · محمد: «هههههه 😂» مكانش لازم ياخد رد «مش في القاموس».
+  // المحاولة بترد بس لو: رد على البوت · منشن · «يا بوت + كلام» · أو كلمة واحدة بطول اللعبة (٥ حروف أو «ال»+٥).
+  const deliberate = isGameAttempt(message)
+    || word.length === LEN
+    || (word.startsWith('ال') && word.length === LEN + 2);
+  if (!deliberate) return false;
   if (word.startsWith('ال') && word.length === LEN + 2) {
     await sendMessage(env, chatId, 'اكتب الكلمه من غير «ال» — مثال: مدرسه مش المدرسه.');
     return true;

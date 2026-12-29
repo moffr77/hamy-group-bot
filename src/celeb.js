@@ -1,5 +1,6 @@
 // لعبة «مشاهير»: صورة حقيقية لمشهور + «مين المشهور ده؟» + ٥ دقايق + أول اسم صح ياخد نقطة.
 // صفر صورة = صفر سؤال: لو مفيش صورة للاسم، بنجرّب غيره ومابنزلش سؤال بصور فاضية.
+import { isGameAttempt, looksLikeGuess } from './game-gate.js';
 import { sendMessage, sendPhoto } from './tg.js';
 import { first, run, addPoints } from './store.js';
 import { displayName, escapeHtml, messageText } from './text.js';
@@ -74,6 +75,9 @@ export async function handleCeleb(env, message, { now = Date.now() } = {}) {
   if (!chatId || !user || user.is_bot || !text) return false;
   const row = await active(env, chatId);
   if (!row) return false;
+  // 2026-12-29 · محمد: الكلام العادي («هههههه 😂») مكانش لازم ياخد «غلط» ويكشف الاسم.
+  const deliberate = isGameAttempt(message) || looksLikeGuess(text);
+  if (!deliberate) return false;
   if (now - Date.parse(row.at) > WINDOW_MS) {
     await clear(env, chatId);
     await sendMessage(env, chatId, `⏳ الوقت خلص ومحدش عرفها\n\n✅ الاجابه كانت: ${escapeHtml(row.name)}\n🎮 اللعبه: مشاهير\n🔁 جوله تانيه؟ اكتب «مشاهير»`);
