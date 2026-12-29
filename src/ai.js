@@ -236,9 +236,61 @@ function messagesFor(text, context, meta = '') {
 const GEMINI_MODELS = ['gemini-3-flash-preview', 'gemini-flash-latest'];
 
 /** مفاتيح Gemini بالترتيب — كل مشروع ليه كوتة لوحده. */
-function geminiKeys(env) {
+function geminiKeyList(env) {
   // المفاتيح الأحدث الأول: كل مشروع ليه كوتة لوحده
-  return [env.GEMINI_API_KEY_4, env.GEMINI_API_KEY_3, env.GEMINI_API_KEY_2, env.GEMINI_API_KEY].filter(Boolean);
+  return [
+    ['gemini:4', env.GEMINI_API_KEY_4],
+    ['gemini:3', env.GEMINI_API_KEY_3],
+    ['gemini:2', env.GEMINI_API_KEY_2],
+    ['gemini:1', env.GEMINI_API_KEY],
+    ['gemini:5', env.GEMINI_API_KEY_5],
+    ['gemini:6', env.GEMINI_API_KEY_6],
+  ].filter(([, k]) => Boolean(k));
+}
+
+function geminiKeys(env) {
+  return geminiKeyList(env).map(([, k]) => k);
+}
+
+// ٢٠٢٦-١٢-٢٩ · المفتاح اللي خلصت كوتته بيتعلّم في D1 لبكرة، فمش بنحرق وقت الرد في تجربته
+// كل رسالة. وده اللي بيخلّي السلسلة تكمّل على مفتاح تاني بدل ما الطلب يفشل.
+const keyCache = new Map();
+
+function nextUtcMidnight() {
+  const d = new Date();
+  d.setUTCHours(24, 0, 0, 0);
+  return d.toISOString();
+}
+
+async function markKeyDead(env, id, reason) {
+  const until = nextUtcMidnight();
+  keyCache.set(id, until);
+  await run(
+    env,
+    'INSERT INTO key_state (key_id, exhausted_until, reason, at) VALUES (?, ?, ?, ?) ON CONFLICT(key_id) DO UPDATE SET exhausted_until = excluded.exhausted_until, reason = excluded.reason, at = excluded.at',
+    [id, until, String(reason || '').slice(0, 60), new Date().toISOString()],
+  ).catch(() => {});
+}
+
+async function keyDead(env, id) {
+  const hit = keyCache.get(id);
+  if (hit && new Date(hit).getTime() > Date.now()) return true;
+  const row = await first(env, 'SELECT exhausted_until FROM key_state WHERE key_id = ?', [id]).catch(() => null);
+  if (row?.exhausted_until && new Date(row.exhausted_until).getTime() > Date.now()) {
+    keyCache.set(id, row.exhausted_until);
+    return true;
+  }
+  return false;
+}
+
+/** المفاتيح الصالحة النهاردة — المستهلك منها بيتخطّى. */
+async function liveKeys(env, pairs) {
+  const out = [];
+  for (const [id, key] of pairs) {
+    if (await keyDead(env, id)) continue;
+    out.push([id, key]);
+  }
+  return out;
 }
 
 // الموديلات الموجودة فعلاً على حساب Groq (اتأكدنا من /v1/models) — llama-3.1 اتشال خلاص
@@ -253,19 +305,29 @@ const GROQ_MODELS = [
 // عشان مايحرقش مهلة الرد في كل رسالة.
 const BAD_GROQ_KEYS = new Set();
 
+function groqKeyList(env) {
+  return [
+    ['groq:1', env.GROQ_API_KEY],
+    ['groq:2', env.GROQ_API_KEY_2],
+    ['groq:3', env.GROQ_API_KEY_3],
+    ['groq:4', env.GROQ_API_KEY_4],
+    ['groq:5', env.GROQ_API_KEY_5],
+  ].filter(([, k]) => Boolean(k));
+}
+
 function groqKeys(env) {
-  return [env.GROQ_API_KEY, env.GROQ_API_KEY_2, env.GROQ_API_KEY_3]
-    .filter(Boolean)
+  return groqKeyList(env)
+    .map(([, k]) => k)
     .filter((k) => !BAD_GROQ_KEYS.has(k));
 }
 
 async function callGroq(env, messages, opts = {}) {
   // مش كل التركيبات: 4 موديلات × 3 مفاتيح = 12 محاولة بتحرق مهلة الرد كلها
   const models = (env.GROQ_MODEL ? [env.GROQ_MODEL] : GROQ_MODELS).slice(0, 2);
-  const keys = groqKeys(env).slice(0, 2);
+  const keys = (await liveKeys(env, groqKeyList(env))).slice(0, 2);
   let last = 'groq_failed';
   for (const model of models) {
-    for (const key of keys) {
+    for (const [gid, key] of keys) {
       const t = timeoutSignal(4000); // سريع: لو ضرب 429 نروح لمزوّد تاني بدل ما نحرق مهلة الرد
       try {
         const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -283,6 +345,7 @@ async function callGroq(env, messages, opts = {}) {
         if (!res.ok) {
           // مفتاح بايظ أو حد معدّل: نكمّل على المفتاح/الموديل اللي بعده، مش نوقف السلسلة
           if (res.status === 401 || res.status === 403) BAD_GROQ_KEYS.add(key);
+          if (res.status === 429) await markKeyDead(env, gid, 'groq_429');
           last = `groq_${res.status}`;
           continue;
         }
@@ -455,8 +518,9 @@ async function callGemini(env, messages) {
     .filter((m) => m.role !== 'system')
     .map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
   const models = env.GEMINI_MODEL ? [env.GEMINI_MODEL] : GEMINI_MODELS;
+  const gkeys = await liveKeys(env, geminiKeyList(env));
   for (const model of models) {
-  for (const key of geminiKeys(env)) {
+  for (const [kid, key] of gkeys) {
   const t = timeoutSignal(4500);
   try {
     const res = await fetch(
@@ -480,6 +544,8 @@ async function callGemini(env, messages) {
     );
     if (!res.ok) {
       last = `gemini_${res.status}`;
+      // 429 = كوتة المفتاح خلصت: علّمه لبكرة وروح على اللي بعده
+      if (res.status === 429 || res.status === 403) await markKeyDead(env, kid, `gemini_${res.status}`);
       continue; // 404 موديل مش موجود / 429 كوتة: نجرب مفتاح أو موديل تاني
     }
     const body = await res.json();

@@ -454,3 +454,11 @@ CREATE TABLE IF NOT EXISTS msg_text (
   at         TEXT NOT NULL,
   PRIMARY KEY (chat_id, message_id)
 );
+
+-- ٢٠٢٦-١٢-٢٩ · حالة مفاتيح المزوّدين: مفتاح خلصت كوتته بيتعلّم لبكرة.
+CREATE TABLE IF NOT EXISTS key_state (
+  key_id          TEXT PRIMARY KEY,
+  exhausted_until TEXT,
+  reason          TEXT,
+  at              TEXT NOT NULL
+);
