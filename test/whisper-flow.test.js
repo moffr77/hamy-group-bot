@@ -42,12 +42,34 @@ test('همسة بالنص: رسالة في الجروب من غير النص + �
   assert.match(JSON.stringify(last.body.reply_markup || {}), /رؤية الهمسة/);
 });
 
-// 2026-12-29 · محمد: «همس» لوحدها = صفر رسايل في الجروب.
-test('همس لوحدها: صفر رسايل في الجروب', async () => {
-  const { env, calls, chat } = await scene();
-  const before = calls.length;
+// 2026-12-29 · محمد (تصميم ويندا): «همس» لوحدها = سطر واحد + خانة كتابة، وبعد الكتابة
+// الخانة ورسالة العضو بيتشالوا فورًا، والنص بيبان لصاحبه بس.
+test('همس لوحدها: خانة كتابة، وبعد النص الخانة والرسالة بيتشالوا والكارت بينزل', async () => {
+  const { env, calls, db, chat } = await scene();
+  let before = calls.length;
   await send(env, chat, SENDER, 'همسه', replyTo(TARGET));
-  assert.equal(sent(calls.slice(before), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat)).length, 0, 'ظهرت رسالة في الجروب');
+  const prompt = sent(calls.slice(before), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat));
+  assert.equal(prompt.length, 1, 'لازم سطر واحد بس في الجروب');
+  assert.equal(prompt[0].body.reply_markup?.force_reply, true, 'مفيش خانة كتابة');
+  const promptId = 777;
+  // العضو كتب الهمسة كرد على الخانة
+  before = calls.length;
+  await handleUpdate(env, {
+    update_id: ++n,
+    message: {
+      message_id: 888, date: 1, chat: { id: chat, type: 'supergroup', title: 'x' },
+      from: { id: SENDER, first_name: 'عضو' + SENDER }, text: 'الكلام السري',
+      reply_to_message: { message_id: promptId, from: { id: 1, is_bot: true }, text: 'همسة' },
+    },
+  });
+  const del = sent(calls.slice(before), 'deleteMessage').map((c) => String(c.body.message_id));
+  assert.ok(del.includes('888'), 'رسالة العضو ماتشالتش');
+  const card = sent(calls.slice(before), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat));
+  assert.ok(card.length >= 1, 'كارت الهمسة مانزلش');
+  assert.doesNotMatch(String(card.at(-1).body.text), /الكلام السري/, 'النص ظاهر في الجروب!');
+  assert.match(JSON.stringify(card.at(-1).body.reply_markup || {}), /رؤية الهمسة/);
+  const row = db.prepare('SELECT body FROM whispers ORDER BY created_at DESC LIMIT 1').get();
+  assert.equal(row.body, 'الكلام السري');
 });
 
 

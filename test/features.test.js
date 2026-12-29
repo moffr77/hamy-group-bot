@@ -47,8 +47,8 @@ test('whisper works in a fresh group with no setup, and an admin can still close
   assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /مقفولة/);
 });
 
-// 2026-12-29 · محمد: مفيش force_reply في الجروب — «همس» لوحدها سكوت.
-test('«همس» لوحدها مابتعملش أي حاجة في الجروب', async () => {
+// 2026-12-29 · محمد (تصميم ويندا): «همس» لوحدها = سطر واحد + خانة كتابة، ومفيش نص في الجروب.
+test('«همس» لوحدها بتنزّل سطر واحد وخانة كتابة بس', async () => {
   const { env, calls } = makeEnv();
   const chat = uniqueChat();
   const settings = await getSettings(env, chat);
@@ -59,7 +59,11 @@ test('«همس» لوحدها مابتعملش أي حاجة في الجروب',
     msg(chat, OWNER, 'همسه', { reply_to_message: { from: { id: 900, first_name: 'سارة' }, text: 'كلام مش بتاعي' } }),
     settings,
   );
-  assert.equal(sent(calls.slice(before), 'sendMessage').filter((m) => m.body?.chat_id === chat).length, 0, 'ظهرت رسالة في الجروب');
+  const out = sent(calls.slice(before), 'sendMessage').filter((m) => m.body?.chat_id === chat);
+  assert.equal(out.length, 1, 'لازم رسالة واحدة بس (السطر + الخانة)');
+  assert.match(String(out[0].body.text), /همسة لـ/);
+  assert.doesNotMatch(String(out[0].body.text), /كلام مش بتاعي/, 'نص الرسالة المردود عليها ظهر');
+  assert.equal(out[0].body.reply_markup?.force_reply, true, 'مفيش خانة كتابة');
 });
 
 

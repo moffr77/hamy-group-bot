@@ -1882,9 +1882,21 @@ export async function beginWhisper(env, message, settings) {
     [id, chatId, message.from.id, target.id, inline || DRAFT, name, new Date().toISOString()],
   );
   if (!inline) {
-    // 2026-12-29 · محمد: مفيش خانة كتابة ولا برومبت في الجروب — «همس» لوحدها = سكوت.
-    await run(env, 'DELETE FROM whispers WHERE id = ?', [id]).catch(() => null);
-    return { ok: true, silent: true };
+    // 2026-12-29 · محمد (تصميم ويندا بالنص): «همس» لوحدها بتنزّل **سطر واحد** + خانة كتابة
+    // صغيرة (force_reply). النص مش مكتوب في الجروب، والرسالة والخانة بيتشالوا أول ما يكتب.
+    const prompt = await sendMessage(env, chatId, `🔒 <b>همسة لـ ${escapeHtml(name)}</b>`, {
+      reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true },
+      reply_markup: { force_reply: true, selective: true, input_field_placeholder: '✍️ امسك هنا' },
+    }).catch(() => null);
+    const mid = prompt?.result?.message_id;
+    if (!mid) {
+      await run(env, 'DELETE FROM whispers WHERE id = ?', [id]).catch(() => null);
+      return { ok: false };
+    }
+    const setState = (k, v) => run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [k, v, new Date().toISOString()]).catch(() => null);
+    await setState(`wpend:${chatId}:${message.from.id}`, id);
+    await setState(`wprompt:${chatId}:${message.from.id}`, String(mid));
+    return prompt;
   }
   {
     const row = { id, chat_id: chatId, from_id: message.from.id, to_id: target.id, body: inline, to_name: name, from_name: displayName(message.from) };
@@ -2463,6 +2475,15 @@ export async function fillWhisper(env, message, id) {
   const body = String(messageText(message) || '').trim().slice(0, 1000);
   if (!body) return false;
   await run(env, 'UPDATE whispers SET body = ? WHERE id = ?', [body, id]).catch(() => {});
+  // 2026-12-29 · محمد: رسالة الخانة ورسالة العضو بيتشالوا **فورًا** بعد الكتابة.
+  {
+    const chatId = message.chat?.id;
+    const key = `wprompt:${chatId}:${message.from.id}`;
+    const pr = await first(env, 'SELECT value FROM state WHERE key = ?', [key]).catch(() => null);
+    if (pr?.value) await deleteMessage(env, chatId, pr.value).catch(() => null);
+    await run(env, 'DELETE FROM state WHERE key = ?', [key]).catch(() => null);
+    if (message.message_id) await deleteMessage(env, chatId, message.message_id).catch(() => null);
+  }
   // ٢٠٢٦-١٢-٢٩ · الهمسة بتتبعت في الجروب نفسه، والمُرسِل بياخد تأكيد في نفس الجروب.
   await deliverWhisper(env, { ...row, body, from_name: message.from.first_name || String(message.from.id) });
   return true;
