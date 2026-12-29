@@ -721,7 +721,8 @@ export default {
       // ٢٠٢٦-١٢-٢٩ · تنزيل كارت نجم في جروب الاختبار للتأكد إنه بينزل بصورة وأزرار.
       if (url.searchParams.get('drop')) {
         const chatId = Number(url.searchParams.get('drop'));
-        const started = await startDrop(env, chatId).catch((e) => ({ error: String(e).slice(0, 120) }));
+        const cardId = url.searchParams.get('card') || null;
+        const started = await startDrop(env, chatId, { cardId }).catch((e) => ({ error: String(e).slice(0, 120) }));
         return new Response(JSON.stringify({ chat_id: chatId, started }), { headers: { 'content-type': 'application/json' } });
       }
 

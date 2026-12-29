@@ -97,7 +97,7 @@ test('الكارت بينزل من غير اسم النجم — تصنيف وح�
   assert.equal(started.card.name, 'محمد صلاح');
   const sent = calls.find((c) => c.method === 'sendPhoto');
   assert.ok(sent, 'مفيش كارت بصورة نزل');
-  assert.ok(sent.body.photo && sent.body.photo.size > 500, 'الصورة مش جاهزة');
+  assert.ok(typeof sent.body.photo === 'string' && sent.body.photo.includes('wsrv.nl'), 'الصورة مش جاهزة');
   assert.ok(!String(sent.body.caption).includes('محمد صلاح'), 'الاسم اتكشف في الكارت');
   assert.match(String(sent.body.caption), /اسطوري/);
   assert.match(String(sent.body.caption), /لاعب كورة/);

@@ -14,6 +14,19 @@ export function makeEnv({ maxGroups = 70, owner = 1, admins = [], channel = null
   const calls = [];
 
   globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    // صور الكروت: ويكيبيديا + الـproxy اللي بيشوّشها. الاختبار مش بينزّل صور حقيقية.
+    if (u.includes('wikipedia.org')) {
+      return {
+        ok: true,
+        json: async () => ({
+          type: 'standard',
+          thumbnail: { source: 'https://upload.wikimedia.org/fake.jpg/330px-fake.jpg' },
+          query: { search: [{ title: 'اسم' }] },
+        }),
+      };
+    }
+    if (u.includes('wsrv.nl')) return { ok: true, arrayBuffer: async () => new ArrayBuffer(2048), json: async () => ({}) };
     const method = String(url).split('/').pop();
     let body = {};
     if (init.body && typeof init.body.entries === 'function') {

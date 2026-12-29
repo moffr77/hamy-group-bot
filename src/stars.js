@@ -8,7 +8,6 @@ import { all, first, run, getSettings } from './store.js';
 import { displayName, escapeHtml, mention, menuKey, messageCount, messageText } from './text.js';
 import { ar } from './voice.js';
 import { RULE } from './theme.js';
-import { cardImage } from './cardimage.js';
 
 const q = (env, sql, p = []) => all(env, sql, p).catch(() => []);
 const one = (env, sql, p = []) => first(env, sql, p).catch(() => null);
@@ -227,6 +226,49 @@ function nextGap(rng = Math.random) {
 }
 
 /** ينزّل كارت دلوقتي. cardId للتجربة، وسيبها فاضية في الشغل العادي. */
+// ٢٠٢٦-١٢-٢٩ · صورة اللاعب: من ويكيبيديا (ترخيص حر) ومشوّشة قبل ما تنزل،
+// عشان الاسم مايبانش من الوش. اللينك بيتكاش في KV عشان مانسألش ويكيبيديا كل كارت.
+const PHOTO_BLUR = 18;
+
+async function wikiPhoto(env, name) {
+  const cacheKey = `photo:${name}`;
+  try {
+    const hit = await env.SETTINGS.get(cacheKey);
+    if (hit) return hit === 'none' ? null : hit;
+  } catch {}
+
+  const summary = async (title) => {
+    const r = await fetch(
+      `https://ar.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`,
+      { headers: { accept: 'application/json' } },
+    ).catch(() => null);
+    if (!r || !r.ok) return null;
+    const j = await r.json().catch(() => null);
+    if (!j || j.type === 'disambiguation') return null;
+    return j.thumbnail?.source || j.originalimage?.source || null;
+  };
+
+  let src = await summary(name);
+  if (!src) {
+    // صفحات التوضيح (زي «أم كلثوم») بتحتاج بحث الأول.
+    const r = await fetch(
+      `https://ar.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=1&srsearch=${encodeURIComponent(name)}`,
+      { headers: { accept: 'application/json' } },
+    ).catch(() => null);
+    const j = r ? await r.json().catch(() => null) : null;
+    const first = j?.query?.search?.[0]?.title;
+    if (first && first !== name) src = await summary(first);
+  }
+
+  const url = src
+    ? `https://wsrv.nl/?url=${encodeURIComponent(src)}&w=480&h=480&fit=cover&blur=${PHOTO_BLUR}&output=png`
+    : null;
+  try {
+    await env.SETTINGS.put(cacheKey, url || 'none', { expirationTtl: 30 * 24 * 3600 });
+  } catch {}
+  return url;
+}
+
 // أزرار الكارت: ليبلات حقيقية بدل ما الكارت ينزل من غير أي زرار مفهوم.
 const DROP_KEYBOARD = {
   inline_keyboard: [
@@ -242,20 +284,26 @@ const DROP_KEYBOARD = {
 export async function startDrop(env, chatId, { cardId = null, now = Date.now(), rng = Math.random } = {}) {
   const card = cardId ? cardById(cardId) : pickCard(rng);
   if (!card) return null;
-  // ٢٠٢٦-١٢-٢٩ · الكارت بينزل بصورة. لو الصورة مش جاهزة أو فشلت، مش بنبعت كارت ناقص.
-  const img = await cardImage({ rarity: card.rarity, letters: lettersOf(card.name) }).catch(() => null);
-  if (!img) return null;
-  const sent = await sendPhoto(env, chatId, img, dropText(card, 0), DROP_KEYBOARD).catch(() => null);
+  // ٢٠٢٦-١٢-٢٩ · الكارت بينزل بصورة لاعب حقيقية مشوّشة. مفيش صورة = مفيش كارت:
+  // بنجرّب كروت تانية بدل ما ننزّل كارت من غير صورة.
+  let photo = await wikiPhoto(env, card.name).catch(() => null);
+  let chosen = card;
+  for (let i = 0; i < 3 && !photo; i += 1) {
+    chosen = pickCard(rng);
+    photo = await wikiPhoto(env, chosen.name).catch(() => null);
+  }
+  if (!photo) return null;
+  const sent = await sendPhoto(env, chatId, photo, dropText(chosen, 0), DROP_KEYBOARD).catch(() => null);
   if (!sent?.ok) return null;
   const messageId = sent?.result?.message_id ?? null;
   const dropId = `d${now.toString(36)}${Math.floor(rng() * 1e6).toString(36)}`;
   await w(
     env,
     'INSERT OR REPLACE INTO card_drops (chat_id, drop_id, card_id, created_at, expires_at, hint_stage, message_id) VALUES (?, ?, ?, ?, ?, 0, ?)',
-    [String(chatId), dropId, card.id, iso(now), iso(now + WINDOW_MS), messageId],
+    [String(chatId), dropId, chosen.id, iso(now), iso(now + WINDOW_MS), messageId],
   );
   await setNextDrop(env, chatId, now + nextGap(rng));
-  return { card, dropId, messageId };
+  return { card: chosen, dropId, messageId };
 }
 
 async function closeDrop(env, drop, { winner = null, now = Date.now() } = {}) {
