@@ -368,7 +368,7 @@ export async function checkCardAnswer(env, message, { now = Date.now() } = {}) {
 // ---------------- الكرون ----------------
 
 /** كل دقيقة: تلميحات متدرجة، قفل المنتهي، ونزول كارت جديد لو وقته جه. */
-export async function cardsTick(env, { now = Date.now(), rng = Math.random } = {}) {
+export async function cardsTick(env, { now = Date.now(), rng = Math.random, only = null } = {}) {
   // ١) الكروت المفتوحة: تلميح جديد أو قفل. استعلام واحد لكل الجروبات،
   //    عشان الكرون ده بيشتغل كل دقيقة ومش حملة على D1.
   const open = await q(env, 'SELECT * FROM card_drops WHERE closed_at IS NULL ORDER BY created_at ASC LIMIT 10');
@@ -395,6 +395,11 @@ export async function cardsTick(env, { now = Date.now(), rng = Math.random } = {
   );
   for (const row of due) {
     const chatId = Number(row.chat_id);
+    // وقت إيقاف البوستات: جروب الاختبار بس هو اللي بياخد كروت.
+    if (only && !only.has(String(chatId))) {
+      await setNextDrop(env, chatId, now + 6 * 3600 * 1000);
+      continue;
+    }
     const settings = await getSettings(env, chatId).catch(() => null);
     if (!settings?.games?.enabled) {
       // الألعاب مقفولة: منسيبش الجروب في الطابور كل دقيقة.
