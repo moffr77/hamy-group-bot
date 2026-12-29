@@ -38,6 +38,7 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 SEM = threading.Semaphore(MAX_CONCURRENT)
 STARTED = time.time()
 STATE = {"cookies_entries": 0, "logged_in": None, "checked_at": None}
+BUILD = "2026-12-29-dry2"
 
 
 # ---------------------------------------------------------------- cookies
@@ -292,6 +293,7 @@ class Handler(BaseHTTPRequestHandler):
                 "ffmpeg": bool(shutil.which("ffmpeg")),
                 "deno": bool(shutil.which("deno")),
                 "telegram_token": bool(TG_TOKEN),
+                "build": BUILD,
             })
         return self._json(404, {"ok": False, "error": "not_found"})
 
