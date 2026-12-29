@@ -2435,6 +2435,15 @@ async function openCardCallback(env, cb, kind) {
   const messageId = cb.message?.message_id;
   const isPhoto = Boolean(cb.message?.photo);
   const user = cb.from;
+  // 2026-12-29 · محمد: كلام البوت في الجروبات مقفول — زرار «اسأل» في الجروب مايفضلش
+  // يودّي على فراغ. بنقوله إن الذكاء في الخاص بس ونديله لينك مباشر للخاص.
+  if (kind === 'ai' && cb.message?.chat?.type !== 'private' && !(await aiGroupsOn(env))) {
+    const botUser = String(env.BOT_USERNAME || 'HamyGroupBot');
+    await answerCallback(env, cb.id, '');
+    return sendMessage(env, chatId, '🤖 الذكاء الصناعي بقى في الخاص بس — افتح البوت في الخاص واكتب سؤالك هناك.', {
+      reply_markup: { inline_keyboard: [[{ text: 'افتح الخاص', url: `https://t.me/${botUser}?start=menu` }]] },
+    });
+  }
   // مواقيت الصلاة / أذكار / حديث اليوم من الأزرار
   if (kind === 'salah' || kind === 'athkar' || kind === 'hadith') {
     const { prayerTimes, athkarOfDay, hadithOfDay } = await import('./islamic.js');

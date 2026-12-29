@@ -58,3 +58,22 @@ test('الأوامر شغالة والذكاء مقفول', async () => {
   await handleUpdate(env, group(chat, 'نقاطي'));
   assert.ok(groupMsgs(calls.slice(b), chat).length >= 1, 'الأمر ماشتغلش');
 });
+
+// 2026-12-29 · زرار «اسأل» في الجروب مش يودّي على فراغ: بيقول إن الذكاء في الخاص بس.
+test('زرار «اسأل» في الجروب بيقول إن الذكاء في الخاص بس', async () => {
+  const { env, calls, chat } = await scene();
+  const b = calls.length;
+  await handleUpdate(env, {
+    update_id: ++n,
+    callback_query: {
+      id: 'cb-ai',
+      from: { id: MEMBER, first_name: 'عضو' },
+      data: 'c:ai',
+      message: { message_id: 30, chat: { id: chat, type: 'supergroup' } },
+    },
+  });
+  const out = sent(calls.slice(b), 'sendMessage').map((c) => String(c.body.text || '')).join(' | ');
+  assert.match(out, /في الخاص بس/, `الزرار مش بيوضّح: ${out}`);
+  const kb = sent(calls.slice(b), 'sendMessage').at(-1)?.body.reply_markup?.inline_keyboard?.flat() || [];
+  assert.ok(kb.some((x) => String(x.url || '').includes('t.me/')), 'مفيش لينك للخاص');
+});
