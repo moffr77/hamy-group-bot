@@ -583,25 +583,34 @@ async function callGemini(env, messages, opts = {}) {
   for (const [kid, key] of gkeys) {
   const t = timeoutSignal(4500);
   try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
-      {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
+    const payload = {
+      systemInstruction: { parts: [{ text: system }] },
+      contents,
+      // 2026-12-29 · موديلات Gemini 2.5 بتفكر بصوت عالي وبتسرّب التفكير في النص
+      // («self-correction:»، «(silence)»). بنقفل التفكير وبناخد ٧٠٠ توكن.
+      generationConfig: {
+        temperature: 0.65,
+        maxOutputTokens: 700,
+        thinkingConfig: { thinkingBudget: 0 },
+      },
+    };
+    const post = (body) =>
+      fetch(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: system }] },
-          contents,
-          // 2026-12-29 · موديلات Gemini 2.5 بتفكر بصوت عالي وبتسرّب التفكير في النص
-          // («self-correction:»، «(silence)»). بنقفل التفكير وبناخد ١٥٠ توكن بس.
-          generationConfig: {
-            temperature: 0.65,
-            maxOutputTokens: 700,
-            thinkingConfig: { thinkingBudget: 0 },
-          },
-        }),
+        body: JSON.stringify(body),
         signal: t.signal,
-      },
-    );
+      });
+    let res = await post(payload);
+    // ٢٠٢٦-١٢-٢٩ · gemma-4 بترفض thinkingConfig بـ400. بنعيد الطلب من غيره
+    // بدل ما نرمي الموديل اللي حصته ١٤٤٠٠ في اليوم.
+    if (res.status === 400) {
+      const plain = { ...payload, generationConfig: { ...payload.generationConfig } };
+      delete plain.generationConfig.thinkingConfig;
+      const retry = await post(plain);
+      if (retry.ok) res = retry;
+    }
     if (!res.ok) {
       last = `gemini_${res.status}`;
       // ٢٠٢٦-١٢-٢٩ · 404 = الموديل مش موجود خالص، فمفيش فايدة نجرّبه بكل مفتاح.
