@@ -597,3 +597,11 @@ CREATE TABLE IF NOT EXISTS deen_games (
   answer   TEXT NOT NULL,
   at       TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS riddle_games (
+  chat_id TEXT PRIMARY KEY,
+  idx     INTEGER NOT NULL,
+  q       TEXT NOT NULL,
+  a       TEXT NOT NULL,
+  at      TEXT NOT NULL
+);
