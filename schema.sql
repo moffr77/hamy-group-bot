@@ -462,3 +462,15 @@ CREATE TABLE IF NOT EXISTS key_state (
   reason          TEXT,
   at              TEXT NOT NULL
 );
+
+-- ٢٠٢٦-١٢-٢٩ · ذاكرة محادثة الجروب (آخر ١٠٠ رسالة، احتفاظ ٧ أيام).
+CREATE TABLE IF NOT EXISTS chat_memory (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  chat_id INTEGER NOT NULL,
+  user_id INTEGER,
+  name    TEXT,
+  role    TEXT NOT NULL,
+  text    TEXT NOT NULL,
+  ts      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS chat_memory_chat_ts ON chat_memory (chat_id, ts DESC);

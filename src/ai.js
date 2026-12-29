@@ -1223,14 +1223,62 @@ export async function trimChat(env, chatId, userId) {
   );
 }
 
-async function remember(env, chatId, userId, role, text) {
+async function remember(env, chatId, userId, role, text, name = '') {
   await run(env, 'INSERT INTO ai_chat (chat_id, user_id, role, text, ts) VALUES (?, ?, ?, ?, ?)', [
     chatId,
     userId,
     role,
     String(text).slice(0, 800),
     new Date().toISOString(),
-  ]);
+  ]).catch(() => {});
+  await run(env, 'INSERT INTO chat_memory (chat_id, user_id, name, role, text, ts) VALUES (?, ?, ?, ?, ?, ?)', [
+    chatId,
+    userId,
+    String(name || '').slice(0, 60),
+    role,
+    String(text).slice(0, 500),
+    new Date().toISOString(),
+  ]).catch(() => {});
+}
+
+// ---------------- ذاكرة المحادثة: آخر ١٠٠ رسالة في الجروب ----------------
+export const MEMORY_ROWS = 100;
+export const MEMORY_TOKENS = 4000; // سقف تقريبي للتاريخ
+const MEMORY_TTL_MS = 30 * 1000;
+const memCache = new Map(); // chatId -> {at, lines}
+
+/** آخر رسايل الجروب في استعلام واحد مفهرس — الأحدث الأول، وبعدين بنقلبهم. */
+export async function groupHistory(env, chatId, now = Date.now()) {
+  const hit = memCache.get(String(chatId));
+  if (hit && now - hit.at < MEMORY_TTL_MS) return hit.lines;
+  const rows = await all(
+    env,
+    'SELECT name, user_id, role, text, ts FROM chat_memory WHERE chat_id = ? ORDER BY ts DESC, id DESC LIMIT ?',
+    [chatId, MEMORY_ROWS],
+  ).catch(() => []);
+  const lines = rows
+    .slice()
+    .reverse()
+    .map((r) => `${r.role === 'assistant' ? 'Cyborg' : (r.name || `عضو${r.user_id || ''}`)}: ${String(r.text || '').replace(/\s+/g, ' ').trim()}`)
+    .filter((l) => l.length > 6);
+  // سقف التوكنز: بناخد الأحدث لحد ما نوصل السقف (٤ حروف ≈ توكن)
+  let total = 0;
+  const kept = [];
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const cost = Math.ceil(lines[i].length / 4);
+    if (total + cost > MEMORY_TOKENS) break;
+    total += cost;
+    kept.unshift(lines[i]);
+  }
+  memCache.set(String(chatId), { at: now, lines: kept });
+  if (memCache.size > 500) memCache.clear();
+  return kept;
+}
+
+/** تنظيف الذاكرة بعد ٧ أيام (بيتنادى من الكرون). */
+export async function pruneMemory(env, now = new Date()) {
+  const cutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  return run(env, 'DELETE FROM chat_memory WHERE ts < ?', [cutoff]).catch(() => false);
 }
 
 // ---------------- حواجز: أوامر القائمة والمواضيع الحساسة ----------------
@@ -1456,7 +1504,8 @@ export async function answerQuestion(env, message, question, { context = '' } = 
 
   // ٢٠٢٦-١٢-٢٨ · مفيش تاريخ محادثة في الجروب: كان بيخلي البوت يرد على سؤال قديم.
   // السياق = الرسالة الحالية + اللي بيرد عليه بس.
-  const history = [];
+  // ٢٠٢٦-١٢-٢٩ · ذاكرة الجروب: آخر ١٠٠ رسالة (مش بس اللي مع نفس العضو).
+  const history = await groupHistory(env, chatId).catch(() => []);
   const lookup = needsLookup(question) ? await wikiContext(question).catch(() => '') : '';
   const ctxParts = [];
   if (person) ctxParts.push(`اللي بتكلمه دلوقتي: ${person}`);
@@ -1477,16 +1526,18 @@ export async function answerQuestion(env, message, question, { context = '' } = 
   if (history.length) {
     ctxParts.push(`آخر رسايل المحادثة:\n${history.map((h) => `${h.role === 'user' ? 'المستخدم' : 'انت'}: ${h.text}`).join('\n')}`);
   }
-  if (context) ctxParts.push(`المستخدم بيرد على رسالتك السابقة: ${context}`);
+  // اللي بيرد عليه الأول — أهم حاجة للفهم.
   const target = message.reply_to_message;
-  if (target && !target.from?.is_bot && String(target.from?.id) !== String(user.id)) {
-    const who = String(target.from?.first_name || 'حد');
+  if (target) {
+    const who = String(target.from?.first_name || (target.from?.is_bot ? 'Cyborg' : 'حد'));
     const said = String(target.text || target.caption || '').slice(0, 300);
-    if (said) ctxParts.push(`المستخدم بيرد على رسالة من ${who}: «${said}» — لو بيسأل عن "هو" أو "ده" أو "اللي قال" فهو يقصد ${who}.`);
+    if (said) ctxParts.push(`الرسالة اللي بيتكلم عنها دلوقتي — من ${who}: «${said}»`);
   }
+  if (context) ctxParts.push(`المستخدم بيرد على رسالتك السابقة: ${context}`);
+  if (history.length) ctxParts.push(`آخر رسايل الجروب (الاسم: الكلام) — استخدمها لو السؤال محتاج سياق، ومتكررهاش:\n${history.join('\n')}`);
   const fullContext = ctxParts.join('\n\n');
 
-  await remember(env, chatId, user.id, 'user', question).catch(() => {});
+  await remember(env, chatId, user.id, 'user', question, user.first_name || '').catch(() => {});
   // لو الرسالة فيها ضمير: بنحط المرجع في نص السؤال نفسه، مش في بلوك سياق ممكن يتطنّش
   const asked = refsBlock.resolved
     ? `${francoToArabic(question)}\n\n(الرسالة دي بتسأل عن: ${refsBlock.resolved}${refsBlock.note ? ` — ${refsBlock.note}` : ''}. رد عنه هو بالتحديد، وابتدئ باسمه، ومتسألوش مين.)`

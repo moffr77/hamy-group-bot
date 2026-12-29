@@ -16,7 +16,7 @@ import { isChatAdmin } from './admins.js';
 import { expireGames, expireGameLog } from './gamestate.js';
 import { awardMessageXp, drainReminders } from './extra.js';
 import { fillWhisper } from './features.js';
-import { aiProvider, cleanupAiUsage, groupQuestion, handleAiGroup, handleMemoryCommand, handleReaction, probeModel } from './ai.js';
+import { aiProvider, cleanupAiUsage, groupQuestion, handleAiGroup, handleMemoryCommand, handleReaction, probeModel, pruneMemory } from './ai.js';
 import { autoVoice, handleVoiceRequest, warnVoice } from './tts.js';
 import { handleGroupHumor } from './ai.js';
 import { handleBotRequest } from './requests.js';
@@ -772,6 +772,7 @@ export default {
     ctx.waitUntil(cronTask(env, 'cleanup', cleanup(env)));
     // سجل الرسايل بيتنضف من اللي عدّى ٤٨ ساعة — تيليجرام مش بيسمح بمسحه بعد كده أصلًا.
     ctx.waitUntil(cronTask(env, 'msg_log', pruneLog(env)));
+    ctx.waitUntil(cronTask(env, 'chat_memory', pruneMemory(env)));
     ctx.waitUntil(cronTask(env, 'downloads', import('./download.js').then((m) => m.cleanupDownloads(env))));
     ctx.waitUntil(cronTask(env, 'daily', runDaily(env)));
     ctx.waitUntil(cronTask(env, 'games', expireGames(env)));
