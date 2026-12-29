@@ -1,6 +1,6 @@
 // Cyborg — بوت جروبات مستقل: Worker منفصل، توكن منفصل، تخزين منفصل.
 import { call, setWebhook, getWebhookInfo, getMe, sendMessage, sendPhoto, leaveChat, deleteMessage, answerCallback, editMessage } from './tg.js';
-import { budget, first, all, getSettings, registerGroup, deactivateGroup, touchMember, rememberUser, addPoints, run, dbStatus, seenRecently, markSeen, cleanupState, noteHandlerError, bumpCommand, commandStats } from './store.js';
+import { budget, first, all, getSettings, registerGroup, deactivateGroup, touchMember, rememberUser, addPoints, run, dbStatus, seenRecently, markSeen, cleanupState, noteHandlerError, bumpCommand, commandStats, autoPostPaused} from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
 import { displayName, escapeHtml, floodKey, messageText, normalise } from './text.js';
 import { sendMainCard, sendWelcome } from './features.js';
@@ -745,6 +745,16 @@ export default {
         return new Response(JSON.stringify({ name, photo, sent: sent && { ok: sent.ok, error: sent.error } }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // ٢٠٢٦-١٢-٢٩ · مفتاح البوستات التلقائية: ?autopost=off | on | status
+      if (url.searchParams.get('autopost')) {
+        const v = String(url.searchParams.get('autopost'));
+        if (v === 'off' || v === 'on') {
+          await run(env, "INSERT INTO config (key, value) VALUES ('autopost:paused', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [v === 'off' ? '1' : '0']).catch(() => null);
+        }
+        const pausedNow = await autoPostPaused(env).catch(() => true);
+        return new Response(JSON.stringify({ paused: pausedNow }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // ٢٠٢٦-١٢-٢٩ · زرار «افتح التطبيق» في بروفايل البوت (OPEN APP) — من غير BotFather.
       // setChatMenuButton متاحة للبوت نفسه، فمش محتاجين حساب محمد.
       if (url.searchParams.get('menubtn')) {
@@ -888,16 +898,16 @@ export default {
     // من غير الفصل ده، كل مهمة كانت بتتنفذ مرتين في الدقيقة اللي بتوافق الاتنين
     // (زي السؤال التلقائي اللي نزل مرتين في نفس الدقيقة).
     if (event.cron === '* * * * *') {
-      ctx.waitUntil(cronTask(env, 'posts', import('./publish.js').then((m) => m.sendDue(env))));
-      ctx.waitUntil(cronTask(env, 'feed', import('./publish.js').then((m) => m.feedTask(env))));
-      // الأسئلة اللي وقتها خلص: بنقفلها ونكتب الإجابة الصح.
+      const paused = await autoPostPaused(env).catch(() => true);
+      // وقت الإيقاف: بنقفل الألعاب/الأسئلة المنتهية بس، ومفيش أي بوست جديد.
       ctx.waitUntil(cronTask(env, 'quiz_timeout', import('./autoquiz.js').then((m) => m.closeExpiredCards(env))));
-      // نفس الحكاية لألعاب الأرينا اللي ليها تايمر (سؤال / صح-غلط).
       ctx.waitUntil(cronTask(env, 'game_timeout', import('./gamestate.js').then((m) => m.gameTimeout(env))));
-      // طلبات «يوت»: بنشوف لو الـworkflow خلّص وبنبعت الأغنية.
       ctx.waitUntil(cronTask(env, 'audio', pollAudioJobs(env)));
-      // كروت النجوم: تلميح أول حرف وآخر حرف، قفل المنتهي، ونزول كارت جديد.
-      ctx.waitUntil(cronTask(env, 'cards', cardsTick(env)));
+      if (!paused) {
+        ctx.waitUntil(cronTask(env, 'posts', import('./publish.js').then((m) => m.sendDue(env))));
+        ctx.waitUntil(cronTask(env, 'feed', import('./publish.js').then((m) => m.feedTask(env))));
+        ctx.waitUntil(cronTask(env, 'cards', cardsTick(env)));
+      }
       return;
     }
     // النشر المجدول مش هنا: كرون الدقيقة الواحدة هو المسؤول عنه، والاستدعاء التاني
@@ -911,7 +921,17 @@ export default {
     ctx.waitUntil(cronTask(env, 'msg_log', pruneLog(env)));
     ctx.waitUntil(cronTask(env, 'chat_memory', pruneMemory(env)));
     ctx.waitUntil(cronTask(env, 'downloads', import('./download.js').then((m) => m.cleanupDownloads(env))));
-    ctx.waitUntil(cronTask(env, 'daily', runDaily(env)));
+    const paused5 = await autoPostPaused(env).catch(() => true);
+    if (!paused5) {
+      ctx.waitUntil(cronTask(env, 'daily', runDaily(env)));
+        ctx.waitUntil(cronTask(env, 'cup', cupTick(env)));
+      ctx.waitUntil(cronTask(env, 'kings', kingsTick(env)));
+      ctx.waitUntil(cronTask(env, 'titles', titlesTick(env)));
+      ctx.waitUntil(cronTask(env, 'challenge', import('./challenge.js').then((m) => m.challengeTick(env))));
+      if (when.getUTCMinutes() % 10 === 0) {
+        ctx.waitUntil(cronTask(env, 'autoquiz', import('./autoquiz.js').then((m) => m.runAutoQuiz(env))));
+      }
+    }
     ctx.waitUntil(cronTask(env, 'games', expireGames(env)));
     ctx.waitUntil(cronTask(env, 'game_log', expireGameLog(env)));
     // تذكير الصلاة على النبي ﷺ — بيتشيك كل دورة وبيبعت لما الـ١٧ ساعة تخلص

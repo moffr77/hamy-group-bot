@@ -484,3 +484,15 @@ export async function userNamesFor(env, userId) {
   const row = await first(env, 'SELECT username, first_name FROM known_users WHERE user_id = ?', [userId]).catch(() => null);
   return row || null;
 }
+
+// ٢٠٢٦-١٢-٢٩ · مفتاح إيقاف كل البوستات التلقائية (نجم · ألعاب · أسئلة · تذكيرات · كأس · ألقاب).
+// الافتراضي = مقفول. محمد قال: «متبعتش في الكبير حاجه دلوقتي».
+// يترجع بـ: config key 'autopost:paused' = '0'.
+export async function autoPostPaused(env) {
+  const row = await first(env, "SELECT value FROM config WHERE key = 'autopost:paused'").catch(() => null);
+  if (!row) return true; // مفيش صف = مقفول
+  return String(row.value) !== '0';
+}
+
+/** الجروبات المسموح فيها بالبوست التلقائي وقت الإيقاف (جروب الاختبار بس). */
+export const AUTO_POST_ALLOW = new Set(['-1005903404886']);

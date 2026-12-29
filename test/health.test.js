@@ -99,6 +99,8 @@ test('الكرون بيسجّل نبضه في D1 كل دورة', async () => {
 test('بعد دورة كرون، /health بيبان فيه نتيجة كل مهمة', async () => {
   const { default: worker } = await import('../src/index.js');
   const { env } = makeEnv();
+  // ٢٠٢٦-١٢-٢٩ · البوستات التلقائية مقفولة افتراضيًا — الاختبار بيفتحها عشان يقيس المهام.
+  await run(env, "INSERT OR REPLACE INTO config (key, value) VALUES ('autopost:paused', '0')", []);
   // وقت قريب من دلوقتي (دقيقة من مضاعفات العشرة) عشان النبض ما يبانش قديم في الاختبار
   const t = new Date();
   t.setUTCMinutes(t.getUTCMinutes() - (t.getUTCMinutes() % 10), 0, 0);
@@ -130,6 +132,8 @@ test('مهمة فشلت مرة وبعدين نجحت: التحذير بيروح'
   const { default: worker } = await import('../src/index.js');
   const { env } = makeEnv();
   await run(env, "INSERT INTO config (key, value) VALUES ('cron:task:daily', ?)", [JSON.stringify({ ok: false, at: '2026-12-25T00:00:00.000Z', error: 'x' })]);
+  // المهمة لازم تشتغل عشان التحذير يروح — والبوستات مقفولة افتراضيًا.
+  await run(env, "INSERT OR REPLACE INTO config (key, value) VALUES ('autopost:paused', '0')", []);
   // وقت قريب من دلوقتي (دقيقة من مضاعفات العشرة) عشان النبض ما يبانش قديم في الاختبار
   const t = new Date();
   t.setUTCMinutes(t.getUTCMinutes() - (t.getUTCMinutes() % 10), 0, 0);
