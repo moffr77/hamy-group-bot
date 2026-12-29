@@ -79,6 +79,7 @@ import { handleStarsCommand } from './stars.js';
 import { handleBankCommand } from './economy.js';
 import { handleMemberStats } from './memberstats.js';
 import { handleFastGames } from './fastgames.js';
+import { handleBoardGames } from './board.js';
 import { handleRulesCommand } from './rules.js';
 import { handleOrdersCommand } from './orders.js';
 import { CONFIRM_FROM, MAX_PURGE, purgeMessages } from './purge.js';
@@ -1551,6 +1552,7 @@ export async function handleCommand(env, message, ctx) {
   // ٢٠٢٦-١٢-٢٩ · أوامر الأعضاء (رسائلي · تفاعلي · احصائياتي · معلوماته · المجموعه · نشاط الجروب · سمعتي · الاختصارات)
   // ٢٠٢٦-١٢-٢٩ · ألعاب دارك السريعة: النرد · روليت · الخيل · الرياضيات · العكس · مفرد وجمع · المختلف · رتب · الذاكرة
   if (await handleFastGames(env, message, { raw })) return { ok: true };
+  if (await handleBoardGames(env, message, { raw })) return { ok: true };
 
   if (await handleMemberStats(env, message, { raw })) return { ok: true };
 

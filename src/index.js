@@ -39,6 +39,7 @@ import { bankCallback } from './economy.js';
 import { zakhrafaCallback } from './zakhrafa.js';
 import { answerQuizText, handleArenaCallback, handleArenaMessage } from './arena.js';
 import { fastGameCallback, handleFastGames, ringCallback } from './fastgames.js';
+import { boardCallback } from './board.js';
 import {
   drainTagQueue,
   handlePrivate,
@@ -306,6 +307,7 @@ export async function handleUpdate(env, update, ctx = null) {
     if (await starsCallback(env, cq)) return { ok: true };
     if (await ordersCallback(env, cq)) return { ok: true };
     if (await zakhrafaCallback(env, cq)) return { ok: true };
+    if (await boardCallback(env, cq)) return { ok: true };
     if (await ringCallback(env, cq)) return { ok: true };
     if (await fastGameCallback(env, cq)) return { ok: true };
     if (await handleArenaCallback(env, cq)) return { ok: true };
