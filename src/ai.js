@@ -570,7 +570,7 @@ async function callGemini(env, messages) {
 async function callWorkersAi(env, messages) {
   const t = timeoutSignal(9000);
   try {
-    const out = await env.AI.run(env.WORKERS_AI_MODEL || '@cf/meta/llama-3.3-70b-instruct', {
+    const out = await env.AI.run(env.WORKERS_AI_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
       messages,
       max_tokens: 600,
       temperature: 0.9,
