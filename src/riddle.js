@@ -35,6 +35,23 @@ export const MEANINGS = [
   ['🍋', 'ليمون', 'حامي أوي 🍋'],
 ];
 
+// «التشابه»: البوت بيبعت إيموجي واللاعب لازم ينسخه حرفيًا (مش يكتب اسمه زي «معاني»).
+// بنخزّنها في نفس الجدول بفرق idx = 300+.
+export const SIMILAR = ['🎨', '🎹', '🍐', '🎫', '🍆', '🏆', '🔮', '🚚'];
+
+export async function startSimilar(env, chatId, { rng = Math.random } = {}) {
+  await clear(env, chatId);
+  const i = Math.floor(rng() * SIMILAR.length) % SIMILAR.length;
+  const emoji = SIMILAR[i];
+  await sendMessage(env, chatId, `انقل نفس الايموجي 👇\n\n${emoji}\n\nاسرع واحد يبعته ياخد النقطه`);
+  await run(
+    env,
+    'INSERT OR REPLACE INTO riddle_games (chat_id, idx, q, a, at, message_id) VALUES (?, ?, ?, ?, ?, ?)',
+    [String(chatId), 300 + i, emoji, emoji, new Date().toISOString(), null],
+  ).catch(() => false);
+  return { i, emoji };
+}
+
 export async function startMeaning(env, chatId, { rng = Math.random } = {}) {
   await clear(env, chatId);
   const i = Math.floor(rng() * MEANINGS.length) % MEANINGS.length;
@@ -100,6 +117,19 @@ export async function handleRiddle(env, message) {
   if (!chatId || !user || user.is_bot || !text) return false;
   const row = await active(env, chatId);
   if (!row) return false;
+  // التشابه: لازم يبعت نفس الإيموجي حرفيًا.
+  if (Number(row.idx) >= 300) {
+    const sent = [...text].filter((ch) => /\p{Extended_Pictographic}/u.test(ch)).join('');
+    if (!sent.includes(row.a)) {
+      await sendMessage(env, chatId, 'لا، مش نفسه — انقل نفس الايموجي زي ما هو 🙂');
+      return true;
+    }
+    await clear(env, chatId);
+    await addPoints(env, chatId, user.id, 1, user.first_name || null).catch(() => null);
+    await sendMessage(env, chatId, `مبروك! كسبت نقطه — عشان تلعب تاني ابعت » اموشنات , التشابه`);
+    return true;
+  }
+
   if (Number(row.idx) >= 200) {
     const replied = message?.reply_to_message?.message_id;
     if (!replied || Number(replied) !== Number(row.message_id)) return false;
@@ -173,6 +203,11 @@ export async function handleRiddleCommand(env, message, ctx = {}) {
   }
   if (['معاني', 'المعاني', 'معنى'].includes(raw)) {
     await startMeaning(env, chatId);
+    return true;
+  }
+  // التشابه: بالـ«ال» ومن غيرها، ومعاها صيغة «اموشنات , التشابه» اللي دارك بيكتبها.
+  if (['تشابه', 'التشابه', 'اموشنات , التشابه', 'اموشنات التشابه', 'ايموجيات'].includes(raw)) {
+    await startSimilar(env, chatId);
     return true;
   }
   return false;
