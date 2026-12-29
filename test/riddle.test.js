@@ -52,3 +52,21 @@ test('فزورة جديدة بتبدّل القديمة', async () => {
   await startRiddle(env, chat, { rng: () => 0.99 });
   assert.equal(calls.filter((c) => c.method === 'sendMessage').length, 2);
 });
+
+test('معاني: ٨ إيموجي، والإجابة الصح بتدي نقطة وتعليق', async () => {
+  const { startMeaning, MEANINGS } = await import('../src/riddle.js');
+  assert.equal(MEANINGS.length, 8);
+  const { env, calls, db, chat } = await scene();
+  await startMeaning(env, chat, { rng: () => 0 });
+  assert.match(lastText(calls), /اسرع واحد يقول اسم الاموشن/);
+  assert.equal(await handleRiddle(env, msg(chat, 11, 'فلفل')), true);
+  assert.match(lastText(calls), /مبروك/);
+  assert.match(lastText(calls), /المعاني/);
+  assert.equal(Number(db.prepare('SELECT points FROM members WHERE chat_id = ? AND user_id = 11').get(String(chat))?.points), 1);
+});
+
+test('معاني: أمر معاني بيفتح اللعبة', async () => {
+  const { env, calls, chat } = await scene();
+  assert.equal(await handleRiddleCommand(env, msg(chat, 11, 'معاني'), { raw: 'معاني' }), true);
+  assert.match(lastText(calls), /الاموشن/);
+});

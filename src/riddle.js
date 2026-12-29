@@ -21,6 +21,33 @@ export const RIDDLES = [
 // فزازير ليها شرح فيديو عند دارك — بنعرض الزرار ونقول إن الشرح مش متاح عندنا.
 const VIDEO = new Set([1, 3, 5]);
 
+
+// «معاني»: إيموجي والإجابة اسمه — نفس محرك الفزورة، بس بنك تاني وتعليق هزار بعد الصح.
+// بنخزّنها في نفس الجدول وبنفرّق بالـidx (١٠٠+ = معاني).
+export const MEANINGS = [
+  ['🌶️', 'فلفل', 'حار! 🔥'],
+  ['🐐', 'ماعز', 'جامد يا وحش 🐐'],
+  ['🐒', 'قرد', 'قرد ابن قرد 😂'],
+  ['☀️', 'شمس', 'حاسب من الشمس 🕶'],
+  ['📱', 'موبايل', 'الشاشه اتكسرت ولا لسه؟ 📵'],
+  ['🍌', 'موز', 'الموز غالي اليومين دول 🍌'],
+  ['🐥', 'كتكوت', 'كتكوت لسه 🐣'],
+  ['🍋', 'ليمون', 'حامي أوي 🍋'],
+];
+
+export async function startMeaning(env, chatId, { rng = Math.random } = {}) {
+  await clear(env, chatId);
+  const i = Math.floor(rng() * MEANINGS.length) % MEANINGS.length;
+  const [emoji, answer] = MEANINGS[i];
+  await run(
+    env,
+    'INSERT OR REPLACE INTO riddle_games (chat_id, idx, q, a, at) VALUES (?, ?, ?, ?, ?)',
+    [String(chatId), 100 + i, emoji, answer, new Date().toISOString()],
+  ).catch(() => false);
+  await sendMessage(env, chatId, `${emoji}\n\nاسرع واحد يقول اسم الاموشن`);
+  return { i, emoji, answer };
+}
+
 const active = (env, chatId) => first(env, 'SELECT * FROM riddle_games WHERE chat_id = ?', [String(chatId)]).catch(() => null);
 const clear = (env, chatId) => run(env, 'DELETE FROM riddle_games WHERE chat_id = ?', [String(chatId)]).catch(() => false);
 
@@ -48,14 +75,21 @@ export async function handleRiddle(env, message) {
   if (!chatId || !user || user.is_bot || !text) return false;
   const row = await active(env, chatId);
   if (!row) return false;
+  const isMeaning = Number(row.idx) >= 100;
+  const again = isMeaning ? 'المعاني' : 'الفزوره';
   if (normAnswer(text) !== normAnswer(row.a)) {
-    await sendMessage(env, chatId, `غلط — الإجابة الصح: <b>${escapeHtml(row.a)}</b>\nعشان تلعب تاني ابعت » الفزوره`);
+    await sendMessage(env, chatId, `غلط — الإجابة الصح: <b>${escapeHtml(row.a)}</b>\nعشان تلعب تاني ابعت » ${again}`);
     await clear(env, chatId);
     return true;
   }
   await clear(env, chatId);
   await addPoints(env, chatId, user.id, 1, user.first_name || null).catch(() => null);
-  await sendMessage(env, chatId, `🎉 مبروك يا ${escapeHtml(displayName(user))}! كسبت نقطه\nعشان تلعب تاني ابعت » الفزوره`);
+  const comment = isMeaning ? MEANINGS[Number(row.idx) - 100]?.[2] : '';
+  await sendMessage(
+    env,
+    chatId,
+    `🎉 مبروك يا ${escapeHtml(displayName(user))}! كسبت نقطه${comment ? `\n${comment}` : ''}\nعشان تلعب تاني ابعت » ${again}`,
+  );
   return true;
 }
 
@@ -66,6 +100,10 @@ export async function handleRiddleCommand(env, message, ctx = {}) {
   // بنقبل الأربعة أشكال (بالتاء والهاء، بـ«ال» ومن غيرها) — دارك بيقبل واحد بس.
   if (['فزورة', 'فزوره', 'الفزورة', 'الفزوره'].includes(raw)) {
     await startRiddle(env, chatId);
+    return true;
+  }
+  if (['معاني', 'المعاني', 'معنى'].includes(raw)) {
+    await startMeaning(env, chatId);
     return true;
   }
   return false;
