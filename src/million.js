@@ -64,7 +64,12 @@ export function millionCard(st, note = '') {
     });
     lines.push('');
   }
-  lines.push(`عندك ${ar(Math.round(TURN_MS(st.i) / 1000))} ثانيه`);
+  // 2026-12-29 · طلب محمد: بعد أي حركة نكتب الوقت المتبقي الحقيقي («فاضلك 12 ثانيه»)
+  // بدل النص الثابت — من غير أي تعديل دوري للكارت.
+  const total = Math.round(TURN_MS(st.i) / 1000);
+  const left = Number(st.deadline) ? Math.max(0, Math.ceil((Number(st.deadline) - Date.now()) / 1000)) : total;
+  if (left >= total - 1) lines.push(`عندك ${ar(total)} ثانيه`);
+  else lines.push(`فاضلك ${ar(left)} ثانيه`);
   lines.push(`مضمون ${money(st.safe)} ·  معاك ${money(st.won)}`);
   return lines.join('\n');
 }
