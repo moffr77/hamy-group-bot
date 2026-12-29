@@ -139,6 +139,8 @@ jobs:
               print('cookiejar_ERROR %s' % type(e).__name__)
           PYEOF
       - name: cookie auth check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           F="$RUNNER_TEMP/cookies.txt"
           if [ ! -f "$F" ]; then echo "no cookies"; echo "false" > /tmp/yt_logged_in; echo "AUDIO_SERVICE_DOWN: مفيش ملف كوكيز"; exit 0; fi
@@ -152,6 +154,11 @@ jobs:
           else
             echo "false" > /tmp/yt_logged_in
             echo "AUDIO_SERVICE_DOWN: الكوكيز مش مسجّلة دخول — محتاجة تحديث"
+            if ! gh issue list --repo "$GITHUB_REPOSITORY" --state open --json title --jq '.[].title' 2>/dev/null | grep -q 'الكوكيز باظت'; then
+              gh issue create --repo "$GITHUB_REPOSITORY" \
+                --title "audio: الكوكيز باظت — خدمة «يوت» واقفة" \
+                --body "الفحص قبل التنزيل رجّع LOGGED_IN=false. الكوكيز محتاجة تحديث — الخطوات في README تحت «ميزة يوت»." 2>/dev/null || true
+            fi
           fi
       - name: تنزيل الطلبات ورفع الصوت
         env:

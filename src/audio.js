@@ -127,9 +127,14 @@ export async function pollAudioJobs(env, now = new Date()) {
       continue;
     }
     if (done && done.ok === false) {
-      await run(env, "UPDATE audio_jobs SET status = 'failed', error = ?, updated_at = ? WHERE id = ?", [String(done.error || '').slice(0, 180), new Date().toISOString(), job.id]);
-      await sendMessage(env, job.chat_id, 'مقدرتش أجيب الأغنية دي 🙃 جرّب اسم تاني أو ابعت اللينك على طول.');
-      out.push({ id: job.id, ok: false, error: done.error });
+      const err = String(done.error || '').slice(0, 180);
+      await run(env, "UPDATE audio_jobs SET status = 'failed', error = ?, updated_at = ? WHERE id = ?", [err, new Date().toISOString(), job.id]);
+      // الخدمة واقفة ≠ «مش لاقي»: لو الكوكيز باظت، الوركر ميقولش للعضو إن الأغنية مش موجودة.
+      const msg = err === 'audio_service_down'
+        ? 'خدمة الصوت مش شغالة دلوقتي 🙃 جرّب تاني بعد شوية — المشكلة مش في اسم الأغنية.'
+        : 'مقدرتش أجيب الأغنية دي 🙃 جرّب اسم تاني أو ابعت اللينك على طول.';
+      await sendMessage(env, job.chat_id, msg);
+      out.push({ id: job.id, ok: false, error: err });
       continue;
     }
     if (age > JOB_TIMEOUT_MS) {
