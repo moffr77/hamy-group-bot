@@ -256,3 +256,22 @@ test('كل أمر إداري + كلمة وصف: ينفّذ أو يوضّح — �
     if (expectMethod) assert.ok(api.some((c) => c.method === expectMethod), `«${cmd}» منفّذش ${expectMethod}: ${api.map((c) => c.method)}`);
   }
 });
+
+// 2026-12-29 · محمد: «تمام» ردًا على البوت لازم رد فيه محتوى — السياق من رسالة البوت
+// اللي العضو رد عليها، حتى لو العضو لسه جديد ومفيش تاريخ ليه.
+test('«تمام» ردًا على البوت بيرد بمحتوى من سياق رسالة البوت', async () => {
+  const { env, calls, chat } = await setup();
+  const before = calls.length;
+  await handleUpdate(env, msg(chat, 77, 'تمام', {
+    reply_to_message: {
+      message_id: 500, from: { id: 1, first_name: 'Cyborg', is_bot: true },
+      text: 'كلمه اليوم: تفاحة — خمّن الكلمة', chat: { id: chat, type: 'supergroup' },
+    },
+  }));
+  const out = sent(calls.slice(before), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat));
+  assert.ok(out.length >= 1, 'مفيش رد خالص على «تمام»');
+  const reply = String(out.at(-1).body.text || '').trim();
+  assert.ok(reply.length > 0, 'رد فاضي');
+  assert.notEqual(reply, 'تمام', 'ردّ بنفس الكلمة');
+  assert.match(reply, /تفاحة|كلمه اليوم/, 'الرد مش مبني على سياق رسالة البوت');
+});

@@ -1052,6 +1052,16 @@ export function splitReply(text, limit = 1200) {
 
 
 
+/** رد على «تمام» وأخواتها وهو بيرد على رسالة البوت: مبني على نص رسالة البوت. */
+function ackFollowUp(ctx) {
+  const cut = ctx.length > 50 ? `${ctx.slice(0, 50)}…` : ctx;
+  const opts = [
+    `تمام — تحب نكمل في «${cut}» ولا حاجة تانية؟`,
+    `ماشي 👍 «${cut}» — نكمل فيها؟`,
+  ];
+  return opts[Math.floor(Math.random() * opts.length)];
+}
+
 const LIGHT = [
   'ما تزعلش يا صاحبي، الدنيا بتمشي وبتفك.',
   'خد الأمور بسيطة، الحاجة اللي بتتحل بالزعل بتتحل بالضحك أسرع.',
@@ -1270,7 +1280,12 @@ async function replyTo(env, message, text) {
   let clean = (fixed ? String(text) : sanitizeReply(text));
   if (!clean) {
     // سياق العضو (آخر رسالتين) بيدخل في صياغة الرد — ومفيش سياق ⇒ سكوت.
-    const ctx = await memberHistory(env, message.chat.id, message.from?.id, 2).catch(() => '');
+    let ctx = await memberHistory(env, message.chat.id, message.from?.id, 2).catch(() => '');
+    // 2026-12-29 · محمد: «تمام» ردًا على البوت لازم رد فيه محتوى — السياق هنا هو
+    // رسالة البوت اللي العضو رد عليها، حتى لو العضو لسه جديد ومفيش تاريخ ليه.
+    if (!String(ctx || '').trim() && message?.reply_to_message?.from?.is_bot) {
+      ctx = String(message.reply_to_message.text || message.reply_to_message.caption || '').trim();
+    }
     clean = sanitizeReply(lexReply(String(message?.text || ''), Math.random(), ctx));
   }
   if (!clean) return { ok: true, silent: true };
@@ -2092,7 +2107,14 @@ export async function handleGroupHumor(env, message) {
   // ٢٠٢٦-١٢-٢٨ · الأسئلة الحقيقية بتتساب للذكاء الصناعي — مش رد جاهز من المعجم.
   const asksInfo = /(ايه|إيه|ازاي|إزاي|ليه|فين|امتى|إمتى|كام|مين|هل|اشرح|اشرحلي|يعني ايه|اعمل ايه|ساعدني|اكتبلي|ازاى)/.test(text);
   if (asksInfo && !needsSympathy(text)) return false;
-  const reply = (needsSympathy(text) ? null : localBrain(text, message.from?.id)) || lexReply(text);
+  // 2026-12-29 · محمد: «تمام» ردًا على البوت مش هزار جاهز — الرد بيبني على اللي البوت قاله.
+  const repliedBotText = message.reply_to_message?.from?.is_bot
+    ? String(message.reply_to_message.text || message.reply_to_message.caption || '').trim()
+    : '';
+  const isAck = /^(?:تمام|ماشي|اوك|أوك|حلو|طيب|تسلم|شكرا|شكرًا)\s*[!.؟]*$/.test(text.trim());
+  const reply = (isAck && repliedBotText)
+    ? ackFollowUp(repliedBotText)
+    : (needsSympathy(text) ? null : localBrain(text, message.from?.id)) || lexReply(text, Math.random(), repliedBotText);
   if (!reply) return false;
   HUMOR_GAP.set(chatId, now + 5 * 1000);
   if (HUMOR_GAP.size > 2000) HUMOR_GAP.clear();

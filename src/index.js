@@ -843,10 +843,13 @@ export default {
         const text = String(url.searchParams.get('say')).slice(0, 200);
         const { handleUpdate } = await import('./index.js');
         // ?reply=<user_id> بتحاكي «الرسالة دي رد على عضو» — عشان نجرّب مسار الهمسة الحقيقي.
-        const replyUid = Number(url.searchParams.get('reply') || 0);
-        const replyTo = replyUid
-          ? { reply_to_message: { message_id: Math.floor(Date.now() / 1000) - 1, from: { id: replyUid, first_name: 'عضو' + replyUid, is_bot: false }, text: 'رسالة العضو', chat: { id: Number(chat), type: 'supergroup' } } }
-          : {};
+        const replyParam = String(url.searchParams.get('reply') || '');
+        const replyUid = Number(replyParam || 0);
+        const replyTo = replyParam === 'bot'
+          ? { reply_to_message: { message_id: Math.floor(Date.now() / 1000) - 1, from: { id: 1, first_name: 'Cyborg', is_bot: true }, text: String(url.searchParams.get('replytext') || 'كلمه اليوم'), chat: { id: Number(chat), type: 'supergroup' } } }
+          : replyUid
+            ? { reply_to_message: { message_id: Math.floor(Date.now() / 1000) - 1, from: { id: replyUid, first_name: 'عضو' + replyUid, is_bot: false }, text: 'رسالة العضو', chat: { id: Number(chat), type: 'supergroup' } } }
+            : {};
         const out = await handleUpdate(env, { update_id: Date.now(), message: { message_id: Math.floor(Date.now() / 1000), date: Math.floor(Date.now() / 1000), chat: { id: Number(chat), type: 'supergroup', title: 'اختبار Cyborg' }, from: { id: Number(url.searchParams.get('as') || 1), first_name: 'Mohamed', is_bot: false }, text, ...replyTo } }).catch((e) => ({ error: String(e).slice(0, 120) }));
         return new Response(JSON.stringify({ ok: true, text, out }), { headers: { 'content-type': 'application/json' } });
       }
