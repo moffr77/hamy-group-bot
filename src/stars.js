@@ -262,10 +262,15 @@ export async function wikiPhoto(env, name) {
     if (first && first !== name) src = await summary(first);
   }
 
-  const url = src
+  let url = src
     // a=t = القص من فوق، عشان اسم اللاعب اللي على القميص تحت يتقطع.
     ? `https://wsrv.nl/?url=${encodeURIComponent(src)}&w=480&h=480&fit=cover&a=t&blur=${PHOTO_BLUR}&output=png`
     : null;
+  // البروكسي خدمة عامة — لو وقع، بنبعت الصورة الأصلية بدل ما الكارت يختفي خالص.
+  if (url) {
+    const alive = await fetch(url, { method: 'GET' }).then((r) => r.ok).catch(() => false);
+    if (!alive) url = src;
+  }
   // بنكاش اللينك اللي لقياه بس. «مفيش صورة» مش بنخزنه ٣٠ يوم —
   // لو ويكيبيديا ردت غلط مرة، البوت كان هيفضل شايف اللاعب من غير صورة.
   if (url) {
