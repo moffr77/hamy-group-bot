@@ -230,7 +230,7 @@ function nextGap(rng = Math.random) {
 // عشان الاسم مايبانش من الوش. اللينك بيتكاش في KV عشان مانسألش ويكيبيديا كل كارت.
 const PHOTO_BLUR = 18;
 
-async function wikiPhoto(env, name) {
+export async function wikiPhoto(env, name) {
   const cacheKey = `photo:${name}`;
   try {
     const hit = await env.SETTINGS.get(cacheKey);

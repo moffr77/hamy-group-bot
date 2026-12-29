@@ -1,5 +1,5 @@
 // Cyborg — بوت جروبات مستقل: Worker منفصل، توكن منفصل، تخزين منفصل.
-import { call, setWebhook, getWebhookInfo, getMe, sendMessage, leaveChat, deleteMessage, answerCallback, editMessage } from './tg.js';
+import { call, setWebhook, getWebhookInfo, getMe, sendMessage, sendPhoto, leaveChat, deleteMessage, answerCallback, editMessage } from './tg.js';
 import { budget, first, all, getSettings, registerGroup, deactivateGroup, touchMember, rememberUser, addPoints, run, dbStatus, seenRecently, markSeen, cleanupState, noteHandlerError, bumpCommand, commandStats } from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
 import { displayName, escapeHtml, floodKey, messageText, normalise } from './text.js';
@@ -34,7 +34,7 @@ import { ordersCallback } from './orders.js';
 import { cupAnswer, cupTick } from './cup.js';
 import { kingsTick } from './kings.js';
 import { titlesCallback, titlesTick } from './titles.js';
-import { cardsTick, checkCardAnswer, starsCallback, startDrop } from './stars.js';
+import { cardsTick, checkCardAnswer, starsCallback, startDrop, wikiPhoto } from './stars.js';
 import { bankCallback } from './economy.js';
 import { zakhrafaCallback } from './zakhrafa.js';
 import { answerQuizText, handleArenaCallback, handleArenaMessage } from './arena.js';
@@ -716,6 +716,18 @@ export default {
         const chatId = Number(url.searchParams.get('rmkb'));
         const out = await sendMessage(env, chatId, '⌨️ شلت الكيبورد القديم.', { reply_markup: { remove_keyboard: true } }).catch(() => null);
         return new Response(JSON.stringify({ chat_id: chatId, ok: Boolean(out?.ok) }), { headers: { 'content-type': 'application/json' } });
+      }
+
+      // ٢٠٢٦-١٢-٢٩ · تشخيص صورة اللاعب: اللينك اللي طلع من ويكيبيديا، ورد تيليجرام عليه.
+      if (url.searchParams.get('psend')) {
+        const name = String(url.searchParams.get('psend'));
+        const photo = await wikiPhoto(env, name).catch((e) => 'ERR:' + String(e).slice(0, 80));
+        let sent = null;
+        if (photo && !String(photo).startsWith('ERR:')) {
+          const chat = Number(url.searchParams.get('chat') || 0);
+          sent = await sendPhoto(env, chat, photo, 'اختبار صورة').catch((e) => ({ ok: false, error: String(e).slice(0, 120) }));
+        }
+        return new Response(JSON.stringify({ name, photo, sent: sent && { ok: sent.ok, error: sent.error } }), { headers: { 'content-type': 'application/json' } });
       }
 
       // ٢٠٢٦-١٢-٢٩ · تنزيل كارت نجم في جروب الاختبار للتأكد إنه بينزل بصورة وأزرار.
