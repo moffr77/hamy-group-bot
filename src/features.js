@@ -1509,7 +1509,7 @@ export async function handleCommand(env, message, ctx) {
     // 2026-12-29 · المسار السريع: خدمة الصوت الدائمة (Railway) بتنزّل وتبعت في ثواني.
     // لو رجعت خطأ أو وقعت، بنرجع لمسار GitHub Actions القديم — نفس الطابور والـpolling.
     if (env.AUDIO_SERVICE_URL) {
-      const fast = serviceDownload(env, { query: q, chatId, replyToMessageId: message.message_id })
+      const fast = serviceDownload(env, { query: q, url: found.url, chatId, replyToMessageId: message.message_id })
         .then(async (res) => {
           if (res && res.ok) return;
           const id = await newJob(env, { chatId, userId: user.id, query: q });

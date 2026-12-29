@@ -158,7 +158,7 @@ export async function pollAudioJobs(env, now = new Date()) {
 // بيعيد إرسال التحديث لو الرد اتأخر، وساعتها الأغنية تتبعت مرتين.
 export const SERVICE_TIMEOUT_MS = 120 * 1000;
 
-export async function serviceDownload(env, { query, chatId, replyToMessageId }) {
+export async function serviceDownload(env, { query, url, chatId, replyToMessageId }) {
   const base = String(env.AUDIO_SERVICE_URL || '').replace(/\/+$/, '');
   if (!base) return null;
   try {
@@ -170,7 +170,7 @@ export async function serviceDownload(env, { query, chatId, replyToMessageId }) 
         // توكن البوت سر في Cloudflare ومش مقروء من بره، فالوركر هو اللي بيبعته للخدمة.
         'x-telegram-token': String(env.BOT_TOKEN || ''),
       },
-      body: JSON.stringify({ query, chatId: String(chatId), replyToMessageId: replyToMessageId ?? null }),
+      body: JSON.stringify({ query, url: url || null, chatId: String(chatId), replyToMessageId: replyToMessageId ?? null }),
       signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS),
     });
     const body = await res.json().catch(() => null);

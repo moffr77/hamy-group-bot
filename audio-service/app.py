@@ -186,6 +186,8 @@ def fetch_audio(query, workdir):
     out = os.path.join(workdir, "audio.%(ext)s")
     base = ["yt-dlp", "--no-playlist", "--no-progress", "--no-warnings",
             "-f", "bestaudio[ext=m4a]/bestaudio", "--max-filesize", "40M",
+            # ٤ أجزاء في نفس الوقت: تنزيل يوتيوب هو أبطأ خطوة، والتوازي بيقصّرها.
+            "--concurrent-fragments", "4",
             "-o", out]
     if os.path.exists(COOKIES):
         base += ["--cookies", COOKIES]
@@ -320,9 +322,10 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             return self._json(400, {"ok": False, "error": "bad_json"})
         query = str(data.get("query") or "").strip()[:200]
+        url = str(data.get("url") or "").strip()[:300]
         chat_id = data.get("chatId")
         reply_to = data.get("replyToMessageId")
-        if not query or chat_id is None:
+        if not (query or url) or chat_id is None:
             return self._json(400, {"ok": False, "error": "query_and_chat_required"})
         # التوكن: من env لو موجود، وإلا اللي الوركر بيبعته (توكن البوت سر في Cloudflare ومش مقروء).
         token = TG_TOKEN or (self.headers.get("x-telegram-token") or "").strip()
@@ -334,7 +337,11 @@ class Handler(BaseHTTPRequestHandler):
         with SEM:
             workdir = tempfile.mkdtemp(prefix="hamy-")
             try:
-                path_file, err = fetch_audio(query, workdir)
+                # لينك جاهز من الوركر = مفيش خطوة بحث، أسرع بحوالي ثانية.
+                target = url if re.match(r"^https?://", url or "", re.I) else query
+                dl_started = time.time()
+                path_file, err = fetch_audio(target, workdir)
+                dl_seconds = round(time.time() - dl_started, 1)
                 if not path_file:
                     return self._json(502, {"ok": False, "error": "download_failed",
                                             "log": err, "seconds": round(time.time() - started, 1)})
@@ -344,13 +351,16 @@ class Handler(BaseHTTPRequestHandler):
                 if dry:
                     return self._json(200, {"ok": True, "dry": True,
                                             "seconds": round(time.time() - started, 1),
-                                            "bytes": size})
-                sent = tg_send_audio(path_file, chat_id, reply_to, "🎧 " + query, token)
+                                            "dl_seconds": dl_seconds, "bytes": size})
+                send_started = time.time()
+                sent = tg_send_audio(path_file, chat_id, reply_to, "🎧 " + (query or ""), token)
+                send_seconds = round(time.time() - send_started, 1)
                 if not sent.get("ok"):
                     return self._json(502, {"ok": False, "error": "telegram_failed",
                                             "description": str(sent.get("description"))[:200],
                                             "seconds": round(time.time() - started, 1)})
                 return self._json(200, {"ok": True, "seconds": round(time.time() - started, 1),
+                                        "dl_seconds": dl_seconds, "send_seconds": send_seconds,
                                         "bytes": size,
                                         "message_id": sent.get("result", {}).get("message_id")})
             finally:
