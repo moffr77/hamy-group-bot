@@ -671,7 +671,8 @@ function dropKeyboard(chatId) {
 
 // ٢٠٢٦-١٢-٢٩ · كيبورد افتراضي زي دارك: الالعاب · كروتي · نقاطي · مسح الكيبورد.
 // الأدمن يقدر يشيله بـ«مسح الكيبورد» (بنخزّن '-' عشان مايرجعش لوحده).
-const DEFAULT_KEYS = ['الالعاب', 'كروتي', 'نقاطي', 'مسح الكيبورد'];
+// ٢٠٢٦-١٢-٢٩ · طلب محمد: مفيش كيبورد ثابت خالص — لا افتراضي ولا قايمة تحت خانة الكتابة.
+const DEFAULT_KEYS = [];
 
 async function keyboardRows(env, chatId) {
   const id = Number(chatId);
@@ -683,7 +684,7 @@ async function keyboardRows(env, chatId) {
   let rows;
   if (row && String(row.rows) === '-') rows = null; // اتشال بطلب الأدمن
   else if (row?.rows) rows = String(row.rows).split('|').map((x) => x.trim()).filter(Boolean).slice(0, 4);
-  else rows = DEFAULT_KEYS;
+  else rows = null; // مفيش افتراضي — الكيبورد بيظهر بس لو المشرف ظبطه
   keyboardCache.set(key, { rows, at: Date.now() });
   if (keyboardCache.size > 500) keyboardCache.clear();
   return rows;

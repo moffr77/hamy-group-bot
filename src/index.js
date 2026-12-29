@@ -727,6 +727,18 @@ export default {
       if (!key || url.searchParams.get('key') !== key) return new Response('forbidden', { status: 403 });
 
       // ٢٠٢٦-١٢-٢٩ · شيل كيبورد قديم عالق في جروب (زي «زر1 | زر2» من تجربة).
+      // ٢٠٢٦-١٢-٢٩ · طلب محمد: مسح الكيبورد الثابت من كل الجروبات اللي اتحددت فيه.
+      if (url.searchParams.get('rmkb_all')) {
+        const rows = await all(env, 'SELECT chat_id FROM groups').catch(() => []);
+        const out = [];
+        for (const r of rows || []) {
+          const sent = await sendMessage(env, r.chat_id, '⌨️', { reply_markup: { remove_keyboard: true } }).catch(() => null);
+          const mid = sent?.result?.message_id;
+          if (mid) await deleteMessage(env, r.chat_id, mid).catch(() => null);
+          out.push({ chat_id: r.chat_id, ok: Boolean(sent?.ok) });
+        }
+        return new Response(JSON.stringify({ total: out.length, done: out.filter((x) => x.ok).length, out }), { headers: { 'content-type': 'application/json' } });
+      }
       if (url.searchParams.get('rmkb')) {
         const chatId = Number(url.searchParams.get('rmkb'));
         const out = await sendMessage(env, chatId, '⌨️ شلت الكيبورد القديم.', { reply_markup: { remove_keyboard: true } }).catch(() => null);
