@@ -275,11 +275,12 @@ function geminiKeyList(env) {
     ['gemini:8', env.GEMINI_API_KEY_8],
     ['gemini:7', env.GEMINI_API_KEY_7],
     ['gemini:6', env.GEMINI_API_KEY_6],
-    ['gemini:4', env.GEMINI_API_KEY_4],
     ['gemini:3', env.GEMINI_API_KEY_3],
     ['gemini:2', env.GEMINI_API_KEY_2],
     ['gemini:1', env.GEMINI_API_KEY],
     ['gemini:5', env.GEMINI_API_KEY_5],
+    // ٤ في الآخر: كوتته اليومية على lite خلصت (٥٠٠/٥٠٠) — بيتجرّب بس لو الباقي وقع
+    ['gemini:4', env.GEMINI_API_KEY_4],
   ].filter(([, k]) => Boolean(k));
 }
 
