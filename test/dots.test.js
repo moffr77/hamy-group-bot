@@ -80,8 +80,7 @@ test('رسم خط بيعدّل نفس الرسالة، واللي مش صاحب 
   const st0 = stateOf(db, chat);
   const cb = (uid, data) => ({ id: 'cb', data, from: { id: uid, first_name: 'u' + uid }, message: { message_id: st0.msg, chat: { id: chat } } });
   await dotsCallback(env, cb(OTHER, 'bd:q:p:0'));
-  const toast = calls.filter((c) => c.method === 'answerCallbackQuery').at(-1);
-  assert.match(String(toast.body.text), /استنى دورك/);
+  assert.equal(stateOf(db, chat).sel, 0, 'اي عضو يقدر يختار مربع');
   await dotsCallback(env, cb(PLAYER, 'bd:q:p:0'));
   await dotsCallback(env, cb(PLAYER, 'bd:q:l:0:0'));
   assert.ok(calls.some((c) => c.method === 'editMessageText'));

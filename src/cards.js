@@ -85,6 +85,7 @@ const GAMES = [
   ['🚩 أعلام', 'g:flag'],
   ['🌍 عواصم', 'g:capital'],
   ['🎯 خمّن الإيموجي', 'g:emoji'],
+  ['🟥 المربعات', 'g:squares'],
 ];
 
 const LOCKS = [

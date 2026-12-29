@@ -276,14 +276,18 @@ export async function dotsCallback(env, cq) {
     if (!state.duo.a) state.duo.a = { id: userId, name: userName };
     else if (state.duo.a.id !== userId && !state.duo.b) state.duo.b = { id: userId, name: userName };
   }
-  const mySeat = state.mode === 'duo' ? (state.duo.a?.id === userId ? 1 : state.duo.b?.id === userId ? 2 : 0) : (state.starter.id === userId ? 1 : 0);
-  if (state.turn === 1 && !mySeat) {
-    await answerCallback(env, cq.id, 'استنى دورك 🙂');
-    return true;
-  }
-  if (state.mode === 'duo' && mySeat && mySeat !== state.turn) {
-    await answerCallback(env, cq.id, 'استنى دورك 🙂');
-    return true;
+  // ٢٠٢٦-١٢-٢٩ · في لعبة البوت أي عضو في الجروب يلعب دور الأحمر — مفيش قفل على صاحب الأمر.
+  // «استنى دورك» بتبقى في لعبة الاتنين بس (كل واحد في دوره).
+  if (state.mode === 'duo') {
+    const mySeat = state.duo.a?.id === userId ? 1 : state.duo.b?.id === userId ? 2 : 0;
+    if (!mySeat) {
+      await answerCallback(env, cq.id, 'استنى دورك 🙂');
+      return true;
+    }
+    if (mySeat !== state.turn) {
+      await answerCallback(env, cq.id, 'استنى دورك 🙂');
+      return true;
+    }
   }
 
   // اختيار مربع لعرض أضلاعه

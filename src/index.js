@@ -959,19 +959,17 @@ export default {
     }
     ctx.waitUntil(cronTask(env, 'games', expireGames(env)));
     ctx.waitUntil(cronTask(env, 'game_log', expireGameLog(env)));
-    // تذكير الصلاة على النبي ﷺ — بيتشيك كل دورة وبيبعت لما الـ١٧ ساعة تخلص
+    // 2026-12-29: all auto-posting is gated behind the same pause switch.
+    // تذكير الصلاة مش بوست تلقائي: مقفول لكل جروب افتراضيًا، وبس الأدمن بيشغّله لجروبه.
     ctx.waitUntil(cronTask(env, 'salah', import('./salah-reminder.js').then((m) => m.runSalahReminder(env))));
-    // كاس الجروبات الليلي: بيبدأ لوحده الساعة ٩ بالليل بتوقيت القاهرة
-    ctx.waitUntil(cronTask(env, 'cup', cupTick(env)));
-    // ملوك الكلام: الساعة ١١ بالليل بتوقيت القاهرة
-    ctx.waitUntil(cronTask(env, 'kings', kingsTick(env)));
-    // الألقاب الأسبوعية: لقطة نشاط يومية + توزيع أسبوعي + تنظيف المنتهي
-    ctx.waitUntil(cronTask(env, 'titles', titlesTick(env)));
-    // تحدي اليوم: كارت النهاردة + قفل اليوم اللي فات وتوزيع الجوايز
-    ctx.waitUntil(cronTask(env, 'challenge', import('./challenge.js').then((m) => m.challengeTick(env))));
-    // سؤال تلقائي كل ١٠ دقايق في الجروبات النشطة
-    if (when.getUTCMinutes() % 10 === 0) {
-      ctx.waitUntil(cronTask(env, 'autoquiz', import('./autoquiz.js').then((m) => m.runAutoQuiz(env))));
+    if (!paused5) {
+      ctx.waitUntil(cronTask(env, 'cup', cupTick(env)));
+      ctx.waitUntil(cronTask(env, 'kings', kingsTick(env)));
+      ctx.waitUntil(cronTask(env, 'titles', titlesTick(env)));
+      ctx.waitUntil(cronTask(env, 'challenge', import('./challenge.js').then((m) => m.challengeTick(env))));
+      if (when.getUTCMinutes() % 10 === 0) {
+        ctx.waitUntil(cronTask(env, 'autoquiz', import('./autoquiz.js').then((m) => m.runAutoQuiz(env))));
+      }
     }
   },
 };

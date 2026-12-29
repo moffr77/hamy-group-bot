@@ -89,6 +89,7 @@ import { CONFIRM_FROM, MAX_PURGE, purgeMessages } from './purge.js';
 import { newJob, resolveVideo, serviceDownload, writeRequest } from './audio.js';
 import { startKhyarak, khyarakCallback, khyarakNext } from './khyarak.js';
 import { CARD, PRIVATE_QUICK, addButton, backButton, editCard, groupsCard, sendCard } from './cards.js';
+import { startDots } from './dots.js';
 import { card as themed, btn, backRow, pairs } from './theme.js';
 import {
   LOCK_LABELS,
@@ -442,6 +443,7 @@ const GAME_BUTTONS = [
   ['🎯 خمّن الإيموجي', 'g:emoji'],
   ['⚖️ أحكام', 'g:ahkam'],
   ['🤔 لو خيروك', 'g:khyarak'],
+  ['🟥 المربعات', 'g:squares'],
 ];
 
 const LOCK_EMOJI = {
@@ -634,6 +636,11 @@ export async function handleCallback(env, cb, ctx) {
     if (kind === 'emoji') {
       await answerCallback(env, cb.id, 'يلا بينا 🎯');
       return postEmojiGame(env, chatId);
+    }
+    // المربعات: محركها في dots.js (٦×٦ نقط · ٢٥ مربع · ٦٠ خط).
+    if (kind === 'squares') {
+      await answerCallback(env, cb.id, 'يلا بينا 🟥');
+      return startDots(env, chatId, cb.from);
     }
     if (arenaStarts[kind]) {
       const settings = await getSettings(env, chatId);
@@ -847,6 +854,11 @@ export async function handleCommand(env, message, ctx) {
     if (!rows.length) return sendMessage(env, chatId, 'مفيش همسات لسه.');
     const lines = rows.map((r, i) => `${i + 1}. من <code>${r.from_id}</code> لـ <b>${escapeHtml(r.to_name || r.to_id)}</b> في الجروب <code>${r.chat_id}</code>\n   «${escapeHtml(String(r.body || '').slice(0, 120))}»`);
     return sendMessage(env, chatId, `🤫 <b>آخر ${rows.length} همسة</b>\n\n${lines.join('\n')}`);
+  }
+
+  // طلب محمد: القايمة و/start يردوا فورا في الجروب نفسه مش خاص.
+  if (GROUP_MENU_WORDS.has(raw.replace(/^\//, ''))) {
+    return sendCard(env, chatId, CARD.main());
   }
 
   // مميزات ويندا (منعه · قنوات · برنت · مانع الإباحي · ردي · ردود مميزة · كيبورد · جنسي…)
@@ -1957,6 +1969,7 @@ export function menuRoutes() {
 }
 
 const START_WORDS = new Set(['start', 'ابدا', 'القائمه', 'القايمه', 'منيو', 'menu', 'هاي', 'هلا']);
+const GROUP_MENU_WORDS = new Set(['القائمه', 'القايمه', 'قائمه', 'قائمه', 'الرئيسيه', 'الرئيسية', 'start', 'ابدا', 'ابدأ', 'منيو', 'menu', 'home', 'هوم']);
 
 /** جروبات العضو اللي البوت فيها وهو مشرف عليها. */
 // جروبات الاختبار مش بتتحسب مع جروبات المستخدم الحقيقية.
