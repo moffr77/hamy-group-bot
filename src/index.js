@@ -369,6 +369,9 @@ async function handleUpdateInner(env, update, ctx = null) {
   // الخاص: صراحة مستنية، أو قايمة الأزرار
   if (message.chat.type === 'private') {
     if (!message.from?.is_bot) {
+      // 2026-12-29 · محمد: الهمسة لازم تكمل في الخاص حتى لو العضو مش مشترك في القناة.
+      // مسار الهمسة بيتفحص قبل بوابة الاشتراك، وبيرجع false لأي رسالة تانية.
+      if (await handleWhisperDm(env, message)) return { ok: true };
       // البوابة في الخاص بس: محدش يستخدم البوت في الخاص غير لما يخش القنوات.
       if (message.from.id !== Number(env.OWNER_ID || 0)) {
         const sub = await isSubscribed(env, message.from.id);
@@ -378,7 +381,6 @@ async function handleUpdateInner(env, update, ctx = null) {
         }
       }
       if (await handleArenaMessage(env, message)) return { ok: true };
-      if (await handleWhisperDm(env, message)) return { ok: true };
       if (await handleConfessionDm(env, message)) return { ok: true };
       if (await handleFileMessage(env, message, { isPrivate: true })) return { ok: true };
       if (await handlePanelText(env, message)) return { ok: true };

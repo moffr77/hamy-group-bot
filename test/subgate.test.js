@@ -253,3 +253,30 @@ test('تلات قنوات: الخاص بيطلب التلاتة، والرسال
   assert.ok(buttons.some((t) => /تحققت/.test(t)), 'زرار التحقق');
   assert.ok(!buttons.some((t) => /حبر على ورق/.test(t)), 'المشترك فيها مش بيتبعتله زرار');
 });
+
+// 2026-12-29 · محمد: «الهمسات لما تحوله في الخاص تشتغل ويبعت حتى لو مش مشترك في القناة».
+test('الهمسة في الخاص بتشتغل لعضو مش مشترك في القناة', async () => {
+  const { run } = await import('../src/store.js');
+  const { env, calls, chat } = await scene({ subscribers: [] });
+  // العضو عمل همسة من الجروب → توكن في state
+  const token = 'ABC123';
+  await run(env, 'INSERT OR REPLACE INTO state (key, value, updated_at) VALUES (?, ?, ?)', [
+    `wtok:${token}`,
+    JSON.stringify({ exp: Date.now() + 600000, from: MEMBER, to: 555, to_name: 'سارة', chat, id: 'w-1', mid: 40 }),
+    new Date().toISOString(),
+  ]);
+  // ١) /start whisper_<token> في الخاص — مش مشترك، ولازم ياخد الطلب مش بوابة الاشتراك
+  let b = calls.length;
+  await handleUpdate(env, msg(MEMBER, MEMBER, `/start whisper_${token}`, { chatType: 'private' }));
+  const dm1 = texts(calls.slice(b), MEMBER).join(' | ');
+  assert.doesNotMatch(dm1, /اشترك/, 'بوابة الاشتراك وقفت الهمسة');
+  assert.match(dm1, /اكتب همستك/, `مطلبش النص: ${dm1}`);
+  // ٢) النص في الخاص → كارت في الجروب + «تم ✓» في الخاص
+  b = calls.length;
+  await handleUpdate(env, msg(MEMBER, MEMBER, 'وحشتني', { chatType: 'private' }));
+  const dm2 = texts(calls.slice(b), MEMBER).join(' | ');
+  assert.match(dm2, /تم/, `مفيش تأكيد في الخاص: ${dm2}`);
+  const group = sent(calls.slice(b), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat));
+  assert.ok(group.length >= 1, 'الهمسة مبعتتش للجروب');
+  assert.match(String(group[0].body.text || ''), /همسة|🤫/, 'كارت الهمسة مش ظاهر');
+});
