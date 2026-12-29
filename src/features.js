@@ -76,6 +76,7 @@ import { handleCupCommand } from './cup.js';
 import { handleKingsCommand } from './kings.js';
 import { handleTitlesCommand } from './titles.js';
 import { handleStarsCommand } from './stars.js';
+import { handleBankCommand } from './economy.js';
 import { CONFIRM_FROM, MAX_PURGE, purgeMessages } from './purge.js';
 import { newJob, resolveVideo, serviceDownload, writeRequest } from './audio.js';
 import { startKhyarak, khyarakCallback, khyarakNext } from './khyarak.js';
@@ -858,6 +859,9 @@ export async function handleCommand(env, message, ctx) {
 
   // كروت النجوم (٦٩ كارت · أول واحد يكتب اسم النجم ياخده)
   if (await handleStarsCommand(env, message, { raw, admin, settings })) return true;
+
+  // البنك (راتب · كنز · حصالة · سرقة/شرطة · عقارات) — الأوامر الأساسية بس، والباقي أزرار
+  if (await handleBankCommand(env, message, { raw, admin, settings })) return true;
 
   // قنوات الاشتراك الإجباري — للمالك بس.
   if (isOwner(env, user.id)) {

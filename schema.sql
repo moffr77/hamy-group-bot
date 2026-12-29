@@ -552,3 +552,30 @@ CREATE TABLE IF NOT EXISTS card_drops (
   PRIMARY KEY (chat_id, drop_id)
 );
 CREATE INDEX IF NOT EXISTS card_drops_open ON card_drops (chat_id, closed_at);
+
+-- ===== البنك (الاقتصاد) =====
+-- عملة الجروب منفصلة عن النقاط: النقاط من الألعاب، والجنيه من الشغل والسرقة والإيجارات.
+CREATE TABLE IF NOT EXISTS bank (
+  chat_id       TEXT NOT NULL,
+  user_id       INTEGER NOT NULL,
+  cash          INTEGER NOT NULL DEFAULT 0,
+  vault         INTEGER NOT NULL DEFAULT 0,  -- الحصالة: مش بتتسرق
+  vault_day     TEXT,                        -- يوم آخر فوايد
+  last_salary   TEXT,                        -- يوم آخر راتب (بتوقيت القاهرة)
+  streak        INTEGER NOT NULL DEFAULT 0,
+  wanted        INTEGER NOT NULL DEFAULT 0,  -- مستوى المطلوب
+  jail_until    TEXT,
+  last_treasure TEXT,
+  last_steal    TEXT,
+  updated_at    TEXT NOT NULL,
+  PRIMARY KEY (chat_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS bank_props (
+  chat_id   TEXT NOT NULL,
+  user_id   INTEGER NOT NULL,
+  prop      TEXT NOT NULL,
+  bought_at TEXT NOT NULL,
+  last_rent TEXT,
+  PRIMARY KEY (chat_id, user_id, prop)
+);
