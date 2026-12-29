@@ -294,6 +294,17 @@ async function markKeyDead(env, id, reason) {
   ).catch(() => {});
 }
 
+/** تهدئة قصيرة للمفتاح (حد في الدقيقة) — مش تعليم مستهلك لآخر اليوم. */
+const coolDown = new Map();
+function coolKey(id, ms) {
+  coolDown.set(id, Date.now() + ms);
+  if (coolDown.size > 200) coolDown.clear();
+}
+function isCooling(id) {
+  const until = coolDown.get(id);
+  return Boolean(until && until > Date.now());
+}
+
 async function keyDead(env, id) {
   const hit = keyCache.get(id);
   if (hit && new Date(hit).getTime() > Date.now()) return true;
@@ -309,6 +320,7 @@ async function keyDead(env, id) {
 async function liveKeys(env, pairs) {
   const out = [];
   for (const [id, key] of pairs) {
+    if (isCooling(id)) continue;
     if (await keyDead(env, id)) continue;
     out.push([id, key]);
   }
@@ -368,8 +380,10 @@ async function callGroq(env, messages, opts = {}) {
           // مفتاح بايظ أو حد معدّل: نكمّل على المفتاح/الموديل اللي بعده، مش نوقف السلسلة
           if (res.status === 401 || res.status === 403) BAD_GROQ_KEYS.add(key);
           if (res.status === 429) {
+            // تهدئة قصيرة بدل تعليم المفتاح مستهلك لآخر اليوم
+            coolKey(gid, 90 * 1000);
             const detail = await res.text().catch(() => '');
-            if (/quota|exceeded|per day|daily/i.test(detail)) await markKeyDead(env, gid, 'groq_429');
+            if (/per day|daily/i.test(detail)) await markKeyDead(env, gid, 'groq_daily');
           }
           last = `groq_${res.status}`;
           continue;
@@ -570,10 +584,13 @@ async function callGemini(env, messages, opts = {}) {
     if (!res.ok) {
       last = `gemini_${res.status}`;
       // 429 = كوتة المفتاح خلصت: علّمه لبكرة وروح على اللي بعده
-      // 429 ممكن يكون حد每分钟 مش كوتة اليوم — بنعلّم المفتاح «مستهلك» بس لو الرسالة بتقول كوتة.
-      if (res.status === 429 || res.status === 403) {
+      // ٢٠٢٦-١٢-٢٩ · 429 = حد في الدقيقة غالبًا، مش كوتة يوم. بنعمل تهدئة دقيقة ونفضل نجرّبه.
+      // كوتة اليوم الحقيقية بتيجي 403 أو برسالة فيها per day / daily limit.
+      if (res.status === 429) {
+        coolKey(kid, 90 * 1000);
+      } else if (res.status === 403) {
         const detail = await res.text().catch(() => '');
-        if (/quota|exceeded|billing|limit/i.test(detail)) await markKeyDead(env, kid, `gemini_${res.status}`);
+        if (/per day|daily|quota/i.test(detail)) await markKeyDead(env, kid, 'gemini_403');
       }
       continue; // 404 موديل مش موجود / 429 كوتة: نجرب مفتاح أو موديل تاني
     }
