@@ -1806,8 +1806,9 @@ function inlineWhisperBody(message) {
   // 2026-12-29 · «يا بوت همس ازيك» لازم يبقى همسة — النداء بيتشال قبل التحليل.
   const raw = stripWake(messageText(message)).trim();
   const norm = normalise(raw).replace(/\s+/g, ' ').trim();
-  if (['ه', 'همسه', 'همسة', 'اهمس', 'اهمسه'].includes(norm)) return '';
-  const rest = raw.match(/^(?:همسة|همسه|اهمس|اهمسه)\s+([\s\S]+)$/);
+  // 2026-12-29 · «همس» لوحدها = مفيش نص ⇒ خانة كتابة، مش همسة اسمها «همس».
+  if (['ه', 'همس', 'همسه', 'همسة', 'اهمس', 'اهمسه'].includes(norm)) return '';
+  const rest = raw.match(/^(?:همس|همسة|همسه|اهمس|اهمسه)\s+([\s\S]+)$/);
   return rest ? rest[1].trim() : raw;
 }
 
