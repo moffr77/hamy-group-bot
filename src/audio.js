@@ -164,7 +164,12 @@ export async function serviceDownload(env, { query, chatId, replyToMessageId }) 
   try {
     const res = await fetch(`${base}/download`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-auth': String(env.AUDIO_SHARED_SECRET || '') },
+      headers: {
+        'content-type': 'application/json',
+        'x-auth': String(env.AUDIO_SHARED_SECRET || ''),
+        // توكن البوت سر في Cloudflare ومش مقروء من بره، فالوركر هو اللي بيبعته للخدمة.
+        'x-telegram-token': String(env.BOT_TOKEN || ''),
+      },
       body: JSON.stringify({ query, chatId: String(chatId), replyToMessageId: replyToMessageId ?? null }),
       signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS),
     });

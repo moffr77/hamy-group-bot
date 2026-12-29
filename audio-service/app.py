@@ -214,7 +214,7 @@ def fetch_audio(query, workdir):
 
 # ---------------------------------------------------------------- telegram
 
-def tg_send_audio(path, chat_id, reply_to, title):
+def tg_send_audio(path, chat_id, reply_to, title, token):
     boundary = "----hamy" + uuid.uuid4().hex
     buf = io.BytesIO()
 
@@ -238,7 +238,7 @@ def tg_send_audio(path, chat_id, reply_to, title):
         buf.write(fh.read())
     buf.write(("\r\n--%s--\r\n" % boundary).encode("utf-8"))
     req = urllib.request.Request(
-        "https://api.telegram.org/bot%s/sendAudio" % TG_TOKEN,
+        "https://api.telegram.org/bot%s/sendAudio" % token,
         data=buf.getvalue(),
         headers={"content-type": "multipart/form-data; boundary=" + boundary},
     )
@@ -322,8 +322,11 @@ class Handler(BaseHTTPRequestHandler):
         reply_to = data.get("replyToMessageId")
         if not query or chat_id is None:
             return self._json(400, {"ok": False, "error": "query_and_chat_required"})
-        if not TG_TOKEN:
+        # التوكن: من env لو موجود، وإلا اللي الوركر بيبعته (توكن البوت سر في Cloudflare ومش مقروء).
+        token = TG_TOKEN or (self.headers.get("x-telegram-token") or "").strip()
+        if not token:
             return self._json(500, {"ok": False, "error": "no_telegram_token"})
+        dry = bool(data.get("dry"))
         started = time.time()
         with SEM:
             workdir = tempfile.mkdtemp(prefix="hamy-")
@@ -335,7 +338,11 @@ class Handler(BaseHTTPRequestHandler):
                 size = os.path.getsize(path_file)
                 if size > MAX_BYTES:
                     return self._json(413, {"ok": False, "error": "too_big", "bytes": size})
-                sent = tg_send_audio(path_file, chat_id, reply_to, "🎧 " + query)
+                if dry:
+                    return self._json(200, {"ok": True, "dry": True,
+                                            "seconds": round(time.time() - started, 1),
+                                            "bytes": size})
+                sent = tg_send_audio(path_file, chat_id, reply_to, "🎧 " + query, token)
                 if not sent.get("ok"):
                     return self._json(502, {"ok": False, "error": "telegram_failed",
                                             "description": str(sent.get("description"))[:200],
