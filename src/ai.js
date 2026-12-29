@@ -346,11 +346,12 @@ async function liveKeys(env, pairs) {
 }
 
 // الموديلات الموجودة فعلاً على حساب Groq (اتأكدنا من /v1/models) — llama-3.1 اتشال خلاص
+// 2026-12-29 · اتأكدنا حيًّا: gpt-oss-120b وqwen3.8-27b وallam-2-7b بيرجعوا 200،
+// أما llama-3.3-70b-versatile فبيرجع 404 على الحساب ده (موديل مش متاح) — فمش أساسي.
 const GROQ_MODELS = [
-  'llama-3.3-70b-versatile', // الأساسي: عربي كويس وسريع
-  'openai/gpt-oss-120b',     // البديل
-  'qwen/qwen3.8-27b',
-  'allam-2-7b', // موديل عربي
+  'openai/gpt-oss-120b', // الأساسي
+  'qwen/qwen3.8-27b',    // البديل
+  'allam-2-7b',          // موديل عربي
 ];
 
 // 2026-12-28 · مفتاح بيرجّع 401/403 بيتشال من السلسلة لباقي عمر الـisolate،
@@ -376,7 +377,8 @@ function groqKeys(env) {
 
 async function callGroq(env, messages, opts = {}) {
   // مش كل التركيبات: 4 موديلات × 3 مفاتيح = 12 محاولة بتحرق مهلة الرد كلها
-  const models = (env.GROQ_MODEL ? [env.GROQ_MODEL] : GROQ_MODELS).slice(0, 1); // الأقوى بس — التنويع بيحرق المهلة
+  // أول موديلين بس: لو الأول رجّع 404 (موديل مش متاح) نجرب اللي بعده بدل ما نقع.
+  const models = (env.GROQ_MODEL ? [env.GROQ_MODEL] : GROQ_MODELS).slice(0, 2);
   const keys = (await liveKeys(env, groqKeyList(env))).slice(0, 2);
   let last = 'groq_failed';
   for (const model of models) {
