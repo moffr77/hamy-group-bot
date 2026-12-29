@@ -1954,7 +1954,12 @@ export async function handleMemoryCommand(env, message) {
   const chatId = message.chat.id;
 
   const isClear = MEM_CLEAR.some((w) => text.includes(w.replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')));
-  const isShow = !isClear && MEM_WORDS.some((w) => text.includes(w.replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')));
+  // 2026-12-29 · «ذاكرتك» جوه جملة عادية مش أمر.
+  const aimed = /@[A-Za-z0-9_]*bot\b/i.test(raw) || Boolean(message.reply_to_message?.from?.is_bot);
+  const normW = (w) => w.replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+  const isShow = !isClear && (aimed
+    ? MEM_WORDS.some((w) => text.includes(normW(w)))
+    : MEM_WORDS.some((w) => text === normW(w) || text === `${normW(w)}؟`));
   if (!isShow && !isClear) return false;
 
   if (isClear) {
@@ -1972,18 +1977,37 @@ export async function handleMemoryCommand(env, message) {
     'SELECT COUNT(*) AS n, MAX(ts) AS last FROM ai_chat WHERE user_id = ?',
     [user.id],
   ).catch(() => null);
+  // 2026-12-29 · محمد: «المستخدم حاله بخير» جملة فاضية مش ذاكرة.
+  const said = await all(
+    env,
+    "SELECT text FROM ai_chat WHERE user_id = ? AND role = 'user' ORDER BY ts DESC LIMIT 8",
+    [user.id],
+  ).catch(() => []);
+  const snippets = said
+    .map((r) => String(r.text || '').replace(/\s+/g, ' ').trim())
+    .filter((t) => t.length >= 6 && !/^(اه|اها|تمام|ماشي|طيب|ازيك|هاي|hi|ok)\b/i.test(t))
+    .slice(0, 6);
   const lines = [];
   lines.push('🧠 <b>اللي فاكره عنك</b>');
-  if (profile) {
-    lines.push(escapeHtml(profile));
-  } else {
-    lines.push('لسه مفيش حاجة شخصية. اتكلم معايا وأنا هفتكر.');
+  const facts = String(profile || '')
+    .split('\n')
+    .map((l) => l.replace(/^\s*-\s*/, '').trim())
+    .filter((l) => l && !/حاله بخير|المستخدم بيحب|^مفيش$/i.test(l));
+  if (facts.length) {
+    lines.push('<b>حاجات قلتها بنفسك</b>');
+    for (const f of facts.slice(0, 6)) lines.push(`• ${escapeHtml(f.slice(0, 120))}`);
   }
+  if (snippets.length) {
+    lines.push('', '<b>من كلامك</b>');
+    for (const t of snippets) lines.push(`• «${escapeHtml(t.slice(0, 60))}»`);
+  }
+  if (!facts.length && !snippets.length) lines.push('لسه معنديش حاجات ملموسة عنك — اتكلم معايا وأنا هفتكر.');
   lines.push('');
   lines.push(`محفوظ عندي ${Number(stats?.n || 0)} رسالة من كلامك.`);
   if (stats?.last) {
-    const d = new Date(stats.last);
-    lines.push(`آخر مرة اتكلمنا: ${d.toLocaleDateString('ar-EG')}`);
+    const days = Math.floor((Date.now() - new Date(stats.last).getTime()) / 86400000);
+    const when = days <= 0 ? 'النهاردة' : days === 1 ? 'امبارح' : `قبل ${ar(days)} يوم`;
+    lines.push(`آخر مرة اتكلمنا: ${when}`);
   }
   lines.push('');
   lines.push('لو مش عايزني أفتكر، اكتب: امسح ذاكرتك');

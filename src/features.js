@@ -893,6 +893,18 @@ export async function handleCommand(env, message, ctx) {
   const chatId = message.chat.id;
   const user = message.from || {};
 
+  // 2026-12-29 · محمد: الأمر ميتنفذش جوه جملة عادية («احلي حاجه فيكي ذاكرتك حلوه»).
+  if (message.chat?.type !== 'private') {
+    const said = String(messageText(message) || '').trim();
+    const words = said.split(/\s+/).filter(Boolean).length;
+    const aimed = /@[A-Za-z0-9_]*bot\b/i.test(said) || Boolean(message.reply_to_message?.from?.is_bot);
+    // 2026-12-29 · كلمات الذاكرة/التقرير جوه جملة عادية مش أمر («ذاكرتك حلوه»).
+    const MEM_LIKE = ['ذاكرتك', 'ذاكرتي', 'اللي فاكره', 'تقرير', 'نقاطك', 'نقاطي'];
+    const tokens = normalise(said).split(/\s+/).filter(Boolean);
+    const embedded = tokens.slice(1).some((t) => MEM_LIKE.includes(t.replace(/[!؟?.,،]/g, '')));
+    if (!aimed && words > 1 && embedded) return false;
+  }
+
   const settings = await getSettings(env, chatId);
   const role = await roleOf(env, chatId, user.id);
   const admin = isAdminRole(role) || isOwner(env, user.id);
