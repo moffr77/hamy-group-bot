@@ -846,6 +846,14 @@ export async function searchQuran(env, chatId, keyword) {
   return sendMessage(env, chatId, `🔎 <b>«${escapeHtml(word)}» في القرآن</b>\n——————————\n${body}`);
 }
 
+/** هل الرسالة موجهة للبوت؟ منشن باليوزر · رد على رسالة البوت · أو نداء باسمه («بوت» · «سايبروج»). */
+export function addressedToBot(message) {
+  if (message?.reply_to_message?.from?.is_bot) return true;
+  const txt = String(messageText(message) || '');
+  if (/@[A-Za-z0-9_]*bot\b/i.test(txt)) return true;
+  return /(^|\s)(بوت|سايبورغ|سايبروج|bot|cyborg)(\s|$)/i.test(txt);
+}
+
 export async function handleCommand(env, message, ctx) {
   // الناس بتكتب علامات ترقيم في الآخر («الاعدادات؟» · «سؤال!») — بنشيلها قبل مطابقة الأوامر
   const rawBase = normalise(messageText(message)).replace(/^\//, '');
@@ -946,6 +954,8 @@ export async function handleCommand(env, message, ctx) {
   // كل الأوامر عربي من غير سلاش. السلاش باقي كتوافق بس، مش الطريقة المعروضة.
   // «بوت» لوحدها = نداء مش أمر: رد قصير ودود ومفيش أي تنفيذ.
   if (isWakeOnly(messageText(message))) {
+    // 2026-12-29 · طلب محمد: مفيش رد في الجروب من غير منشن أو رد على رسالة البوت.
+    if (message.chat?.type !== 'private' && !addressedToBot(message)) return { ok: true };
     // ٢٠٢٦-١٢-٢٨ · مفيش رد فاضي («أنا سامعك، قول»). الرد لازم يقول حاجة.
     return sendMessage(env, chatId, pick([
       'معاك يا معلم — اكتب الأمر اللي عايزه أو اسألني سؤال.',
@@ -957,7 +967,11 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, HELP_TEXT);
   }
   // رد السلام: أي صيغة تحية معروفة
-  if (SALAM_RE.test(raw)) {
+  // المنشن في آخر التحية («السلام عليكم @HamyGroupBot») ميكسرش مطابقة التحية.
+  const greetRaw = raw.replace(/@\S+/g, '').replace(/\s+/g, ' ').replace(/[!؟?.,،؛;:…]+$/, '').trim();
+  if (SALAM_RE.test(greetRaw)) {
+    // التحية في الجروب برضه محتاجة منشن أو رد على البوت — مفيش ردود على كل سلام.
+    if (message.chat?.type !== 'private' && !addressedToBot(message)) return { ok: true };
     return sendMessage(env, chatId, SALAM_REPLY);
   }
 
@@ -2225,7 +2239,8 @@ export async function handleSongCommand(env, message, chatId, user, ctx) {
 export async function handlePrivate(env, message) {
   const user = message.from;
   const userId = user.id;
-  const dmRaw = normalise(messageText(message));
+  // علامة الترقيم في الآخر («السلام عليكم؟») مش بتكسر التحية في الخاص.
+  const dmRaw = normalise(messageText(message)).replace(/[!؟?.,،؛;:…]+$/, '').trim();
   if (SALAM_RE.test(dmRaw)) {
     return sendMessage(env, userId, SALAM_REPLY);
   }

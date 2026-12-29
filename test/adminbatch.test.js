@@ -28,11 +28,12 @@ const said = (calls, from) => [...texts(calls, from), ...captions(calls, from)].
 
 // ---------- رد السلام ----------
 
-test('«السلام عليكم» في الجروب بيرد بوعليكم السلام', async () => {
+// 2026-12-29 · محمد: مفيش رد في الجروب غير على منشن أو رد على رسالة البوت.
+test('«السلام عليكم» في الجروب بيرد بوعليكم السلام (بمنشن)', async () => {
   const { env, chat, calls } = await setup();
-  for (const hello of ['السلام عليكم', 'سلام عليكم', 'السَّلامُ عَلَيكُم', 'سلام عليكم ورحمة الله وبركاته', 'السلام عليكم؟']) {
+  for (const hello of ['السلام عليكم', 'سلام عليكم', 'السَّلامُ عَلَيكُم', 'سلام عليكم ورحمة الله وبركاته']) {
     const b = calls.length;
-    await handleUpdate(env, msg(chat, MEMBER, hello));
+    await handleUpdate(env, msg(chat, MEMBER, `${hello} @HamyGroupBot`));
     assert.match(said(calls, b), /وعليكم السلام ورحمة الله وبركاته/, `«${hello}» لازم يترد عليه`);
   }
 });
@@ -40,18 +41,20 @@ test('«السلام عليكم» في الجروب بيرد بوعليكم ال
 test('كلام عادي مش تحية مش بياخد رد السلام', async () => {
   const { env, chat, calls } = await setup();
   const b = calls.length;
-  await handleUpdate(env, msg(chat, MEMBER, 'السلام عليكم ورحمة الله'));
+  await handleUpdate(env, msg(chat, MEMBER, 'السلام عليكم ورحمة الله @HamyGroupBot'));
   assert.match(said(calls, b), /وعليكم السلام/);
   const b2 = calls.length;
   await handleUpdate(env, msg(chat, MEMBER, 'عليكم السلام'));
   assert.doesNotMatch(said(calls, b2), /وعليكم السلام ورحمة الله وبركاته/, '«عليكم السلام» مش تحية تتبادل');
 });
 
-test('«السلام عليكم» في الخاص بيرد برضه', async () => {
-  const { env, calls } = makeEnv({ owner: OWNER });
-  const U = { id: OWNER, first_name: 'محمد' };
-  await handlePrivate(env, { chat: { id: OWNER, type: 'private' }, from: U, text: 'السلام عليكم' });
-  assert.match(said(calls, 0), /وعليكم السلام ورحمة الله وبركاته/);
+test('«السلام عليكم» في الخاص بيرد برضه — وعلامة الترقيم مش بتكسرها', async () => {
+  for (const hello of ['السلام عليكم', 'السلام عليكم؟', 'السلام عليكم!']) {
+    const { env, calls } = makeEnv({ owner: OWNER });
+    const U = { id: OWNER, first_name: 'محمد' };
+    await handlePrivate(env, { chat: { id: OWNER, type: 'private' }, from: U, text: hello });
+    assert.match(said(calls, 0), /وعليكم السلام ورحمة الله وبركاته/, `«${hello}» في الخاص`);
+  }
 });
 
 // ---------- تذكير الصلاة على النبي ----------

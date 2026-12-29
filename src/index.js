@@ -751,6 +751,32 @@ export default {
         return new Response(JSON.stringify({ chat_id: chatId, ok: Boolean(out?.ok) }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-29 · تشخيص Groq: الحالة والنص الحرفي من /v1/models لكل مفتاح (من غير المفتاح نفسه).
+      if (url.searchParams.get('groq')) {
+        const keys = [
+          ['groq:1', env.GROQ_API_KEY],
+          ['groq:2', env.GROQ_API_KEY_2],
+          ['groq:3', env.GROQ_API_KEY_3],
+          ['groq:4', env.GROQ_API_KEY_4],
+          ['groq:5', env.GROQ_API_KEY_5],
+        ].filter(([, k]) => Boolean(k));
+        const out = [];
+        for (const [id, key] of keys) {
+          const res = await fetch('https://api.groq.com/openai/v1/models', {
+            headers: { authorization: `Bearer ${key}` },
+          }).catch((e) => ({ ok: false, status: 0, text: async () => String(e), headers: { get: () => null } }));
+          const body = await res.text().catch(() => '');
+          out.push({
+            id,
+            status: res.status,
+            ok: Boolean(res.ok),
+            cf_ray: res.headers?.get?.('cf-ray') || null,
+            body: String(body).slice(0, 600),
+          });
+        }
+        return new Response(JSON.stringify({ keys: keys.length, out }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // ٢٠٢٦-١٢-٢٩ · ويكيبيديا من جوّه الـWorker: الحالة والنص اللي راجع فعلًا.
       if (url.searchParams.get('wiki')) {
         const name = String(url.searchParams.get('wiki'));

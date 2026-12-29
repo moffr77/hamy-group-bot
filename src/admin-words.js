@@ -202,6 +202,8 @@ export function stripWake(text) {
 export function isWakeOnly(text) {
   const raw = String(text || '').trim();
   if (!raw) return false;
+  // 2026-12-29 · إيموجي لوحدها (أو علامات) مش نداء للبوت — كانت بتخلي البوت يرد على 😂 في الجروب.
+  if (!/[\u0621-\u064Aa-zA-Z]/.test(raw)) return false;
   return stripWake(raw) === '';
 }
 

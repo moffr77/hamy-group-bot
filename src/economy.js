@@ -319,7 +319,8 @@ const AMOUNT_CMD = /^(تحويل|بقشيش|شيك)\s+([\d٠-٩]+)$/;
 export async function handleBankCommand(env, message, ctx = {}) {
   const raw = String(ctx?.raw || '').trim();
   const amountMatch = raw.match(AMOUNT_CMD);
-  if (!BANK_COMMANDS.includes(raw) && !amountMatch) return false;
+  const bareTransfer = /^(تحويل|بقشيش|شيك)$/.test(raw);
+  if (!BANK_COMMANDS.includes(raw) && !amountMatch && !bareTransfer) return false;
   const chatId = message.chat.id;
   const user = message.from || {};
   if (message.chat.type === 'private' || Number(chatId) > 0) {
@@ -378,6 +379,11 @@ export async function handleBankCommand(env, message, ctx = {}) {
       caught: `🚨 اتقبض عليك! غرامة <b>${money(res.fine)}</b> وبقيت مطلوب مستوى ${ar(res.wanted)}.`,
     }[res.reason] || 'مش هينفع.';
     return sendMessage(env, chatId, why);
+  }
+
+  // «تحويل» لوحدها من غير مبلغ: نقول للمستخدم الشكل الصح بدل السكوت.
+  if (bareTransfer) {
+    return sendMessage(env, chatId, 'اكتب المبلغ كمان: «تحويل 500» أو «بقشيش 100» — واعمل رد على اللي هتحوّل له.');
   }
 
   // تحويل / بقشيش <المبلغ> بالرد على الشخص
