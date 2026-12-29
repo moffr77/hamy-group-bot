@@ -1,6 +1,10 @@
 # «يوت»: العضو يكتب «يوت <اسم>» → الوركر يكتب audio-requests/<id>.json → الـpush ده بيشغّل
 # الـworkflow → yt-dlp بينزّل الصوت على رانر GitHub (مجاني) → الملف بيترفع كأصل على release
 # في نفس الريبو → النتيجة بتتكتب في audio-done/<id>.json والوركر بيقراها من raw.
+#
+# 2026-12-29 · الوصفة اللي أثبتت نفسها (٦/٦ أغاني):
+#   كوكيز حساب مسجّل (YT_COOKIES) + web_safari كأساسي، وmissing_pot كـfallback لو يوتيوب
+#   فرض SABR. الـPO token لوحده مش كفاية — من غيره مع الكوكيز بيفضل LOGIN_REQUIRED.
 name: audio
 on:
   push:
@@ -12,109 +16,244 @@ permissions:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: تنزيل deno (لحل تحدي يوتيوب)
+      - name: deno + ffmpeg
         run: |
           curl -fsSL https://deno.land/install.sh | sh -s -- -y >/dev/null
           echo "$HOME/.deno/bin" >> "$GITHUB_PATH"
+          if ! command -v ffmpeg >/dev/null 2>&1; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
+          ffmpeg -version | head -1
       - name: yt-dlp nightly
         run: python -m pip install --quiet --upgrade --pre "yt-dlp[default]" yt-dlp-ejs
-      # 2026-12-28 · PO token provider بدل الكوكيز: مجاني، مفيش حساب، وبيحل
-      # «Sign in to confirm you're not a bot» على IPs السيرفرات.
       - name: PO token provider (bgutil)
         run: |
           python -m pip install --quiet --upgrade bgutil-ytdlp-pot-provider
           git clone --depth 1 https://github.com/Brainicism/bgutil-ytdlp-pot-provider.git /tmp/bgutil
-          cd /tmp/bgutil/server
-          npm ci --silent
-          npx tsc
+          cd /tmp/bgutil/server && npm ci --silent && npx tsc
           nohup node build/main.js --port 4416 > /tmp/pot.log 2>&1 &
-          sleep 8
-          curl -fsS http://127.0.0.1:4416/ping && echo "PO provider شغال"
+          for i in $(seq 1 40); do curl -fsS http://127.0.0.1:4416/ping >/dev/null 2>&1 && break; sleep 1; done
+          echo "PING: $(curl -s http://127.0.0.1:4416/ping)"
+      - name: cookies
+        env:
+          YT_COOKIES: ${{ secrets.YT_COOKIES }}
+          YT_COOKIES_GOOGLE: ${{ secrets.YT_COOKIES_GOOGLE }}
+        run: |
+          python3 - "$RUNNER_TEMP/cookies.txt" <<'PYEOF'
+          import base64, os, sys
+
+          F = sys.argv[1]
+
+          def normalize(raw):
+              txt = raw.replace('\r\n', '\n').replace('\r', '\n')
+              for ch in ('\ufeff', '\u200b', '\u2060'):
+                  txt = txt.replace(ch, '')
+              txt = txt.replace('\xa0', ' ')
+              out = []
+              for l in txt.split('\n'):
+                  if not l.strip():
+                      continue
+                  if l.startswith('#'):
+                      out.append(l)
+                      continue
+                  if l.count('\t') == 6:
+                      out.append(l)
+                      continue
+                  p = l.split()
+                  if len(p) >= 7:
+                      out.append('\t'.join(p[:6] + [' '.join(p[6:])]))
+                  elif out and not out[-1].startswith('#'):
+                      m = out[-1] + l.strip()
+                      mp = m.split()
+                      out[-1] = '\t'.join(mp[:6] + [' '.join(mp[6:])]) if len(mp) >= 7 else m
+              return out
+
+          def load(raw, label):
+              if not raw or not raw.strip():
+                  print('%s: absent' % label)
+                  return []
+              s = raw.strip()
+              if not (s.startswith('#') or '\t' in s):
+                  try:
+                      s = base64.b64decode(s.replace('\n', ''), validate=True).decode('utf-8', 'replace')
+                  except Exception:
+                      pass
+              return normalize(s)
+
+          def parse(lines):
+              out = []
+              for l in lines:
+                  if l.startswith('#'):
+                      l2 = l.replace('#HttpOnly_', '', 1)
+                      if l2.count('\t') == 6:
+                          out.append(l2)
+                  elif l.count('\t') == 6:
+                      out.append(l)
+              return out
+
+          yt = parse(load(os.environ.get('YT_COOKIES', ''), 'YT_COOKIES'))
+          gg = parse(load(os.environ.get('YT_COOKIES_GOOGLE', ''), 'YT_COOKIES_GOOGLE'))
+          print('parsed: youtube=%d google=%d' % (len(yt), len(gg)))
+
+          def dom(e):
+              return e.split('\t')[0]
+
+          def nm(e):
+              return e.split('\t')[5]
+
+          merged = {}
+          for e in yt:
+              d = dom(e)
+              if 'youtube.com' in d or 'google.com' in d:
+                  merged[(d, nm(e))] = e
+          for e in gg:
+              if 'google.com' not in dom(e):
+                  continue
+              merged[(dom(e), nm(e))] = e
+              p = e.split('\t')
+              p[0] = '.youtube.com'
+              merged[('.youtube.com', p[5])] = '\t'.join(p)
+
+          entries = [merged[k] for k in sorted(merged)]
+          txt = '# Netscape HTTP Cookie File\n' + '\n'.join(entries) + '\n'
+          open(F, 'w', encoding='utf-8').write(txt)
+          names = sorted({nm(e) for e in entries})
+          print('cookies.txt entries=%d bytes=%d' % (len(entries), len(txt)))
+          print('names: ' + ','.join(names[:45]))
+          print('has __Secure-3PSID=%s | has LOGIN_INFO=%s | has SAPISID=%s | has HSID=%s | has SSID=%s' % (
+              any('__Secure-3PSID' == n for n in names),
+              'LOGIN_INFO' in names,
+              'SAPISID' in names,
+              'HSID' in names,
+              'SSID' in names))
+          try:
+              import http.cookiejar as cj
+              j = cj.MozillaCookieJar(F)
+              j.load(ignore_discard=True, ignore_expires=True)
+              print('cookiejar_ok cookies=%d' % len(list(j)))
+          except Exception as e:
+              print('cookiejar_ERROR %s' % type(e).__name__)
+          PYEOF
+      - name: cookie auth check
+        run: |
+          F="$RUNNER_TEMP/cookies.txt"
+          if [ ! -f "$F" ]; then echo "no cookies"; echo "false" > /tmp/yt_logged_in; echo "AUDIO_SERVICE_DOWN: مفيش ملف كوكيز"; exit 0; fi
+          CK=$(awk -F'\t' '!/^#/ || /^#HttpOnly_/ {sub(/^#HttpOnly_/, "", $1); printf "%s=%s; ", $6, $7}' "$F")
+          UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+          curl -s -m 25 -H "Cookie: $CK" -A "$UA" https://www.youtube.com/ -o /tmp/yh.html || true
+          LI=$(grep -o '"LOGGED_IN":[a-z]*' /tmp/yh.html | head -1 | cut -d: -f2)
+          echo "LOGGED_IN=$LI"
+          if [ "$LI" = "true" ]; then
+            echo "true" > /tmp/yt_logged_in
+          else
+            echo "false" > /tmp/yt_logged_in
+            echo "AUDIO_SERVICE_DOWN: الكوكيز مش مسجّلة دخول — محتاجة تحديث"
+          fi
       - name: تنزيل الطلبات ورفع الصوت
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python - <<'PY'
-          import json, os, pathlib, subprocess, time, urllib.request
+          import glob, json, os, pathlib, subprocess, time, urllib.request
+
           repo = os.environ['GITHUB_REPOSITORY']
           api = 'https://api.github.com/repos/' + repo
           tok = os.environ['GH_TOKEN']
-          def gh(path, method='GET', data=None, raw=False):
-              req = urllib.request.Request(api + path, method=method,
+
+          def gh(path, method='GET', data=None):
+              req = urllib.request.Request(
+                  api + path, method=method,
                   data=json.dumps(data).encode() if data is not None else None,
-                  headers={'Authorization': f'Bearer {tok}', 'Accept': 'application/vnd.github+json',
+                  headers={'Authorization': 'Bearer ' + tok,
+                           'Accept': 'application/vnd.github+json',
                            'Content-Type': 'application/json'})
               with urllib.request.urlopen(req) as r:
                   body = r.read()
-                  return body if raw else (json.loads(body) if body else {})
+                  return json.loads(body) if body else {}
+
           try:
               rel = gh('/releases/tags/audio')
           except Exception:
               rel = gh('/releases', 'POST', {'tag_name': 'audio', 'name': 'Cyborg audio',
                                              'body': 'ملفات أمر «يوت» — بتتمسح بعد ٣ أيام.'})
+
           pathlib.Path('audio-done').mkdir(exist_ok=True)
+          cookie_file = os.path.join(os.environ.get('RUNNER_TEMP', '/tmp'), 'cookies.txt')
+          logged_in = False
+          try:
+              logged_in = open('/tmp/yt_logged_in').read().strip() == 'true'
+          except Exception:
+              pass
+          if not logged_in:
+              print('AUDIO_SERVICE_DOWN: الكوكيز مش مسجّلة دخول — مفيش تنزيل، والنتيجة هتكون audio_service_down')
+
           for f in sorted(pathlib.Path('audio-requests').glob('*.json')):
               req = json.loads(f.read_text())
               rid = str(req['id'])
               target = req.get('url') or ('ytsearch1:' + str(req.get('query', '')))
               started = time.time()
-              try:
-                  # يوتيوب بيحظر رانرات GitHub ساعات («Sign in to confirm you're not a bot»)،
-                  # فبنجرب كذا عميل وكذا مرة قبل ما نقول فشل.
-                  attempts = [['--extractor-args', 'youtube:player_client=tv_embedded,mweb,web_embedded'],
-                              ['--extractor-args', 'youtube:player_client=android_vr', '-6'],
-                              ['--extractor-args', 'youtube:player_client=tv_embedded', '-6'],
-                              ['-6'],
-                              []]
-                  last_err = ''
-                  ok = False
-                  for extra in attempts:
-                      # PO token provider (HTTP) — بيتبعت مع كل محاولة
-                      pot = ['--extractor-args', 'youtubepot-bgutilhttp:base_url=http://127.0.0.1:4416']
-                      cmd = ['yt-dlp', '-v', '-f', 'bestaudio[ext=m4a]/bestaudio',
-                             '--no-playlist', '--max-filesize', '40M', '--js-runtimes', 'deno',
-                             '-o', rid + '.%(ext)s'] + pot + [target] + extra
-                      try:
-                          pr = subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=300)
-                          globals()['last_full'] = (pr.stderr or '') + (pr.stdout or '')
-                          ok = True
-                          break
-                      except Exception as e:
-                          last_err = ((getattr(e, 'stderr', '') or '') + (getattr(e, 'stdout', '') or '') or str(e))[-800:]
-                          time.sleep(5)
-                  if not ok:
-                      raise RuntimeError(last_err)
-                  import glob
-                  files = glob.glob(rid + '.*')
-                  out = files[0]
-                  ext = os.path.splitext(out)[1].lstrip('.') or 'm4a'
-                  size = os.path.getsize(out)
-                  data = open(out, 'rb').read()
-                  up = urllib.request.Request(
-                      f'https://uploads.github.com/repos/{repo}/releases/{rel["id"]}/assets?name={rid}.{ext}',
-                      method='POST', data=data,
-                      headers={'Authorization': f'Bearer {tok}', 'Content-Type': 'audio/mp4',
-                               'Accept': 'application/vnd.github+json'})
-                  asset = json.loads(urllib.request.urlopen(up).read())
-                  done = {'id': rid, 'ok': True, 'url': asset['browser_download_url'], 'ext': ext,
-                          'size': size, 'seconds': round(time.time() - started, 1)}
-              except Exception as e:
-                  tail = (getattr(e, 'stderr', '') or getattr(e, 'output', '') or '')[-400:]
-                  done = {'id': rid, 'ok': False, 'error': str(e)[:160], 'log': (str(tail) + ' || ' + str(globals().get('last_full', ''))[-600:])[:900]}
-                  # 2026-12-28 · لو الحظر رجع تاني، الكوكيز باظت ومحتاجة تحديث — بنعلّم النتيجة.
-                  if 'Sign in to confirm' in (str(e) + tail):
+
+              if not logged_in:
+                  done = {'id': rid, 'ok': False, 'error': 'audio_service_down',
+                          'message': 'خدمة الصوت مش شغالة دلوقتي — جرّب تاني بعد شوية.'}
+                  pathlib.Path('audio-done/' + rid + '.json').write_text(json.dumps(done, ensure_ascii=False))
+                  f.unlink()
+                  print('done', rid, 'service_down')
+                  continue
+
+              ck = ['--cookies', cookie_file] if os.path.exists(cookie_file) else []
+              pot = ['--extractor-args', 'youtubepot-bgutilhttp:base_url=http://127.0.0.1:4416']
+              attempts = [
+                  ['--extractor-args', 'youtube:player_client=web_safari,default'],
+                  ['--extractor-args', 'youtube:formats=missing_pot', '--no-check-formats'],
+              ]
+              last_err = ''
+              ok = False
+              for extra in attempts:
+                  cmd = (['yt-dlp', '-f', 'bestaudio[ext=m4a]/bestaudio', '--no-playlist',
+                          '--max-filesize', '40M', '--js-runtimes', 'deno',
+                          '-o', rid + '.%(ext)s'] + ck + pot + [target] + extra)
+                  try:
+                      subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=300)
+                      ok = True
+                      break
+                  except Exception as e:
+                      last_err = ((getattr(e, 'stderr', '') or '') + (getattr(e, 'stdout', '') or '') or str(e))[-800:]
+                      time.sleep(3)
+
+              if not ok:
+                  done = {'id': rid, 'ok': False, 'error': 'download_failed', 'log': last_err[-400:]}
+                  if 'Sign in to confirm' in last_err:
                       done['cookies_needed'] = True
-              pathlib.Path(f'audio-done/{rid}.json').write_text(json.dumps(done, ensure_ascii=False))
+                  pathlib.Path('audio-done/' + rid + '.json').write_text(json.dumps(done, ensure_ascii=False))
+                  f.unlink()
+                  print('done', rid, 'failed')
+                  continue
+
+              files = sorted(glob.glob(rid + '.*'))
+              out = files[0]
+              ext = os.path.splitext(out)[1].lstrip('.') or 'm4a'
+              size = os.path.getsize(out)
+              data = open(out, 'rb').read()
+              up = urllib.request.Request(
+                  'https://uploads.github.com/repos/' + repo + '/releases/' + str(rel['id']) +
+                  '/assets?name=' + rid + '.' + ext,
+                  method='POST', data=data,
+                  headers={'Authorization': 'Bearer ' + tok, 'Content-Type': 'audio/mp4',
+                           'Accept': 'application/vnd.github+json'})
+              asset = json.loads(urllib.request.urlopen(up).read())
+              done = {'id': rid, 'ok': True, 'url': asset['browser_download_url'], 'ext': ext,
+                      'size': size, 'seconds': round(time.time() - started, 1)}
+              pathlib.Path('audio-done/' + rid + '.json').write_text(json.dumps(done, ensure_ascii=False))
               f.unlink()
-              print('done', rid, done.get('ok'), done.get('size'), done.get('error', ''))
+              print('done', rid, True, size)
           PY
       - name: رجّع النتيجة للريبو
+        if: always()
         run: |
           git config user.name "cyborg-bot"
           git config user.email "bot@users.noreply.github.com"
