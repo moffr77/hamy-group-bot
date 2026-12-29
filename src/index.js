@@ -532,6 +532,20 @@ export async function handleUpdate(env, update, ctx = null) {
   // ٢٠٢٦-١٢-٢٩ · الأوامر الأول وبعدها ردود اللعبة: قبل كده كانت ألعاب الأرينا بتاكل
   // «القايمة» و«المربعات» وأي أمر نصي وهي شغالة، وترد «دوس على الأزرار».
   // كلمه اليوم قبل ردود اللعبة: المحاولة نص عادي 5 حروف، ومينفعش الارينا ياكله.
+  // 2026-12-29 · توفير استعلامات D1 في الجروبات الكبيرة: رسالة مش موجهة للبوت،
+  // مش أمر معروف، ومش شكلها إجابة قصيرة ⇒ مفيش داعي نسأل كل لعبة عن حالتها.
+  {
+    const said = String(message.text || message.caption || '');
+    const addressed = /@[A-Za-z0-9_]*bot\b/i.test(said) || Boolean(message.reply_to_message?.from?.is_bot)
+      || /^\s*(?:يا\s+)?(?:بوت|bot|سايبورغ|سايبروج|cyborg)\s+\S/i.test(said);
+    const { isKnownCommand } = await import('./features.js');
+    const { looksLikeGuess } = await import('./game-gate.js');
+    const asks = /^\s*(?:\/)?\s*(?:اسال|اسأل|اشرح|اشرحلي|فسر|يعني ايه|ايه معنى)/i.test(said);
+    if (!addressed && !asks && !isKnownCommand(said) && !looksLikeGuess(said)) {
+      awardMessageXp(env, chatId, user, settings).catch(() => {});
+      return { ok: true };
+    }
+  }
   if (await handleWordle(env, message)) return { ok: true };
   if (!adminWhileGame && !readOnly && (await handleArenaMessage(env, message))) return { ok: true };
 
