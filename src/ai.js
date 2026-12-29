@@ -138,7 +138,8 @@ const MAX_CHARS = 700;
 
 // سلسلة المزوّدين: أول واحد متاح بيبدأ، ولو وقع بنكمّل على اللي بعده في نفس الرسالة.
 // github: النقطة العامة بترجّع "OK" نص بدل JSON دلوقتي، فمتأخرة لحد ما نتحقق منها. mistral: 402 عايز اشتراك
-const PROVIDER_ORDER = ['gemini', 'nvidia', 'openrouter', 'cerebras', 'groq', 'github', 'workers']; // workers آخر حل بس: موديله بيرجّع حروف أجنبية وسط العربي // pollinations: حد مجاني لكل شبكة (45 ثانية) فمش مفيد كاحتياطي
+// 2026-12-29 · طلب محمد: Groq الأول (مفاتيحه شغالة وردوده أقوى)، وجيميني احتياطي فوري.
+const PROVIDER_ORDER = ['groq', 'gemini', 'nvidia', 'openrouter', 'cerebras', 'github', 'workers']; // workers آخر حل بس: موديله بيرجّع حروف أجنبية وسط العربي // pollinations: حد مجاني لكل شبكة (45 ثانية) فمش مفيد كاحتياطي
 
 const COOLDOWN = new Map(); // مزوّد -> وقت انتهاء التخطي
 const COOLDOWN_BUSY_MS = 3 * 60 * 1000;   // حصة خلصت: 3 دقايق ويرجع
@@ -346,8 +347,8 @@ async function liveKeys(env, pairs) {
 
 // الموديلات الموجودة فعلاً على حساب Groq (اتأكدنا من /v1/models) — llama-3.1 اتشال خلاص
 const GROQ_MODELS = [
-  'openai/gpt-oss-120b',
-  'openai/gpt-oss-20b',
+  'llama-3.3-70b-versatile', // الأساسي: عربي كويس وسريع
+  'openai/gpt-oss-120b',     // البديل
   'qwen/qwen3.8-27b',
   'allam-2-7b', // موديل عربي
 ];
@@ -359,7 +360,8 @@ const BAD_GROQ_KEYS = new Set();
 function groqKeyList(env) {
   return [
     ['groq:1', env.GROQ_API_KEY],
-    ['groq:2', env.GROQ_API_KEY_2],
+    // groq:2 اتشال: بيرجّع 401 invalid_api_key (اتأكدنا 2026-12-29 من /v1/models) — مش بنحرق محاولة عليه.
+    ['groq:2', null],
     ['groq:3', env.GROQ_API_KEY_3],
     ['groq:4', env.GROQ_API_KEY_4],
     ['groq:5', env.GROQ_API_KEY_5],
