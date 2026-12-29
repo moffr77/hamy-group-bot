@@ -34,6 +34,7 @@ import { kingsTick } from './kings.js';
 import { titlesCallback, titlesTick } from './titles.js';
 import { cardsTick, checkCardAnswer } from './stars.js';
 import { bankCallback } from './economy.js';
+import { zakhrafaCallback } from './zakhrafa.js';
 import { answerQuizText, handleArenaCallback, handleArenaMessage } from './arena.js';
 import {
   drainTagQueue,
@@ -291,6 +292,7 @@ export async function handleUpdate(env, update, ctx = null) {
     if (await cupAnswer(env, cq)) return { ok: true };
     if (await titlesCallback(env, cq)) return { ok: true };
     if (await bankCallback(env, cq)) return { ok: true };
+    if (await zakhrafaCallback(env, cq)) return { ok: true };
     if (await handleArenaCallback(env, cq)) return { ok: true };
     return handleCallback(env, cq, {});
   }

@@ -119,7 +119,7 @@ import { calcReply } from './calc.js';
 import { summarizeReply } from './summarize.js';
 import { addGateChannel, clearGate, getGate, removeGateChannel } from './subgate.js';
 import { BANK } from './bank.js';
-import { ZAKHRAFA_HELP, decorate, isDecorable } from './zakhrafa.js';
+import { ZAKHRAFA_HELP, decorate, isDecorable, sendZakhrafa } from './zakhrafa.js';
 
 export { LOCK_LABELS };
 export const HELP_TEXT = themed({
@@ -817,16 +817,6 @@ export async function searchQuran(env, chatId, keyword) {
   return sendMessage(env, chatId, `🔎 <b>«${escapeHtml(word)}» في القرآن</b>\n——————————\n${body}`);
 }
 
-export async function sendZakhrafa(env, chatId, text) {
-  const value = String(text || '').trim();
-  if (!isDecorable(value)) {
-    return sendMessage(env, chatId, 'النص طويل أو فيه لينك أو منشن — الزخرفة للنص العادي بس (لحد 60 حرف).');
-  }
-  const shapes = decorate(value);
-  const body = shapes.map((s, i) => `${ar(i + 1)}. ${escapeHtml(s.value)}`).join('\n');
-  return sendMessage(env, chatId, `✨ <b>زخرفة «${escapeHtml(value)}»</b>\n——————————\n${body}`);
-}
-
 export async function handleCommand(env, message, ctx) {
   // الناس بتكتب علامات ترقيم في الآخر («الاعدادات؟» · «سؤال!») — بنشيلها قبل مطابقة الأوامر
   const rawBase = normalise(messageText(message)).replace(/^\//, '');
@@ -1016,12 +1006,12 @@ export async function handleCommand(env, message, ctx) {
   }
 
   // الزخرفة
-  const zakhrafaMatch = messageText(message).trim().match(/^زخرف(?:ه|ة)\s+([\s\S]+)$/);
+  const zakhrafaMatch = messageText(message).trim().match(/^زخرف(?:ه|ة)?\s+([\s\S]+)$/);
   if (zakhrafaMatch) {
     if (!settings.zakhrafa?.enabled) return sendMessage(env, chatId, 'الزخرفة مقفولة هنا. الأدمن يفتحها من «الاعدادات» ← «المميزات».');
-    return sendZakhrafa(env, chatId, zakhrafaMatch[1]);
+    return sendZakhrafa(env, chatId, zakhrafaMatch[1], user.id);
   }
-  if (['زخرفه', 'زخرفة', 'زخارف'].includes(raw)) return sendMessage(env, chatId, ZAKHRAFA_HELP);
+  if (['زخرف', 'زخرفه', 'زخرفة', 'زخارف'].includes(raw)) return sendMessage(env, chatId, ZAKHRAFA_HELP);
   if (['تخمين', 'خمن'].includes(raw)) return startNumGuess(env, message, settings);
   if (['سؤال', 'سؤال وجواب', 'كويز', 'اسئله', 'أسئلة', 'اسئلة ثقافية', 'أسئلة ثقافية'].includes(raw)) {
     return startQuiz(env, message, settings);
@@ -2204,9 +2194,9 @@ export async function handlePrivate(env, message) {
     return postQuestion(env, userId);
   }
   // الزخرفة في الخاص: الكارت بيقول «اكتب: زخرفه محمد» فلازم الأمر يشتغل هنا.
-  const dmZakhrafa = messageText(message).trim().match(/^زخرف(?:ه|ة)\s+([\s\S]+)$/);
-  if (dmZakhrafa) return sendZakhrafa(env, userId, dmZakhrafa[1]);
-  if (['زخرفه', 'زخرفة', 'زخارف'].includes(dmRaw)) {
+  const dmZakhrafa = messageText(message).trim().match(/^زخرف(?:ه|ة)?\s+([\s\S]+)$/);
+  if (dmZakhrafa) return sendZakhrafa(env, userId, dmZakhrafa[1], userId);
+  if (['زخرف', 'زخرفه', 'زخرفة', 'زخارف'].includes(dmRaw)) {
     return sendMessage(env, userId, ZAKHRAFA_HELP, { reply_markup: { inline_keyboard: [[btn('رجوع', 'c:main')]] } });
   }
   // ألعاب بالاسم في الخاص — نفس أسماء الجروب.
