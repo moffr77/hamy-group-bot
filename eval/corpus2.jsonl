@@ -1,0 +1,1000 @@
+{"cat": "identity", "text": "انت مين يا عم دلوقتي", "expect": "identity"}
+{"cat": "short", "text": "no", "expect": "silence"}
+{"cat": "insult", "text": "انت مش فاهم حاجة", "expect": "banter"}
+{"cat": "ambiguous", "text": "دي ام احمد 😂", "expect": "unsure"}
+{"cat": "identity", "text": "انت تبع مين دلوقتي", "expect": "identity"}
+{"cat": "identity", "text": "انت كام سنة يا صاحبي", "expect": "identity"}
+{"cat": "identity", "text": "اسمك ايه في الجروب ده", "expect": "identity"}
+{"cat": "identity", "text": "انت روبوت لو سمحت", "expect": "identity"}
+{"cat": "knowledge", "text": "ايه أكبر كوكب لو سمحت", "expect": "answer"}
+{"cat": "short", "text": "ايوه !", "expect": "silence"}
+{"cat": "humor", "text": "هات نكتة يا معلم", "expect": "humor"}
+{"cat": "identity", "text": "بتعمل ايه لو سمحت", "expect": "identity"}
+{"cat": "identity", "text": "عرفني بنفسك يا صاحبي", "expect": "identity"}
+{"cat": "humor", "text": "هزرني لو سمحت", "expect": "humor"}
+{"cat": "humor", "text": "قولي حاجة مضحكة بجد", "expect": "humor"}
+{"cat": "insult", "text": "انت بارد يا عم", "expect": "banter"}
+{"cat": "identity", "text": "انت سايبورج", "expect": "identity"}
+{"cat": "insult", "text": "انت مش فاهم حاجة يا بوت", "expect": "banter"}
+{"cat": "knowledge", "text": "ايه أكبر كوكب بجد", "expect": "answer"}
+{"cat": "ambiguous", "text": "ثح 🙂", "expect": "unsure"}
+{"cat": "self", "text": "بتحب القهوة؟ لو سمحت", "expect": "banter"}
+{"cat": "knowledge", "text": "ازاي أذاكر صح يا بوت", "expect": "answer"}
+{"cat": "humor", "text": "هات نكتة دلوقتي", "expect": "humor"}
+{"cat": "knowledge", "text": "ايه عاصمة اليابان", "expect": "answer"}
+{"cat": "insult", "text": "انت اسوأ بوت يا عم", "expect": "banter"}
+{"cat": "insult", "text": "انت اسوأ بوت", "expect": "banter"}
+{"cat": "identity", "text": "انت تبع مين يا صاحبي", "expect": "identity"}
+{"cat": "ambiguous", "text": "منك لله يا عم 🙂", "expect": "unsure"}
+{"cat": "humor", "text": "قولي حاجة مضحكة يسطا", "expect": "humor"}
+{"cat": "identity", "text": "انت شغال على ايه لو سمحت", "expect": "identity"}
+{"cat": "ambiguous", "text": "اممم", "expect": "unsure"}
+{"cat": "identity", "text": "انت سايبورج يا معلم", "expect": "identity"}
+{"cat": "identity", "text": "انت روبوت بجد", "expect": "identity"}
+{"cat": "ambiguous", "text": "طيب بجد", "expect": "unsure"}
+{"cat": "identity", "text": "مين انت في الجروب ده", "expect": "identity"}
+{"cat": "identity", "text": "بتعمل ايه يا معلم", "expect": "identity"}
+{"cat": "knowledge", "text": "يعني ايه بايثون يا بوت", "expect": "answer"}
+{"cat": "ambiguous", "text": "بطيخه بجد", "expect": "unsure"}
+{"cat": "ambiguous", "text": "بطيخه", "expect": "unsure"}
+{"cat": "ambiguous", "text": "دي ام احمد كده", "expect": "unsure"}
+{"cat": "humor", "text": "هزرني يسطا", "expect": "humor"}
+{"cat": "short", "text": "لا 🙂", "expect": "silence"}
+{"cat": "insult", "text": "انت مش فاهم حاجة 🔪", "expect": "banter"}
+{"cat": "insult", "text": "انت زي الاطرش في الزفة بجد", "expect": "banter"}
+{"cat": "knowledge", "text": "يعني ايه انترنت", "expect": "answer"}
+{"cat": "humor", "text": "هزر معايا", "expect": "humor"}
+{"cat": "short", "text": "ok 🙂", "expect": "silence"}
+{"cat": "humor", "text": "اضحكني يا بوت دلوقتي", "expect": "humor"}
+{"cat": "knowledge", "text": "طريقة عمل الفراخ المشوية يا بوت", "expect": "answer"}
+{"cat": "ambiguous", "text": "دي ام احمد", "expect": "unsure"}
+{"cat": "self", "text": "بتحب المذاكرة؟ يا معلم", "expect": "banter"}
+{"cat": "self", "text": "بتحب القهوة؟", "expect": "banter"}
+{"cat": "humor", "text": "قولي نكتة حلوة شوية", "expect": "humor"}
+{"cat": "humor", "text": "هات نكتة شوية", "expect": "humor"}
+{"cat": "humor", "text": "قولي حاجة مضحكة لو سمحت", "expect": "humor"}
+{"cat": "ambiguous", "text": "اممم يا عم", "expect": "unsure"}
+{"cat": "self", "text": "بتحب تاكل ايه يا معلم", "expect": "banter"}
+{"cat": "identity", "text": "مين انت دلوقتي", "expect": "identity"}
+{"cat": "identity", "text": "انت روبوت يا معلم", "expect": "identity"}
+{"cat": "ambiguous", "text": "طيب", "expect": "unsure"}
+{"cat": "identity", "text": "اسمك اي يا بوت", "expect": "identity"}
+{"cat": "knowledge", "text": "ازاي أعمل شاي باختصار", "expect": "answer"}
+{"cat": "self", "text": "هواياتك ايه يا بوت", "expect": "banter"}
+{"cat": "humor", "text": "فرفشني يا بوت", "expect": "humor"}
+{"cat": "ambiguous", "text": "اممم", "expect": "unsure"}
+{"cat": "insult", "text": "يعم غور", "expect": "banter"}
+{"cat": "short", "text": "🙂 .", "expect": "silence"}
+{"cat": "ambiguous", "text": "طيب كده", "expect": "unsure"}
+{"cat": "insult", "text": "انت بتزعجنا بجد", "expect": "banter"}
+{"cat": "ambiguous", "text": "على العموم 😂", "expect": "unsure"}
+{"cat": "humor", "text": "هزر معايا شوية يا بوت", "expect": "humor"}
+{"cat": "humor", "text": "نكتة يسطا", "expect": "humor"}
+{"cat": "insult", "text": "كسمك يا بوت", "expect": "banter"}
+{"cat": "knowledge", "text": "يعني ايه سحابة يا بوت", "expect": "answer"}
+{"cat": "self", "text": "بتحب المذاكرة؟", "expect": "banter"}
+{"cat": "identity", "text": "انت بتاع مين لو سمحت", "expect": "identity"}
+{"cat": "humor", "text": "قولي هزار شوية", "expect": "humor"}
+{"cat": "short", "text": "no 👍", "expect": "silence"}
+{"cat": "self", "text": "بتحب تاكل ايه", "expect": "banter"}
+{"cat": "identity", "text": "انت تبع مين يا بوت", "expect": "identity"}
+{"cat": "ambiguous", "text": "على العموم يا عم", "expect": "unsure"}
+{"cat": "humor", "text": "اضحكني يا بوت يا بوت", "expect": "humor"}
+{"cat": "humor", "text": "اضحكني يا بوت يسطا", "expect": "humor"}
+{"cat": "humor", "text": "قولي نكتة يا بوت", "expect": "humor"}
+{"cat": "self", "text": "بتسمع اغاني؟", "expect": "banter"}
+{"cat": "ambiguous", "text": "ياض كده", "expect": "unsure"}
+{"cat": "humor", "text": "ضحكني بجد", "expect": "humor"}
+{"cat": "knowledge", "text": "يعني ايه بايثون بجد", "expect": "answer"}
+{"cat": "insult", "text": "انت متخلف 😂", "expect": "banter"}
+{"cat": "identity", "text": "انت بوت يا صاحبي", "expect": "identity"}
+{"cat": "identity", "text": "انت بوت؟ يا بوت", "expect": "identity"}
+{"cat": "self", "text": "بتحب مين لو سمحت", "expect": "banter"}
+{"cat": "humor", "text": "هزر معايا شوية لو سمحت", "expect": "humor"}
+{"cat": "ambiguous", "text": "واو 🙂 بجد", "expect": "unsure"}
+{"cat": "knowledge", "text": "ايه أكبر كوكب يا بوت", "expect": "answer"}
+{"cat": "humor", "text": "عايز أضحك يا معلم", "expect": "humor"}
+{"cat": "humor", "text": "اضحكني يسطا", "expect": "humor"}
+{"cat": "ambiguous", "text": "خلاص بقى 🙂", "expect": "unsure"}
+{"cat": "ambiguous", "text": "كده 😂", "expect": "unsure"}
+{"cat": "short", "text": "تمام 🙂", "expect": "silence"}
+{"cat": "humor", "text": "قول حاجة تضحك", "expect": "humor"}
+{"cat": "humor", "text": "ضحكني دلوقتي", "expect": "humor"}
+{"cat": "humor", "text": "قول حاجة تضحك شوية", "expect": "humor"}
+{"cat": "knowledge", "text": "يعني ايه انترنت بجد", "expect": "answer"}
+{"cat": "humor", "text": "ضحكني لو سمحت", "expect": "humor"}
+{"cat": "self", "text": "بتحب مين يا معلم", "expect": "banter"}
+{"cat": "ambiguous", "text": "ولا يهمك خالص", "expect": "unsure"}
+{"cat": "ambiguous", "text": "واطط خالص", "expect": "unsure"}
+{"cat": "humor", "text": "فرفشني يا معلم", "expect": "humor"}
+{"cat": "identity", "text": "اسمك اي دلوقتي", "expect": "identity"}
+{"cat": "ambiguous", "text": "خلاص بقى كده", "expect": "unsure"}
+{"cat": "ambiguous", "text": "اصلع 🙂", "expect": "unsure"}
+{"cat": "self", "text": "ايه أحب حاجة عندك لو سمحت", "expect": "banter"}
+{"cat": "ambiguous", "text": "كده 🙂", "expect": "unsure"}
+{"cat": "ambiguous", "text": "بطيخه خالص", "expect": "unsure"}
+{"cat": "identity", "text": "انت شغال على ايه دلوقتي", "expect": "identity"}
+{"cat": "humor", "text": "هزر معايا شوية يا معلم", "expect": "humor"}
+{"cat": "ambiguous", "text": "على العموم بجد", "expect": "unsure"}
+{"cat": "humor", "text": "اضحكني يا معلم", "expect": "humor"}
+{"cat": "humor", "text": "قولي حاجة مضحكة دلوقتي", "expect": "humor"}
+{"cat": "insult", "text": "ارحم امي 🔪", "expect": "banter"}
+{"cat": "identity", "text": "انت مين يا بوت", "expect": "identity"}
+{"cat": "ambiguous", "text": "اصلع 🙂", "expect": "unsure"}
+{"cat": "humor", "text": "فرفشني يسطا", "expect": "humor"}
+{"cat": "humor", "text": "قولي حاجة مضحكة بجد", "expect": "humor"}
+{"cat": "short", "text": "ماشي !", "expect": "silence"}
+{"cat": "ambiguous", "text": "بقولك خالص", "expect": "unsure"}
+{"cat": "identity", "text": "انت بتاع مين في الجروب ده", "expect": "identity"}
+{"cat": "knowledge", "text": "اشرحلي يعني ايه API يا بوت", "expect": "answer"}
+{"cat": "humor", "text": "هزر معايا شوية يسطا", "expect": "humor"}
+{"cat": "short", "text": "اوك .", "expect": "silence"}
+{"cat": "identity", "text": "عرفني بنفسك بجد", "expect": "identity"}
+{"cat": "insult", "text": "انت بارد يا بوت", "expect": "banter"}
+{"cat": "ambiguous", "text": "واطط كده", "expect": "unsure"}
+{"cat": "identity", "text": "انت مين يا عم في الجروب ده", "expect": "identity"}
+{"cat": "self", "text": "بتحب القهوة؟ يسطا", "expect": "banter"}
+{"cat": "knowledge", "text": "يعني ايه ذكاء اصطناعي باختصار", "expect": "answer"}
+{"cat": "knowledge", "text": "ايه فايدة فيتامين د باختصار", "expect": "answer"}
+{"cat": "identity", "text": "مين انت بجد", "expect": "identity"}
+{"cat": "ambiguous", "text": "ياض بجد", "expect": "unsure"}
+{"cat": "humor", "text": "قولي نكتة حلوة دلوقتي", "expect": "humor"}
+{"cat": "identity", "text": "اسمك اي يا صاحبي", "expect": "identity"}
+{"cat": "humor", "text": "فرفشني دلوقتي", "expect": "humor"}
+{"cat": "knowledge", "text": "ايه أحسن لغة برمجة أبدأ بيها لو سمحت", "expect": "answer"}
+{"cat": "identity", "text": "انت روبوت؟ يسطا", "expect": "identity"}
+{"cat": "ambiguous", "text": "واو 🙂 يا عم", "expect": "unsure"}
+{"cat": "identity", "text": "انت كام سنة بجد", "expect": "identity"}
+{"cat": "identity", "text": "عرفني بنفسك دلوقتي", "expect": "identity"}
+{"cat": "ambiguous", "text": "خلاص بقى يا عم", "expect": "unsure"}
+{"cat": "self", "text": "ايه أسوأ حاجة عندك يا معلم", "expect": "banter"}
+{"cat": "identity", "text": "اسمك ايه يا بوت", "expect": "identity"}
+{"cat": "ambiguous", "text": "منك لله يا عم", "expect": "unsure"}
+{"cat": "self", "text": "بتحب السهر؟", "expect": "banter"}
+{"cat": "humor", "text": "قولي نكتة يا معلم", "expect": "humor"}
+{"cat": "ambiguous", "text": "ممم بجد", "expect": "unsure"}
+{"cat": "self", "text": "بتحب ايه يسطا", "expect": "banter"}
+{"cat": "knowledge", "text": "ازاي أذاكر صح بجد", "expect": "answer"}
+{"cat": "identity", "text": "مين انت لو سمحت", "expect": "identity"}
+{"cat": "humor", "text": "ضحكني يا بوت", "expect": "humor"}
+{"cat": "insult", "text": "انت بايخ", "expect": "banter"}
+{"cat": "ambiguous", "text": "واطط", "expect": "unsure"}
+{"cat": "humor", "text": "قولي نكتة", "expect": "humor"}
+{"cat": "self", "text": "بتحب السهر؟ يسطا", "expect": "banter"}
+{"cat": "humor", "text": "فرفشني يسطا", "expect": "humor"}
+{"cat": "insult", "text": "انت متخلف", "expect": "banter"}
+{"cat": "humor", "text": "عايز أضحك يا معلم", "expect": "humor"}
+{"cat": "knowledge", "text": "طريقة عمل الفراخ المشوية لو سمحت", "expect": "answer"}
+{"cat": "identity", "text": "بتعمل ايه في الجروب ده", "expect": "identity"}
+{"cat": "self", "text": "ايه أحب حاجة عندك يا معلم", "expect": "banter"}
+{"cat": "knowledge", "text": "طريقة عمل الفراخ المشوية", "expect": "answer"}
+{"cat": "knowledge", "text": "ازاي أعمل شاي", "expect": "answer"}
+{"cat": "self", "text": "بتحب الشغل ولا الراحة يسطا", "expect": "banter"}
+{"cat": "humor", "text": "قولي نكتة", "expect": "humor"}
+{"cat": "humor", "text": "اضحكني يا بوت لو سمحت", "expect": "humor"}
+{"cat": "ambiguous", "text": "واو 🙂 🙂", "expect": "unsure"}
+{"cat": "identity", "text": "مين انت في الجروب ده", "expect": "identity"}
+{"cat": "humor", "text": "عايز أضحك بجد", "expect": "humor"}
+{"cat": "ambiguous", "text": "ثح 😂", "expect": "unsure"}
+{"cat": "humor", "text": "هات نكتة", "expect": "humor"}
+{"cat": "ambiguous", "text": "منك لله يا عم 😂", "expect": "unsure"}
+{"cat": "identity", "text": "بتعمل ايه يا بوت", "expect": "identity"}
+{"cat": "ambiguous", "text": "واو 🙂 يا عم", "expect": "unsure"}
+{"cat": "ambiguous", "text": "اممم 😂", "expect": "unsure"}
+{"cat": "humor", "text": "هزر معايا", "expect": "humor"}
+{"cat": "humor", "text": "قول حاجة تضحك", "expect": "humor"}
+{"cat": "self", "text": "هواياتك ايه يا بوت", "expect": "banter"}
+{"cat": "identity", "text": "انت سايبورج؟ يا بوت", "expect": "identity"}
+{"cat": "self", "text": "ايه أسوأ حاجة عندك لو سمحت", "expect": "banter"}
+{"cat": "identity", "text": "شغلك ايه يا صاحبي", "expect": "identity"}
+{"cat": "short", "text": "اوك 🙂", "expect": "silence"}
+{"cat": "identity", "text": "عرفني بنفسك يا معلم", "expect": "identity"}
+{"cat": "knowledge", "text": "مين كسب كاس العالم ٢٠٢٢ يا معلم", "expect": "answer"}
+{"cat": "identity", "text": "اسمك اي يسطا", "expect": "identity"}
+{"cat": "self", "text": "بتحب القعدة مع مين لو سمحت", "expect": "banter"}
+{"cat": "knowledge", "text": "اشرحلي يعني ايه API", "expect": "answer"}
+{"cat": "humor", "text": "اضحكني يا بوت يسطا", "expect": "humor"}
+{"cat": "identity", "text": "انت بوت ولا انسان", "expect": "identity"}
+{"cat": "knowledge", "text": "ازاي أذاكر صح باختصار", "expect": "answer"}
+{"cat": "self", "text": "بتحب القعدة مع مين يا بوت", "expect": "banter"}
+{"cat": "humor", "text": "قولي نكتة حلوة يسطا", "expect": "humor"}
+{"cat": "insult", "text": "انت بتضيع وقتي 🔪", "expect": "banter"}
+{"cat": "short", "text": "هه !", "expect": "silence"}
+{"cat": "self", "text": "بتحب الشغل ولا الراحة لو سمحت", "expect": "banter"}
+{"cat": "short", "text": "اوكيه", "expect": "silence"}
+{"cat": "humor", "text": "اضحكني يا بوت", "expect": "humor"}
+{"cat": "knowledge", "text": "ايه فايدة فيتامين د يا معلم", "expect": "answer"}
+{"cat": "identity", "text": "انت روبوت يا معلم", "expect": "identity"}
+{"cat": "self", "text": "بتحب القعدة مع مين يا معلم", "expect": "banter"}
+{"cat": "insult", "text": "انت فاضي يا بوت", "expect": "banter"}
+{"cat": "knowledge", "text": "يعني ايه سحابة باختصار", "expect": "answer"}
+{"cat": "insult", "text": "انت بارد 🔪", "expect": "banter"}
+{"cat": "identity", "text": "اسمك ايه يا بوت بجد", "expect": "identity"}
+{"cat": "identity", "text": "شغلك ايه دلوقتي", "expect": "identity"}
+{"cat": "ambiguous", "text": "ماشي كده يا عم", "expect": "unsure"}
+{"cat": "ambiguous", "text": "ولا يهمك خالص", "expect": "unsure"}
+{"cat": "ambiguous", "text": "بقولك خالص", "expect": "unsure"}
+{"cat": "insult", "text": "كسمك بجد", "expect": "banter"}
+{"cat": "humor", "text": "قول حاجة تضحك يا معلم", "expect": "humor"}
+{"cat": "identity", "text": "بتعمل ايه يا بوت", "expect": "identity"}
+{"cat": "insult", "text": "انت فاضي يا عم", "expect": "banter"}
+{"cat": "short", "text": "ماشي 👍", "expect": "silence"}
+{"cat": "insult", "text": "انت بايخ 😂", "expect": "banter"}
+{"cat": "identity", "text": "اسمك ايه", "expect": "identity"}
+{"cat": "identity", "text": "انت كام سنة يا معلم", "expect": "identity"}
+{"cat": "short", "text": "حاضر", "expect": "silence"}
+{"cat": "humor", "text": "هات نكتة يا بوت", "expect": "humor"}
+{"cat": "short", "text": "ماشي !", "expect": "silence"}
+{"cat": "humor", "text": "هات نكتة بجد", "expect": "humor"}
+{"cat": "humor", "text": "هزر معايا دلوقتي", "expect": "humor"}
+{"cat": "short", "text": "ثانكس 👍", "expect": "silence"}
+{"cat": "humor", "text": "عايز أضحك يا بوت", "expect": "humor"}
+{"cat": "knowledge", "text": "ازاي أعمل شاي يا معلم", "expect": "answer"}
+{"cat": "humor", "text": "ضحكني شوية", "expect": "humor"}
+{"cat": "knowledge", "text": "ايه الفرق بين HTML و CSS", "expect": "answer"}
+{"cat": "humor", "text": "قولي هزار يا بوت", "expect": "humor"}
+{"cat": "identity", "text": "انت شغال على ايه يا معلم", "expect": "identity"}
+{"cat": "self", "text": "انت بتحب ايه في الدنيا يا معلم", "expect": "banter"}
+{"cat": "ambiguous", "text": "اممم 🙂", "expect": "unsure"}
+{"cat": "short", "text": "no .", "expect": "silence"}
+{"cat": "knowledge", "text": "يعني ايه بايثون لو سمحت", "expect": "answer"}
+{"cat": "short", "text": "ايوه 🙂", "expect": "silence"}
+{"cat": "self", "text": "هواياتك ايه يسطا", "expect": "banter"}
+{"cat": "identity", "text": "انت منين بجد", "expect": "identity"}
+{"cat": "ambiguous", "text": "يعني 🙂", "expect": "unsure"}
+{"cat": "knowledge", "text": "ايه فايدة فيتامين د", "expect": "answer"}
+{"cat": "short", "text": "لا !", "expect": "silence"}
+{"cat": "humor", "text": "ضحكني", "expect": "humor"}
+{"cat": "humor", "text": "قولي نكتة حلوة يا معلم", "expect": "humor"}
+{"cat": "knowledge", "text": "يعني ايه ذكاء اصطناعي يا معلم", "expect": "answer"}
+{"cat": "ambiguous", "text": "هه 😂", "expect": "unsure"}
+{"cat": "humor", "text": "قولي نكتة يا معلم", "expect": "humor"}
+{"cat": "short", "text": "تمام .", "expect": "silence"}
+{"cat": "ambiguous", "text": "ولا يهمك كده", "expect": "unsure"}
+{"cat": "ambiguous", "text": "ولا يهمك 😂", "expect": "unsure"}
+{"cat": "insult", "text": "انت بارد 😂", "expect": "banter"}
+{"cat": "short", "text": "تمام 👍", "expect": "silence"}
+{"cat": "humor", "text": "هات نكتة يا بوت", "expect": "humor"}
+{"cat": "short", "text": "يس 👍", "expect": "silence"}
+{"cat": "identity", "text": "انت روبوت؟ بجد", "expect": "identity"}
+{"cat": "identity", "text": "اسمك ايه يا صاحبي", "expect": "identity"}
+{"cat": "humor", "text": "هزر معايا", "expect": "humor"}
+{"cat": "identity", "text": "بتعمل ايه بجد", "expect": "identity"}
+{"cat": "humor", "text": "اضحكني شوية", "expect": "humor"}
+{"cat": "insult", "text": "امشي من هنا 😂", "expect": "banter"}
+{"cat": "self", "text": "بتحب القعدة مع مين", "expect": "banter"}
+{"cat": "humor", "text": "ضحكني يسطا", "expect": "humor"}
+{"cat": "insult", "text": "انت بتزعجنا 🔪", "expect": "banter"}
+{"cat": "self", "text": "بتحب القهوة؟ بجد", "expect": "banter"}
+{"cat": "insult", "text": "انت اسوأ بوت", "expect": "banter"}
+{"cat": "self", "text": "هواياتك ايه يا بوت", "expect": "banter"}
+{"cat": "self", "text": "عندك اصحاب؟", "expect": "banter"}
+{"cat": "humor", "text": "فرفشني يسطا", "expect": "humor"}
+{"cat": "ambiguous", "text": "واو 🙂 😂", "expect": "unsure"}
+{"cat": "ambiguous", "text": "واو 🙂 🙂", "expect": "unsure"}
+{"cat": "ambiguous", "text": "هه", "expect": "unsure"}
+{"cat": "humor", "text": "قولي نكتة حلوة", "expect": "humor"}
+{"cat": "short", "text": "no 🙂", "expect": "silence"}
+{"cat": "knowledge", "text": "ايه عاصمة اليابان بجد", "expect": "answer"}
+{"cat": "knowledge", "text": "ايه عاصمة اليابان باختصار", "expect": "answer"}
+{"cat": "short", "text": "هه .", "expect": "silence"}
+{"cat": "humor", "text": "هات نكتة يسطا", "expect": "humor"}
+{"cat": "knowledge", "text": "ايه أحسن لغة برمجة أبدأ بيها باختصار", "expect": "answer"}
+{"cat": "self", "text": "ايه أحب حاجة عندك يا بوت", "expect": "banter"}
+{"cat": "knowledge", "text": "اشرحلي يعني ايه API لو سمحت", "expect": "answer"}
+{"cat": "knowledge", "text": "يعني ايه سحابة", "expect": "answer"}
+{"cat": "insult", "text": "انت اسوأ بوت بجد", "expect": "banter"}
+{"cat": "self", "text": "بتحب القعدة مع مين يسطا", "expect": "banter"}
+{"cat": "ambiguous", "text": "اممم يا عم", "expect": "unsure"}
+{"cat": "humor", "text": "قول حاجة تضحك بجد", "expect": "humor"}
+{"cat": "humor", "text": "هزرني", "expect": "humor"}
+{"cat": "insult", "text": "انت مش فاهم حاجة", "expect": "banter"}
+{"cat": "ambiguous", "text": "كده كده", "expect": "unsure"}
+{"cat": "humor", "text": "قولي حاجة مضحكة يا معلم", "expect": "humor"}
+{"cat": "identity", "text": "انت شغال على ايه يسطا", "expect": "identity"}
+{"cat": "knowledge", "text": "اشرحلي يعني ايه API بجد", "expect": "answer"}
+{"cat": "identity", "text": "مين انت يسطا", "expect": "identity"}
+{"cat": "ambiguous", "text": "منك لله يا عم يا عم", "expect": "unsure"}
+{"cat": "humor", "text": "فرفشني بجد", "expect": "humor"}
+{"cat": "ambiguous", "text": "طيب يا عم", "expect": "unsure"}
+{"cat": "knowledge", "text": "يعني ايه انترنت يا بوت", "expect": "answer"}
+{"cat": "identity", "text": "انت روبوت بجد", "expect": "identity"}
+{"cat": "identity", "text": "اسمك اي في الجروب ده", "expect": "identity"}
+{"cat": "insult", "text": "انت بتضيع وقتي يا بوت", "expect": "banter"}
+{"cat": "ambiguous", "text": "طيب 🙂", "expect": "unsure"}
+{"cat": "ambiguous", "text": "ثح", "expect": "unsure"}
+{"cat": "self", "text": "عندك اصحاب؟ لو سمحت", "expect": "banter"}
+{"cat": "self", "text": "بتحب ايه", "expect": "banter"}
+{"cat": "identity", "text": "اسمك ايه يا بوت يسطا", "expect": "identity"}
+{"cat": "self", "text": "بتحب المذاكرة؟ لو سمحت", "expect": "banter"}
+{"cat": "humor", "text": "قولي نكتة لو سمحت", "expect": "humor"}
+{"cat": "ambiguous", "text": "بطيخه 😂", "expect": "unsure"}
+{"cat": "insult", "text": "انت زي الاطرش في الزفة يا عم", "expect": "banter"}
+{"cat": "knowledge", "text": "ايه عاصمة اليابان يا بوت", "expect": "answer"}
+{"cat": "insult", "text": "انت غبي 🔪", "expect": "banter"}
+{"cat": "short", "text": "🙂", "expect": "silence"}
+{"cat": "identity", "text": "انت روبوت في الجروب ده", "expect": "identity"}
+{"cat": "identity", "text": "انت تبع مين في الجروب ده", "expect": "identity"}
+{"cat": "humor", "text": "عايز أضحك يا بوت", "expect": "humor"}
+{"cat": "identity", "text": "انت مين", "expect": "identity"}
+{"cat": "knowledge", "text": "ايه عاصمة اليابان يا معلم", "expect": "answer"}
+{"cat": "insult", "text": "انت مش فاهم حاجة يا بوت", "expect": "banter"}
+{"cat": "humor", "text": "قولي نكتة يا بوت", "expect": "humor"}
+{"cat": "knowledge", "text": "ايه أحسن لغة برمجة أبدأ بيها", "expect": "answer"}
+{"cat": "identity", "text": "انت بوت؟ في الجروب ده", "expect": "identity"}
+{"cat": "humor", "text": "قولي هزار يسطا", "expect": "humor"}
+{"cat": "ambiguous", "text": "واطط 🙂", "expect": "unsure"}
+{"cat": "humor", "text": "هات نكتة يا بوت", "expect": "humor"}
+{"cat": "humor", "text": "قولي هزار", "expect": "humor"}
+{"cat": "ambiguous", "text": "اممم كده", "expect": "unsure"}
+{"cat": "humor", "text": "قول حاجة تضحك يسطا", "expect": "humor"}
+{"cat": "short", "text": "هه 🙂", "expect": "silence"}
+{"cat": "knowledge", "text": "طريقة عمل الفراخ المشوية باختصار", "expect": "answer"}
+{"cat": "ambiguous", "text": "واو 🙂", "expect": "unsure"}
+{"cat": "ambiguous", "text": "واطط 😂", "expect": "unsure"}
+{"cat": "short", "text": "لا 👍", "expect": "silence"}
+{"cat": "humor", "text": "قولي نكتة حلوة", "expect": "humor"}
+{"cat": "insult", "text": "انت غبي", "expect": "banter"}
+{"cat": "self", "text": "بتحب السهر؟ بجد", "expect": "banter"}
+{"cat": "insult", "text": "انت زي الاطرش في الزفة", "expect": "banter"}
+{"cat": "insult", "text": "انت بتضيع وقتي 😂", "expect": "banter"}
+{"cat": "ambiguous", "text": "خلاص بقى خالص", "expect": "unsure"}
+{"cat": "humor", "text": "اضحكني", "expect": "humor"}
+{"cat": "identity", "text": "انت سايبورج يا بوت", "expect": "identity"}
+{"cat": "knowledge", "text": "مين كسب كاس العالم ٢٠٢٢", "expect": "answer"}
+{"cat": "short", "text": "تمام", "expect": "silence"}
+{"cat": "knowledge", "text": "يعني ايه انترنت لو سمحت", "expect": "answer"}
+{"cat": "humor", "text": "اضحكني يا بوت", "expect": "humor"}
+{"cat": "identity", "text": "عرفني بنفسك يسطا", "expect": "identity"}
+{"cat": "knowledge", "text": "ازاي أذاكر صح يا معلم", "expect": "answer"}
+{"cat": "ambiguous", "text": "واو 🙂 😂", "expect": "unsure"}
+{"cat": "humor", "text": "قولي حاجة مضحكة شوية", "expect": "humor"}
+{"cat": "insult", "text": "ارحم امي 😂", "expect": "banter"}
+{"cat": "self", "text": "بتحب تاكل ايه بجد", "expect": "banter"}
+{"cat": "humor", "text": "قولي نكتة دلوقتي", "expect": "humor"}
+{"cat": "knowledge", "text": "ازاي أعمل شاي يا بوت", "expect": "answer"}
+{"cat": "humor", "text": "هزر معايا شوية بجد", "expect": "humor"}
+{"cat": "ambiguous", "text": "ممم 😂", "expect": "unsure"}
+{"cat": "ambiguous", "text": "هه", "expect": "unsure"}
+{"cat": "humor", "text": "قولي هزار", "expect": "humor"}
+{"cat": "humor", "text": "نكتة يسطا", "expect": "humor"}
+{"cat": "identity", "text": "انت مين يا عم يسطا", "expect": "identity"}
+{"cat": "identity", "text": "انت بوت ولا انسان في الجروب ده", "expect": "identity"}
+{"cat": "ambiguous", "text": "ولا يهمك 🙂", "expect": "unsure"}
+{"cat": "knowledge", "text": "ايه الفرق بين HTML و CSS يا بوت", "expect": "answer"}
+{"cat": "short", "text": "ok .", "expect": "silence"}
+{"cat": "self", "text": "بتحب تاكل ايه يسطا", "expect": "banter"}
+{"cat": "knowledge", "text": "ايه أكبر كوكب باختصار", "expect": "answer"}
+{"cat": "insult", "text": "كسمك يا عم", "expect": "banter"}
+{"cat": "humor", "text": "هزرني يا بوت", "expect": "humor"}
+{"cat": "insult", "text": "امشي من هنا يا بوت", "expect": "banter"}
+{"cat": "ambiguous", "text": "واو 🙂 😂", "expect": "unsure"}
+{"cat": "knowledge", "text": "يعني ايه ذكاء اصطناعي", "expect": "answer"}
+{"cat": "humor", "text": "نكتة يا معلم", "expect": "humor"}
+{"cat": "short", "text": "لا", "expect": "silence"}
+{"cat": "self", "text": "بتحب القهوة؟ يا معلم", "expect": "banter"}
+{"cat": "identity", "text": "اسمك اي في الجروب ده", "expect": "identity"}
+{"cat": "ambiguous", "text": "واطط بجد", "expect": "unsure"}
+{"cat": "short", "text": "حاضر 👍", "expect": "silence"}
+{"cat": "humor", "text": "قولي حاجة مضحكة يسطا", "expect": "humor"}
+{"cat": "insult", "text": "انت فاضي 🔪", "expect": "banter"}
+{"cat": "identity", "text": "اسمك ايه يا بوت يا صاحبي", "expect": "identity"}
+{"cat": "identity", "text": "اسمك ايه يسطا", "expect": "identity"}
+{"cat": "ambiguous", "text": "ياض 🙂", "expect": "unsure"}
+{"cat": "identity", "text": "انت سايبورج بجد", "expect": "identity"}
+{"cat": "identity", "text": "بتعمل ايه في الجروب ده", "expect": "identity"}
+{"cat": "ambiguous", "text": "يعني بجد", "expect": "unsure"}
+{"cat": "identity", "text": "انت سايبورج يا معلم", "expect": "identity"}
+{"cat": "identity", "text": "بتعمل ايه يسطا", "expect": "identity"}
+{"cat": "humor", "text": "ضحكني يا بوت", "expect": "humor"}
+{"cat": "short", "text": "لا .", "expect": "silence"}
+{"cat": "short", "text": "هه", "expect": "silence"}
+{"cat": "ambiguous", "text": "منك لله يا عم بجد", "expect": "unsure"}
+{"cat": "identity", "text": "انت كام سنة يسطا", "expect": "identity"}
+{"cat": "ambiguous", "text": "ثح يا عم", "expect": "unsure"}
+{"cat": "self", "text": "بتحب ايه بجد", "expect": "banter"}
+{"cat": "insult", "text": "انت بتضيع وقتي يا بوت", "expect": "banter"}
+{"cat": "knowledge", "text": "يعني ايه بايثون يا معلم", "expect": "answer"}
+{"cat": "short", "text": "👍 !", "expect": "silence"}
+{"cat": "identity", "text": "بتعمل ايه لو سمحت", "expect": "identity"}
+{"cat": "knowledge", "text": "ايه عاصمة اليابان لو سمحت", "expect": "answer"}
+{"cat": "ambiguous", "text": "على العموم 🙂", "expect": "unsure"}
+{"cat": "ambiguous", "text": "واطط خالص", "expect": "unsure"}
+{"cat": "short", "text": "ثانكس", "expect": "silence"}
+{"cat": "humor", "text": "اضحكني يا بوت", "expect": "humor"}
+{"cat": "insult", "text": "انت ملكش لازمة يا بوت", "expect": "banter"}
+{"cat": "insult", "text": "انت اسوأ بوت يا بوت", "expect": "banter"}
+{"cat": "self", "text": "انت بتحب ايه في الدنيا", "expect": "banter"}
+{"cat": "self", "text": "ايه أحب حاجة عندك بجد", "expect": "banter"}
+{"cat": "knowledge", "text": "ازاي أذاكر صح", "expect": "answer"}
+{"cat": "insult", "text": "انت بايخ يا عم", "expect": "banter"}
+{"cat": "identity", "text": "انت ازاي شغال يسطا", "expect": "identity"}
+{"cat": "ambiguous", "text": "واو 🙂 خالص", "expect": "unsure"}
+{"cat": "humor", "text": "عايز أضحك", "expect": "humor"}
+{"cat": "self", "text": "بتحب الكورة؟ يسطا", "expect": "banter"}
+{"cat": "self", "text": "بتحب ايه يا بوت", "expect": "banter"}
+{"cat": "humor", "text": "قولي هزار دلوقتي", "expect": "humor"}
+{"cat": "insult", "text": "انت متخلف 🔪", "expect": "banter"}
+{"cat": "insult", "text": "كسمك يا بوت", "expect": "banter"}
+{"cat": "short", "text": "ماشي 🙂", "expect": "silence"}
+{"cat": "humor", "text": "قول حاجة تضحك بجد", "expect": "humor"}
+{"cat": "ambiguous", "text": "بطيخه كده", "expect": "unsure"}
+{"cat": "short", "text": "لا !", "expect": "silence"}
+{"cat": "short", "text": "اوكيه 👍", "expect": "silence"}
+{"cat": "short", "text": "خلاص", "expect": "silence"}
+{"cat": "short", "text": "حاضر !", "expect": "silence"}
+{"cat": "insult", "text": "انت فاضي بجد", "expect": "banter"}
+{"cat": "humor", "text": "اضحكني دلوقتي", "expect": "humor"}
+{"cat": "knowledge", "text": "ايه الفرق بين HTML و CSS بجد", "expect": "answer"}
+{"cat": "humor", "text": "قولي نكتة بجد", "expect": "humor"}
+{"cat": "humor", "text": "هزر معايا شوية دلوقتي", "expect": "humor"}
+{"cat": "identity", "text": "عرفني بنفسك يا صاحبي", "expect": "identity"}
+{"cat": "ambiguous", "text": "منك لله يا عم كده", "expect": "unsure"}
+{"cat": "ambiguous", "text": "ثح 🙂", "expect": "unsure"}
+{"cat": "insult", "text": "انت مش فاهم حاجة يا عم", "expect": "banter"}
+{"cat": "self", "text": "بتسمع اغاني؟ يا بوت", "expect": "banter"}
+{"cat": "ambiguous", "text": "كده بجد", "expect": "unsure"}
+{"cat": "insult", "text": "كسمك", "expect": "banter"}
+{"cat": "identity", "text": "شغلك ايه", "expect": "identity"}
+{"cat": "humor", "text": "عايز أضحك شوية", "expect": "humor"}
+{"cat": "self", "text": "هواياتك ايه", "expect": "banter"}
+{"cat": "humor", "text": "قولي حاجة مضحكة", "expect": "humor"}
+{"cat": "ambiguous", "text": "اصلع 😂", "expect": "unsure"}
+{"cat": "identity", "text": "انت مين يا بوت في الجروب ده", "expect": "identity"}
+{"cat": "identity", "text": "انت مين يا بوت دلوقتي", "expect": "identity"}
+{"cat": "identity", "text": "اسمك اي", "expect": "identity"}
+{"cat": "identity", "text": "انت بوت؟ بجد", "expect": "identity"}
+{"cat": "knowledge", "text": "طريقة عمل الفراخ المشوية باختصار", "expect": "answer"}
+{"cat": "identity", "text": "انت منين يا صاحبي", "expect": "identity"}
+{"cat": "insult", "text": "انت اسوأ بوت 😂", "expect": "banter"}
+{"cat": "self", "text": "بتحب الشغل ولا الراحة يا معلم", "expect": "banter"}
+{"cat": "ambiguous", "text": "منك لله يا عم يا عم", "expect": "unsure"}
+{"cat": "humor", "text": "هزرني يسطا", "expect": "humor"}
+{"cat": "ambiguous", "text": "هه كده", "expect": "unsure"}
+{"cat": "humor", "text": "هزر معايا شوية يسطا", "expect": "humor"}
+{"cat": "humor", "text": "ضحكني", "expect": "humor"}
+{"cat": "humor", "text": "هزر معايا يا بوت", "expect": "humor"}
+{"cat": "ambiguous", "text": "واطط يا عم", "expect": "unsure"}
+{"cat": "self", "text": "عندك اصحاب؟ بجد", "expect": "banter"}
+{"cat": "identity", "text": "انت ازاي شغال", "expect": "identity"}
+{"cat": "short", "text": "خلاص !", "expect": "silence"}
+{"cat": "ambiguous", "text": "هه خالص", "expect": "unsure"}
+{"cat": "humor", "text": "عايز أضحك", "expect": "humor"}
+{"cat": "humor", "text": "قولي نكتة حلوة يسطا", "expect": "humor"}
+{"cat": "identity", "text": "انت بوت؟", "expect": "identity"}
+{"cat": "humor", "text": "قول حاجة تضحك دلوقتي", "expect": "humor"}
+{"cat": "self", "text": "بتحب الكورة؟", "expect": "banter"}
+{"cat": "self", "text": "انت بتحب ايه في الدنيا بجد", "expect": "banter"}
+{"cat": "ambiguous", "text": "ولا يهمك 🙂", "expect": "unsure"}
+{"cat": "identity", "text": "انت بوت ولا انسان يا صاحبي", "expect": "identity"}
+{"cat": "insult", "text": "امشي من هنا يا عم", "expect": "banter"}
+{"cat": "knowledge", "text": "يعني ايه سحابة", "expect": "answer"}
+{"cat": "identity", "text": "اسمك ايه يا معلم", "expect": "identity"}
+{"cat": "knowledge", "text": "يعني ايه بايثون باختصار", "expect": "answer"}
+{"cat": "identity", "text": "انت مين يا صاحبي", "expect": "identity"}
+{"cat": "identity", "text": "انت شغال على ايه يا صاحبي", "expect": "identity"}
+{"cat": "ambiguous", "text": "كده خالص", "expect": "unsure"}
+{"cat": "humor", "text": "نكتة", "expect": "humor"}
+{"cat": "humor", "text": "فرفشني يا معلم", "expect": "humor"}
+{"cat": "self", "text": "بتحب ايه يا معلم", "expect": "banter"}
+{"cat": "identity", "text": "انت بوت يسطا", "expect": "identity"}
+{"cat": "short", "text": "🙂 🙂", "expect": "silence"}
+{"cat": "humor", "text": "قولي نكتة", "expect": "humor"}
+{"cat": "knowledge", "text": "ايه فايدة فيتامين د يا بوت", "expect": "answer"}
+{"cat": "identity", "text": "مين انت يا معلم", "expect": "identity"}
+{"cat": "insult", "text": "امشي من هنا", "expect": "banter"}
+{"cat": "short", "text": "ثانكس !", "expect": "silence"}
+{"cat": "self", "text": "بتحب ايه", "expect": "banter"}
+{"cat": "self", "text": "بتحب الكورة؟ يا بوت", "expect": "banter"}
+{"cat": "identity", "text": "انت بتاع مين يا معلم", "expect": "identity"}
+{"cat": "identity", "text": "انت مين يا بوت لو سمحت", "expect": "identity"}
+{"cat": "short", "text": "اوكيه", "expect": "silence"}
+{"cat": "knowledge", "text": "ايه أسرع حيوان في العالم يا معلم", "expect": "answer"}
+{"cat": "identity", "text": "انت بوت", "expect": "identity"}
+{"cat": "ambiguous", "text": "يعني كده", "expect": "unsure"}
+{"cat": "short", "text": "👍", "expect": "silence"}
+{"cat": "insult", "text": "انت بتزعجنا", "expect": "banter"}
+{"cat": "knowledge", "text": "ايه أحسن لغة برمجة أبدأ بيها", "expect": "answer"}
+{"cat": "identity", "text": "انت مين يسطا", "expect": "identity"}
+{"cat": "insult", "text": "يعم غور 🔪", "expect": "banter"}
+{"cat": "humor", "text": "قول حاجة تضحك يسطا", "expect": "humor"}
+{"cat": "identity", "text": "انت شغال على ايه", "expect": "identity"}
+{"cat": "ambiguous", "text": "واو 🙂 كده", "expect": "unsure"}
+{"cat": "short", "text": "🙂 .", "expect": "silence"}
+{"cat": "knowledge", "text": "اشرحلي يعني ايه API يا معلم", "expect": "answer"}
+{"cat": "ambiguous", "text": "هه يا عم", "expect": "unsure"}
+{"cat": "identity", "text": "مين انت يسطا", "expect": "identity"}
+{"cat": "identity", "text": "انت سايبورج يا بوت", "expect": "identity"}
+{"cat": "self", "text": "بتحب الكورة؟ بجد", "expect": "banter"}
+{"cat": "insult", "text": "انت متخلف يا بوت", "expect": "banter"}
+{"cat": "insult", "text": "انت بايخ يا بوت", "expect": "banter"}
+{"cat": "identity", "text": "اسمك ايه يا بوت في الجروب ده", "expect": "identity"}
+{"cat": "knowledge", "text": "ايه أسرع حيوان في العالم باختصار", "expect": "answer"}
+{"cat": "humor", "text": "هزرني دلوقتي", "expect": "humor"}
+{"cat": "identity", "text": "مين انت في الجروب ده", "expect": "identity"}
+{"cat": "humor", "text": "هزر معايا يا معلم", "expect": "humor"}
+{"cat": "identity", "text": "مين انت يا بوت", "expect": "identity"}
+{"cat": "identity", "text": "بتعمل ايه دلوقتي", "expect": "identity"}
+{"cat": "humor", "text": "قولي هزار يا بوت", "expect": "humor"}
+{"cat": "insult", "text": "انت غبي يا بوت", "expect": "banter"}
+{"cat": "ambiguous", "text": "منك لله يا عم يا عم", "expect": "unsure"}
+{"cat": "short", "text": "حاضر .", "expect": "silence"}
+{"cat": "short", "text": "🙂 !", "expect": "silence"}
+{"cat": "knowledge", "text": "مين كسب كاس العالم ٢٠٢٢ باختصار", "expect": "answer"}
+{"cat": "identity", "text": "انت ازاي شغال لو سمحت", "expect": "identity"}
+{"cat": "humor", "text": "هزر معايا شوية شوية", "expect": "humor"}
+{"cat": "insult", "text": "انت متخلف يا عم", "expect": "banter"}
+{"cat": "self", "text": "عندك اصحاب؟ يا بوت", "expect": "banter"}
+{"cat": "ambiguous", "text": "ماشي كده كده", "expect": "unsure"}
+{"cat": "humor", "text": "ضحكني يسطا", "expect": "humor"}
+{"cat": "ambiguous", "text": "بقولك 😂", "expect": "unsure"}
+{"cat": "knowledge", "text": "ايه الفرق بين HTML و CSS يا معلم", "expect": "answer"}
+{"cat": "insult", "text": "انت بارد", "expect": "banter"}
+{"cat": "insult", "text": "انت بارد بجد", "expect": "banter"}
+{"cat": "insult", "text": "ارحم امي", "expect": "banter"}
+{"cat": "humor", "text": "اضحكني يا بوت يا بوت", "expect": "humor"}
+{"cat": "self", "text": "انت بتحب ايه في الدنيا لو سمحت", "expect": "banter"}
+{"cat": "short", "text": "👍 🙂", "expect": "silence"}
+{"cat": "identity", "text": "انت بتاع مين يسطا", "expect": "identity"}
+{"cat": "humor", "text": "هزر معايا شوية", "expect": "humor"}
+{"cat": "identity", "text": "شغلك ايه لو سمحت", "expect": "identity"}
+{"cat": "identity", "text": "اسمك اي يسطا", "expect": "identity"}
+{"cat": "short", "text": "اوك", "expect": "silence"}
+{"cat": "humor", "text": "اضحكني بجد", "expect": "humor"}
+{"cat": "short", "text": "هه .", "expect": "silence"}
+{"cat": "humor", "text": "هزر معايا يا معلم", "expect": "humor"}
+{"cat": "humor", "text": "اضحكني لو سمحت", "expect": "humor"}
+{"cat": "identity", "text": "عرفني بنفسك يا صاحبي", "expect": "identity"}
+{"cat": "knowledge", "text": "ازاي أعمل شاي بجد", "expect": "answer"}
+{"cat": "short", "text": "اوك 👍", "expect": "silence"}
+{"cat": "humor", "text": "هزرني يسطا", "expect": "humor"}
+{"cat": "insult", "text": "انت زي الاطرش في الزفة 😂", "expect": "banter"}
+{"cat": "ambiguous", "text": "على العموم كده", "expect": "unsure"}
+{"cat": "identity", "text": "انت مين", "expect": "identity"}
+{"cat": "knowledge", "text": "ازاي أذاكر صح لو سمحت", "expect": "answer"}
+{"cat": "humor", "text": "قولي هزار يا معلم", "expect": "humor"}
+{"cat": "humor", "text": "فرفشني يسطا", "expect": "humor"}
+{"cat": "insult", "text": "انت زي الاطرش في الزفة 🔪", "expect": "banter"}
+{"cat": "humor", "text": "قولي نكتة حلوة بجد", "expect": "humor"}
+{"cat": "ambiguous", "text": "خلاص بقى 🙂", "expect": "unsure"}
+{"cat": "knowledge", "text": "يعني ايه بايثون", "expect": "answer"}
+{"cat": "ambiguous", "text": "على العموم", "expect": "unsure"}
+{"cat": "self", "text": "بتحب السهر؟ يا بوت", "expect": "banter"}
+{"cat": "humor", "text": "قولي نكتة حلوة يسطا", "expect": "humor"}
+{"cat": "knowledge", "text": "ازاي أعمل شاي لو سمحت", "expect": "answer"}
+{"cat": "ambiguous", "text": "يعني", "expect": "unsure"}
+{"cat": "insult", "text": "انت بتضيع وقتي", "expect": "banter"}
+{"cat": "identity", "text": "اسمك ايه يا معلم", "expect": "identity"}
+{"cat": "humor", "text": "هات نكتة يا بوت", "expect": "humor"}
+{"cat": "ambiguous", "text": "واطط يا عم", "expect": "unsure"}
+{"cat": "insult", "text": "انت فاضي يا بوت", "expect": "banter"}
+{"cat": "humor", "text": "هزر معايا", "expect": "humor"}
+{"cat": "identity", "text": "انت سايبورج؟ دلوقتي", "expect": "identity"}
+{"cat": "humor", "text": "قولي نكتة يا بوت", "expect": "humor"}
+{"cat": "identity", "text": "انت ازاي شغال في الجروب ده", "expect": "identity"}
+{"cat": "self", "text": "بتحب السهر؟ لو سمحت", "expect": "banter"}
+{"cat": "humor", "text": "نكتة", "expect": "humor"}
+{"cat": "short", "text": "اوك", "expect": "silence"}
+{"cat": "self", "text": "بتحب مين يسطا", "expect": "banter"}
+{"cat": "ambiguous", "text": "بطيخه 🙂", "expect": "unsure"}
+{"cat": "short", "text": "خلاص 🙂", "expect": "silence"}
+{"cat": "insult", "text": "انت زي الاطرش في الزفة", "expect": "banter"}
+{"cat": "humor", "text": "ضحكني يا معلم", "expect": "humor"}
+{"cat": "ambiguous", "text": "منك لله يا عم خالص", "expect": "unsure"}
+{"cat": "knowledge", "text": "ايه الفرق بين HTML و CSS باختصار", "expect": "answer"}
+{"cat": "identity", "text": "انت كام سنة يا بوت", "expect": "identity"}
+{"cat": "ambiguous", "text": "بص", "expect": "unsure"}
+{"cat": "knowledge", "text": "يعني ايه ذكاء اصطناعي باختصار", "expect": "answer"}
+{"cat": "ambiguous", "text": "ثح كده", "expect": "unsure"}
+{"cat": "humor", "text": "اضحكني يا بوت", "expect": "humor"}
+{"cat": "knowledge", "text": "يعني ايه بايثون باختصار", "expect": "answer"}
+{"cat": "insult", "text": "امشي من هنا 🔪", "expect": "banter"}
+{"cat": "ambiguous", "text": "خلاص بقى بجد", "expect": "unsure"}
+{"cat": "knowledge", "text": "مين كسب كاس العالم ٢٠٢٢ لو سمحت", "expect": "answer"}
+{"cat": "insult", "text": "انت مش فاهم حاجة 😂", "expect": "banter"}
+{"cat": "knowledge", "text": "يعني ايه ذكاء اصطناعي لو سمحت", "expect": "answer"}
+{"cat": "ambiguous", "text": "على العموم يا عم", "expect": "unsure"}
+{"cat": "ambiguous", "text": "بص خالص", "expect": "unsure"}
+{"cat": "short", "text": "اوكيه !", "expect": "silence"}
+{"cat": "short", "text": "اوكيه 👍", "expect": "silence"}
+{"cat": "short", "text": "اوكيه 👍", "expect": "silence"}
+{"cat": "insult", "text": "انت بتزعجنا 😂", "expect": "banter"}
+{"cat": "ambiguous", "text": "بقولك بجد", "expect": "unsure"}
+{"cat": "short", "text": "ok 👍", "expect": "silence"}
+{"cat": "ambiguous", "text": "طيب خالص", "expect": "unsure"}
+{"cat": "insult", "text": "انت بتزعجنا يا بوت", "expect": "banter"}
+{"cat": "short", "text": "خلاص .", "expect": "silence"}
+{"cat": "ambiguous", "text": "دي ام احمد 🙂", "expect": "unsure"}
+{"cat": "ambiguous", "text": "ممم خالص", "expect": "unsure"}
+{"cat": "ambiguous", "text": "يعني 😂", "expect": "unsure"}
+{"cat": "identity", "text": "مين انت يا صاحبي", "expect": "identity"}
+{"cat": "identity", "text": "انت سايبورج؟ يا معلم", "expect": "identity"}
+{"cat": "humor", "text": "قولي نكتة حلوة بجد", "expect": "humor"}
+{"cat": "knowledge", "text": "ايه فايدة فيتامين د بجد", "expect": "answer"}
+{"cat": "insult", "text": "انت اسوأ بوت 🔪", "expect": "banter"}
+{"cat": "identity", "text": "انت مين في الجروب ده", "expect": "identity"}
+{"cat": "insult", "text": "يعم غور يا بوت", "expect": "banter"}
+{"cat": "identity", "text": "انت بوت يسطا", "expect": "identity"}
+{"cat": "self", "text": "بتحب الكورة؟", "expect": "banter"}
+{"cat": "ambiguous", "text": "ممم", "expect": "unsure"}
+{"cat": "ambiguous", "text": "بطيخه 😂", "expect": "unsure"}
+{"cat": "self", "text": "بتحب مين", "expect": "banter"}
+{"cat": "short", "text": "ماشي 👍", "expect": "silence"}
+{"cat": "knowledge", "text": "يعني ايه انترنت باختصار", "expect": "answer"}
+{"cat": "ambiguous", "text": "دي ام احمد بجد", "expect": "unsure"}
+{"cat": "identity", "text": "انت منين يا معلم", "expect": "identity"}
+{"cat": "ambiguous", "text": "ولا يهمك يا عم", "expect": "unsure"}
+{"cat": "identity", "text": "انت ازاي شغال دلوقتي", "expect": "identity"}
+{"cat": "identity", "text": "انت بوت ولا انسان بجد", "expect": "identity"}
+{"cat": "identity", "text": "اسمك ايه بجد", "expect": "identity"}
+{"cat": "knowledge", "text": "ايه الفرق بين HTML و CSS لو سمحت", "expect": "answer"}
+{"cat": "insult", "text": "يعم غور يا عم", "expect": "banter"}
+{"cat": "identity", "text": "انت كام سنة في الجروب ده", "expect": "identity"}
+{"cat": "ambiguous", "text": "خلاص بقى 😂", "expect": "unsure"}
+{"cat": "identity", "text": "مين انت يا بوت", "expect": "identity"}
+{"cat": "ambiguous", "text": "كده", "expect": "unsure"}
+{"cat": "ambiguous", "text": "كده يا عم", "expect": "unsure"}
+{"cat": "insult", "text": "انت زي الاطرش في الزفة يا بوت", "expect": "banter"}
+{"cat": "insult", "text": "انت غبي يا عم", "expect": "banter"}
+{"cat": "identity", "text": "انت سايبورج؟ في الجروب ده", "expect": "identity"}
+{"cat": "short", "text": "ايوه", "expect": "silence"}
+{"cat": "ambiguous", "text": "واو 🙂", "expect": "unsure"}
+{"cat": "ambiguous", "text": "ياض 😂", "expect": "unsure"}
+{"cat": "ambiguous", "text": "ماشي كده", "expect": "unsure"}
+{"cat": "ambiguous", "text": "اصلع خالص", "expect": "unsure"}
+{"cat": "humor", "text": "قولي هزار يا معلم", "expect": "humor"}
+{"cat": "knowledge", "text": "اشرحلي يعني ايه API", "expect": "answer"}
+{"cat": "short", "text": "👍 .", "expect": "silence"}
+{"cat": "knowledge", "text": "ايه فايدة فيتامين د لو سمحت", "expect": "answer"}
+{"cat": "ambiguous", "text": "واو 🙂 😂", "expect": "unsure"}
+{"cat": "self", "text": "بتحب الشغل ولا الراحة يا بوت", "expect": "banter"}
+{"cat": "humor", "text": "اضحكني يا معلم", "expect": "humor"}
+{"cat": "short", "text": "ثانكس 🙂", "expect": "silence"}
+{"cat": "humor", "text": "ضحكني", "expect": "humor"}
+{"cat": "ambiguous", "text": "خلاص بقى", "expect": "unsure"}
+{"cat": "humor", "text": "هزرني", "expect": "humor"}
+{"cat": "humor", "text": "قولي حاجة مضحكة يسطا", "expect": "humor"}
+{"cat": "humor", "text": "قولي نكتة حلوة يا معلم", "expect": "humor"}
+{"cat": "short", "text": "تمام .", "expect": "silence"}
+{"cat": "humor", "text": "اضحكني يا معلم", "expect": "humor"}
+{"cat": "knowledge", "text": "طريقة عمل الفراخ المشوية بجد", "expect": "answer"}
+{"cat": "short", "text": "ايوه", "expect": "silence"}
+{"cat": "identity", "text": "انت شغال على ايه يا بوت", "expect": "identity"}
+{"cat": "ambiguous", "text": "يعني", "expect": "unsure"}
+{"cat": "insult", "text": "انت بتضيع وقتي يا عم", "expect": "banter"}
+{"cat": "identity", "text": "انت مين يا عم", "expect": "identity"}
+{"cat": "identity", "text": "انت بتاع مين بجد", "expect": "identity"}
+{"cat": "identity", "text": "انت روبوت؟ في الجروب ده", "expect": "identity"}
+{"cat": "self", "text": "ايه أسوأ حاجة عندك بجد", "expect": "banter"}
+{"cat": "ambiguous", "text": "على العموم 🙂", "expect": "unsure"}
+{"cat": "identity", "text": "انت مين يا بوت", "expect": "identity"}
+{"cat": "insult", "text": "انت متخلف بجد", "expect": "banter"}
+{"cat": "self", "text": "بتسمع اغاني؟ يسطا", "expect": "banter"}
+{"cat": "short", "text": "اوكيه .", "expect": "silence"}
+{"cat": "short", "text": "ايوه .", "expect": "silence"}
+{"cat": "knowledge", "text": "ايه أسرع حيوان في العالم", "expect": "answer"}
+{"cat": "short", "text": "ماشي", "expect": "silence"}
+{"cat": "insult", "text": "ارحم امي بجد", "expect": "banter"}
+{"cat": "short", "text": "no .", "expect": "silence"}
+{"cat": "self", "text": "بتحب تاكل ايه يا بوت", "expect": "banter"}
+{"cat": "self", "text": "بتحب المذاكرة؟ يا بوت", "expect": "banter"}
+{"cat": "identity", "text": "انت مين بجد", "expect": "identity"}
+{"cat": "identity", "text": "انت سايبورج؟ يسطا", "expect": "identity"}
+{"cat": "identity", "text": "انت روبوت يا بوت", "expect": "identity"}
+{"cat": "knowledge", "text": "ايه عاصمة اليابان باختصار", "expect": "answer"}
+{"cat": "knowledge", "text": "مين كسب كاس العالم ٢٠٢٢ يا بوت", "expect": "answer"}
+{"cat": "ambiguous", "text": "ممم يا عم", "expect": "unsure"}
+{"cat": "ambiguous", "text": "هه 😂", "expect": "unsure"}
+{"cat": "identity", "text": "شغلك ايه في الجروب ده", "expect": "identity"}
+{"cat": "humor", "text": "قول حاجة تضحك لو سمحت", "expect": "humor"}
+{"cat": "self", "text": "بتحب الشغل ولا الراحة", "expect": "banter"}
+{"cat": "ambiguous", "text": "يعني 🙂", "expect": "unsure"}
+{"cat": "identity", "text": "عرفني بنفسك يا بوت", "expect": "identity"}
+{"cat": "ambiguous", "text": "بطيخه يا عم", "expect": "unsure"}
+{"cat": "insult", "text": "انت بتضيع وقتي بجد", "expect": "banter"}
+{"cat": "humor", "text": "عايز أضحك يسطا", "expect": "humor"}
+{"cat": "identity", "text": "انت مين يا معلم", "expect": "identity"}
+{"cat": "short", "text": "يس !", "expect": "silence"}
+{"cat": "identity", "text": "انت روبوت؟ يا معلم", "expect": "identity"}
+{"cat": "self", "text": "بتحب ايه لو سمحت", "expect": "banter"}
+{"cat": "self", "text": "بتسمع اغاني؟ يا معلم", "expect": "banter"}
+{"cat": "short", "text": "اوك !", "expect": "silence"}
+{"cat": "self", "text": "بتحب المذاكرة؟ بجد", "expect": "banter"}
+{"cat": "identity", "text": "بتعمل ايه يا صاحبي", "expect": "identity"}
+{"cat": "knowledge", "text": "ايه فايدة فيتامين د", "expect": "answer"}
+{"cat": "short", "text": "هه 👍", "expect": "silence"}
+{"cat": "ambiguous", "text": "واطط", "expect": "unsure"}
+{"cat": "humor", "text": "ضحكني بجد", "expect": "humor"}
+{"cat": "humor", "text": "هزر معايا شوية", "expect": "humor"}
+{"cat": "humor", "text": "عايز أضحك يا معلم", "expect": "humor"}
+{"cat": "ambiguous", "text": "دي ام احمد خالص", "expect": "unsure"}
+{"cat": "self", "text": "بتحب الكورة؟ يا معلم", "expect": "banter"}
+{"cat": "self", "text": "ايه أحب حاجة عندك", "expect": "banter"}
+{"cat": "humor", "text": "قولي هزار لو سمحت", "expect": "humor"}
+{"cat": "knowledge", "text": "ايه أحسن لغة برمجة أبدأ بيها يا بوت", "expect": "answer"}
+{"cat": "humor", "text": "اضحكني", "expect": "humor"}
+{"cat": "humor", "text": "هزرني يا بوت", "expect": "humor"}
+{"cat": "ambiguous", "text": "بص بجد", "expect": "unsure"}
+{"cat": "humor", "text": "قولي نكتة يا بوت", "expect": "humor"}
+{"cat": "short", "text": "يس !", "expect": "silence"}
+{"cat": "self", "text": "بتحب الكورة؟ لو سمحت", "expect": "banter"}
+{"cat": "identity", "text": "انت روبوت؟ يا صاحبي", "expect": "identity"}
+{"cat": "humor", "text": "قولي نكتة يا بوت", "expect": "humor"}
+{"cat": "ambiguous", "text": "ماشي كده 🙂", "expect": "unsure"}
+{"cat": "humor", "text": "نكتة لو سمحت", "expect": "humor"}
+{"cat": "identity", "text": "اسمك ايه دلوقتي", "expect": "identity"}
+{"cat": "identity", "text": "انت مين يا بوت يسطا", "expect": "identity"}
+{"cat": "self", "text": "بتحب مين بجد", "expect": "banter"}
+{"cat": "ambiguous", "text": "اصلع", "expect": "unsure"}
+{"cat": "self", "text": "بتحب تاكل ايه بجد", "expect": "banter"}
+{"cat": "humor", "text": "فرفشني لو سمحت", "expect": "humor"}
+{"cat": "humor", "text": "اضحكني يا بوت", "expect": "humor"}
+{"cat": "knowledge", "text": "ايه أحسن لغة برمجة أبدأ بيها بجد", "expect": "answer"}
+{"cat": "humor", "text": "قولي نكتة حلوة لو سمحت", "expect": "humor"}
+{"cat": "identity", "text": "انت مين يا بوت يسطا", "expect": "identity"}
+{"cat": "short", "text": "يس 👍", "expect": "silence"}
+{"cat": "self", "text": "ايه أحب حاجة عندك يسطا", "expect": "banter"}
+{"cat": "short", "text": "يس", "expect": "silence"}
+{"cat": "humor", "text": "هزر معايا شوية", "expect": "humor"}
+{"cat": "ambiguous", "text": "دي ام احمد يا عم", "expect": "unsure"}
+{"cat": "ambiguous", "text": "ولا يهمك", "expect": "unsure"}
+{"cat": "ambiguous", "text": "اممم خالص", "expect": "unsure"}
+{"cat": "humor", "text": "هزر معايا بجد", "expect": "humor"}
+{"cat": "humor", "text": "هزرني بجد", "expect": "humor"}
+{"cat": "identity", "text": "مين انت يا معلم", "expect": "identity"}
+{"cat": "humor", "text": "اضحكني يا بوت", "expect": "humor"}
+{"cat": "ambiguous", "text": "ثح خالص", "expect": "unsure"}
+{"cat": "humor", "text": "هزر معايا يسطا", "expect": "humor"}
+{"cat": "self", "text": "بتحب القهوة؟ يا بوت", "expect": "banter"}
+{"cat": "identity", "text": "انت مين يا عم يا بوت", "expect": "identity"}
+{"cat": "short", "text": "no !", "expect": "silence"}
+{"cat": "humor", "text": "اضحكني يا بوت بجد", "expect": "humor"}
+{"cat": "knowledge", "text": "يعني ايه انترنت يا معلم", "expect": "answer"}
+{"cat": "identity", "text": "مين انت", "expect": "identity"}
+{"cat": "ambiguous", "text": "خلاص بقى خالص", "expect": "unsure"}
+{"cat": "self", "text": "عندك اصحاب؟ يسطا", "expect": "banter"}
+{"cat": "identity", "text": "انت منين في الجروب ده", "expect": "identity"}
+{"cat": "insult", "text": "انت بايخ بجد", "expect": "banter"}
+{"cat": "ambiguous", "text": "اممم 🙂", "expect": "unsure"}
+{"cat": "insult", "text": "انت مش فاهم حاجة بجد", "expect": "banter"}
+{"cat": "knowledge", "text": "طريقة عمل الفراخ المشوية يا معلم", "expect": "answer"}
+{"cat": "ambiguous", "text": "منك لله يا عم 🙂", "expect": "unsure"}
+{"cat": "identity", "text": "بتعمل ايه يا معلم", "expect": "identity"}
+{"cat": "self", "text": "بتحب القهوة؟ يا بوت", "expect": "banter"}
+{"cat": "ambiguous", "text": "بص 🙂", "expect": "unsure"}
+{"cat": "humor", "text": "اضحكني يسطا", "expect": "humor"}
+{"cat": "self", "text": "بتحب القعدة مع مين بجد", "expect": "banter"}
+{"cat": "insult", "text": "كسمك 🔪", "expect": "banter"}
+{"cat": "self", "text": "ايه أسوأ حاجة عندك يا بوت", "expect": "banter"}
+{"cat": "insult", "text": "انت اسوأ بوت", "expect": "banter"}
+{"cat": "identity", "text": "عرفني بنفسك", "expect": "identity"}
+{"cat": "humor", "text": "فرفشني يا معلم", "expect": "humor"}
+{"cat": "ambiguous", "text": "ماشي كده 😂", "expect": "unsure"}
+{"cat": "ambiguous", "text": "بطيخه يا عم", "expect": "unsure"}
+{"cat": "ambiguous", "text": "طيب", "expect": "unsure"}
+{"cat": "ambiguous", "text": "اصلع 😂", "expect": "unsure"}
+{"cat": "identity", "text": "انت مين يا بوت في الجروب ده", "expect": "identity"}
+{"cat": "identity", "text": "انت تبع مين يسطا", "expect": "identity"}
+{"cat": "knowledge", "text": "ايه فايدة فيتامين د يا بوت", "expect": "answer"}
+{"cat": "self", "text": "ايه أسوأ حاجة عندك يسطا", "expect": "banter"}
+{"cat": "short", "text": "خلاص 👍", "expect": "silence"}
+{"cat": "knowledge", "text": "يعني ايه سحابة بجد", "expect": "answer"}
+{"cat": "humor", "text": "فرفشني يسطا", "expect": "humor"}
+{"cat": "insult", "text": "انت غبي بجد", "expect": "banter"}
+{"cat": "identity", "text": "انت منين يسطا", "expect": "identity"}
+{"cat": "humor", "text": "قولي نكتة", "expect": "humor"}
+{"cat": "self", "text": "ايه أحب حاجة عندك", "expect": "banter"}
+{"cat": "humor", "text": "هات نكتة يسطا", "expect": "humor"}
+{"cat": "identity", "text": "انت بتاع مين يا صاحبي", "expect": "identity"}
+{"cat": "identity", "text": "انت مين يا بوت يا معلم", "expect": "identity"}
+{"cat": "short", "text": "ok", "expect": "silence"}
+{"cat": "humor", "text": "هزر معايا يا معلم", "expect": "humor"}
+{"cat": "identity", "text": "انت مين يا بوت", "expect": "identity"}
+{"cat": "ambiguous", "text": "ياض خالص", "expect": "unsure"}
+{"cat": "knowledge", "text": "ايه أكبر كوكب", "expect": "answer"}
+{"cat": "ambiguous", "text": "اصلع يا عم", "expect": "unsure"}
+{"cat": "identity", "text": "اسمك اي", "expect": "identity"}
+{"cat": "identity", "text": "اسمك اي يا صاحبي", "expect": "identity"}
+{"cat": "identity", "text": "بتعمل ايه", "expect": "identity"}
+{"cat": "short", "text": "اوكيه 🙂", "expect": "silence"}
+{"cat": "insult", "text": "انت ملكش لازمة يا عم", "expect": "banter"}
+{"cat": "identity", "text": "انت روبوت؟ يا بوت", "expect": "identity"}
+{"cat": "identity", "text": "مين انت يا بوت", "expect": "identity"}
+{"cat": "ambiguous", "text": "بقولك 🙂", "expect": "unsure"}
+{"cat": "humor", "text": "نكتة دلوقتي", "expect": "humor"}
+{"cat": "identity", "text": "انت مين يا بوت بجد", "expect": "identity"}
+{"cat": "identity", "text": "اسمك ايه يا بوت يا بوت", "expect": "identity"}
+{"cat": "insult", "text": "انت اسوأ بوت 😂", "expect": "banter"}
+{"cat": "ambiguous", "text": "اصلع بجد", "expect": "unsure"}
+{"cat": "short", "text": "حاضر 🙂", "expect": "silence"}
+{"cat": "ambiguous", "text": "على العموم 🙂", "expect": "unsure"}
+{"cat": "identity", "text": "اسمك اي بجد", "expect": "identity"}
+{"cat": "ambiguous", "text": "واطط", "expect": "unsure"}
+{"cat": "ambiguous", "text": "بص يا عم", "expect": "unsure"}
+{"cat": "knowledge", "text": "ايه أسرع حيوان في العالم يا بوت", "expect": "answer"}
+{"cat": "ambiguous", "text": "ثح بجد", "expect": "unsure"}
+{"cat": "ambiguous", "text": "اصلع يا عم", "expect": "unsure"}
+{"cat": "insult", "text": "انت فاضي 😂", "expect": "banter"}
+{"cat": "insult", "text": "انت بتزعجنا يا عم", "expect": "banter"}
+{"cat": "insult", "text": "انت ملكش لازمة 😂", "expect": "banter"}
+{"cat": "identity", "text": "انت مين يا بوت", "expect": "identity"}
+{"cat": "self", "text": "بتسمع اغاني؟ بجد", "expect": "banter"}
+{"cat": "short", "text": "اوك 🙂", "expect": "silence"}
+{"cat": "short", "text": "حاضر", "expect": "silence"}
+{"cat": "short", "text": "يس 🙂", "expect": "silence"}
+{"cat": "ambiguous", "text": "هه بجد", "expect": "unsure"}
+{"cat": "self", "text": "ايه أسوأ حاجة عندك", "expect": "banter"}
+{"cat": "identity", "text": "اسمك اي دلوقتي", "expect": "identity"}
+{"cat": "humor", "text": "هات نكتة", "expect": "humor"}
+{"cat": "ambiguous", "text": "ثح", "expect": "unsure"}
+{"cat": "short", "text": "يس .", "expect": "silence"}
+{"cat": "humor", "text": "فرفشني يا بوت", "expect": "humor"}
+{"cat": "ambiguous", "text": "اممم", "expect": "unsure"}
+{"cat": "insult", "text": "امشي من هنا بجد", "expect": "banter"}
+{"cat": "identity", "text": "اسمك اي يا معلم", "expect": "identity"}
+{"cat": "identity", "text": "انت سايبورج دلوقتي", "expect": "identity"}
+{"cat": "humor", "text": "هزر معايا", "expect": "humor"}
+{"cat": "humor", "text": "هزر معايا شوية", "expect": "humor"}
+{"cat": "identity", "text": "اسمك اي", "expect": "identity"}
+{"cat": "short", "text": "ثانكس .", "expect": "silence"}
+{"cat": "ambiguous", "text": "اصلع كده", "expect": "unsure"}
+{"cat": "identity", "text": "اسمك ايه لو سمحت", "expect": "identity"}
+{"cat": "humor", "text": "قول حاجة تضحك يا بوت", "expect": "humor"}
+{"cat": "short", "text": "👍 🙂", "expect": "silence"}
+{"cat": "humor", "text": "هزر معايا لو سمحت", "expect": "humor"}
+{"cat": "knowledge", "text": "يعني ايه سحابة يا معلم", "expect": "answer"}
+{"cat": "identity", "text": "عرفني بنفسك دلوقتي", "expect": "identity"}
+{"cat": "identity", "text": "اسمك ايه يا معلم", "expect": "identity"}
+{"cat": "identity", "text": "اسمك ايه يا بوت", "expect": "identity"}
+{"cat": "humor", "text": "قولي نكتة حلوة", "expect": "humor"}
+{"cat": "humor", "text": "قولي نكتة يسطا", "expect": "humor"}
+{"cat": "short", "text": "ok", "expect": "silence"}
+{"cat": "humor", "text": "هزر معايا شوية يا بوت", "expect": "humor"}
+{"cat": "ambiguous", "text": "طيب يا عم", "expect": "unsure"}
+{"cat": "self", "text": "بتحب المذاكرة؟ يسطا", "expect": "banter"}
+{"cat": "humor", "text": "اضحكني يا بوت شوية", "expect": "humor"}
+{"cat": "ambiguous", "text": "واو 🙂 🙂", "expect": "unsure"}
+{"cat": "ambiguous", "text": "ماشي كده بجد", "expect": "unsure"}
+{"cat": "knowledge", "text": "ايه أحسن لغة برمجة أبدأ بيها باختصار", "expect": "answer"}
+{"cat": "identity", "text": "مين انت", "expect": "identity"}
+{"cat": "humor", "text": "هزرني شوية", "expect": "humor"}
+{"cat": "ambiguous", "text": "ماشي كده خالص", "expect": "unsure"}
+{"cat": "ambiguous", "text": "منك لله يا عم", "expect": "unsure"}
+{"cat": "insult", "text": "انت ملكش لازمة 🔪", "expect": "banter"}
+{"cat": "identity", "text": "انت مين يا بوت يا معلم", "expect": "identity"}
+{"cat": "identity", "text": "بتعمل ايه يا صاحبي", "expect": "identity"}
+{"cat": "insult", "text": "انت ملكش لازمة", "expect": "banter"}
+{"cat": "ambiguous", "text": "على العموم", "expect": "unsure"}
+{"cat": "ambiguous", "text": "ثح 😂", "expect": "unsure"}
+{"cat": "humor", "text": "هات نكتة لو سمحت", "expect": "humor"}
+{"cat": "self", "text": "هواياتك ايه لو سمحت", "expect": "banter"}
+{"cat": "identity", "text": "انت ازاي شغال يا صاحبي", "expect": "identity"}
+{"cat": "insult", "text": "انت غبي 😂", "expect": "banter"}
+{"cat": "self", "text": "بتحب تاكل ايه لو سمحت", "expect": "banter"}
+{"cat": "humor", "text": "قول حاجة تضحك يسطا", "expect": "humor"}
+{"cat": "identity", "text": "اسمك ايه في الجروب ده", "expect": "identity"}
+{"cat": "ambiguous", "text": "ممم 🙂", "expect": "unsure"}
+{"cat": "identity", "text": "انت شغال على ايه في الجروب ده", "expect": "identity"}
+{"cat": "short", "text": "🙂 👍", "expect": "silence"}
+{"cat": "identity", "text": "انت سايبورج؟ بجد", "expect": "identity"}
+{"cat": "humor", "text": "نكتة يا بوت", "expect": "humor"}
+{"cat": "ambiguous", "text": "يعني يا عم", "expect": "unsure"}
+{"cat": "identity", "text": "انت بوت يا معلم", "expect": "identity"}
+{"cat": "humor", "text": "هزر معايا يسطا", "expect": "humor"}
+{"cat": "insult", "text": "يعم غور بجد", "expect": "banter"}
+{"cat": "humor", "text": "عايز أضحك", "expect": "humor"}
+{"cat": "self", "text": "بتحب تاكل ايه يا بوت", "expect": "banter"}
+{"cat": "humor", "text": "هات نكتة يا معلم", "expect": "humor"}
+{"cat": "ambiguous", "text": "ولا يهمك", "expect": "unsure"}
+{"cat": "knowledge", "text": "ايه أسرع حيوان في العالم بجد", "expect": "answer"}
+{"cat": "short", "text": "خلاص", "expect": "silence"}
+{"cat": "ambiguous", "text": "ولا يهمك يا عم", "expect": "unsure"}
+{"cat": "short", "text": "ok !", "expect": "silence"}
+{"cat": "humor", "text": "هزرني يا بوت", "expect": "humor"}
+{"cat": "self", "text": "هواياتك ايه بجد", "expect": "banter"}
+{"cat": "self", "text": "بتسمع اغاني؟ بجد", "expect": "banter"}
+{"cat": "identity", "text": "انت مين يا صاحبي", "expect": "identity"}
+{"cat": "identity", "text": "انت مين يا بوت", "expect": "identity"}
+{"cat": "short", "text": "اوك !", "expect": "silence"}
+{"cat": "self", "text": "بتحب مين يا بوت", "expect": "banter"}
+{"cat": "ambiguous", "text": "ياض خالص", "expect": "unsure"}
+{"cat": "humor", "text": "قول حاجة تضحك يا معلم", "expect": "humor"}
+{"cat": "identity", "text": "مين انت يا بوت", "expect": "identity"}
+{"cat": "knowledge", "text": "يعني ايه ذكاء اصطناعي بجد", "expect": "answer"}
+{"cat": "identity", "text": "عرفني بنفسك يا معلم", "expect": "identity"}
+{"cat": "ambiguous", "text": "بطيخه", "expect": "unsure"}
+{"cat": "knowledge", "text": "ايه أكبر كوكب يا معلم", "expect": "answer"}
+{"cat": "ambiguous", "text": "بص خالص", "expect": "unsure"}
+{"cat": "insult", "text": "ارحم امي يا عم", "expect": "banter"}
+{"cat": "short", "text": "👍 !", "expect": "silence"}
+{"cat": "humor", "text": "فرفشني", "expect": "humor"}
+{"cat": "self", "text": "هواياتك ايه يا معلم", "expect": "banter"}
+{"cat": "humor", "text": "فرفشني شوية", "expect": "humor"}
+{"cat": "insult", "text": "انت زي الاطرش في الزفة يا بوت", "expect": "banter"}
+{"cat": "knowledge", "text": "يعني ايه سحابة لو سمحت", "expect": "answer"}
+{"cat": "insult", "text": "انت بايخ 🔪", "expect": "banter"}
+{"cat": "knowledge", "text": "ايه أسرع حيوان في العالم لو سمحت", "expect": "answer"}
+{"cat": "ambiguous", "text": "دي ام احمد", "expect": "unsure"}
+{"cat": "ambiguous", "text": "بص خالص", "expect": "unsure"}
+{"cat": "self", "text": "بتحب تاكل ايه بجد", "expect": "banter"}
+{"cat": "identity", "text": "انت مين يا عم لو سمحت", "expect": "identity"}
+{"cat": "short", "text": "اوكيه !", "expect": "silence"}
+{"cat": "identity", "text": "انت بوت دلوقتي", "expect": "identity"}
+{"cat": "ambiguous", "text": "ماشي كده خالص", "expect": "unsure"}
+{"cat": "ambiguous", "text": "ياض خالص", "expect": "unsure"}
+{"cat": "identity", "text": "مين انت يا معلم", "expect": "identity"}
+{"cat": "humor", "text": "عايز أضحك لو سمحت", "expect": "humor"}
+{"cat": "self", "text": "انت بتحب ايه في الدنيا يسطا", "expect": "banter"}
+{"cat": "identity", "text": "اسمك ايه يا بوت", "expect": "identity"}
+{"cat": "ambiguous", "text": "ياض", "expect": "unsure"}
+{"cat": "ambiguous", "text": "طيب 😂", "expect": "unsure"}
+{"cat": "insult", "text": "انت ملكش لازمة بجد", "expect": "banter"}
+{"cat": "identity", "text": "انت سايبورج يا صاحبي", "expect": "identity"}
+{"cat": "short", "text": "ماشي .", "expect": "silence"}
+{"cat": "humor", "text": "عايز أضحك دلوقتي", "expect": "humor"}
+{"cat": "ambiguous", "text": "اممم بجد", "expect": "unsure"}
+{"cat": "self", "text": "بتحب الشغل ولا الراحة بجد", "expect": "banter"}
+{"cat": "humor", "text": "قولي حاجة مضحكة يا بوت", "expect": "humor"}
+{"cat": "knowledge", "text": "مين كسب كاس العالم ٢٠٢٢ بجد", "expect": "answer"}
+{"cat": "ambiguous", "text": "بقولك يا عم", "expect": "unsure"}
+{"cat": "ambiguous", "text": "اممم 🙂", "expect": "unsure"}
+{"cat": "humor", "text": "اضحكني يا بوت يا معلم", "expect": "humor"}
+{"cat": "ambiguous", "text": "كده", "expect": "unsure"}
+{"cat": "identity", "text": "عرفني بنفسك في الجروب ده", "expect": "identity"}
+{"cat": "humor", "text": "هزر معايا شوية يسطا", "expect": "humor"}
+{"cat": "self", "text": "بتحب السهر؟ يا معلم", "expect": "banter"}
+{"cat": "self", "text": "انت بتحب ايه في الدنيا يا بوت", "expect": "banter"}
+{"cat": "identity", "text": "انت روبوت؟ لو سمحت", "expect": "identity"}
+{"cat": "knowledge", "text": "ايه أحسن لغة برمجة أبدأ بيها يا معلم", "expect": "answer"}
+{"cat": "humor", "text": "نكتة بجد", "expect": "humor"}
+{"cat": "humor", "text": "قولي نكتة شوية", "expect": "humor"}
+{"cat": "humor", "text": "عايز أضحك بجد", "expect": "humor"}
+{"cat": "ambiguous", "text": "ممم خالص", "expect": "unsure"}
+{"cat": "insult", "text": "كسمك 😂", "expect": "banter"}
+{"cat": "insult", "text": "ارحم امي يا بوت", "expect": "banter"}
+{"cat": "ambiguous", "text": "بقولك كده", "expect": "unsure"}
+{"cat": "humor", "text": "قولي هزار بجد", "expect": "humor"}
+{"cat": "self", "text": "عندك اصحاب؟ يا معلم", "expect": "banter"}
+{"cat": "ambiguous", "text": "بص كده", "expect": "unsure"}
+{"cat": "ambiguous", "text": "ماشي كده 😂", "expect": "unsure"}
+{"cat": "short", "text": "اوكيه !", "expect": "silence"}
+{"cat": "ambiguous", "text": "بص 😂", "expect": "unsure"}
+{"cat": "humor", "text": "قولي نكتة بجد", "expect": "humor"}
+{"cat": "short", "text": "👍 👍", "expect": "silence"}
+{"cat": "identity", "text": "مين انت يسطا", "expect": "identity"}
+{"cat": "ambiguous", "text": "هه 🙂", "expect": "unsure"}
+{"cat": "identity", "text": "انت ازاي شغال بجد", "expect": "identity"}
+{"cat": "self", "text": "بتسمع اغاني؟ لو سمحت", "expect": "banter"}
+{"cat": "ambiguous", "text": "واو 🙂", "expect": "unsure"}
+{"cat": "identity", "text": "مين انت يسطا", "expect": "identity"}
+{"cat": "humor", "text": "نكتة شوية", "expect": "humor"}
+{"cat": "identity", "text": "انت كام سنة", "expect": "identity"}
+{"cat": "short", "text": "👍", "expect": "silence"}
+{"cat": "insult", "text": "يعم غور 😂", "expect": "banter"}
+{"cat": "ambiguous", "text": "ولا يهمك بجد", "expect": "unsure"}
+{"cat": "identity", "text": "انت سايبورج", "expect": "identity"}
+{"cat": "identity", "text": "مين انت دلوقتي", "expect": "identity"}
+{"cat": "short", "text": "اوكيه 🙂", "expect": "silence"}
+{"cat": "knowledge", "text": "يعني ايه ذكاء اصطناعي يا بوت", "expect": "answer"}
+{"cat": "ambiguous", "text": "ياض يا عم", "expect": "unsure"}
+{"cat": "humor", "text": "هزرني يا معلم", "expect": "humor"}
+{"cat": "ambiguous", "text": "ممم كده", "expect": "unsure"}
+{"cat": "identity", "text": "انت تبع مين يا معلم", "expect": "identity"}
+{"cat": "ambiguous", "text": "بقولك", "expect": "unsure"}
+{"cat": "identity", "text": "بتعمل ايه يا معلم", "expect": "identity"}
+{"cat": "ambiguous", "text": "ثح 😂", "expect": "unsure"}
+{"cat": "humor", "text": "اضحكني يا بوت يا معلم", "expect": "humor"}
+{"cat": "identity", "text": "انت روبوت؟ دلوقتي", "expect": "identity"}
+{"cat": "knowledge", "text": "اشرحلي يعني ايه API باختصار", "expect": "answer"}
+{"cat": "ambiguous", "text": "واطط يا عم", "expect": "unsure"}
+{"cat": "identity", "text": "انت بوت ولا انسان يا معلم", "expect": "identity"}
+{"cat": "humor", "text": "قولي نكتة حلوة يا بوت", "expect": "humor"}
+{"cat": "identity", "text": "اسمك اي بجد", "expect": "identity"}
+{"cat": "ambiguous", "text": "يعني خالص", "expect": "unsure"}
+{"cat": "ambiguous", "text": "واو 🙂 🙂", "expect": "unsure"}
+{"cat": "ambiguous", "text": "ياض", "expect": "unsure"}
+{"cat": "identity", "text": "اسمك اي يسطا", "expect": "identity"}
+{"cat": "insult", "text": "انت فاضي", "expect": "banter"}
+{"cat": "ambiguous", "text": "على العموم خالص", "expect": "unsure"}
+{"cat": "short", "text": "تمام !", "expect": "silence"}
+{"cat": "short", "text": "ايوه 👍", "expect": "silence"}

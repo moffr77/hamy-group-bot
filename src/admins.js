@@ -1,6 +1,7 @@
 // فحص صلاحية الأدمن في جروب — مستخدم في الواجهة وفي فتح الألعاب.
 import { call } from './tg.js';
 import { isOwner } from './owner.js';
+import { first } from './store.js';
 
 const ADMIN_TTL_MS = 5 * 60 * 1000; // أدمن مؤكد: ٥ دقايق
 const NOT_ADMIN_TTL_MS = 60 * 1000; // مش أدمن: دقيقة، عشان اللي بيترقّى يشتغل بسرعة
@@ -9,9 +10,25 @@ function cacheKey(chatId, userId) {
   return `admin:${chatId}:${userId}`;
 }
 
+// مالك البوت من D1 (config.owner:id) — يتغيّر من غير نشر، وكاش دقيقة.
+let cfgOwner = { id: null, at: 0 };
+async function ownerFromConfig(env) {
+  if (Date.now() - cfgOwner.at < 60 * 1000) return cfgOwner.id;
+  try {
+    const row = await first(env, "SELECT value FROM config WHERE key = 'owner:id'");
+    cfgOwner = { id: row?.value ? String(row.value) : null, at: Date.now() };
+  } catch {
+    cfgOwner = { id: cfgOwner.id, at: Date.now() };
+  }
+  return cfgOwner.id;
+}
+
 export async function isChatAdmin(env, chatId, userId) {
   if (!userId) return false;
   if (isOwner(env, userId)) return true;
+  // ٢٠٢٦-١٢-٢٩ · صاحب البوت فوق كل الصلاحيات في أي جروب، حتى لو مش أدمن.
+  const cfgId = await ownerFromConfig(env);
+  if (cfgId && cfgId === String(userId)) return true;
   const kv = env.SETTINGS;
   const key = cacheKey(chatId, userId);
   // كاش قصير في KV: كل أمر إداري كان بيسأل تليجرام من الأول.
