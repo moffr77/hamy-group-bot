@@ -236,7 +236,7 @@ function messagesFor(text, context, meta = '') {
 
 // نماذج مفتوحة المصدر متاحة على free tier بتاع Groq.
 // موديلات Gemini الموجودة فعلاً (٢٠٢٦): القديمة اتقفلت
-const GEMINI_MODELS = ['gemini-3-flash-preview', 'gemini-flash-latest'];
+const GEMINI_MODELS = ['gemini-2.5-pro', 'gemini-3-flash-preview', 'gemini-flash-latest'];
 
 /** مفاتيح Gemini بالترتيب — كل مشروع ليه كوتة لوحده. */
 function geminiKeyList(env) {
@@ -326,7 +326,7 @@ function groqKeys(env) {
 
 async function callGroq(env, messages, opts = {}) {
   // مش كل التركيبات: 4 موديلات × 3 مفاتيح = 12 محاولة بتحرق مهلة الرد كلها
-  const models = (env.GROQ_MODEL ? [env.GROQ_MODEL] : GROQ_MODELS).slice(0, 2);
+  const models = (env.GROQ_MODEL ? [env.GROQ_MODEL] : GROQ_MODELS).slice(0, 1); // الأقوى بس — التنويع بيحرق المهلة
   const keys = (await liveKeys(env, groqKeyList(env))).slice(0, 2);
   let last = 'groq_failed';
   for (const model of models) {
@@ -339,8 +339,8 @@ async function callGroq(env, messages, opts = {}) {
           body: JSON.stringify({
             model,
             messages,
-            temperature: opts.temperature ?? 0.8,
-            max_tokens: opts.maxTokens ?? 150,
+            temperature: opts.temperature ?? 0.85,
+            max_tokens: opts.maxTokens ?? 400,
             ...(model.includes('gpt-oss') ? { reasoning_effort: 'low' } : {}),
           }),
           signal: t.signal,
@@ -537,8 +537,8 @@ async function callGemini(env, messages) {
           // 2026-12-29 · موديلات Gemini 2.5 بتفكر بصوت عالي وبتسرّب التفكير في النص
           // («self-correction:»، «(silence)»). بنقفل التفكير وبناخد ١٥٠ توكن بس.
           generationConfig: {
-            temperature: 0.8,
-            maxOutputTokens: 150,
+            temperature: 0.85,
+            maxOutputTokens: 400,
             thinkingConfig: { thinkingBudget: 0 },
           },
         }),
@@ -570,7 +570,7 @@ async function callGemini(env, messages) {
 async function callWorkersAi(env, messages) {
   const t = timeoutSignal(9000);
   try {
-    const out = await env.AI.run(env.WORKERS_AI_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+    const out = await env.AI.run(env.WORKERS_AI_MODEL || '@cf/meta/llama-3.3-70b-instruct', {
       messages,
       max_tokens: 600,
       temperature: 0.9,
