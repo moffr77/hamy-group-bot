@@ -65,6 +65,8 @@ test('«همس» لوحدها بتنزّل سطر واحد وزرار يفتح �
   assert.doesNotMatch(String(out[0].body.text), /كلام مش بتاعي/, 'نص الرسالة المردود عليها ظهر');
   assert.equal(out[0].body.reply_markup?.force_reply, undefined, 'لسه فيه خانة كتابة في الجروب');
   assert.match(JSON.stringify(out[0].body.reply_markup || {}), /start=whisper_/, 'مفيش زرار يفتح الخاص');
+  // 2026-12-29 · محمد: نص الزرار «✍️ اهمس هنا» (زي ويندا) — مش «امسك هنا».
+  assert.match(JSON.stringify(out[0].body.reply_markup || {}), /اهمس هنا/, 'نص الزرار غلط');
 });
 
 
