@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { makeEnv, uniqueChat } from './fake.js';
 import { handleUpdate } from '../src/index.js';
 import { registerGroup } from '../src/store.js';
-import { cairoAtHour, handleKingsCommand, kingsFor, runKings } from '../src/kings.js';
+import { cairoAtHour, handleKingsCommand, kingsFor, kingsSince, runKings } from '../src/kings.js';
 import { memberCount, messageCount } from '../src/text.js';
 
 const OWNER = 1;
@@ -28,6 +28,14 @@ async function scene() {
 }
 
 const at = (date) => date.toISOString();
+
+// 2026-12-29 · نافذة «ملوك الكلام» بتبدأ ٨ بالليل (مش آخر ساعة)، فلازم الوقت
+// المحقون يكون جوّه النافذة الحقيقية — نص المسافة بين بدايتها ودلوقتي.
+// قبل كده التستات كانت بتنجح قبل ٨ بالليل بس وتفشل بعده.
+const insideWindow = () => {
+  const start = kingsSince().getTime();
+  return new Date(start + Math.max(1000, Math.floor((Date.now() - start) / 2)));
+};
 
 test('توقيت القاهرة: ٨ بالليل النهاردة', () => {
   const since = cairoAtHour(20, new Date('2026-12-29T21:30:00Z'));
@@ -84,7 +92,7 @@ test('شرط الأعضاء: رسايل كتير من ٣ أعضاء = مفيش �
 
 test('أمر «ملوك الكلام» بيعرض الترتيب الحالي', async () => {
   const { env, calls, db, chat } = await scene();
-  const since = new Date(Date.now() - 1800 * 1000);
+  const since = insideWindow();
   db.prepare('INSERT INTO msg_log (chat_id, message_id, user_id, at) VALUES (?, ?, ?, ?)').run(String(chat), 900, 11, at(since));
   await handleUpdate(env, msg(chat, 11, 'ملوك الكلام'));
   assert.match(String(calls.filter((c) => c.method === 'sendMessage').at(-1).body.text), /مين بيتكلم دلوقتي/);
@@ -92,7 +100,7 @@ test('أمر «ملوك الكلام» بيعرض الترتيب الحالي', 
 
 test('العدّ بالعربي مظبوط: «222 رسالة من 7 أعضاء» مش «7 عضو»', async () => {
   const { env, calls, db, chat } = await scene();
-  const since = new Date(Date.now() - 3600 * 1000);
+  const since = insideWindow();
   const insert = db.prepare('INSERT INTO msg_log (chat_id, message_id, user_id, at) VALUES (?, ?, ?, ?)');
   let mid = 900;
   for (let i = 0; i < 222; i += 1) insert.run(String(chat), ++mid, 11 + (i % 8), at(since));
@@ -106,7 +114,7 @@ test('العدّ بالعربي مظبوط: «222 رسالة من 7 أعضاء»
 
 test('لما الشرط ميكملش: «لسه مكملناش الشرط» بالجمع الصح', async () => {
   const { env, calls, db, chat } = await scene();
-  const since = new Date(Date.now() - 3600 * 1000);
+  const since = insideWindow();
   const insert = db.prepare('INSERT INTO msg_log (chat_id, message_id, user_id, at) VALUES (?, ?, ?, ?)');
   let mid = 1200;
   for (let i = 0; i < 100; i += 1) insert.run(String(chat), ++mid, 11 + (i % 8), at(since));
@@ -115,6 +123,8 @@ test('لما الشرط ميكملش: «لسه مكملناش الشرط» با�
   assert.match(String(live.body.text), /10\d رسالة من 8 أعضاء/); // الأمر نفسه بيتسجل
   assert.match(String(live.body.text), /لسه الحركة مش كفاية لتاج النهاردة/);
   assert.ok(!/150/.test(String(live.body.text)), 'الشرط مش بيتكتب في الكارت');
+  // 2026-12-29 · مفيش وحدة مرتين: «149 رسالة رسالة» أو «7 أعضاء عضو».
+  assert.ok(!/رسالة رسالة|عضو عضو/.test(String(live.body.text)), 'الوحدة مكررة');
 });
 
 test('المثنى والمفرد في العدّ', () => {

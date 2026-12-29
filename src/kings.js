@@ -181,8 +181,9 @@ export async function handleKingsCommand(env, message, ctx = {}) {
   if (data.messages < MIN_MESSAGES || data.members < MIN_MEMBERS) {
     // 2026-12-29 · المشرف لازم يعرف فاضل كام بالظبط، مش «مش كفاية» وخلاص.
     const need = [];
-    if (data.messages < MIN_MESSAGES) need.push(`${messageCount(MIN_MESSAGES - data.messages)} رسالة`);
-    if (data.members < MIN_MEMBERS) need.push(`${memberCount(MIN_MEMBERS - data.members)} عضو`);
+    // 2026-12-29 · كان بيكتب «فاضل 149 رسالة رسالة و7 أعضاء عضو» — الوحدة مرتين.
+    if (data.messages < MIN_MESSAGES) need.push(messageCount(MIN_MESSAGES - data.messages));
+    if (data.members < MIN_MEMBERS) need.push(memberCount(MIN_MEMBERS - data.members));
     lines.push(RULE, `لسه الحركة مش كفاية لتاج النهاردة — فاضل ${need.join(' و')}.`);
   }
   return sendMessage(env, chatId, lines.join('\n'));
