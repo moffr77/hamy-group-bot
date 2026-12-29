@@ -925,6 +925,8 @@ export default {
           ok: Boolean(res?.ok),
           error: res?.error || null,
           date: msg.date ? new Date(msg.date * 1000).toISOString() : null,
+          forward_date: msg.forward_date ? new Date(msg.forward_date * 1000).toISOString() : null,
+          origin: msg.forward_origin || null,
           new_id: msg.message_id || null,
           text: msg.text || msg.caption || null,
         }), { headers: { 'content-type': 'application/json' } });
