@@ -35,7 +35,9 @@ export async function call(env, method, payload = {}) {
   let outgoing = withoutRefs(payload);
   if (method === 'sendMessage' && !outgoing.reply_markup && keyboardProvider) {
     const keyboard = await keyboardProvider(env, outgoing.chat_id).catch(() => null);
-    if (keyboard) outgoing = { ...outgoing, reply_markup: { keyboard, resize_keyboard: true } };
+    // 'clear' = الجروب ده لسه شايل كيبورد قديم: أول رسالة بتشيله بدل ما نبعت بوست زيادة.
+    if (keyboard === 'clear') outgoing = { ...outgoing, reply_markup: { remove_keyboard: true } };
+    else if (keyboard) outgoing = { ...outgoing, reply_markup: { keyboard, resize_keyboard: true } };
   }
   const res = await fetch(`${BASE}/bot${env.BOT_TOKEN}/${method}`, {
     method: 'POST',

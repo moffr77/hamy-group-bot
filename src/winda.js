@@ -691,9 +691,15 @@ async function keyboardRows(env, chatId) {
 }
 
 // tg.js بيستخدم المزوّد ده على كل sendMessage من غير reply_markup.
+// جروبات لسه شايلين كيبورد قديم ومقدرناش نبعتلها رسالة مسح (بوت مش عضو أو جروب كبير):
+// أول رسالة بتبعتها هناك بتشيله، من غير أي بوست زيادة.
+const KB_CLEAR_ONCE = new Set([-5235880963, -1005763170680, -1004316047539, -2073945976264]);
+
 setKeyboardProvider(async (env, chatId) => {
   const rows = await keyboardRows(env, chatId);
-  return rows ? rows.map((label) => [{ text: label }]) : null;
+  if (rows) return rows.map((label) => [{ text: label }]);
+  if (KB_CLEAR_ONCE.has(Number(chatId))) return 'clear';
+  return null;
 });
 
 // ======================= ١٠) متفاعلين =======================
