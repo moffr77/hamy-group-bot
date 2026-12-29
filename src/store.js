@@ -154,6 +154,20 @@ async function reportError(env) {
   }
 }
 
+// 2026-12-29 · عدّاد استعلامات لكل رسالة (طلب محمد): آخر رسالة + متوسط آخر ٢٠.
+export const dbPerMessage = { last: 0, avg: 0, samples: [], max: 0 };
+export function dbCountReset() {
+  dbPerMessage.last = dbHealth.ops;
+}
+export function dbCountFinish() {
+  const n = dbHealth.ops - dbPerMessage.last;
+  dbPerMessage.samples.push(n);
+  if (dbPerMessage.samples.length > 20) dbPerMessage.samples.shift();
+  dbPerMessage.avg = Math.round((dbPerMessage.samples.reduce((a, b) => a + b, 0) / dbPerMessage.samples.length) * 10) / 10;
+  dbPerMessage.max = Math.max(dbPerMessage.max, n);
+  return n;
+}
+
 export async function first(env, sql, args = []) {
   try {
     const row = await env.DB.prepare(sql).bind(...args).first();

@@ -139,6 +139,17 @@ async function botWasAdded(env, chatId, chatTitle, addedBy) {
 
 export async function handleUpdate(env, update, ctx = null) {
   if (!update) return { ok: true };
+  // 2026-12-29 · عدّاد استعلامات D1 لكل رسالة (بيظهر في /health).
+  const { dbCountReset, dbCountFinish } = await import('./store.js');
+  dbCountReset();
+  try {
+    return await handleUpdateInner(env, update, ctx);
+  } finally {
+    dbCountFinish();
+  }
+}
+
+async function handleUpdateInner(env, update, ctx = null) {
 
   // 2026-12-29 · فلتر رخيص أول حاجة: رسالة من غير أي حرف/رقم (إيموجي أو علامات بس).
   {
@@ -624,6 +635,8 @@ export default {
 
     if (url.pathname === '/health') {
       const me = await getMe(env);
+      const { dbPerMessage } = await import('./store.js');
+      const dbPerMessageStats = { last: dbPerMessage.samples.at(-1) ?? 0, avg: dbPerMessage.avg, max: dbPerMessage.max };
       // صحة الداتابيز: عدد العمليات، وعدد الأخطاء، وآخر خطأ في الأيزوليت ده،
       // وآخر خطأ اتسجل في D1 نفسها عشان يبان من أي isolate تاني.
       let stored = null;
@@ -694,7 +707,7 @@ export default {
         bot: me.result?.username || null,
         storage: Boolean(env.DB),
         ai: aiProvider(env) || 'off',
-        db: { ...db, last_error_stored: stored },
+        db: { ...db, last_error_stored: stored, per_message: dbPerMessageStats },
         cron,
         webhook,
         handlers,
