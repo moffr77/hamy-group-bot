@@ -164,7 +164,8 @@ export async function handleKingsCommand(env, message, ctx = {}) {
   if (!settings.games?.enabled) return false;
   const data = await kingsFor(env, chatId, kingsSince().toISOString());
   if (!data.top.length) return sendMessage(env, chatId, 'لسه محدش اتكلم بعد ٨ بالليل.');
-  const lines = ['👑 <b>مين بيتكلم دلوقتي</b>', `<i>اكتر اتنين اتفاعلوا من ٨ بالليل · ${messageCount(data.messages)} من ${memberCount(data.members)}</i>`, RULE];
+  // 2026-12-29 · الكارت بيعرض ٣، فالعنوان بيقول ٣ — مش «اتنين» ووراها ٣ أسماء.
+  const lines = ['👑 <b>مين بيتكلم دلوقتي</b>', `<i>اكتر ٣ بيتكلموا من ٨ بالليل · ${messageCount(data.messages)} من ${memberCount(data.members)}</i>`, RULE];
   // 2026-12-29 · استعلام واحد لأسماء التوب بدل استعلام لكل واحد.
   const top = data.top.slice(0, 3);
   const nameRows = await q(
