@@ -1,4 +1,5 @@
 // Cyborg — بوت جروبات مستقل: Worker منفصل، توكن منفصل، تخزين منفصل.
+import { isMutedChat } from './mute.js';
 import { call, setWebhook, getWebhookInfo, getMe, sendMessage, sendPhoto, leaveChat, deleteMessage, answerCallback, editMessage } from './tg.js';
 import { budget, first, all, getSettings, registerGroup, deactivateGroup, touchMember, rememberUser, addPoints, run, dbStatus, seenRecently, markSeen, cleanupState, noteHandlerError, bumpCommand, commandStats, autoPostPaused, AUTO_POST_ALLOW } from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
@@ -138,6 +139,10 @@ async function botWasAdded(env, chatId, chatTitle, addedBy) {
 
 export async function handleUpdate(env, update, ctx = null) {
   if (!update) return { ok: true };
+
+  // 2026-12-29 · جروب مكتوم = صفر ردود. بيتشيّك قبل أي معالجة خالص.
+  const mutedChat = update.message?.chat?.id ?? update.edited_message?.chat?.id ?? update.callback_query?.message?.chat?.id ?? null;
+  if (mutedChat !== null && (await isMutedChat(env, mutedChat))) return { ok: true };
 
   // ترقية صاحب البوت تلقائيًا لما يدخل جروب البوت فيه أدمن.
   if (update.chat_member) {
