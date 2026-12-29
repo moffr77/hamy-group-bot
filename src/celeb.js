@@ -3,9 +3,43 @@
 import { sendMessage, sendPhoto } from './tg.js';
 import { first, run, addPoints } from './store.js';
 import { displayName, escapeHtml, messageText } from './text.js';
-import { STAR_CARDS, sameName, wikiPhoto } from './stars.js';
+import { ar } from './voice.js';
 
 export const WINDOW_MS = 5 * 60 * 1000;
+
+// 2026-12-29: نسخة التلميح (مفيش صور): 10 اسماء وتلميح سطر واحد لكل اسم.
+export const HINTS = [
+  ['لاعب مصري اتلقب بـ«الملك المصري» وبرّق في ليفربول', 'محمد صلاح', ['صلاح', 'محمد صلاح']],
+  ['مطرب مصري اتلقب بـ«الهضبة»', 'عمرو دياب', ['عمرو دياب']],
+  ['ممثل مصري اتلقب بـ«الزعيم»', 'عادل إمام', ['عادل امام', 'عادل إمام']],
+  ['ممثل ومطرب مصري غنّى «نمبر وان»', 'محمد رمضان', ['محمد رمضان']],
+  ['ممثل مصري كوميدي، متجوز منى زكي', 'أحمد حلمي', ['احمد حلمي', 'أحمد حلمي']],
+  ['ممثلة مصرية كوميدية، اتجوزت أحمد العوضي', 'ياسمين عبد العزيز', ['ياسمين عبدالعزيز', 'ياسمين عبد العزيز']],
+  ['مطرب وممثل مصري اتلقب بـ«نجم الجيل»', 'تامر حسني', ['تامر حسني', 'تامر حسنى']],
+  ['أديب مصري أول عربي ياخد نوبل في الأدب', 'نجيب محفوظ', ['نجيب محفوظ']],
+  ['مطربة مصرية اتلقبت بـ«كوكب الشرق»', 'أم كلثوم', ['ام كلثوم', 'كلثوم', 'أم كلثوم']],
+  ['مطربة لبنانية اتلقبت بـ«جارة القمر»', 'فيروز', ['فيروز']],
+];
+
+/** تطبيع الاسم: نشيل التشكيل والنقط والمسافات الزيادة، ونوحّد أ/ا · ه/ة · ى/ي. */
+export function normName(value) {
+  return String(value || '')
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/[ىئي]/g, 'ي')
+    .replace(/ؤ/g, 'و')
+    .replace(/[^\u0621-\u064A\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function nameMatches(guess, answer, forms = []) {
+  const g = normName(guess);
+  if (!g) return false;
+  return [answer, ...forms].some((f) => normName(f) === g);
+}
+
 
 const active = (env, chatId) => first(env, 'SELECT * FROM celeb_games WHERE chat_id = ?', [String(chatId)]).catch(() => null);
 const clear = (env, chatId) => run(env, 'DELETE FROM celeb_games WHERE chat_id = ?', [String(chatId)]).catch(() => false);
@@ -16,27 +50,20 @@ export async function startCeleb(env, chatId, { rng = Math.random } = {}) {
     await sendMessage(env, chatId, 'فيه لعبه «مشاهير» شغاله دلوقتي');
     return { started: false };
   }
-  let card = null;
-  let photo = null;
-  for (let i = 0; i < 5; i += 1) {
-    card = STAR_CARDS[Math.floor(rng() * STAR_CARDS.length) % STAR_CARDS.length];
-    photo = await wikiPhoto(env, card.name).catch(() => null);
-    if (photo) break;
-  }
-  if (!photo) return { started: false, reason: 'no_photo' };
+  const i = Math.floor(rng() * HINTS.length) % HINTS.length;
+  const [hint, name] = HINTS[i];
   await run(
     env,
     'INSERT OR REPLACE INTO celeb_games (chat_id, name, at) VALUES (?, ?, ?)',
-    [String(chatId), card.name, new Date().toISOString()],
+    [String(chatId), name, new Date().toISOString()],
   ).catch(() => false);
-  await sendPhoto(
+  await sendMessage(
     env,
     chatId,
-    photo,
-    `لعبه مشاهير\n\nمين المشهور ده؟ اكتبوا اسمه\n\n٥ دقايق · اول اجابه صح ليها نقطه`,
-    { inline_keyboard: [[{ text: 'ايقاف اللعبه', callback_data: `cb:stop:${chatId}` }]] },
+    `🎬 مشاهير · ${ar(i + 1)} من ${ar(HINTS.length)}\n━━━━━━━━━━━━\n${escapeHtml(hint)}\n━━━━━━━━━━━━\nاكتب الاسم`,
+    { reply_markup: { inline_keyboard: [[{ text: 'ايقاف اللعبه', callback_data: `cb:stop:${chatId}` }]] } },
   ).catch(() => null);
-  return { started: true, name: card.name };
+  return { started: true, name };
 }
 
 /** بيتنادى مع كل رسالة: إجابة صح / إعلان انتهاء الوقت. */
@@ -49,10 +76,15 @@ export async function handleCeleb(env, message, { now = Date.now() } = {}) {
   if (!row) return false;
   if (now - Date.parse(row.at) > WINDOW_MS) {
     await clear(env, chatId);
-    await sendMessage(env, chatId, `الوقت خلص ومحدش عرفه\n\nالمشهور كان: ${escapeHtml(row.name)}\nعشان تلعب تاني ابعت » مشاهير`);
+    await sendMessage(env, chatId, `⏳ الوقت خلص ومحدش عرفها\n\n✅ الاجابه كانت: ${escapeHtml(row.name)}\n🎮 اللعبه: مشاهير\n🔁 جوله تانيه؟ اكتب «مشاهير»`);
     return true;
   }
-  if (!sameName(text, row.name)) return false;
+  // ٢٠٢٦-١٢-٢٩ · طلب محمد: الاسم الغلط ياخد رد «غلط» + الاسم الصح (دارك كان بيسكت).
+  if (!nameMatches(text, row.name, (HINTS.find((h) => h[1] === row.name) || [])[2] || [])) {
+    await clear(env, chatId);
+    await sendMessage(env, chatId, `غلط — الاجابه الصح: <b>${escapeHtml(row.name)}</b>\nعشان تلعب تاني ابعت » مشاهير`);
+    return true;
+  }
   await clear(env, chatId);
   await addPoints(env, chatId, user.id, 1, user.first_name || null).catch(() => null);
   await sendMessage(

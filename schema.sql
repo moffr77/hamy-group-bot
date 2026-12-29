@@ -612,3 +612,24 @@ CREATE TABLE IF NOT EXISTS celeb_games (
   name    TEXT NOT NULL,
   at      TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS info_games (
+  chat_id TEXT PRIMARY KEY,
+  idx     INTEGER NOT NULL DEFAULT 0,
+  score   INTEGER NOT NULL DEFAULT 0,
+  user_id INTEGER,
+  at      TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS info_best (
+  user_id INTEGER PRIMARY KEY,
+  best    INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS wordle_games (
+  user_id INTEGER PRIMARY KEY,
+  day     INTEGER NOT NULL,
+  guesses TEXT NOT NULL DEFAULT '[]',
+  done    TEXT,
+  at      TEXT NOT NULL
+);

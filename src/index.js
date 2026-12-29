@@ -7,6 +7,7 @@ import { sendMainCard, sendWelcome } from './features.js';
 import { matchAdminCommand } from './admin-words.js';
 import { GROUP_WELCOME, sendCard } from './cards.js';
 import { handleConfessionDm } from './games.js';
+import { handleWordle } from './wordle.js';
 import { handleFileMessage } from './files.js';
 import { logMessage, pruneLog } from './purge.js';
 import { pollAudioJobs, resolveVideo, newJob, writeRequest } from './audio.js';
@@ -518,6 +519,7 @@ export async function handleUpdate(env, update, ctx = null) {
   // ٢٠٢٦-١٢-٢٩ · الأوامر الأول وبعدها ردود اللعبة: قبل كده كانت ألعاب الأرينا بتاكل
   // «القايمة» و«المربعات» وأي أمر نصي وهي شغالة، وترد «دوس على الأزرار».
   if (!adminWhileGame && !readOnly && (await handleArenaMessage(env, message))) return { ok: true };
+  if (await handleWordle(env, message)) return { ok: true };
 
   // رسالة عادية (مش أمر): نقط XP بسقف يومي وكولداون، وإشعار ترقية مرة واحدة.
   awardMessageXp(env, chatId, user, settings)

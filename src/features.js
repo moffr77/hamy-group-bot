@@ -90,6 +90,8 @@ import { newJob, resolveVideo, serviceDownload, writeRequest } from './audio.js'
 import { startKhyarak, khyarakCallback, khyarakNext } from './khyarak.js';
 import { CARD, PRIVATE_QUICK, addButton, backButton, editCard, groupsCard, sendCard } from './cards.js';
 import { startDots } from './dots.js';
+import { handleInfoQuiz, infoQuizCallback } from './infoquiz.js';
+import { handleWordle, handleWordleCommand, wordleCallback } from './wordle.js';
 import { card as themed, btn, backRow, pairs } from './theme.js';
 import {
   LOCK_LABELS,
@@ -622,6 +624,8 @@ export async function handleCallback(env, cb, ctx) {
     if (qid === 'next') return khyarakNext(env, cb);
     return khyarakCallback(env, cb, qid, choice);
   }
+  if (data.startsWith('iq:')) return infoQuizCallback(env, cb);
+  if (data.startsWith('wd:')) return wordleCallback(env, cb);
   if (data.startsWith('g:')) {
     const [kind, arg] = data.slice(2).split(':');
     const fake = { chat: { id: chatId }, from: cb.from };
@@ -1580,6 +1584,8 @@ export async function handleCommand(env, message, ctx) {
   if (await handleRiddleCommand(env, message, { raw })) return { ok: true };
   if (await handleDeenCommand(env, message, { raw })) return { ok: true };
   if (await handleBoardGames(env, message, { raw })) return { ok: true };
+  if (await handleInfoQuiz(env, message, { raw })) return { ok: true };
+  if (await handleWordleCommand(env, message, { raw })) return { ok: true };
 
   if (await handleMemberStats(env, message, { raw })) return { ok: true };
 
