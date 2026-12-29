@@ -324,9 +324,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(400, {"ok": False, "error": "query_and_chat_required"})
         # التوكن: من env لو موجود، وإلا اللي الوركر بيبعته (توكن البوت سر في Cloudflare ومش مقروء).
         token = TG_TOKEN or (self.headers.get("x-telegram-token") or "").strip()
-        if not token:
-            return self._json(500, {"ok": False, "error": "no_telegram_token"})
+        # dry: قياس التنزيل بس من غير إرسال — للاختبار من برّه.
         dry = bool(data.get("dry"))
+        if not token and not dry:
+            return self._json(500, {"ok": False, "error": "no_telegram_token"})
         started = time.time()
         with SEM:
             workdir = tempfile.mkdtemp(prefix="hamy-")
