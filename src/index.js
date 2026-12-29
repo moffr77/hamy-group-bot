@@ -923,6 +923,22 @@ export default {
         return new Response(JSON.stringify({ chats: out }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-30 · محمد: البوت بطيء — فين الوركر بينفذ وفين الداتابيز بترد؟
+      if (url.searchParams.get('where')) {
+        const cf = request.cf || {};
+        const t0 = Date.now();
+        const probe = await env.DB.prepare('SELECT 1 AS x').first().catch(() => null);
+        const d1ms = Date.now() - t0;
+        const t1 = Date.now();
+        await env.DB.prepare('SELECT key FROM state LIMIT 1').first().catch(() => null);
+        const d1ms2 = Date.now() - t1;
+        return new Response(JSON.stringify({
+          worker: { colo: cf.colo || null, city: cf.city || null, country: cf.country || null, asn: cf.asn || null },
+          d1: { probe_ok: Boolean(probe), ms1: d1ms, ms2: d1ms2 },
+          placement: env.PLACEMENT_MODE || null,
+        }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-30 · قراءة بوست في قناة: بنعيد توجيهه لجروب الاختبار ونقرا نصه من رد
       // تيليجرام (البوت مش عنده وسيلة تانية يقرا بيها تاريخ قناة). الوجهة جروب الاختبار بس.
       if (url.searchParams.get('fwd')) {
