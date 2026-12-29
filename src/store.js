@@ -112,7 +112,7 @@ export function forgetSettings(chatId) {
 // صحة قاعدة البيانات: كل مساعد تحت بيمسك الخطأ ويرجّع قيمة فاضية عشان أي عطل ما يوقفش جروب.
 // المشكلة إن «مفيش بيانات» و«الداتابيز واقعة» كانوا شكل واحد. دلوقتي كل خطأ بيتسجل،
 // وبيتحسب في /health، وقيمة الرجوع زي ما هي بالحرف — مفيش كولر بيتأثر.
-const dbHealth = { ops: 0, errors: 0, lastError: null, lastErrorAt: null, lastOp: null, reportedAt: 0 };
+export const dbHealth = { ops: 0, errors: 0, lastError: null, lastErrorAt: null, lastOp: null, reportedAt: 0 };
 let reporting = false;
 
 /** حالة الداتابيز من غير أي استعلام — للفحص في /health. */

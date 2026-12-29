@@ -902,6 +902,20 @@ export default {
         return new Response(JSON.stringify({ chats: out }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-29 · قياس إنتاجي حقيقي: كام استعلام D1 بيروح على رسالة واحدة؟
+      // ?pm=1&text=... — بيشغّل نفس مسار handleUpdate في نفس الـisolate ويرجّع الفرق.
+      if (url.searchParams.get('pm')) {
+        const TEST_CHAT = '-1005903404886';
+        const text = String(url.searchParams.get('text') || 'كلام عادي خالص مش امر').slice(0, 200);
+        const { dbHealth } = await import('./store.js');
+        const before = dbHealth.ops;
+        await handleUpdate(env, {
+          update_id: Date.now(),
+          message: { message_id: Math.floor(Date.now() / 1000), date: Math.floor(Date.now() / 1000), chat: { id: Number(TEST_CHAT), type: 'supergroup', title: 'اختبار Cyborg' }, from: { id: 999, first_name: 'قياس', is_bot: false }, text },
+        }).catch((e) => ({ error: String(e).slice(0, 120) }));
+        return new Response(JSON.stringify({ text, ops: dbHealth.ops - before }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-29 · قراءة مفاتيح state ببادئة (تشخيص): ?st=wtok:
       if (url.searchParams.get('st')) {
         const prefix = String(url.searchParams.get('st')).slice(0, 40);
