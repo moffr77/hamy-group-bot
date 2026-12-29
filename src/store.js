@@ -170,10 +170,14 @@ export function dbCountFinish() {
 
 // 2026-12-30 · تشخيص السرعة: كل نداء D1 بيتحسب (عدد + زمن) لما /diag بيشغّل رسالة.
 // بره التشخيص env.__t0 مش موجود، فالتكلفة صفر.
-function dbTrace(env, ms) {
+function dbTrace(env, ms, sql) {
   if (!env || !env.__t0) return;
   env.__dbN = (env.__dbN || 0) + 1;
   env.__dbMs = (env.__dbMs || 0) + ms;
+  if (sql) {
+    env.__dbSql = env.__dbSql || [];
+    if (env.__dbSql.length < 40) env.__dbSql.push(`${ms}ms ${String(sql).replace(/\s+/g, ' ').slice(0, 90)}`);
+  }
 }
 
 export async function first(env, sql, args = []) {
@@ -181,7 +185,7 @@ export async function first(env, sql, args = []) {
   try {
     const row = await env.DB.prepare(sql).bind(...args).first();
     dbHealth.ops += 1;
-    dbTrace(env, Date.now() - t);
+    dbTrace(env, Date.now() - t, sql);
     return row;
   } catch (e) {
     noteError(env, 'first', sql, e);
@@ -194,7 +198,7 @@ export async function all(env, sql, args = []) {
   try {
     const res = await env.DB.prepare(sql).bind(...args).all();
     dbHealth.ops += 1;
-    dbTrace(env, Date.now() - t);
+    dbTrace(env, Date.now() - t, sql);
     return res?.results || [];
   } catch (e) {
     noteError(env, 'all', sql, e);
@@ -207,7 +211,7 @@ export async function run(env, sql, args = []) {
   try {
     const res = await env.DB.prepare(sql).bind(...args).run();
     dbHealth.ops += 1;
-    dbTrace(env, Date.now() - t);
+    dbTrace(env, Date.now() - t, sql);
     // بنرجّع عدد الصفوف اللي اتغيّرت لما يكون معروف — عليه بيتحدد لو الكتابة المشروطة نجحت.
     if (res && res.meta && typeof res.meta.changes === 'number') return { ok: true, meta: res.meta };
     return true;
@@ -507,7 +511,7 @@ export async function prefetchRows(env, items) {
   const stmts = todo.map((it) => env.DB.prepare(it.sql).bind(...(it.params || [])));
   const t = Date.now();
   const out = await env.DB.batch(stmts).catch(() => null);
-  dbTrace(env, Date.now() - t);
+  dbTrace(env, Date.now() - t, `batch(${stmts.length})`);
   todo.forEach((it, i) => {
     const res = out?.[i];
     const row = res?.results?.[0] ?? null;

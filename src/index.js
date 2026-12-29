@@ -894,7 +894,7 @@ export default {
         const msPre = env.__tPre ? env.__tPre - t0 : null;
         // 2026-12-30 · تفصيل التكلفة: كام نداء D1 (وزمنهم) وكام نداء تيليجرام (وزنهم).
         // ده اللي بيقولنا السرعة رايحة فين بدل التخمين.
-        const db = { n: env.__dbN || 0, ms: env.__dbMs || 0 };
+        const db = { n: env.__dbN || 0, ms: env.__dbMs || 0, sql: env.__dbSql || [] };
         const tg = { n: env.__tgN || 0, ms: env.__tgMs || 0 };
         delete env.__t0;
         delete env.__tSend;
@@ -903,6 +903,7 @@ export default {
         delete env.__dbMs;
         delete env.__tgN;
         delete env.__tgMs;
+        delete env.__dbSql;
         return new Response(JSON.stringify({ ok: true, text, ms: Date.now() - t0, ms_pre_send: msPre, ms_to_send: msToSend, db, tg, out }), { headers: { 'content-type': 'application/json' } });
       }
       // 2026-12-29 · تشخيص: إيه اللي بيرجع من handleCommand مباشرة للأمر ده.
