@@ -38,6 +38,7 @@ import { cardsTick, checkCardAnswer, starsCallback, startDrop, wikiPhoto } from 
 import { bankCallback } from './economy.js';
 import { zakhrafaCallback } from './zakhrafa.js';
 import { answerQuizText, handleArenaCallback, handleArenaMessage } from './arena.js';
+import { fastGameCallback, handleFastGames, ringCallback } from './fastgames.js';
 import {
   drainTagQueue,
   handlePrivate,
@@ -305,6 +306,8 @@ export async function handleUpdate(env, update, ctx = null) {
     if (await starsCallback(env, cq)) return { ok: true };
     if (await ordersCallback(env, cq)) return { ok: true };
     if (await zakhrafaCallback(env, cq)) return { ok: true };
+    if (await ringCallback(env, cq)) return { ok: true };
+    if (await fastGameCallback(env, cq)) return { ok: true };
     if (await handleArenaCallback(env, cq)) return { ok: true };
     return handleCallback(env, cq, {});
   }
@@ -738,6 +741,14 @@ export default {
           sent = await sendPhoto(env, chat, photo, 'اختبار صورة').catch((e) => ({ ok: false, error: String(e).slice(0, 120) }));
         }
         return new Response(JSON.stringify({ name, photo, sent: sent && { ok: sent.ok, error: sent.error } }), { headers: { 'content-type': 'application/json' } });
+      }
+
+      // ٢٠٢٦-١٢-٢٩ · تجربة لعبة سريعة في جروب الاختبار: ?fg=روليت&chat=-100...
+      if (url.searchParams.get('fg')) {
+        const chatId = Number(url.searchParams.get('chat') || 0);
+        const raw = String(url.searchParams.get('fg'));
+        const handled = await handleFastGames(env, { chat: { id: chatId, type: 'supergroup' }, from: { id: 1, first_name: 'اختبار' } }, { raw }).catch((e) => 'ERR:' + String(e).slice(0, 100));
+        return new Response(JSON.stringify({ chat_id: chatId, raw, handled }), { headers: { 'content-type': 'application/json' } });
       }
 
       // ٢٠٢٦-١٢-٢٩ · تنزيل كارت نجم في جروب الاختبار للتأكد إنه بينزل بصورة وأزرار.

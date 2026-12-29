@@ -78,6 +78,7 @@ import { handleTitlesCommand } from './titles.js';
 import { handleStarsCommand } from './stars.js';
 import { handleBankCommand } from './economy.js';
 import { handleMemberStats } from './memberstats.js';
+import { handleFastGames } from './fastgames.js';
 import { handleRulesCommand } from './rules.js';
 import { handleOrdersCommand } from './orders.js';
 import { CONFIRM_FROM, MAX_PURGE, purgeMessages } from './purge.js';
@@ -988,7 +989,7 @@ export async function handleCommand(env, message, ctx) {
   if (['مافيا', 'mafia'].includes(raw)) return startMafia(env, message, settings);
   if (['كلمه السر', 'كلمة السر', 'password'].includes(raw)) return startPassword(env, message, settings);
   if (['صح ولا غلط', 'صح وغلط', 'صح غلط'].includes(raw)) return startTrueFalse(env, message, settings);
-  if (['اكمل المثل', 'أكمل المثل', 'الامثال', 'الأمثال', 'مثل'].includes(raw)) return startProverb(env, message, settings);
+  if (['اكمل المثل', 'أكمل المثل', 'الامثال', 'الأمثال', 'مثل', 'الامثله', 'الأمثلة'].includes(raw)) return startProverb(env, message, settings);
   if (['اعلام', 'أعلام', 'العلم', 'علم'].includes(raw)) return startFlag(env, message, settings);
   if (['عواصم', 'العواصم', 'عاصمة'].includes(raw)) return startCapital(env, message, settings);
   if (['اوصف وخمن', 'اوصف'].includes(raw)) return startDescribe(env, message, settings);
@@ -1548,6 +1549,9 @@ export async function handleCommand(env, message, ctx) {
   }
 
   // ٢٠٢٦-١٢-٢٩ · أوامر الأعضاء (رسائلي · تفاعلي · احصائياتي · معلوماته · المجموعه · نشاط الجروب · سمعتي · الاختصارات)
+  // ٢٠٢٦-١٢-٢٩ · ألعاب دارك السريعة: النرد · روليت · الخيل · الرياضيات · العكس · مفرد وجمع · المختلف · رتب · الذاكرة
+  if (await handleFastGames(env, message, { raw })) return { ok: true };
+
   if (await handleMemberStats(env, message, { raw })) return { ok: true };
 
   if (raw === 'ايدي' || raw === 'معلوماتي') {
