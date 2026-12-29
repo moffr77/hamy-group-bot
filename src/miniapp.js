@@ -195,7 +195,7 @@ export async function handleAppApi(env, request) {
   if (body.action === 'stats') {
     const pts = await first(env, 'SELECT COALESCE(SUM(points),0) AS points, COALESCE(SUM(reputation),0) AS rep, COALESCE(SUM(warnings),0) AS warns, COALESCE(MAX(streak),0) AS streak FROM members WHERE user_id = ?', [userId]);
     const msgs = await first(env, 'SELECT COALESCE(SUM(n),0) AS n FROM msg_daily WHERE user_id = ?', [String(userId)]);
-    const games = await first(env, 'SELECT COUNT(*) AS n FROM game_log WHERE actor = ?', [userId]);
+    const games = await first(env, 'SELECT COUNT(*) AS n FROM game_log WHERE actor_id = ?', [userId]);
     const cards = await first(env, 'SELECT COUNT(*) AS n FROM star_cards WHERE user_id = ?', [userId]);
     const myPoints = Number(pts?.points || 0);
     const ahead = await first(env, 'SELECT COUNT(*) AS n FROM (SELECT user_id, SUM(points) AS p FROM members GROUP BY user_id HAVING SUM(points) > ?) t', [myPoints]);

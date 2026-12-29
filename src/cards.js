@@ -52,7 +52,8 @@ export async function sendCard(env, chatId, card) {
   const kind = card.banner || 'main';
   const markup = markupOf(card, chatId);
   const photo = fileIds.get(kind) || bannerBytes(kind);
-  const res = await sendPhoto(env, chatId, photo, card.caption, markup);
+  // 2026-12-29 · لو إرسال الصورة رمى استثناء (مش رجّع فشل)، الكارت ينزل نص بدل ما يختفي.
+  const res = await sendPhoto(env, chatId, photo, card.caption, markup).catch((e) => ({ ok: false, error: String(e).slice(0, 80) }));
   if (res.ok) {
     const sizes = res.result?.photo;
     if (Array.isArray(sizes) && sizes.length) fileIds.set(kind, sizes[sizes.length - 1].file_id);
