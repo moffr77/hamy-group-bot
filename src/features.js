@@ -1877,16 +1877,9 @@ export async function beginWhisper(env, message, settings) {
     [id, chatId, message.from.id, target.id, inline || DRAFT, name, new Date().toISOString()],
   );
   if (!inline) {
-    const prompt = await sendMessage(env, chatId, '✍️ اكتب همستك — الخانة تحت 👇', {
-      reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true },
-      reply_markup: { force_reply: true, selective: true, input_field_placeholder: 'اكتب الهمسة…' },
-    });
-    if (prompt?.ok && prompt.result?.message_id) {
-      await run(env, 'INSERT OR REPLACE INTO state (key, value, updated_at) VALUES (?, ?, ?)', [
-        `wdel:${chatId}:${prompt.result.message_id}`, String(Date.now() + 60000), new Date().toISOString(),
-      ]).catch(() => null);
-    }
-    return prompt;
+    // 2026-12-29 · محمد: مفيش خانة كتابة ولا برومبت في الجروب — «همس» لوحدها = سكوت.
+    await run(env, 'DELETE FROM whispers WHERE id = ?', [id]).catch(() => null);
+    return { ok: true, silent: true };
   }
   {
     const row = { id, chat_id: chatId, from_id: message.from.id, to_id: target.id, body: inline, to_name: name, from_name: displayName(message.from) };

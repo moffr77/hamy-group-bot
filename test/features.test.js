@@ -47,23 +47,21 @@ test('whisper works in a fresh group with no setup, and an admin can still close
   assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /مقفولة/);
 });
 
-test('الهمسة بتسأل في الجروب بـforce_reply ومش بتاخد نص الرسالة المردود عليها', async () => {
+// 2026-12-29 · محمد: مفيش force_reply في الجروب — «همس» لوحدها سكوت.
+test('«همس» لوحدها مابتعملش أي حاجة في الجروب', async () => {
   const { env, calls } = makeEnv();
   const chat = uniqueChat();
   const settings = await getSettings(env, chat);
   settings.whisper.enabled = true;
+  const before = calls.length;
   await startWhisper(
     env,
     msg(chat, OWNER, 'همسه', { reply_to_message: { from: { id: 900, first_name: 'سارة' }, text: 'كلام مش بتاعي' } }),
     settings,
   );
-  const prompt = sent(calls, 'sendMessage').filter((m) => m.body?.chat_id === chat).at(-1);
-  assert.ok(prompt, 'فيه برومبت في الجروب');
-  const markup = typeof prompt.body.reply_markup === 'string' ? JSON.parse(prompt.body.reply_markup) : prompt.body.reply_markup;
-  assert.equal(markup.force_reply, true, 'force_reply مفتوح');
-  const row = await first(env, 'SELECT body FROM whispers WHERE chat_id = ? ORDER BY created_at DESC LIMIT 1', [chat]);
-  assert.notEqual(row?.body, 'كلام مش بتاعي');
+  assert.equal(sent(calls.slice(before), 'sendMessage').filter((m) => m.body?.chat_id === chat).length, 0, 'ظهرت رسالة في الجروب');
 });
+
 
 
 test('an admin locks links by typing the Arabic command', async () => {

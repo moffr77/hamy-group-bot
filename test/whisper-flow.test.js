@@ -42,15 +42,14 @@ test('همسة بالنص: رسالة في الجروب من غير النص + �
   assert.match(JSON.stringify(last.body.reply_markup || {}), /رؤية الهمسة/);
 });
 
-test('همسة من غير نص: خانة كتابة في الجروب', async () => {
+// 2026-12-29 · محمد: «همس» لوحدها = صفر رسايل في الجروب.
+test('همس لوحدها: صفر رسايل في الجروب', async () => {
   const { env, calls, chat } = await scene();
   const before = calls.length;
   await send(env, chat, SENDER, 'همسه', replyTo(TARGET));
-  const out = sent(calls.slice(before), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat));
-  const prompt = out.at(-1);
-  assert.match(String(prompt.body.text), /اكتب همستك/);
-  assert.equal(prompt.body.reply_markup?.force_reply, true);
+  assert.equal(sent(calls.slice(before), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat)).length, 0, 'ظهرت رسالة في الجروب');
 });
+
 
 test('المستقبِل يفتح الهمسة، وغير المستقبِل يترفض، وصاحب البوت يفتح أي همسة', async () => {
   const { env, calls, db, chat } = await scene();
