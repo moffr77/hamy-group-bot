@@ -55,6 +55,11 @@ export async function call(env, method, payload = {}) {
     if (keyboard === 'clear') outgoing = { ...outgoing, reply_markup: { remove_keyboard: true } };
     else if (keyboard) outgoing = { ...outgoing, reply_markup: { keyboard, resize_keyboard: true } };
   }
+  // 2026-12-30 · نعلّم لحظة ما هنبدأ نكلم تيليجرام — الفرق بينها وبين __tSend
+  // هو تكلفة تيليجرام نفسها، والباقي شغلنا.
+  if (env.__t0 && !env.__tPre && (method === 'sendMessage' || method === 'sendPhoto' || method === 'editMessageText')) {
+    env.__tPre = Date.now();
+  }
   const res = await fetch(`${BASE}/bot${env.BOT_TOKEN}/${method}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
