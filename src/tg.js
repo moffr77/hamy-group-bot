@@ -53,11 +53,14 @@ export async function call(env, method, payload = {}) {
   }
   if (body.ok) {
     // 2026-12-29 · سجل رسايل البوت في الجروبات عشان «مسح رسايلي» (مش بيأثر على الإرسال).
+    // 2026-12-29 · بنسجّل من نتيجة تيليجرام نفسها (result.chat.id) مش من payload —
+    // كروت الصور بتتبعت بـFormData فـpayload.chat_id مش موجود، وكانت بتفلت من السجل.
+    const resChat = body.result?.chat?.id;
     if ((method === 'sendMessage' || method === 'sendPhoto' || method === 'sendVideo' || method === 'sendDocument')
-        && Number(payload?.chat_id) < 0 && body.result?.message_id) {
+        && Number(resChat) < 0 && body.result?.message_id) {
       try {
         const { logBotMessage } = await import('./botlog.js');
-        await logBotMessage(env, payload.chat_id, body.result.message_id, String(payload.text || payload.caption || ''));
+        await logBotMessage(env, resChat, body.result.message_id, String(body.result.caption || body.result.text || ''));
       } catch { /* السجل مش حرج */ }
     }
     return body;
