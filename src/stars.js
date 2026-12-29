@@ -241,7 +241,7 @@ export async function wikiPhoto(env, name) {
   const summary = async (title) => {
     const r = await fetch(
       `https://ar.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`,
-      { headers: { accept: 'application/json' } },
+      { headers: { accept: 'application/json', 'user-agent': 'CyborgBot/1.0 (https://t.me/HamyGroupBot)' } },
     ).catch(() => null);
     if (!r || !r.ok) return null;
     const j = await r.json().catch(() => null);
@@ -254,7 +254,7 @@ export async function wikiPhoto(env, name) {
     // صفحات التوضيح (زي «أم كلثوم») بتحتاج بحث الأول.
     const r = await fetch(
       `https://ar.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=1&srsearch=${encodeURIComponent(name)}`,
-      { headers: { accept: 'application/json' } },
+      { headers: { accept: 'application/json', 'user-agent': 'CyborgBot/1.0 (https://t.me/HamyGroupBot)' } },
     ).catch(() => null);
     const j = r ? await r.json().catch(() => null) : null;
     const first = j?.query?.search?.[0]?.title;
