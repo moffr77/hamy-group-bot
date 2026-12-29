@@ -815,7 +815,7 @@ export default {
           id: `diag-${Date.now()}`,
           data,
           from: { id: as, first_name: 'diag', is_bot: false },
-          message: { message_id: Math.floor(Date.now() / 1000), chat: { id: Number(chat), type: 'supergroup', title: 'اختبار Cyborg' } },
+          message: { message_id: url.searchParams.get('nomsg') ? undefined : Math.floor(Date.now() / 1000), chat: { id: Number(chat), type: 'supergroup', title: 'اختبار Cyborg' } },
         }).catch((e) => ({ error: String(e).slice(0, 120) }));
         return new Response(JSON.stringify({ ok: true, data, as, out }), { headers: { 'content-type': 'application/json' } });
       }
