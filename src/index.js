@@ -865,8 +865,10 @@ export default {
           : replyUid
             ? { reply_to_message: { message_id: Math.floor(Date.now() / 1000) - 1, from: { id: replyUid, first_name: 'عضو' + replyUid, is_bot: false }, text: 'رسالة العضو', chat: { id: Number(chat), type: 'supergroup' } } }
             : {};
+        const t0 = Date.now();
         const out = await handleUpdate(env, { update_id: Date.now(), message: { message_id: Math.floor(Date.now() / 1000), date: Math.floor(Date.now() / 1000), chat: { id: Number(chat), type: 'supergroup', title: 'اختبار Cyborg' }, from: { id: Number(url.searchParams.get('as') || 1), first_name: 'Mohamed', is_bot: false }, text, ...replyTo } }).catch((e) => ({ error: String(e).slice(0, 120) }));
-        return new Response(JSON.stringify({ ok: true, text, out }), { headers: { 'content-type': 'application/json' } });
+        // 2026-12-30 · قياس زمن المعالجة جوه الوركر (من غير شبكة) — محمد بيقول الألعاب بطيئة.
+        return new Response(JSON.stringify({ ok: true, text, ms: Date.now() - t0, out }), { headers: { 'content-type': 'application/json' } });
       }
       // 2026-12-29 · تشخيص: إيه اللي بيرجع من handleCommand مباشرة للأمر ده.
       if (url.searchParams.get('why')) {
