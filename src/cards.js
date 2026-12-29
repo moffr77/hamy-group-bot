@@ -58,7 +58,7 @@ export async function editCard(env, chatId, messageId, card, isPhoto) {
 }
 
 export function addButton() {
-  return linkBtn('➕ ضيفني لجروبك', ADD_URL);
+  return linkBtn('➕ ضيفني لجروبك', ADD_URL, 'green');
 }
 
 export function backButton() {
@@ -111,18 +111,17 @@ export const CARD = {
       body: [],
       foot: null,
     }),
+    // ٢٠٢٦-١٢-٢٩ · طلب محمد: زرارين في الصف، إيموجي على كل زرار، ونص قصير.
     buttons: [
-      [{ text: '🖥 افتح الواجهة', web_app: { url: APP_URL } }],
-      [btn('🤖 اسأل', 'c:ai')],
-      [btn('🎮 الألعاب', 'c:games'), btn('📖 القرآن', 'c:quran')],
-      [btn('🕌 مواقيت الصلاة', 'c:salah'), btn('📜 حديث اليوم', 'c:hadith')],
-      [btn('🌿 أذكار', 'c:athkar')],
-      [btn('🛡 الحماية', 'c:protect'), btn('🏆 النقط', 'c:points')],
-      [btn('🤫 همسة', 'c:whisper'), btn('💌 صارحني', 'c:confess')],
-      [btn('⚙️ جروباتي', 'c:groups'), btn('🛡 لوحة التحكم', 'p:dash:0')],
-      [addButton()],
-      [btn('✨ كل المميزات', 'c:all'), btn('ℹ️ عن البوت', 'c:about')],
-      [btn('✖️ اقفل', 'x:close')],
+      [{ text: '🖥 افتح الواجهة', web_app: { url: APP_URL }, style: 'primary' }],
+      [btn('🤖 اسأل', 'c:ai', 'green'), btn('🎮 الألعاب', 'c:games', 'green')],
+      [btn('📖 القرآن', 'c:quran', 'blue'), btn('🕌 المواقيت', 'c:salah', 'blue')],
+      [btn('📿 أذكار', 'c:athkar', 'blue'), btn('📜 حديث اليوم', 'c:hadith', 'blue')],
+      [btn('🛡 الحماية', 'c:protect', 'blue'), btn('🏆 النقط', 'c:points', 'blue')],
+      [btn('🤫 همسة', 'c:whisper', 'blue'), btn('💌 صارحني', 'c:confess', 'blue')],
+      [btn('⚙️ جروباتي', 'c:groups', 'blue'), btn('🛡 اللوحة', 'p:dash:0', 'blue')],
+      [addButton(), btn('✨ المميزات', 'c:all', 'blue')],
+      [btn('ℹ️ عن البوت', 'c:about', 'blue'), btn('✖️ اقفل', 'x:close', 'red')],
     ],
   }),
 
@@ -151,7 +150,7 @@ export const CARD = {
       body: ['اضغط اسم اللعبة وأنا أبدأ فورًا', 'فردية، أو مع أصحابك في الجروب'],
       foot: null,
     }),
-    buttons: [...pairs(GAMES.map(([label, data]) => btn(label, data))), backRow()],
+    buttons: [...pairs(GAMES.map(([label, data]) => btn(label, data, 'green'))), backRow()],
   }),
 
   protect: () => ({

@@ -24,12 +24,18 @@ export function card({ title, status, body = [], foot = 'اختار من الأ�
   return lines.join('\n');
 }
 
-export function btn(text, data) {
-  return { text, callback_data: data };
+export const STYLES = { red: 'danger', green: 'success', blue: 'primary' };
+
+export function btn(text, data, style) {
+  const out = { text, callback_data: data };
+  if (style && STYLES[style]) out.style = STYLES[style];
+  return out;
 }
 
-export function linkBtn(text, url) {
-  return { text, url };
+export function linkBtn(text, url, style) {
+  const out = { text, url };
+  if (style && STYLES[style]) out.style = STYLES[style];
+  return out;
 }
 
 /** صف الرجوع — آخر صف في كل قايمة، من غير استثناء. */
