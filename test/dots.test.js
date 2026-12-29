@@ -90,15 +90,17 @@ test('رسم خط بيعدّل نفس الرسالة، واللي مش صاحب 
   assert.equal(st.sel, -1);
 });
 
-test('التايمر: الوقت خلص بيلعب مكان اللاعب ويكمّل', async () => {
+test('التايمر: الوقت خلص بيقفل اللعبة ومعاها «العب تاني»', async () => {
   const { env, calls, db, chat } = await scene();
   await startDots(env, chat, { id: PLAYER, first_name: 'محمد' });
   const before = stateOf(db, chat);
-  const played = await dotsTimeout(env, chat, before);
-  assert.equal(played, true);
+  assert.equal(await dotsTimeout(env, chat, before), true);
   const after = stateOf(db, chat);
-  assert.ok([...after.lines].filter((v) => v === '1').length >= 1);
-  assert.ok(calls.some((c) => c.method === 'editMessageText'));
+  assert.equal(after.over, true);
+  assert.equal(after.closed, 'timeout');
+  const edited = calls.filter((c) => c.method === 'editMessageText').at(-1);
+  assert.match(String(edited.body.text), /الوقت خلص/);
+  assert.ok(edited.body.reply_markup.inline_keyboard.flat().some((b) => b.text === '🔁 العب تاني'));
 });
 
 test('نهاية اللعبة: رسالة الفوز و٣ أزرار (العب تاني · العب مع حد تاني · قفل)', async () => {

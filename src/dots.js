@@ -10,7 +10,7 @@ import { RULE } from './theme.js';
 const N = 6; // نقط في كل ضلع
 const SIDE = N - 1; // ٥ مربعات في كل صف
 const TOTAL_LINES = 2 * N * (N - 1); // ٦٠
-const TURN_MS = 25000; // ٢٥ ثانية للدور
+const TURN_MS = 30000; // ٣٠ ثانية للدور
 
 /** رقم الخط الأفقي: صف النقطة r (٠..٥) وعمود البداية c (٠..٤) → ٠..٢٩ */
 const H = (r, c) => r * SIDE + c;
@@ -340,18 +340,13 @@ export async function dotsCallback(env, cq) {
   return true;
 }
 
-/** التايمر: الوقت خلص على اللاعب — البوت بيرسم خط مكانه ويكمّل. */
+/** التايمر: الوقت خلص على اللاعب — اللعبة بتتقفل بهدوء ومعاها «العب تاني»، مش البوت يلعب مكانه. */
 export async function dotsTimeout(env, chatId, state) {
   if (state.over || state.turn !== 1) return false;
-  const li = pickBotLine(state.lines);
-  if (li < 0) return false;
-  const notes = ['⏱ الوقت خلص — البوت لعب مكانك'];
-  drawLine(state, li, '1');
-  state.sel = -1;
-  if (done(state)) { state.over = true; notes.push(finish(state)); }
-  else { state.turn = 2; botTurn(state, notes); }
-  if (done(state) && !state.over) { state.over = true; notes.push(finish(state)); }
+  state.over = true;
+  state.closed = 'timeout';
   const ok = await save(env, chatId, state, 0);
-  if (ok) await refresh(env, chatId, state, notes.join('\n'));
+  if (!ok) return false;
+  await refresh(env, chatId, state, '⏱ الوقت خلص — اللعبة اتقفلت. اكتب «المربعات» أو دوس «العب تاني».');
   return true;
 }
