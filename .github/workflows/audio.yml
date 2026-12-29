@@ -188,7 +188,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python - <<'PY'
-          import glob, json, os, pathlib, subprocess, time, urllib.request
+          import glob, json, os, pathlib, subprocess, time, urllib.error, urllib.request
 
           repo = os.environ['GITHUB_REPOSITORY']
           api = 'https://api.github.com/repos/' + repo
@@ -289,10 +289,18 @@ jobs:
                   print('done', rid, 'failed')
                   continue
 
-              files = sorted(glob.glob(rid + '.*'))
+              files = [f for f in sorted(glob.glob(rid + '.*')) if not f.endswith('.part')]
+              if not files:
+                  finish(rid, {'id': rid, 'ok': False, 'error': 'no_file'})
+                  print('done', rid, 'no_file')
+                  continue
               out = files[0]
               ext = os.path.splitext(out)[1].lstrip('.') or 'm4a'
               size = os.path.getsize(out)
+              if size < 10000:
+                  finish(rid, {'id': rid, 'ok': False, 'error': 'empty_file'})
+                  print('done', rid, 'empty_file', size)
+                  continue
               data = open(out, 'rb').read()
               up = urllib.request.Request(
                   'https://uploads.github.com/repos/' + repo + '/releases/' + str(rel['id']) +
@@ -300,7 +308,14 @@ jobs:
                   method='POST', data=data,
                   headers={'Authorization': 'Bearer ' + tok, 'Content-Type': 'audio/mp4',
                            'Accept': 'application/vnd.github+json'})
-              asset = json.loads(urllib.request.urlopen(up).read())
+              try:
+                  asset = json.loads(urllib.request.urlopen(up).read())
+              except urllib.error.HTTPError as e:
+                  detail = e.read().decode('utf-8', 'replace')[:300]
+                  print('upload_failed', rid, e.code, detail)
+                  finish(rid, {'id': rid, 'ok': False, 'error': 'upload_failed', 'log': detail})
+                  print('done', rid, 'failed')
+                  continue
               done = {'id': rid, 'ok': True, 'url': asset['browser_download_url'], 'ext': ext,
                       'size': size, 'seconds': round(time.time() - started, 1)}
               finish(rid, done)
