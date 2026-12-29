@@ -1998,7 +1998,8 @@ export async function handleGroupHumor(env, message) {
   const addressed = new RegExp(`@${botName}`, 'i').test(text)
     || (message.reply_to_message?.from?.is_bot
         && (!message.reply_to_message.from.username || String(message.reply_to_message.from.username).toLowerCase() === botName.toLowerCase()))
-    || /(?:^|\s)(?:بوت|bot|سايبورغ|سايبروج|cyborg)(?:\s|$)/i.test(text);
+    // 2026-12-29 · محمد: «ازيك يا بوت» (الاسم في الآخر) مش إذن. لكن «يا بوت + كلام» = نداء مباشر.
+    || /^\s*(?:يا\s+)?(?:بوت|bot|سايبورغ|سايبروج|cyborg)\s+\S/i.test(text);
   if (!addressed) return false;
   if (message.reply_to_message && !message.reply_to_message.from?.is_bot) {
     // لو بيرد على حد تاني، الهزار مش لازم

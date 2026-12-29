@@ -59,11 +59,11 @@ test('السلام عليكم لوحدها في جروب ⇒ مفيش رد، و�
   }
 });
 
-test('نداء البوت بالاسم في الجروب ⇒ رد (السلوك مطلوب)', async () => {
+test('نداء البوت بالاسم لوحده في الجروب ⇒ صفر (المنشن أو الرد بس)', async () => {
   const { env, calls, chat } = await scene();
   const before = calls.length;
   await say(env, chat, 'بوت');
-  assert.ok(chatReplies(calls.slice(before), chat).length >= 1, 'مردش على نداء «بوت»');
+  assert.equal(chatReplies(calls.slice(before), chat).length, 0, 'ردّ على الاسم من غير منشن');
 });
 
 test('رد على رسالة البوت في الجروب ⇒ رد', async () => {

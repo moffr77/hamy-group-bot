@@ -9,8 +9,8 @@ import { MUTED_CHATS, isMutedChat } from '../src/mute.js';
 const MUTED = '-1004289912888';
 let n = 0;
 
-test('الجروب المكتوم في القايمة ومش بيرد على أي حاجة', async () => {
-  assert.ok(MUTED_CHATS.has(MUTED));
+test('الكتم بيشتغل لما الجروب يتحط في القايمة (والقايمة فاضية دلوقتي)', async () => {
+  MUTED_CHATS.add(MUTED);
   const { env, calls } = makeEnv({ owner: 1, admins: [] });
   const before = calls.length;
   for (const text of ['القايمة', 'بوت', 'الالعاب', 'السلام عليكم', 'كلمه اليوم', 'فلوسي']) {
@@ -20,6 +20,7 @@ test('الجروب المكتوم في القايمة ومش بيرد على أ�
     });
   }
   assert.equal(sent(calls.slice(before), 'sendMessage').length, 0, 'ردّ في جروب متكتّم');
+  MUTED_CHATS.delete(MUTED); // 2026-12-29 · محمد فك الكتم — القايمة بترجع فاضية
 });
 
 test('أي جروب تاني بيرد عادي (الكتم مش عام)', async () => {

@@ -846,12 +846,14 @@ export async function searchQuran(env, chatId, keyword) {
   return sendMessage(env, chatId, `🔎 <b>«${escapeHtml(word)}» في القرآن</b>\n——————————\n${body}`);
 }
 
-/** هل الرسالة موجهة للبوت؟ منشن باليوزر · رد على رسالة البوت · أو نداء باسمه («بوت» · «سايبروج»). */
+/** هل الرسالة موجهة للبوت؟ منشن باليوزر أو رد على رسالة البوت بس.
+ *  2026-12-29 · محمد: «ازيك يا بوت» من غير منشن ميردش عليها — الاسم لوحده مش كفاية. */
 export function addressedToBot(message) {
   if (message?.reply_to_message?.from?.is_bot) return true;
   const txt = String(messageText(message) || '');
   if (/@[A-Za-z0-9_]*bot\b/i.test(txt)) return true;
-  return /(^|\s)(بوت|سايبورغ|سايبروج|bot|cyborg)(\s|$)/i.test(txt);
+  // «يا بوت + كلام» نداء مباشر. «كلام + يا بوت» مش نداء (طلب محمد 2026-12-29).
+  return /^\s*(?:يا\s+)?(?:بوت|bot|سايبورغ|سايبروج|cyborg)\s+\S/i.test(txt);
 }
 
 export async function handleCommand(env, message, ctx) {
@@ -875,6 +877,19 @@ export async function handleCommand(env, message, ctx) {
     if (!rows.length) return sendMessage(env, chatId, 'مفيش همسات لسه.');
     const lines = rows.map((r, i) => `${i + 1}. من <code>${r.from_id}</code> لـ <b>${escapeHtml(r.to_name || r.to_id)}</b> في الجروب <code>${r.chat_id}</code>\n   «${escapeHtml(String(r.body || '').slice(0, 120))}»`);
     return sendMessage(env, chatId, `🤫 <b>آخر ${rows.length} همسة</b>\n\n${lines.join('\n')}`);
+  }
+
+  // 2026-12-29 · طلب محمد: «الأوامر»/«مينفعش» يرجّع قايمة الأوامر المتاحة في الجروب ده.
+  if (['مينفعش', 'اوامر الجروب', 'قايمة الاوامر'].includes(raw.replace(/^\//, ''))) {
+    const pub = [
+      'القايمة · الالعاب', 'كلمه اليوم · المشنقه · فزورة · لغز · معاني · التشابه', 'دين · مشاهير · المربعات · سلم وتعبان · المليون',
+      'تحدي المعلومات · صح ولا غلط · لو خيروك', 'ذاكر 50 · مذاكرتي · توب المذاكرة', 'الختمة · توب الجروبات', 'تسبيح',
+      'فلوسي · راتب · ممتلكاتي · توب الفلوس', 'تحويل 500 (بالرد على الشخص) · بقشيش 100', 'إذاعة القرآن · وقف الإذاعة', 'توب · الهمسات',
+    ];
+    const adm = ['طرد · حظر · كتم · انذار · مسح · تاك', 'الاعدادات · الردود · الكيبورد'];
+    const lines = pub.map((l) => `• ${l}`).join('\n');
+    const admLines = admin ? `\n\n<b>أوامر الإدارة</b>\n${adm.map((l) => `• ${l}`).join('\n')}` : '';
+    return sendMessage(env, chatId, `<b>الأوامر المتاحة في الجروب ده</b>\n${lines}${admLines}\n\n<i>الأوامر بتشتغل من غير منشن. الكلام العادي محتاج منشن أو رد على رسالة البوت.</i>`);
   }
 
   // طلب محمد: القايمة و/start يردوا فورا في الجروب نفسه مش خاص.

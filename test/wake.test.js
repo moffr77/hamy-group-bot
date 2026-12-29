@@ -1,4 +1,4 @@
-// النداء قبل الأمر: «يا بوت اقفل الدردشة» = أمر، و«قفلت» = كلام عادي.
+// النداء قبل الأمر: «@HamyGroupBot اقفل الدردشة» = أمر، و«قفلت» = كلام عادي.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeEnv, uniqueChat, textOf, sent } from './fake.js';
@@ -33,9 +33,9 @@ test('«يا جماعة الجروب اتقفل» مابيقفلش', async () =>
   assert.ok(!(await getSettings(env, chat)).locked);
 });
 
-test('«يا بوت اقفل الدردشة» بيقفل فعلًا', async () => {
+test('«@HamyGroupBot اقفل الدردشة» بيقفل فعلًا', async () => {
   const { env, chat } = await fresh();
-  await handleUpdate(env, msg(chat, ADMIN, 'يا بوت اقفل الدردشة'));
+  await handleUpdate(env, msg(chat, ADMIN, '@HamyGroupBot اقفل الدردشة'));
   assert.equal((await getSettings(env, chat)).locked, true);
 });
 
@@ -45,11 +45,11 @@ test('«سايبورغ رتبتي» بيرد بالرتبة', async () => {
   assert.match(said(calls).replace(/<[^>]+>/g, ' '), /عضو/);
 });
 
-test('«بوت» لوحدها = نداء: رد قصير ومفيش أمر', async () => {
+// 2026-12-29 · محمد: الاسم لوحده مش إذن — في الجروب صفر ردود.
+test('«بوت» لوحدها في الجروب ⇒ صفر ردود', async () => {
   const { env, chat, calls } = await fresh();
   await handleUpdate(env, msg(chat, MEMBER, 'بوت'));
-  assert.equal(sent(calls, 'sendMessage').length, 1, 'رد واحد');
-  assert.ok(said(calls).length < 80, 'رد قصير');
+  assert.equal(sent(calls, 'sendMessage').length, 0, 'ردّ على الاسم من غير منشن');
 });
 
 test('«بوت مسح 100» بيمسح (النداء مش بيكسر الأمر)', async () => {

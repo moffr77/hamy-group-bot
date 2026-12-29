@@ -177,9 +177,13 @@ export async function handleBotRequest(env, message) {
   const kind = requestKind(text);
   if (!kind) return false;
   const botName = String(env.BOT_USERNAME || 'HamyGroupBot');
-  const called = WAKE.test(text.trim())
+  // 2026-12-29 · في الجروبات: منشن أو رد على البوت بس — الاسم لوحده مبيستدعيش.
+  const isGroup = message.chat?.type !== 'private';
+  const called = (!isGroup && WAKE.test(text.trim()))
     || new RegExp(`@${botName}`, 'i').test(text)
-    || Boolean(message.reply_to_message?.from?.is_bot);
+    || Boolean(message.reply_to_message?.from?.is_bot)
+    // «يا بوت + كلام» نداء مباشر؛ «كلام + يا بوت» لأ.
+    || /^\s*(?:يا\s+)?(?:بوت|bot|سايبورغ|سايبروج|cyborg)\s+\S/i.test(text);
   if (!called) return false;
   const chatId = message.chat.id;
   const replyExtra = message.message_id

@@ -3,7 +3,9 @@
 // تقدر تقفل/تفتح أي جروب من غير نشر: صف في جدول state بمفتاح mute:<chat_id> وقيمة 1 أو 0.
 import { first } from './store.js';
 
-export const MUTED_CHATS = new Set(['-1004289912888']);
+// 2026-12-29 · محمد طلب فك الكتم عن Out of Office: القايمة فاضية دلوقتي، والآلية موجودة
+// (زود الـchat_id هنا أو اكتب mute:<chat_id> = 1 في state لو احتجت تكتم جروب تاني).
+export const MUTED_CHATS = new Set();
 
 export async function isMutedChat(env, chatId) {
   const id = String(chatId ?? '');
