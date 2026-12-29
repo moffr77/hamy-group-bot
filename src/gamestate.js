@@ -111,6 +111,11 @@ export async function gameTimeout(env, now = Date.now()) {
     const deadline = Number(state?.deadline || 0);
     if (!deadline || now < deadline) continue;
     // ٢٠٢٦-١٢-٢٩ · المربعات: دور اللاعب خلص وقته — البوت بيلعب مكانه (٢٥ ثانية).
+    if (state.type === 'million' && Number(state.deadline || 0) && now >= Number(state.deadline)) {
+      const played = await import('./million.js').then((m) => m.millionTimeout(env, row.chat_id, state)).catch(() => false);
+      if (played) closed += 1;
+      continue;
+    }
     if (state.type === 'dots') {
       const played = await import('./dots.js').then((m) => m.dotsTimeout(env, row.chat_id, state)).catch(() => false);
       if (played) closed += 1;

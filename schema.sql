@@ -633,3 +633,9 @@ CREATE TABLE IF NOT EXISTS wordle_games (
   done    TEXT,
   at      TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS million_games (
+  chat_id TEXT PRIMARY KEY,
+  json    TEXT NOT NULL,
+  at      TEXT NOT NULL
+);

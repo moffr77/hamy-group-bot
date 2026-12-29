@@ -518,8 +518,9 @@ export async function handleUpdate(env, update, ctx = null) {
 
   // ٢٠٢٦-١٢-٢٩ · الأوامر الأول وبعدها ردود اللعبة: قبل كده كانت ألعاب الأرينا بتاكل
   // «القايمة» و«المربعات» وأي أمر نصي وهي شغالة، وترد «دوس على الأزرار».
-  if (!adminWhileGame && !readOnly && (await handleArenaMessage(env, message))) return { ok: true };
+  // كلمه اليوم قبل ردود اللعبة: المحاولة نص عادي 5 حروف، ومينفعش الارينا ياكله.
   if (await handleWordle(env, message)) return { ok: true };
+  if (!adminWhileGame && !readOnly && (await handleArenaMessage(env, message))) return { ok: true };
 
   // رسالة عادية (مش أمر): نقط XP بسقف يومي وكولداون، وإشعار ترقية مرة واحدة.
   awardMessageXp(env, chatId, user, settings)
