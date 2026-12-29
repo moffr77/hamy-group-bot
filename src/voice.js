@@ -40,7 +40,7 @@ export const V = {
   warnGiven: (name, n, limit) => `⚠️ ${name}: إنذار ${ar(n)} من ${ar(limit)}. خد بالك، مش هفضل أعدّ للأبد.`,
   warnLimitHit: (name, n) => `⚠️ ${name} وصل ${ar(n)} إنذارات — اتنفذت العقوبة. الكلام مش بيتبعت مرتين.`,
   punishmentDone: (action, name) => `${action}: ${name}.`,
-  notAdmin: () => 'الحتة دي للأدمن يا معلم. أنا عسكري عندهم ومش هتجاوز.',
+  notAdmin: () => 'الأمر ده للمشرفين بس — الحتة دي للأدمن يا معلم. أنا عسكري عندهم ومش هتجاوز.',
   notOwner: () => 'الأمر ده لصاحب الجروب.',
   tagQueued: (messages, members) =>
     `تمام، هنده على ${ar(members)} عضو في ${ar(messages)} رسالة. تيليجرام بيسمح بـ20 رسالة في الدقيقة، فهياخدوا وقت.`,
