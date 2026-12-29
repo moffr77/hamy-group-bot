@@ -141,7 +141,11 @@ export async function handleKhatma(env, message, ctx = {}) {
   if (['خد', 'خد جزء', 'هات جزء'].includes(raw)) {
     const res = await takeJuz(env, chatId, user);
     if (!res.ok) {
-      if (res.reason === 'no_khatma') return false;
+      // 2026-12-29 · محمد: «خد» من غير ختمة مفتوحة كانت بتسكت — بقت تقول السبب.
+      if (res.reason === 'no_khatma') {
+        await sendMessage(env, chatId, 'مفيش ختمة مفتوحة دلوقتي — اكتب «الختمه» وابدأ واحدة.');
+        return true;
+      }
       await sendMessage(env, chatId, 'كل الأجزاء اتوزعت خلاص — استنى حد يخلص جزئه.');
       return true;
     }
@@ -151,7 +155,18 @@ export async function handleKhatma(env, message, ctx = {}) {
   }
   if (['خلصت', 'خلصت جزئي', 'قريت'].includes(raw)) {
     const res = await markDone(env, chatId, user);
-    if (!res.ok) return false;
+    if (!res.ok) {
+      // 2026-12-29 · «خلصت» من غير جزء مسجل كانت بتسكت.
+      if (res.reason === 'nothing') {
+        await sendMessage(env, chatId, 'مفيش جزء متسجل باسمك — اكتب «خد» تاخد جزء الأول.');
+        return true;
+      }
+      if (res.reason === 'no_khatma') {
+        await sendMessage(env, chatId, 'مفيش ختمة مفتوحة دلوقتي — اكتب «الختمه» وابدأ واحدة.');
+        return true;
+      }
+      return false;
+    }
     await sendMessage(env, chatId, `ربنا يتقبل 🤲 — الجزء ${res.juz.map((j) => ar(j)).join(' · ')} اتسجل مقروء (+٣ نقط).`);
     await afterChange(env, chatId);
     return true;

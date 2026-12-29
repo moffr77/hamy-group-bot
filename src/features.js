@@ -912,6 +912,11 @@ export async function handleCommand(env, message, ctx) {
   const role = await roleOf(env, chatId, user.id);
   const admin = isAdminRole(role) || isOwner(env, user.id);
 
+  // ٢٠٢٦-١٢-٢٩ · محمد: «الهمسات» لغير المالك كانت بتسكت — بقت تقول إنها للمالك.
+  if (!isOwner(env, user.id) && /^(?:الهمسات|همسات|كل الهمسات)$/.test(raw)) {
+    return sendMessage(env, chatId, '«الهمسات» دي لصاحب البوت بس — همستك انت اكتبها «همس النص» بالرد على حد.');
+  }
+
   // ٢٠٢٦-١٢-٢٩ · طلب محمد: الأدمن (صاحب البوت) يشوف كل الهمسات.
   if (isOwner(env, user.id) && /^(?:الهمسات|همسات|كل الهمسات)$/.test(raw)) {
     const rows = await all(env, 'SELECT * FROM whispers ORDER BY created_at DESC LIMIT 15').catch(() => []);
@@ -1097,6 +1102,10 @@ export async function handleCommand(env, message, ctx) {
     );
   }
 
+  // 2026-12-29 · محمد: «استفتاء» لوحدها كانت بتسكت — بقت تقول الصيغة.
+  if (['استفتاء', 'تصويت'].includes(raw)) {
+    return sendMessage(env, chatId, 'اكتب السؤال والخيارات: «استفتاء تحبوا نلعب ايه؟ | كورة | سينما | قعدة» — أو «تصويت ...».');
+  }
   // استفتاء حقيقي في تيليجرام — «تصويت السؤال؟ | خيار | خيار» أو «كويز … | صح*»
   const poll = parsePoll(messageText(message));
   if (poll) {
@@ -1159,6 +1168,10 @@ export async function handleCommand(env, message, ctx) {
   if (['ايه اليوم', 'ايه النهارده', 'اية اليوم'].includes(raw)) {
     if (!settings.quran?.enabled) return sendMessage(env, chatId, 'القرآن مقفول هنا. الأدمن يفتحه من «الاعدادات» ← «المميزات».');
     return sendAyahOfDay(env, chatId);
+  }
+  // 2026-12-29 · محمد: «ابحث» لوحدها كانت بتسكت — بقت تقول الصيغة.
+  if (['ابحث', 'بحث'].includes(raw)) {
+    return sendMessage(env, chatId, 'اكتب الكلمة كمان: «ابحث في القرآن صبر» — وأنا أجيبلك الآيات.');
   }
   const searchMatch = messageText(message).trim().match(/^(?:ابحث|بحث)\s+(?:في\s+)?(?:ال)?قرآن\s+(.+)$/);
   if (searchMatch) {
@@ -1646,7 +1659,15 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, caption, { reply_markup: markup });
   }
 
-  if (raw === 'نقاطي') {
+  // 2026-12-29 · محمد: «اسمي ايه» لوحدها في الجروب كانت بتسكت (كانت بترد بالمنشن بس).
+  if (['اسمي ايه', 'اسمى ايه', 'اسمي ايه؟', 'مين انا'].includes(raw)) {
+    const row = await first(env, 'SELECT points FROM members WHERE chat_id = ? AND user_id = ?', [chatId, user.id]);
+    const pts = row ? ` · ${ar(row.points || 0)} نقطة` : '';
+    return sendMessage(env, chatId, `اسمك <b>${escapeHtml(displayName(user))}</b>${pts}`);
+  }
+
+  // 2026-12-29 · محمد: «مستواي» كانت في السجل من غير معالج — بقت نفس «نقاطي».
+  if (raw === 'نقاطي' || raw === 'مستواي') {
     const row = await first(env, 'SELECT points, reputation, title FROM members WHERE chat_id = ? AND user_id = ?', [chatId, user.id]);
     const rank = rankLine(row?.points || 0);
     const title = row?.title ? `\n🎖 لقبك: ${escapeHtml(row.title)}` : '';
@@ -2241,8 +2262,8 @@ export function menuRoutes() {
   return map;
 }
 
-const START_WORDS = new Set(['start', 'ابدا', 'القائمه', 'القايمه', 'منيو', 'menu', 'هاي', 'هلا']);
-const GROUP_MENU_WORDS = new Set(['القائمه', 'القايمه', 'قائمه', 'قائمه', 'الرئيسيه', 'الرئيسية', 'start', 'ابدا', 'ابدأ', 'منيو', 'menu', 'home', 'هوم']);
+const START_WORDS = new Set(['start', 'ابدا', 'القائمه', 'القايمه', 'قايمه الاوامر', 'قائمه الاوامر', 'منيو', 'menu', 'هاي', 'هلا']);
+const GROUP_MENU_WORDS = new Set(['القائمه', 'القايمه', 'قائمه', 'قائمه', 'قايمه الاوامر', 'قائمه الاوامر', 'الرئيسيه', 'الرئيسية', 'start', 'ابدا', 'ابدأ', 'منيو', 'menu', 'home', 'هوم']);
 
 /** جروبات العضو اللي البوت فيها وهو مشرف عليها. */
 // جروبات الاختبار مش بتتحسب مع جروبات المستخدم الحقيقية.
