@@ -131,7 +131,7 @@ const MAX_CHARS = 700;
 
 // سلسلة المزوّدين: أول واحد متاح بيبدأ، ولو وقع بنكمّل على اللي بعده في نفس الرسالة.
 // github: النقطة العامة بترجّع "OK" نص بدل JSON دلوقتي، فمتأخرة لحد ما نتحقق منها. mistral: 402 عايز اشتراك
-const PROVIDER_ORDER = ['groq', 'gemini', 'openrouter', 'github', 'workers']; // workers آخر حل بس: موديله بيرجّع حروف أجنبية وسط العربي // pollinations: حد مجاني لكل شبكة (45 ثانية) فمش مفيد كاحتياطي
+const PROVIDER_ORDER = ['gemini', 'nvidia', 'openrouter', 'cerebras', 'groq', 'github', 'workers']; // workers آخر حل بس: موديله بيرجّع حروف أجنبية وسط العربي // pollinations: حد مجاني لكل شبكة (45 ثانية) فمش مفيد كاحتياطي
 
 const COOLDOWN = new Map(); // مزوّد -> وقت انتهاء التخطي
 const COOLDOWN_BUSY_MS = 3 * 60 * 1000;   // حصة خلصت: 3 دقايق ويرجع
@@ -146,6 +146,7 @@ export function providerChain(env) {
     if (name === 'openrouter' && !env.OPENROUTER_API_KEY) continue;
     if (name === 'gemini' && !geminiKeys(env).length) continue;
     if (name === 'mistral' && !env.MISTRAL_API_KEY) continue;
+    if ((name === 'nvidia' || name === 'cerebras') && !env[COMPAT[name].key]) continue;
     if (name === 'pollinations' && env.POLLINATIONS_OFF === '1') continue;
     if (name === 'workers' && !(env.AI && typeof env.AI.run === 'function')) continue;
     if ((COOLDOWN.get(name) || 0) > Date.now()) continue;
@@ -441,9 +442,11 @@ async function callGitHub(env, messages) {
 
 // نماذج مفتوحة المصدر مجانية على OpenRouter — بنجرّب بالترتيب.
 const OPENROUTER_MODELS = [
-  'google/gemma-4-31b-it:free',
-  'nvidia/nemotron-3-ultra-550b-a55b:free',
+  'deepseek/deepseek-v4.1:free',
+  'qwen/qwen3.8-235b:free',
   'z-ai/glm-5.3:free',
+  'meta-llama/llama-4-scout:free',
+  'moonshotai/kimi-k3.1:free',
 ];
 
 async function callOpenRouter(env, messages) {
@@ -647,7 +650,60 @@ async function cachePut(env, key, answer) {
 }
 
 /** سؤال للـAI. بيرجع { ok, text, provider } — النص منظّف وجاهز للإرسال. */
+// ٢٠٢٦-١٢-٢٩ · مزوّدين مجانيين OpenAI-compatible: NVIDIA Build و Cerebras.
+// بيشتغلوا أول ما المفتاح يتحدد في الأسرار — من غير أي تغيير في الكود.
+const COMPAT = {
+  nvidia: {
+    url: 'https://integrate.api.nvidia.com/v1/chat/completions',
+    key: 'NVIDIA_API_KEY',
+    models: ['moonshotai/kimi-k3.1-pro', 'deepseek-ai/deepseek-v4.1', 'qwen/qwen3.8-235b'],
+  },
+  cerebras: {
+    url: 'https://api.cerebras.ai/v1/chat/completions',
+    key: 'CEREBRAS_API_KEY',
+    models: ['qwen3-235b', 'gpt-oss-120b'],
+  },
+};
+
+function compatCaller(name) {
+  return async function callCompat(env, messages) {
+    const cfg = COMPAT[name];
+    const key = env[cfg.key];
+    if (!key) return { ok: false, error: `${name}_no_key` };
+    if (isCooling(`${name}:1`)) return { ok: false, error: `${name}_cooling` };
+    let last = `${name}_failed`;
+    for (const model of cfg.models) {
+      const t = timeoutSignal(9000);
+      try {
+        const res = await fetch(cfg.url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+          body: JSON.stringify({ model, messages, temperature: 0.65, max_tokens: 700 }),
+          signal: t.signal,
+        });
+        if (!res.ok) {
+          last = `${name}_${res.status}`;
+          if (res.status === 429) coolKey(`${name}:1`, 90 * 1000);
+          if (res.status === 401 || res.status === 403) coolKey(`${name}:1`, 10 * 60 * 1000);
+          continue;
+        }
+        const body = await res.json();
+        const text = body?.choices?.[0]?.message?.content || '';
+        if (text) return { ok: true, text };
+        last = `${name}_empty`;
+      } catch {
+        last = `${name}_failed`;
+      } finally {
+        t.done();
+      }
+    }
+    return { ok: false, error: last };
+  };
+}
+
 const CALLERS = {
+  nvidia: compatCaller('nvidia'),
+  cerebras: compatCaller('cerebras'),
   groq: callGroq,
   github: callGitHub,
   pollinations: callPollinations,
