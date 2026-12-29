@@ -73,7 +73,7 @@ import { isOwner, primaryOwnerId } from './owner.js';
 import { handleExtrasCommand, likeCount, recordReason } from './winda.js';
 import { handleChallengeCommand } from './challenge.js';
 import { CONFIRM_FROM, MAX_PURGE, purgeMessages } from './purge.js';
-import { newJob, resolveVideo, writeRequest } from './audio.js';
+import { newJob, resolveVideo, serviceDownload, writeRequest } from './audio.js';
 import { startKhyarak, khyarakCallback, khyarakNext } from './khyarak.js';
 import { CARD, PRIVATE_QUICK, addButton, backButton, editCard, groupsCard, sendCard } from './cards.js';
 import { card as themed, btn, backRow, pairs } from './theme.js';
@@ -1500,6 +1500,21 @@ export async function handleCommand(env, message, ctx) {
     const q = messageText(message).trim().replace(/^(?:يوت|yoot|song)\s+/i, '').trim().slice(0, 120);
     const found = await resolveVideo(q);
     if (!found) return sendMessage(env, chatId, pick(AUDIO_LINES.notFound)(escapeHtml(q)));
+    // 2026-12-29 · المسار السريع: خدمة الصوت الدائمة (Railway) بتنزّل وتبعت في ثواني.
+    // لو رجعت خطأ أو وقعت، بنرجع لمسار GitHub Actions القديم — نفس الطابور والـpolling.
+    if (env.AUDIO_SERVICE_URL) {
+      const fast = serviceDownload(env, { query: q, chatId, replyToMessageId: message.message_id })
+        .then(async (res) => {
+          if (res && res.ok) return;
+          const id = await newJob(env, { chatId, userId: user.id, query: q });
+          const wrote = await writeRequest(env, id, { id, url: found.url, query: q, chat_id: chatId });
+          if (!wrote) await sendMessage(env, chatId, pick(AUDIO_LINES.broken)());
+        })
+        .catch(() => null);
+      if (ctx?.waitUntil) ctx.waitUntil(fast);
+      else await fast;
+      return sendMessage(env, chatId, pick(AUDIO_LINES.queued)(escapeHtml(q)));
+    }
     const id = await newJob(env, { chatId, userId: user.id, query: q });
     const wrote = await writeRequest(env, id, { id, url: found.url, query: q, chat_id: chatId });
     if (!wrote) return sendMessage(env, chatId, pick(AUDIO_LINES.broken)());

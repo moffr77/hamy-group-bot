@@ -153,6 +153,29 @@ export async function pollAudioJobs(env, now = new Date()) {
   return out;
 }
 
+// 2026-12-29 · المسار السريع: خدمة دائمة على Railway بتنزّل الأغنية وتبعتها تيليجرام بنفسها.
+// الوركر بيستنى ردها في الخلفية (waitUntil) — مش في رد الـwebhook، عشان تيليجرام
+// بيعيد إرسال التحديث لو الرد اتأخر، وساعتها الأغنية تتبعت مرتين.
+export const SERVICE_TIMEOUT_MS = 120 * 1000;
+
+export async function serviceDownload(env, { query, chatId, replyToMessageId }) {
+  const base = String(env.AUDIO_SERVICE_URL || '').replace(/\/+$/, '');
+  if (!base) return null;
+  try {
+    const res = await fetch(`${base}/download`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-auth': String(env.AUDIO_SHARED_SECRET || '') },
+      body: JSON.stringify({ query, chatId: String(chatId), replyToMessageId: replyToMessageId ?? null }),
+      signal: AbortSignal.timeout(SERVICE_TIMEOUT_MS),
+    });
+    const body = await res.json().catch(() => null);
+    if (res.ok && body && body.ok) return body;
+    return { ok: false, error: (body && body.error) || `http_${res.status}` };
+  } catch (e) {
+    return { ok: false, error: e && e.name === 'TimeoutError' ? 'timeout' : 'unreachable' };
+  }
+}
+
 async function shaOf(env, path) {
   const res = await gh(env, `/contents/${path}`);
   const body = await res?.json().catch(() => null);

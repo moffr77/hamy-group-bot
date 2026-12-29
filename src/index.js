@@ -122,7 +122,7 @@ async function botWasAdded(env, chatId, chatTitle, addedBy) {
   return res;
 }
 
-export async function handleUpdate(env, update) {
+export async function handleUpdate(env, update, ctx = null) {
   if (!update) return { ok: true };
 
   // ترقية صاحب البوت تلقائيًا لما يدخل جروب البوت فيه أدمن.
@@ -469,7 +469,7 @@ export async function handleUpdate(env, update) {
 
   let handled = false;
   try {
-    handled = await handleCommand(env, message, { state, settings });
+    handled = await handleCommand(env, message, { state, settings, waitUntil: ctx?.waitUntil ? (p) => ctx.waitUntil(p) : null });
   } catch (e) {
     if (cmdKey) await bumpCommand(env, cmdKey, false).catch(() => {});
     throw e;
@@ -797,7 +797,7 @@ export default {
       return new Response('ok');
     }
     // أي استثناء هنا كان بيتبلع في صمت: العضو بياخد سكوت ومفيش أثر في أي مكان.
-    ctx.waitUntil(handleUpdate(env, update).catch((e) => noteHandlerError(env, 'update', e)));
+    ctx.waitUntil(handleUpdate(env, update, ctx).catch((e) => noteHandlerError(env, 'update', e)));
     return new Response('ok');
   },
 
