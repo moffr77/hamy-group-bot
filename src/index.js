@@ -711,6 +711,29 @@ export default {
       const key = String(saved?.value || '');
       if (!key || url.searchParams.get('key') !== key) return new Response('forbidden', { status: 403 });
 
+      // ٢٠٢٦-١٢-٢٩ · تجربة موديل واحد وبودي واحد، وبنرجّع رد جوجل الحرفي (status + body).
+      if (url.searchParams.get('try')) {
+        const k = env.GEMINI_API_KEY_8 || env.GEMINI_API_KEY_7 || env.GEMINI_API_KEY_6 || env.GEMINI_API_KEY_5;
+        const m = url.searchParams.get('try');
+        const mode = url.searchParams.get('mode') || 'plain';
+        const contents = [{ role: 'user', parts: [{ text: 'قول تمام' }] }];
+        const body =
+          mode === 'system'
+            ? { systemInstruction: { parts: [{ text: 'انت بوت مصري' }] }, contents }
+            : mode === 'think'
+              ? { contents, generationConfig: { temperature: 0.65, maxOutputTokens: 700, thinkingConfig: { thinkingBudget: 0 } } }
+              : { contents };
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${k}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const txt = await r.text();
+        return new Response(JSON.stringify({ model: m, mode, status: r.status, body: txt.slice(0, 700) }), {
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+
       // ٢٠٢٦-١٢-٢٩ · قايمة الموديلات المتاحة فعلاً على حساب محمد (بمفتاح diag).
       if (url.searchParams.get('models') === '1') {
         const k = env.GEMINI_API_KEY_8 || env.GEMINI_API_KEY_7 || env.GEMINI_API_KEY_6 || env.GEMINI_API_KEY_5;
