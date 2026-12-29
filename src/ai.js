@@ -114,16 +114,19 @@ export async function probeModel(env, { text } = {}) {
   }
   // نفس سلسلة المزوّدين الحقيقية: لو Groq وقع أو رجّع 429 نكمّل على اللي بعده.
   let last = 'none';
+  // ٢٠٢٦-١٢-٢٩ · بنرجّع سبب فشل كل مزوّد — من غير كده بنعرف إن الرد فشل بس مش ليه.
+  const tried = [];
   for (const name of providerChain(env)) {
     const caller = CALLERS[name];
     if (!caller) continue;
     const res = await caller(env, messages).catch((e) => ({ ok: false, error: String(e).slice(0, 60) }));
     if (res?.ok && String(res.text || '').trim()) {
-      return { ok: true, text: String(res.text).trim(), provider: name, error: null };
+      return { ok: true, text: String(res.text).trim(), provider: name, error: null, tried };
     }
     last = `${name}:${res?.error || 'empty'}`;
+    tried.push(last);
   }
-  return { ok: false, text: '', provider: null, error: last };
+  return { ok: false, text: '', provider: null, error: last, tried };
 }
 
 const LIMIT_PER_MINUTE = 20;
