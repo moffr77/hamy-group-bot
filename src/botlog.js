@@ -1,0 +1,56 @@
+// سجل رسايل البوت نفسه: عشان نقدر نمسحها بأمر إداري (طلب محمد 2026-12-29).
+// التخزين في جدول state بمفتاح botmsgs:<chat_id> — JSON لآخر ٣٠٠ رسالة (id + وقت).
+const CAP = 300;
+const TTL_MS = 48 * 60 * 60 * 1000;
+
+const key = (chatId) => `botmsgs:${chatId}`;
+
+async function readList(env, chatId) {
+  const row = await env.DB.prepare('SELECT value FROM state WHERE key = ?').bind(key(chatId)).first().catch(() => null);
+  if (!row?.value) return [];
+  try {
+    const arr = JSON.parse(row.value);
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+}
+
+async function writeList(env, chatId, list) {
+  const now = new Date().toISOString();
+  await env.DB.prepare('INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
+    .bind(key(chatId), JSON.stringify(list.slice(-CAP)), now)
+    .run()
+    .catch(() => false);
+}
+
+/** بيتنادى بعد أي رسالة بوت في جروب. */
+export async function logBotMessage(env, chatId, messageId) {
+  if (!chatId || !messageId || Number(chatId) > 0) return false;
+  const list = await readList(env, chatId);
+  list.push({ id: Number(messageId), at: Date.now() });
+  return writeList(env, chatId, list);
+}
+
+/** رسايل البوت في الجروب ده خلال آخر `hours` ساعة. */
+export async function botMessages(env, chatId, hours = 48) {
+  const cutoff = Date.now() - hours * 60 * 60 * 1000;
+  const list = await readList(env, chatId);
+  return list.filter((x) => Number(x.at) >= cutoff && Number(x.id) > 0);
+}
+
+/** بيمسح رسايل البوت في الجروب. بيرجع { tried, deleted }. */
+export async function deleteBotMessages(env, chatId, hours = 48) {
+  const { deleteMessage } = await import('./tg.js');
+  const list = await botMessages(env, chatId, hours);
+  let deleted = 0;
+  for (const item of list) {
+    const res = await deleteMessage(env, chatId, item.id).catch(() => ({ ok: false }));
+    if (res?.ok) deleted += 1;
+  }
+  // اللي فشل (أقدم من ٤٨ ساعة أو اتمسح قبل كده) بيتشال من السجل برضه
+  await writeList(env, chatId, []);
+  return { tried: list.length, deleted };
+}
+
+export const BOT_LOG_TTL_MS = TTL_MS;

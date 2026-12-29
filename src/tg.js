@@ -51,7 +51,17 @@ export async function call(env, method, payload = {}) {
   } catch {
     return { ok: false, error: 'bad_json' };
   }
-  if (body.ok) return body;
+  if (body.ok) {
+    // 2026-12-29 · سجل رسايل البوت في الجروبات عشان «مسح رسايلي» (مش بيأثر على الإرسال).
+    if ((method === 'sendMessage' || method === 'sendPhoto' || method === 'sendVideo' || method === 'sendDocument')
+        && Number(payload?.chat_id) < 0 && body.result?.message_id) {
+      try {
+        const { logBotMessage } = await import('./botlog.js');
+        await logBotMessage(env, payload.chat_id, body.result.message_id);
+      } catch { /* السجل مش حرج */ }
+    }
+    return body;
+  }
 
   const description = body.description || 'unknown';
   // Benign: nothing to do, not a failure of the feature.

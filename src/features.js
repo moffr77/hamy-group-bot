@@ -879,6 +879,55 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, `🤫 <b>آخر ${rows.length} همسة</b>\n\n${lines.join('\n')}`);
   }
 
+  // 2026-12-29 · طلب محمد: «مسح» بدون رقم ⇒ شكل الاستخدام الصح.
+  if (raw === 'مسح') {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    return sendMessage(env, chatId, 'اكتب: مسح ٥ (من ١ لـ١٠٠) — وبالرد على الرسالة لو عايز تمسح رسالة واحدة.');
+  }
+
+  // 2026-12-29 · طلب محمد: أسامي أوامر إدارية متوقعة ⇒ نفس الوظائف الموجودة.
+  if (raw === 'ضبط') {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    return openPanel(env, chatId);
+  }
+  if (raw === 'الطرد') {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    const target = message.reply_to_message?.from;
+    if (!target) return sendMessage(env, chatId, 'رد على اللي عايز تطرده — «الطرد» لوحدها مش بتنفع.');
+    return kickMember(env, chatId, target, user);
+  }
+  if (raw === 'ترحيب') {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    return sendMessage(env, chatId, `👋 <b>الترحيب</b>: ${settings?.welcome?.enabled ? 'شغال' : 'مقفول'} — تظبيطه من «الاعدادات» أو «حمايه جاهزه».`);
+  }
+  if (raw === 'المكتومين') {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    const rows = await all(env, 'SELECT user_id, until FROM mutes WHERE chat_id = ? ORDER BY until DESC LIMIT 20', [String(chatId)]).catch(() => []);
+    if (!rows.length) return sendMessage(env, chatId, 'مفيش حد مكتوم في الجروب دلوقتي.');
+    return sendMessage(env, chatId, `<b>المكتومين (${ar(rows.length)})</b>\n${rows.map((r) => `• <code>${r.user_id}</code>${r.until ? ` لحد ${String(r.until).slice(0, 16).replace('T', ' ')}` : ''}`).join('\n')}`);
+  }
+  if (raw === 'التحذيرات') {
+    const target = message.reply_to_message?.from || user;
+    const w = Number(await warningsFor(env, chatId, target.id).catch(() => 0)) || 0;
+    return sendMessage(env, chatId, `⚠️ تحذيرات ${mention(target.id, displayName(target))}: <b>${ar(w)}</b> من 3`);
+  }
+  if (raw === 'نقاط') {
+    const target = message.reply_to_message?.from || user;
+    const row = await first(env, 'SELECT points FROM members WHERE chat_id = ? AND user_id = ?', [chatId, target.id]).catch(() => null);
+    const pts = Number(row?.points || 0);
+    return sendMessage(env, chatId, `⭐ ${mention(target.id, displayName(target))}: <b>${ar(pts)}</b> نقطة · ${rankOf(pts).emoji} ${rankOf(pts).name}`);
+  }
+
+  // 2026-12-29 · طلب محمد: البوت يمسح رسايله هو في الجروب ده (آخر ٤٨ ساعة) — للمشرفين بس.
+  if (['مسح رسايلي', 'امسح رسايلي', 'مسح رسائل البوت'].includes(raw)) {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    const { deleteBotMessages } = await import('./botlog.js');
+    const res = await deleteBotMessages(env, chatId, 48).catch(() => ({ tried: 0, deleted: 0 }));
+    return sendMessage(env, chatId, res.tried
+      ? `🧹 مسحت <b>${ar(res.deleted)}</b> من <b>${ar(res.tried)}</b> رسالة ليّا في آخر ٤٨ ساعة.`
+      : 'مفيش رسايل ليّا في آخر ٤٨ ساعة أمسحها.');
+  }
+
   // 2026-12-29 · طلب محمد: «الأوامر»/«مينفعش» يرجّع قايمة الأوامر المتاحة في الجروب ده.
   if (['مينفعش', 'اوامر الجروب', 'قايمة الاوامر'].includes(raw.replace(/^\//, ''))) {
     const pub = [
