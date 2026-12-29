@@ -158,9 +158,22 @@ export async function pollAudioJobs(env, now = new Date()) {
 // بيعيد إرسال التحديث لو الرد اتأخر، وساعتها الأغنية تتبعت مرتين.
 export const SERVICE_TIMEOUT_MS = 120 * 1000;
 
-export async function serviceDownload(env, { query, url, chatId, replyToMessageId }) {
+export async function serviceDownload(env, { query, url, chatId, replyToMessageId, attempts = 2 }) {
   const base = String(env.AUDIO_SERVICE_URL || '').replace(/\/+$/, '');
   if (!base) return null;
+  // محاولة تانية سريعة: إعادة نشر الخدمة بتعمل وقفة ثواني، ووقفة ثانية مش سبب
+  // إن العضو يستنى GitHub Actions دقيقتين.
+  let last = null;
+  for (let i = 0; i < Math.max(1, attempts); i += 1) {
+    last = await once(env, base, { query, url, chatId, replyToMessageId });
+    if (last && last.ok) return last;
+    if (last && !['unreachable', 'timeout'].includes(last.error) && !String(last.error).startsWith('http_5')) return last;
+    if (i + 1 < attempts) await new Promise((r) => setTimeout(r, 3000));
+  }
+  return last;
+}
+
+async function once(env, base, { query, url, chatId, replyToMessageId }) {
   try {
     const res = await fetch(`${base}/download`, {
       method: 'POST',
