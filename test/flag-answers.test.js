@@ -74,3 +74,26 @@ test('لعب حقيقي: التلميح بيدل على دولة واحدة وا
     assert.match(String(reply?.body.text || ''), /عرفها/, `«${country[0]}» اترفضت (تلميح: ${hint[1]})`);
   }
 });
+
+// 2026-12-29 · محمد: جروب فيه لعبة ميتنكّدش على الكلام العادي، والتنكيت مرة واحدة بس.
+test('لعبة مفتوحة: الكلام العادي صفر رد، والتنكيت مرة كل ٩٠ ثانية', async () => {
+  const { env, calls, chat } = await scene();
+  await handleUpdate(env, msg(chat, MEMBER, 'اعلام'));
+  const before = calls.length;
+  await handleUpdate(env, msg(chat, MEMBER, 'ازيك يا شباب عاملين ايه النهاردة'));
+  assert.equal(sent(calls.slice(before), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat)).length, 0, 'ردّ على كلام عادي');
+  const before2 = calls.length;
+  await handleUpdate(env, msg(chat, MEMBER, 'تفاحة'));
+  const first = sent(calls.slice(before2), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat));
+  assert.equal(first.length, 1, 'مفيش تنكيت على محاولة قصيرة');
+  // المحاولة التانية ليها سطر مختلف (مش تنكيت مكرر): «آخر محاولة».
+  const before3 = calls.length;
+  await handleUpdate(env, msg(chat, MEMBER, 'برتقانة'));
+  const second = sent(calls.slice(before3), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat));
+  assert.equal(second.length, 1, 'مفيش سطر للمحاولة التانية');
+  assert.match(String(second[0].body.text), /آخر محاولة/);
+  // وكلام عادي تاني في نفس الدقيقة ⇒ صفر (التنكيت اتقفل ٩٠ ثانية).
+  const before4 = calls.length;
+  await handleUpdate(env, msg(chat, MEMBER, 'انا رايح اشرب شاي وراجع'));
+  assert.equal(sent(calls.slice(before4), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat)).length, 0, 'تنكّت تاني في نفس الدقيقة');
+});
