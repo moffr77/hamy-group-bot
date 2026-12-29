@@ -38,7 +38,7 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 SEM = threading.Semaphore(MAX_CONCURRENT)
 STARTED = time.time()
 STATE = {"cookies_entries": 0, "logged_in": None, "checked_at": None}
-BUILD = "2026-12-29-dry2"
+BUILD = "2026-12-29-trace"
 
 
 # ---------------------------------------------------------------- cookies
@@ -198,21 +198,25 @@ def fetch_audio(query, workdir):
         ["--extractor-args", "youtube:formats=missing_pot", "--no-check-formats"],
     ]
     last = ""
+    trace = []
     for extra in attempts:
+        attempt_started = time.time()
         try:
             run = subprocess.run(base + [target] + extra, capture_output=True,
                                  text=True, timeout=DL_TIMEOUT)
         except subprocess.TimeoutExpired:
+            trace.append({"args": " ".join(extra)[-60:], "rc": "timeout", "s": round(time.time() - attempt_started, 1)})
             last = "timeout"
             continue
+        trace.append({"args": " ".join(extra)[-60:], "rc": run.returncode, "s": round(time.time() - attempt_started, 1)})
         if run.returncode == 0:
             files = [os.path.join(workdir, f) for f in os.listdir(workdir)
                      if f.startswith("audio.") and not f.endswith(".part")]
             if files:
-                return files[0], ""
+                return files[0], "", trace
         last = ((run.stderr or "") + (run.stdout or ""))[-600:]
         time.sleep(1)
-    return None, last
+    return None, last, trace
 
 
 # ---------------------------------------------------------------- telegram
@@ -340,7 +344,7 @@ class Handler(BaseHTTPRequestHandler):
                 # لينك جاهز من الوركر = مفيش خطوة بحث، أسرع بحوالي ثانية.
                 target = url if re.match(r"^https?://", url or "", re.I) else query
                 dl_started = time.time()
-                path_file, err = fetch_audio(target, workdir)
+                path_file, err, trace = fetch_audio(target, workdir)
                 dl_seconds = round(time.time() - dl_started, 1)
                 if not path_file:
                     return self._json(502, {"ok": False, "error": "download_failed",
@@ -351,7 +355,7 @@ class Handler(BaseHTTPRequestHandler):
                 if dry:
                     return self._json(200, {"ok": True, "dry": True,
                                             "seconds": round(time.time() - started, 1),
-                                            "dl_seconds": dl_seconds, "bytes": size})
+                                            "dl_seconds": dl_seconds, "bytes": size, "trace": trace})
                 send_started = time.time()
                 sent = tg_send_audio(path_file, chat_id, reply_to, "🎧 " + (query or ""), token)
                 send_seconds = round(time.time() - send_started, 1)
@@ -361,7 +365,7 @@ class Handler(BaseHTTPRequestHandler):
                                             "seconds": round(time.time() - started, 1)})
                 return self._json(200, {"ok": True, "seconds": round(time.time() - started, 1),
                                         "dl_seconds": dl_seconds, "send_seconds": send_seconds,
-                                        "bytes": size,
+                                        "bytes": size, "trace": trace,
                                         "message_id": sent.get("result", {}).get("message_id")})
             finally:
                 shutil.rmtree(workdir, ignore_errors=True)
