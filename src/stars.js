@@ -228,10 +228,10 @@ function nextGap(rng = Math.random) {
 /** ينزّل كارت دلوقتي. cardId للتجربة، وسيبها فاضية في الشغل العادي. */
 // ٢٠٢٦-١٢-٢٩ · صورة اللاعب: من ويكيبيديا (ترخيص حر) ومشوّشة قبل ما تنزل،
 // عشان الاسم مايبانش من الوش. اللينك بيتكاش في KV عشان مانسألش ويكيبيديا كل كارت.
-const PHOTO_BLUR = 18;
+const PHOTO_BLUR = 0; // ٢٠٢٦-١٢-٢٩ · محمد عايز الصورة واضحة — مفيش تشويش.
 
 export async function wikiPhoto(env, name) {
-  const cacheKey = `photo:${name}`;
+  const cacheKey = `photo2:${name}`;
   try {
     const hit = await env.SETTINGS.get(cacheKey);
     // 'none' قديمة من نسخة قبل كده: بنتجاهلها ونحاول تاني بدل ما نحبس اللاعب من غير صورة.
@@ -246,7 +246,8 @@ export async function wikiPhoto(env, name) {
     if (!r || !r.ok) return null;
     const j = await r.json().catch(() => null);
     if (!j || j.type === 'disambiguation') return null;
-    return j.thumbnail?.source || j.originalimage?.source || null;
+    // الأصل الأول: أوضح صورة متاحة، والـproxy هو اللي بيصغّرها.
+    return j.originalimage?.source || j.thumbnail?.source || null;
   };
 
   let src = await summary(name);
@@ -262,7 +263,8 @@ export async function wikiPhoto(env, name) {
   }
 
   const url = src
-    ? `https://wsrv.nl/?url=${encodeURIComponent(src)}&w=480&h=480&fit=cover&blur=${PHOTO_BLUR}&output=png`
+    // a=t = القص من فوق، عشان اسم اللاعب اللي على القميص تحت يتقطع.
+    ? `https://wsrv.nl/?url=${encodeURIComponent(src)}&w=480&h=480&fit=cover&a=t&blur=${PHOTO_BLUR}&output=png`
     : null;
   // بنكاش اللينك اللي لقياه بس. «مفيش صورة» مش بنخزنه ٣٠ يوم —
   // لو ويكيبيديا ردت غلط مرة، البوت كان هيفضل شايف اللاعب من غير صورة.
