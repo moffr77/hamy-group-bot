@@ -94,6 +94,7 @@ import { handleInfoQuiz, infoQuizCallback } from './infoquiz.js';
 import { handleWordle, handleWordleCommand, wordleCallback } from './wordle.js';
 import { handleMillionCommand, millionCallback } from './million.js';
 import { handleStudy, studyCallback } from './study.js';
+import { groupsTop, handleKhatma, khatmaCallback } from './khatma.js';
 import { card as themed, btn, backRow, pairs } from './theme.js';
 import {
   LOCK_LABELS,
@@ -630,6 +631,7 @@ export async function handleCallback(env, cb, ctx) {
   if (data.startsWith('wd:')) return wordleCallback(env, cb);
   if (data.startsWith('ml:')) return millionCallback(env, cb);
   if (data.startsWith('st:')) return studyCallback(env, cb);
+  if (data.startsWith('kh:')) return khatmaCallback(env, cb);
   if (data.startsWith('g:')) {
     const [kind, arg] = data.slice(2).split(':');
     const fake = { chat: { id: chatId }, from: cb.from };
@@ -1592,6 +1594,9 @@ export async function handleCommand(env, message, ctx) {
   if (await handleWordleCommand(env, message, { raw })) return { ok: true };
   if (await handleMillionCommand(env, message, { raw })) return { ok: true };
   if (await handleStudy(env, message, { raw })) return { ok: true };
+  if (await handleKhatma(env, message, { raw })) return { ok: true };
+  // توب الجروبات: ترتيب الجروبات بمجموع نقاط أعضائها.
+  if (['توب الجروبات', 'توب الجروبات العام', 'ترتيب الجروبات'].includes(raw)) return groupsTop(env, message);
 
   if (await handleMemberStats(env, message, { raw })) return { ok: true };
 

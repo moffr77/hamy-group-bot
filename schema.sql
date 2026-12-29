@@ -663,3 +663,13 @@ CREATE TABLE IF NOT EXISTS study_log (
   minutes INTEGER NOT NULL,
   at      TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS khatma (
+  chat_id TEXT NOT NULL,
+  juz     INTEGER NOT NULL,
+  user_id INTEGER NOT NULL DEFAULT 0,
+  name    TEXT,
+  done    INTEGER NOT NULL DEFAULT 0,
+  at      TEXT NOT NULL,
+  PRIMARY KEY (chat_id, juz)
+);
