@@ -1267,7 +1267,13 @@ async function replyTo(env, message, text) {
   // الرد الجاهز أولًا لو المولّد وقع في الفلتر — البوت بيسكت أحسن ما يقول كلام مكسور.
   // رسايل البوت الثابتة (استنى/مفيش نت) مش مولّدة، فمش بتعدي على الفلتر.
   const fixed = text === BUSY_TEXT || text === FAIL_TEXT;
-  const clean = (fixed ? String(text) : sanitizeReply(text)) || sanitizeReply(lexReply(String(message?.text || ''))) || DULL_REPLY;
+  let clean = (fixed ? String(text) : sanitizeReply(text));
+  if (!clean) {
+    // سياق العضو (آخر رسالتين) بيدخل في صياغة الرد — ومفيش سياق ⇒ سكوت.
+    const ctx = await memberHistory(env, message.chat.id, message.from?.id, 2).catch(() => '');
+    clean = sanitizeReply(lexReply(String(message?.text || ''), Math.random(), ctx));
+  }
+  if (!clean) return { ok: true, silent: true };
   const chatId = message.chat.id;
   const extra = {};
   if (message.chat.type !== 'private' && message.message_id) {

@@ -8,6 +8,8 @@
 const G = 'general';
 const A = 'admin';
 const M = 'game';
+// 2026-12-29 · محمد: أوامر معروفة بتتنفّذ بصفر رد — مش «كلام مش معروف» يروح للمحادثة.
+const S = 'silent';
 
 /** [النص, النوع, هل بيقبل كلام بعده] */
 export const COMMAND_ROWS = [
@@ -20,6 +22,9 @@ export const COMMAND_ROWS = [
   ['ذاكرتك', G, false], ['ذاكرتي', G, false], ['اللي فاكره', G, false], ['امسح ذاكرتك', G, false],
   ['اسمي ايه', G, false], ['مذاكرتي', G, false], ['نقاطي', G, false], ['مستواي', G, false], ['كيبورد', G, true], ['اقرا لي', G, true], ['ابحث', G, true],
   ['تصويت', G, true], ['كويز', G, true], ['استفتاء', G, true],
+
+  // ——— أوامر ساكتة (كلمة الهمس لوحدها = مفيش أي رسالة في الجروب)
+  ['همس', S, true], ['همسه', S, true], ['اهمس', S, true], ['اهمسه', S, true],
 
   // ——— ألعاب
   ['كلمه اليوم', M, false], ['المشنقه', M, true], ['فزوره', M, false], ['لغز', M, false],
@@ -39,6 +44,12 @@ export const COMMAND_ROWS = [
 ];
 
 export const REGISTRY = new Map(COMMAND_ROWS.map(([text, kind, trailing]) => [text, { text, kind, trailing }]));
+
+/** أمر ساكت: معروف ومقصود، والرد عليه صفر رسايل. */
+export function isSilentCommand(tokens) {
+  const hit = commandAtStart(tokens);
+  return Boolean(hit && hit.kind === 'silent');
+}
 
 /** أول كلمة في النص (بعد التطبيع) لو هي أمر مسجّل. */
 export function commandAtStart(tokens) {

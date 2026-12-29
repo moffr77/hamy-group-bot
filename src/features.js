@@ -1614,7 +1614,8 @@ export async function handleCommand(env, message, ctx) {
     return tagAll(env, message, settings, admin);
   }
 
-  if (raw === 'همسه' || raw === 'اهمس' || raw.startsWith('همسه ') || raw.startsWith('اهمس ')) {
+  // 2026-12-29 · محمد: «همس»/«همسة» لوحدها أمر معروف وردّه صفر رسايل في الجروب.
+  if (/^(?:همس|همسه|اهمس|اهمسه)(?:\s|$)/.test(raw)) {
     return startWhisper(env, message, settings);
   }
 
@@ -1859,7 +1860,9 @@ export async function beginWhisper(env, message, settings) {
       if (row?.user_id) target = { id: row.user_id, first_name: row.first_name || uname, username: row.username || uname };
     }
   }
-  if (!target) return dmOrTemp(env, chatId, message.from.id, 'رد على رسالة الشخص واكتب «همس النص»، أو اكتب «همس @اليوزر النص».');
+  // 2026-12-29 · محمد: «همس» لوحدها = صفر رسايل في الجروب. التعليمات في الخاص بس،
+  // ولو الخاص مقفول بنسكت — مفيش رسالة مؤقتة في الجروب.
+  if (!target) return sendMessage(env, message.from.id, 'رد على رسالة الشخص واكتب «همس النص»، أو اكتب «همس @اليوزر النص».').catch(() => ({ ok: true, silent: true }));
   if (target.id === message.from.id) return dmOrTemp(env, chatId, message.from.id, 'بتحوّل همسة لنفسك؟ 😅');
   const inline = inlineWhisperBody(message);
   const name = displayName(target);

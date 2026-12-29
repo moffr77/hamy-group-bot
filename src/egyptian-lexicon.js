@@ -245,7 +245,7 @@ export function moodOf(text) {
 }
 
 /** رد كامل على رسالة موجّهة للبوت: تعاطف لو محتاج، وإلا نية + هزار خفيف. */
-export function replyTo(text, roll = Math.random()) {
+export function replyTo(text, roll = Math.random(), ctx = '') {
   if (needsSympathy(text)) return pickFrom(SYMPATHY);
   const { type } = detectIntent(text);
   if (type === 'greeting') return pickFrom(HUMOR.greet);
@@ -266,10 +266,26 @@ export function replyTo(text, roll = Math.random()) {
   if (mood === 'trend') return roll < 0.5 ? cold() : pickFrom(BANTER.friends);
   if (mood === 'surprise') return roll < 0.5 ? cold() : pickFrom(BANTER.tease);
   const slang = slangFor('praise', roll);
-  const base = slang || pickFrom(HUMOR.vague);
+  // 2026-12-29 · محمد: مفيش سطر عام متكرر. لو مفيش سياق من كلام العضو ⇒ سكوت (null)
+  // بدل ما نكرر نفس الجملة، والسطر بيتصاغ من آخر كلامه لما السياق موجود.
+  const base = slang || vagueFromContext(ctx, text);
+  if (!base) return null;
   // لزمة مسلسل: واحدة بالكتير، ومش في كل رد.
   if (roll < 0.25) return `${base} ${pickFrom(CATCHPHRASES)}`;
   return base;
+}
+
+/** سطر مبني على آخر كلام العضو — مش قالب ثابت. مفيش سياق ⇒ null (سكوت). */
+function vagueFromContext(ctx, text) {
+  const last = String(ctx || '').trim().split('\n').filter(Boolean).slice(-2).join(' · ');
+  const cut = last.length > 60 ? `${last.slice(0, 60)}…` : last;
+  if (!cut || norm(cut) === norm(text)) return null;
+  const opts = [
+    `«${cut}» — عايزني أعمل إيه في دي بالظبط؟`,
+    `لسه قايل «${cut}» — أكمّل في دي ولا في حاجة تانية؟`,
+    `فهمت إن آخر كلامك «${cut}» — أرد عليه ولا أساعدك في حاجة تانية؟`,
+  ];
+  return opts[Math.floor(Math.random() * opts.length)];
 }
 
 function pickFrom(list) {
