@@ -30,50 +30,58 @@ async function makeWhisper(env, chat, { body = 'كلام سري', age = 0, opene
 
 const cbOf = (userId, id, messageId = 777) => ({ id: 'cb' + id, from: { id: userId }, message: { message_id: messageId }, data: `wh:${id}` });
 
-test('الهمسة الجديدة بتوصل في الخاص ومعاها زرار مسح', async () => {
+test('الهمسة بتوصل في الجروب نفسه ومفيش أي رسالة في الخاص', async () => {
   const { env, chat, calls } = await setup();
   const id = await makeWhisper(env, chat);
   await openWhisper(env, cbOf(OTHER, id), id);
-  const dms = sent(calls, 'sendMessage').filter((c) => c.body.chat_id === OTHER);
-  assert.equal(dms.length, 1, 'رسالة واحدة في الخاص');
-  assert.match(dms[0].body.text, /كلام سري/);
-  const buttons = dms[0].body.reply_markup?.inline_keyboard?.flat() || [];
-  assert.ok(buttons.some((b) => b.callback_data === `whdel:${id}`), 'زرار المسح موجود');
-});
-
-test('الهمسة بعد ٢٤ ساعة بتنتهي ومبتتوصلش', async () => {
-  const { env, chat, calls } = await setup();
-  const id = await makeWhisper(env, chat, { age: 25 * 60 * 60 * 1000 });
-  const res = await openWhisper(env, cbOf(OTHER, id), id);
-  assert.equal(res.ok, true);
-  assert.equal(sent(calls, 'sendMessage').filter((c) => c.body.chat_id === OTHER).length, 0, 'مفيش رسالة اتبعتت');
+  const dms = sent(calls, 'sendMessage').filter((c) => c.body.chat_id === OTHER || c.body.chat_id === MEMBER);
+  assert.equal(dms.length, 0, 'مفيش أي إرسال في الخاص');
   const alert = sent(calls, 'answerCallbackQuery').pop();
-  assert.match(alert.body.text, /انتهت/);
+  assert.match(alert.body.text, /الجروب/);
 });
 
-test('الهمسة متتفتحش لغير صاحبها ولا مرتين', async () => {
+test('همسة برد على رسالة عضو: بتظهر في الجروب ومفيش خاص', async () => {
   const { env, chat, calls } = await setup();
-  const id = await makeWhisper(env, chat);
-  await openWhisper(env, cbOf(MEMBER, id), id); // المرسل نفسه
-  assert.equal(sent(calls, 'sendMessage').filter((c) => c.body.chat_id === MEMBER).length, 0, 'المرسل مش بيفتحها');
-  await openWhisper(env, cbOf(OTHER, id), id); // المرة الأولى
-  await openWhisper(env, cbOf(OTHER, id), id); // المرة التانية
-  const dms = sent(calls, 'sendMessage').filter((c) => c.body.chat_id === OTHER);
-  assert.equal(dms.length, 1, 'مرة واحدة بس');
-});
-
-test('زرار مسح الهمسة بيمسح رسالة الخاص، ومش بيشتغل لغيره', async () => {
-  const { env, chat, calls } = await setup();
-  const id = await makeWhisper(env, chat);
-  await openWhisper(env, cbOf(OTHER, id), id);
+  const settings = await getSettings(env, chat);
+  settings.whisper = { ...(settings.whisper || {}), enabled: true };
+  await saveSettings(env, chat, settings);
   const before = calls.length;
-  await handleUpdate(env, { update_id: ++n, callback_query: { id: 'cbd', from: { id: MEMBER }, message: { message_id: 777 }, data: `whdel:${id}` } });
+  await handleUpdate(env, {
+    update_id: ++n,
+    message: {
+      message_id: ++n, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' },
+      from: { id: MEMBER, first_name: 'u' + MEMBER }, text: 'همسه كلام سري',
+      reply_to_message: { message_id: 555, from: { id: OTHER, first_name: 'u' + OTHER }, text: 'اهلا', chat: { id: chat, type: 'supergroup' } },
+    },
+  });
+  const after = calls.slice(before);
+  const groups = sent(after, 'sendMessage').filter((c) => c.body.chat_id === chat);
+  assert.ok(groups.some((c) => /كلام سري/.test(String(c.body.text))), 'الهمسة ظهرت في الجروب');
+  assert.equal(sent(after, 'sendMessage').filter((c) => c.body.chat_id === OTHER).length, 0, 'مفيش خاص للمستهدف');
+});
+
+test('الهمسة متتفتحش لغير صاحبها — ومفيش خاص لأي حد', async () => {
+  const { env, chat, calls } = await setup();
+  const id = await makeWhisper(env, chat);
+  await openWhisper(env, cbOf(MEMBER, id), id);
+  const notYours = sent(calls, 'answerCallbackQuery').pop();
+  assert.match(notYours.body.text, /مش ليك|مش بتاعتك/);
+  await openWhisper(env, cbOf(OTHER, id), id);
+  await openWhisper(env, cbOf(OTHER, id), id);
+  assert.equal(sent(calls, 'sendMessage').filter((c) => c.body.chat_id === OTHER).length, 0, 'ولا رسالة خاصة واحدة');
+});
+
+test('زرار مسح الهمسة بيمسح الرسالة في الجروب، ومش بيشتغل لغيره', async () => {
+  const { env, chat, calls } = await setup();
+  const id = await makeWhisper(env, chat);
+  const before = calls.length;
+  await handleUpdate(env, { update_id: ++n, callback_query: { id: 'cbd', from: { id: MEMBER }, message: { message_id: 777, chat: { id: chat } }, data: `whdel:${id}` } });
   assert.equal(sent(calls.slice(before), 'deleteMessage').length, 0, 'المرسل مش بيمسحها');
   const before2 = calls.length;
-  await handleUpdate(env, { update_id: ++n, callback_query: { id: 'cbd2', from: { id: OTHER }, message: { message_id: 777 }, data: `whdel:${id}` } });
+  await handleUpdate(env, { update_id: ++n, callback_query: { id: 'cbd2', from: { id: OTHER }, message: { message_id: 777, chat: { id: chat } }, data: `whdel:${id}` } });
   const dels = sent(calls.slice(before2), 'deleteMessage');
   assert.equal(dels.length, 1);
-  assert.equal(dels[0].body.chat_id, OTHER);
+  assert.equal(dels[0].body.chat_id, chat);
   assert.equal(dels[0].body.message_id, 777);
 });
 

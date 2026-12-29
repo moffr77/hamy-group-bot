@@ -186,12 +186,10 @@ test('a whisper needs a reply, then only the named member can open it', async ()
   assert.equal(row.to_id, 900);
   assert.equal(row.body, 'كلام سري');
 
-  const intruder = await openWhisper(env, { id: 'x', from: { id: 901 }, data: `wh:${row.id}` }, row.id);
-  assert.equal(intruder.ok, true);
-  assert.equal(sent(calls, 'sendMessage').filter((c) => c.body.chat_id === 900).length, 0);
-
-  await openWhisper(env, { id: 'y', from: { id: 900 }, data: `wh:${row.id}` }, row.id);
-  assert.equal(sent(calls, 'sendMessage').filter((c) => c.body.chat_id === 900).length, 1);
+  // ٢٠٢٦-١٢-٢٩ · طلب محمد: الهمسة بتتبعت في الجروب نفسه، ومفيش أي إرسال في الخاص.
+  const inGroup = sent(calls, 'sendMessage').filter((c) => c.body.chat_id === chat);
+  assert.ok(inGroup.some((c) => /همسة لـ/.test(String(c.body.text))), 'الهمسة المفروض تظهر في الجروب');
+  assert.equal(sent(calls, 'sendMessage').filter((c) => c.body.chat_id === 900).length, 0, 'مفيش إرسال في الخاص');
   assert.ok(db.prepare('SELECT opened_at FROM whispers WHERE id = ?').get(row.id).opened_at);
 });
 

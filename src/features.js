@@ -666,7 +666,8 @@ export async function handleCallback(env, cb, ctx) {
       return { ok: true };
     }
     const mid = cb.message?.message_id;
-    if (mid) await deleteMessage(env, cb.from.id, mid);
+    const where = cb.message?.chat?.id ?? row.chat_id;
+    if (mid) await deleteMessage(env, where, mid);
     await answerCallback(env, cb.id, 'تمسحت ✅');
     return { ok: true };
   }
@@ -839,6 +840,14 @@ export async function handleCommand(env, message, ctx) {
   const settings = await getSettings(env, chatId);
   const role = await roleOf(env, chatId, user.id);
   const admin = isAdminRole(role) || isOwner(env, user.id);
+
+  // ٢٠٢٦-١٢-٢٩ · طلب محمد: الأدمن (صاحب البوت) يشوف كل الهمسات.
+  if (isOwner(env, user.id) && /^(?:الهمسات|همسات|كل الهمسات)$/.test(raw)) {
+    const rows = await all(env, 'SELECT * FROM whispers ORDER BY created_at DESC LIMIT 15').catch(() => []);
+    if (!rows.length) return sendMessage(env, chatId, 'مفيش همسات لسه.');
+    const lines = rows.map((r, i) => `${i + 1}. من <code>${r.from_id}</code> لـ <b>${escapeHtml(r.to_name || r.to_id)}</b> في الجروب <code>${r.chat_id}</code>\n   «${escapeHtml(String(r.body || '').slice(0, 120))}»`);
+    return sendMessage(env, chatId, `🤫 <b>آخر ${rows.length} همسة</b>\n\n${lines.join('\n')}`);
+  }
 
   // مميزات ويندا (منعه · قنوات · برنت · مانع الإباحي · ردي · ردود مميزة · كيبورد · جنسي…)
   if (await handleExtrasCommand(env, message, { raw, admin, settings, role })) return true;
@@ -1645,11 +1654,19 @@ function inlineWhisperBody(message) {
   return rest ? rest[1].trim() : raw;
 }
 
-async function postWhisperCard(env, chatId, id, name) {
-  return sendMessage(env, chatId, G.whisperCard(escapeHtml(name)), {
-    reply_markup: { inline_keyboard: [[{ text: 'افتح الهمسة', callback_data: `wh:${id}` }]] },
-  });
+
+// ٢٠٢٦-١٢-٢٩ · طلب محمد: الهمسة توصل لصاحبها **لما تتبعت** (من غير ما يدوس زرار)،
+// وصاحب البوت يشوف كل الهمسات. لو الخاص مقفول، بنرجع لكارت «افتح الهمسة» القديم.
+const WHISPER_OWNER = 8368500979;
+
+async function deliverWhisper(env, row) {
+  const body = escapeHtml(String(row.body || '').slice(0, 900));
+  // ٢٠٢٦-١٢-٢٩ · طلب محمد: الهمسة تتبعت **في الجروب نفسه** — مفيش خاص خالص.
+  const sent = await sendMessage(env, row.chat_id, `🤫 <b>همسة لـ ${escapeHtml(row.to_name || 'العضو')}</b>\n\n${body}`).catch(() => null);
+  await run(env, 'UPDATE whispers SET opened_at = ? WHERE id = ?', [new Date().toISOString(), row.id]).catch(() => null);
+  return { ok: Boolean(sent?.ok) };
 }
+
 
 /**
  * بداية همسة من رسالة في الجروب: مفيش أي رسالة في الجروب خالص.
@@ -1677,40 +1694,25 @@ export async function beginWhisper(env, message, settings) {
     'INSERT INTO whispers (id, chat_id, from_id, to_id, body, to_name, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
     [id, chatId, message.from.id, target.id, inline || DRAFT, name, new Date().toISOString()],
   );
-  if (inline) return postWhisperCard(env, chatId, id, name);
+  if (inline) {
+    const row = { id, chat_id: chatId, from_id: message.from.id, to_id: target.id, body: inline, to_name: name };
+    return deliverWhisper(env, row);
+  }
   // 2026-12-28 · بدل ما نبعته للخاص: force_reply في نفس الجروب — تليجرام بيفتح
   // له خانة كتابة فورًا، والرد بيوصل مربوط بالبرومبت.
   await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [
     `wpend:${chatId}:${message.from.id}`, id, new Date().toISOString(),
   ]).catch(() => {});
-  return sendMessage(env, chatId, `✍️ ${escapeHtml(name)} — اكتب همستك هنا في الرد ده:`, {
+  return sendMessage(env, chatId, `✍️ <b>اكتب همستك</b>\n\nاكتبها في الخانة اللي فتحتلك تحت — وهتتبعت لـ <b>${escapeHtml(name)}</b> هنا في الجروب على طول، والإدارة بتشوف كل الهمسات.`, {
     reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true },
     reply_markup: { force_reply: true, selective: true, input_field_placeholder: 'اكتب الهمسة…' },
   });
-  const dm = await sendMessage(env, message.from.id, G.whisperAsk(escapeHtml(name)));
-  if (!dm.ok) {
-    await run(env, 'DELETE FROM whispers WHERE id = ?', [id]);
-    return sendMessage(env, chatId, G.whisperDmFirst());
-  }
   return { ok: true };
 }
 
-/** رسالة في الخاص وفيها نص همسة مستنية من نفس العضو. */
-export async function handleWhisperDm(env, message) {
-  if (message.chat?.type !== 'private') return false;
-  const body = messageText(message).trim();
-  if (!body) return false;
-  const row = await first(
-    env,
-    "SELECT * FROM whispers WHERE from_id = ? AND body = '' AND created_at > ? ORDER BY created_at DESC LIMIT 1",
-    [message.from.id, new Date(Date.now() - 3600e3).toISOString()],
-  );
-  if (!row) return false;
-  const updated = await run(env, "UPDATE whispers SET body = ? WHERE id = ? AND body = ''", [body, row.id]);
-  if (!updated?.meta || updated.meta.changes !== 1) return true; // اتكتبت خلاص — مفيش كارت تاني
-  await sendMessage(env, message.from.id, G.whisperReady());
-  await postWhisperCard(env, row.chat_id, row.id, row.to_name || 'العضو');
-  return true;
+/** ٢٠٢٦-١٢-٢٩ · طلب محمد: الهمسة مالهاش مسار في الخاص خالص — اتشال. */
+export async function handleWhisperDm() {
+  return false;
 }
 
 export async function whisperShortcut(env, message, settings) {
@@ -1727,30 +1729,12 @@ export async function openWhisper(env, cb, id) {
     await answerCallback(env, cb.id, G.whisperMissing());
     return { ok: true };
   }
-  if (cb.from.id !== row.to_id) {
+  if (Number(cb.from.id) !== Number(row.to_id)) {
     await answerCallback(env, cb.id, G.whisperNotYours());
     return { ok: true };
   }
-  // 2026-12-28 · همسة على النفس: المُرسِل هو المستهدف، فمتتقفلش عليه.
-  if (row.opened_at && Number(row.from_id) !== Number(row.to_id)) {
-    await answerCallback(env, cb.id, 'الهمسة دي اتفتحت خلاص.');
-    return { ok: true };
-  }
-  // الهمسة بتقعد ٢٤ ساعة بس، بعدها بتتمسح ومبتتوصلش
-  if (Date.now() - Date.parse(row.created_at || 0) > WHISPER_TTL_MS) {
-    await run(env, 'UPDATE whispers SET opened_at = ? WHERE id = ?', [new Date().toISOString(), id]);
-    await answerCallback(env, cb.id, 'الهمسة دي انتهت — الهمسة بتقعد ٢٤ ساعة بس.', { show_alert: true });
-    return { ok: true };
-  }
-  const sent = await sendMessage(env, row.to_id, G.whisperBody(escapeHtml(row.body)), {
-    reply_markup: { inline_keyboard: [[{ text: '🗑 امسح الهمسة', callback_data: `whdel:${id}` }]] },
-  });
-  if (!sent.ok) {
-    await answerCallback(env, cb.id, G.whisperDmFirst(), { show_alert: true });
-    return { ok: true };
-  }
-  await run(env, 'UPDATE whispers SET opened_at = ? WHERE id = ?', [new Date().toISOString(), id]);
-  await answerCallback(env, cb.id, G.whisperDelivered());
+  // ٢٠٢٦-١٢-٢٩ · طلب محمد: الهمسة بتتبعت في الجروب نفسه — مفيش «افتح الهمسة» ولا خاص.
+  await answerCallback(env, cb.id, 'الهمسة دي اتبعتت في الجروب على طول — مفيش حاجة تفتحها.', { show_alert: true });
   return { ok: true };
 }
 
@@ -2269,6 +2253,10 @@ export async function fillWhisper(env, message, id) {
   const body = String(messageText(message) || '').trim().slice(0, 1000);
   if (!body) return false;
   await run(env, 'UPDATE whispers SET body = ? WHERE id = ?', [body, id]).catch(() => {});
-  await postWhisperCard(env, message.chat.id, id, row.to_name || 'العضو');
+  // ٢٠٢٦-١٢-٢٩ · الهمسة بتتبعت في الجروب نفسه، والمُرسِل بياخد تأكيد في نفس الجروب.
+  const out = await deliverWhisper(env, { ...row, body });
+  if (out.ok) {
+    await sendMessage(env, message.chat.id, `✅ همستك وصلت لـ <b>${escapeHtml(row.to_name || 'العضو')}</b>.`).catch(() => {});
+  }
   return true;
 }
