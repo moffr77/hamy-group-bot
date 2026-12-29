@@ -1615,7 +1615,8 @@ export async function handleCommand(env, message, ctx) {
   }
 
   // 2026-12-29 · محمد: «همس»/«همسة» لوحدها أمر معروف وردّه صفر رسايل في الجروب.
-  if (/^(?:همس|همسه|اهمس|اهمسه)(?:\s|$)/.test(raw)) {
+  // stripWake: «يا بوت همس» نفس الأمر، والنداء بيتشال الأول.
+  if (/^(?:همس|همسه|اهمس|اهمسه)(?:\s|$)/.test(stripWake(raw))) {
     return startWhisper(env, message, settings);
   }
 
@@ -1802,7 +1803,8 @@ const newWhisperId = () => `${Date.now().toString(36)}${Math.random().toString(3
 
 /** نص الهمسة اللي في نفس الرسالة (بعد كلمة التشغيل)، من غير أي حاجة من الرسالة المردود عليها. */
 function inlineWhisperBody(message) {
-  const raw = messageText(message).trim();
+  // 2026-12-29 · «يا بوت همس ازيك» لازم يبقى همسة — النداء بيتشال قبل التحليل.
+  const raw = stripWake(messageText(message)).trim();
   const norm = normalise(raw).replace(/\s+/g, ' ').trim();
   if (['ه', 'همسه', 'همسة', 'اهمس', 'اهمسه'].includes(norm)) return '';
   const rest = raw.match(/^(?:همسة|همسه|اهمس|اهمسه)\s+([\s\S]+)$/);
