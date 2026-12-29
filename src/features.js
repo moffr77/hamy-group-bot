@@ -77,6 +77,7 @@ import { handleKingsCommand } from './kings.js';
 import { handleTitlesCommand } from './titles.js';
 import { handleStarsCommand } from './stars.js';
 import { handleBankCommand } from './economy.js';
+import { handleMemberStats } from './memberstats.js';
 import { handleRulesCommand } from './rules.js';
 import { handleOrdersCommand } from './orders.js';
 import { CONFIRM_FROM, MAX_PURGE, purgeMessages } from './purge.js';
@@ -1545,6 +1546,9 @@ export async function handleCommand(env, message, ctx) {
     }
     return { ok: true };
   }
+
+  // ٢٠٢٦-١٢-٢٩ · أوامر الأعضاء (رسائلي · تفاعلي · احصائياتي · معلوماته · المجموعه · نشاط الجروب · سمعتي · الاختصارات)
+  if (await handleMemberStats(env, message, { raw })) return { ok: true };
 
   if (raw === 'ايدي' || raw === 'معلوماتي') {
     const row = await first(env, 'SELECT points, reputation, warnings FROM members WHERE chat_id = ? AND user_id = ?', [chatId, user.id]);

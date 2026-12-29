@@ -579,3 +579,14 @@ CREATE TABLE IF NOT EXISTS bank_props (
   last_rent TEXT,
   PRIMARY KEY (chat_id, user_id, prop)
 );
+
+CREATE TABLE IF NOT EXISTS msg_daily (
+  chat_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  day     TEXT NOT NULL,
+  hour    INTEGER NOT NULL,
+  n       INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (chat_id, user_id, day, hour)
+);
+
+CREATE INDEX IF NOT EXISTS idx_msg_daily_chat_day ON msg_daily (chat_id, day);

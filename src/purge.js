@@ -3,6 +3,7 @@
 // فالسجل بيحتفظ بالآي دي والوقت بس (مش نص الرسالة) وبيتنضف بعد ٤٨ ساعة.
 import { all, first, run } from './store.js';
 import { deleteMessages } from './tg.js';
+import { cairoDayHour } from './memberstats.js';
 
 export const WINDOW_MS = 48 * 60 * 60 * 1000;
 export const MAX_PURGE = 5000;
@@ -23,11 +24,20 @@ export async function logMessage(env, chatId, messageId, userId, at = new Date()
       [String(chatId), Number(messageId), userId ?? null, body, at],
     ).catch(() => false);
   }
-  return run(
-    env,
-    'INSERT OR REPLACE INTO msg_log (chat_id, message_id, user_id, at) VALUES (?, ?, ?, ?)',
-    [String(chatId), Number(messageId), userId ?? null, at],
-  ).catch(() => false);
+  // ٢٠٢٦-١٢-٢٩ · مع كل رسالة بنزوّد عدّاد اليوم/الساعة (للأوامر: رسائلي · تفاعلي · نشاط الجروب).
+  // بنحاول batch عشان تبقى رحلة واحدة، وإلا كتابتين عاديين.
+  const { day, hour } = cairoDayHour(at);
+  const logStmt = env.DB.prepare('INSERT OR REPLACE INTO msg_log (chat_id, message_id, user_id, at) VALUES (?, ?, ?, ?)').bind(String(chatId), Number(messageId), userId ?? null, at);
+  const dayStmt = userId
+    ? env.DB.prepare('INSERT INTO msg_daily (chat_id, user_id, day, hour, n) VALUES (?, ?, ?, ?, 1) ON CONFLICT(chat_id, user_id, day, hour) DO UPDATE SET n = n + 1').bind(String(chatId), String(userId), day, hour)
+    : null;
+  if (dayStmt && typeof env.DB.batch === 'function') {
+    const batched = await env.DB.batch([logStmt, dayStmt]).then(() => true).catch(() => false);
+    if (batched) return true;
+    // لو الـbatch وقع (جدول العدّاد لسه مش موجود مثلًا): سجل الرسالة لازم يتكتب برضه.
+  }
+  if (dayStmt) await dayStmt.run().catch(() => false);
+  return logStmt.run().then(() => true).catch(() => false);
 }
 
 /** بينضف السجل من اللي عدّى ٤٨ ساعة — مش ممكن مسحه عند تيليجرام أصلًا. */
