@@ -280,3 +280,27 @@ test('الهمسة في الخاص بتشتغل لعضو مش مشترك في ا
   assert.ok(group.length >= 1, 'الهمسة مبعتتش للجروب');
   assert.match(String(group[0].body.text || ''), /همسة|🤫/, 'كارت الهمسة مش ظاهر');
 });
+
+// 2026-12-29 · محمد: «الهمسات تشتغل عند المرسل والمستلم ويكتب في البوت بدون ما يشترك».
+test('المستلم (مش مشترك) يقدر يكتب للبوت في الخاص لو ليه همسة', async () => {
+  const { run } = await import('../src/store.js');
+  const { env, calls, chat } = await scene({ subscribers: [] });
+  await run(
+    env,
+    'INSERT INTO whispers (id, chat_id, from_id, to_id, body, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    ['w-2', String(chat), MEMBER, 555, 'همسة', new Date().toISOString()],
+  );
+  const b = calls.length;
+  await handleUpdate(env, msg(555, 555, 'شكرا على الهمسة', { chatType: 'private' }));
+  const said = texts(calls.slice(b), 555).join(' | ');
+  assert.doesNotMatch(said, /اشترك/, 'المستلم اتقفل عليه بسبب الاشتراك');
+  const { whisperGateExempt } = await import('../src/features.js');
+  assert.equal(await whisperGateExempt(env, 555), true, 'المستلم مش معفي من البوابة');
+});
+
+test('اللي ملوش همسة لسه بيتقفل في الخاص', async () => {
+  const { env, calls } = await scene({ subscribers: [] });
+  const b = calls.length;
+  await handleUpdate(env, msg(999, 999, 'عايز ألعب', { chatType: 'private' }));
+  assert.match(texts(calls.slice(b), 999).join(' | '), /اشترك|القناة/, 'البوابة بقت مفتوحة للكل');
+});

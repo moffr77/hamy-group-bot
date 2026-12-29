@@ -25,7 +25,7 @@ import { handleGroupHumor } from './ai.js';
 import { handleBotRequest } from './requests.js';
 import { isQuizAnswer } from './autoquiz.js';
 import { addGateChannelSmart, getGate, isSubscribed, looksLikeBotUse, markChannelSeen, recheckGate, sendGate } from './subgate.js';
-import { openPage, openSurah, openSurahAudio, sendAyahOfDay, handleWhisperDm } from './features.js';
+import { openPage, openSurah, openSurahAudio, sendAyahOfDay, handleWhisperDm, whisperGateExempt } from './features.js';
 import { MINI_HTML, handleAppApi } from './miniapp.js';
 import { surahKeyboard, menuText, surahNumberOnPage } from './quran.js';
 import { autoPromoteOwner } from './admins.js';
@@ -372,8 +372,9 @@ async function handleUpdateInner(env, update, ctx = null) {
       // 2026-12-29 · محمد: الهمسة لازم تكمل في الخاص حتى لو العضو مش مشترك في القناة.
       // مسار الهمسة بيتفحص قبل بوابة الاشتراك، وبيرجع false لأي رسالة تانية.
       if (await handleWhisperDm(env, message)) return { ok: true };
-      // البوابة في الخاص بس: محدش يستخدم البوت في الخاص غير لما يخش القنوات.
-      if (message.from.id !== Number(env.OWNER_ID || 0)) {
+      // البوابة في الخاص بس: محدش يستخدم البوت في الخاص غير لما يخش القنوات —
+      // ما عدا اللي ليه همسة (بيبعت أو بيستقبل) أو توكن همسة معلّق.
+      if (message.from.id !== Number(env.OWNER_ID || 0) && !(await whisperGateExempt(env, message.from.id))) {
         const sub = await isSubscribed(env, message.from.id);
         if (sub.gate && !sub.ok) {
           await sendGate(env, message.chat.id, message.from.id, sub);

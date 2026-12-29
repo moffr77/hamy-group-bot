@@ -2081,6 +2081,25 @@ export async function handleWhisperDm(env, message) {
   return true;
 }
 
+/**
+ * 2026-12-29 · محمد: «الهمسات تشتغل عند المرسل والمستلم ويكتب في البوت بدون ما يشترك».
+ * اللي ليه همسة (بيبعت أو بيستقبل) أو ليه توكن همسة معلّق، بيعدّي بوابة الاشتراك
+ * في الخاص — الهمسة مش مكانها تتقفل.
+ */
+export async function whisperGateExempt(env, userId) {
+  const uid = Number(userId);
+  if (!Number.isFinite(uid) || uid <= 0) return false;
+  const pend = await first(env, 'SELECT value FROM state WHERE key = ?', [`wtokpend:${uid}`]).catch(() => null);
+  if (pend?.value) return true;
+  const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const row = await first(
+    env,
+    'SELECT 1 AS x FROM whispers WHERE (from_id = ? OR to_id = ?) AND created_at > ? LIMIT 1',
+    [uid, uid, cutoff],
+  ).catch(() => null);
+  return Boolean(row);
+}
+
 /** JSON آمن — أي قيمة بايظة بترجع null بدل ما ترمي. */
 function safeJson(v) {
   try { return JSON.parse(String(v)); } catch { return null; }
