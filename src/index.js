@@ -912,6 +912,23 @@ export default {
         return new Response(JSON.stringify({ chats: out }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-29 · محمد: «في طريقة نمسح أقدم من ٤٨ ساعة؟» — بنجرّب على جروب الاختبار
+      // ونسجّل رد تيليجرام الحرفي. مقفول على جروب الاختبار بس.
+      if (url.searchParams.get('del')) {
+        const TEST_CHAT = '-1005903404886';
+        const [chatArg, midArg] = String(url.searchParams.get('del')).split(':');
+        if (String(chatArg) !== TEST_CHAT) return new Response(JSON.stringify({ ok: false, error: 'only_test_chat' }), { status: 403, headers: { 'content-type': 'application/json' } });
+        const res = await call(env, 'deleteMessage', { chat_id: Number(chatArg), message_id: Number(midArg) }).catch((e) => ({ ok: false, error: String(e).slice(0, 120) }));
+        return new Response(JSON.stringify({ chat: chatArg, message_id: Number(midArg), api: res }), { headers: { 'content-type': 'application/json' } });
+      }
+
+      // 2026-12-29 · حقوق البوت نفسه في الجروب (is_admin + كل can_*).
+      if (url.searchParams.get('member')) {
+        const [chatArg, uidArg] = String(url.searchParams.get('member')).split(':');
+        const res = await call(env, 'getChatMember', { chat_id: chatArg, user_id: Number(uidArg || 0) }).catch((e) => ({ ok: false, error: String(e).slice(0, 120) }));
+        return new Response(JSON.stringify({ chat: chatArg, user: uidArg || 'self', api: res }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-29 · تشخيص: نبدأ علم دولة محددة في جروب الاختبار (اختبار الإجابات بالظبط).
       if (url.searchParams.get('flag')) {
         const TEST_CHAT = '-1005903404886';
