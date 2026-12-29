@@ -96,6 +96,7 @@ import { handleMillionCommand, millionCallback } from './million.js';
 import { handleStudy, studyCallback } from './study.js';
 import { groupsTop, handleKhatma, khatmaCallback } from './khatma.js';
 import { handleTasbeeh, tasbeehCallback } from './tasbeeh.js';
+import { handleRadio } from './radio.js';
 import { card as themed, btn, backRow, pairs } from './theme.js';
 import {
   LOCK_LABELS,
@@ -1598,6 +1599,7 @@ export async function handleCommand(env, message, ctx) {
   if (await handleStudy(env, message, { raw })) return { ok: true };
   if (await handleKhatma(env, message, { raw })) return { ok: true };
   if (await handleTasbeeh(env, message, { raw })) return { ok: true };
+  if (await handleRadio(env, message, { raw })) return { ok: true };
   // توب الجروبات: ترتيب الجروبات بمجموع نقاط أعضائها.
   if (['توب الجروبات', 'توب الجروبات العام', 'ترتيب الجروبات'].includes(raw)) return groupsTop(env, message);
 

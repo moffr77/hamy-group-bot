@@ -934,6 +934,8 @@ export default {
       ctx.waitUntil(cronTask(env, 'million_timeout', import('./million.js').then((m) => m.sweepMillion(env))));
       // جلسات المذاكرة: البوت بينادي لما الوقت يخلص.
       ctx.waitUntil(cronTask(env, 'study', import('./study.js').then((m) => m.studyTick(env))));
+      // إذاعة القرآن: دفعة آيات كل دقيقة.
+      ctx.waitUntil(cronTask(env, 'radio', import('./radio.js').then((m) => m.radioTick(env))));
       ctx.waitUntil(cronTask(env, 'audio', pollAudioJobs(env)));
       if (!paused) {
         ctx.waitUntil(cronTask(env, 'posts', import('./publish.js').then((m) => m.sendDue(env))));

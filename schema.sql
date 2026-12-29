@@ -682,3 +682,10 @@ CREATE TABLE IF NOT EXISTS tasbeeh (
   at      TEXT NOT NULL,
   PRIMARY KEY (chat_id, user_id, kind)
 );
+
+CREATE TABLE IF NOT EXISTS radio (
+  chat_id TEXT PRIMARY KEY,
+  surah   INTEGER NOT NULL DEFAULT 1,
+  ayah    INTEGER NOT NULL DEFAULT 1,
+  at      TEXT NOT NULL
+);

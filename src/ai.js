@@ -1054,7 +1054,7 @@ const LIGHT = [
 ];
 
 const HUMOR = [
-  { words: ['ايه', 'إيه', 'ايه دا', 'ايه ده', 'ايه يا عم'], replies: ['خدتك عليه 😂', 'إيه إيه، اسمك إيه؟ 😂', 'إيه اللي واقع منك؟ 😂'] },
+  { words: ['ايه', 'إيه', 'ايه دا', 'ايه ده', 'ايه يا عم'], replies: ['خدتك عليه 😂', 'إيه اللي واقع منك؟ 😂', 'ايه يا عم، قولي إيه الحكاية 😂'] },
   { words: ['احا', 'احه', 'اوبا', 'يا نهار', 'يا ساتر', 'لا حول'], replies: ['فنس وافتحها 😂', 'يا نهار، إيه اللي حصل؟ 😂', 'احا احا، اهدى يا عم 😂'] },
   { words: ['فيه ايه', 'في ايه', 'فيه إيه'], replies: ['فيه محشي، تغرف ولا تحشي؟ 😂', 'فيه كوارع، تغرف ولا تحشي؟ 😂'] },
   { words: ['هههه', 'ههههه', 'هههههه', 'خخخ'], replies: ['ههههه، إيه الضحكة الحلوة دي 😂', 'بتضحك على إيه؟ قولي أضحك معاك 😂'] },
@@ -1604,7 +1604,22 @@ export function refBlock(rows, question, now = Date.now()) {
 }
 
 /** رد كامل على سؤال: typing، ثم رد، ولو التأخير زاد رسالة «سيبني أفكر». */
-export async function answerQuestion(env, message, question, { context = '' } = {}) {
+export /** سطر إحصاءات العضو: النقط الكلية · الترتيب · عدد الجروبات. */
+async function memberStatsLine(env, userId) {
+  const id = Number(userId || 0);
+  if (!id) return '';
+  const mine = await first(env, 'SELECT COALESCE(SUM(points),0) AS pts, COUNT(*) AS groups FROM members WHERE user_id = ?', [id]).catch(() => null);
+  if (!mine) return '';
+  const total = Number(mine.pts || 0);
+  const groups = Number(mine.groups || 0);
+  const better = await first(env, 'SELECT COUNT(*) AS n FROM (SELECT user_id, SUM(points) AS t FROM members GROUP BY user_id) WHERE t > ?', [total]).catch(() => null);
+  const rank = Number(better?.n || 0) + 1;
+  const owner = String(id) === String(primaryOwnerId(env)) ? ' · صاحب البوت' : '';
+  if (!groups) return `لسه مفيش نشاط مسجل${owner}`;
+  return `${ar(total)} نقطه · ترتيبه #${ar(rank)} على البوت · في ${ar(groups)} جروب${owner}`;
+}
+
+async function answerQuestion(env, message, question, { context = '' } = {}) {
   const user = message.from || {};
   const chatId = message.chat.id;
 
@@ -1661,6 +1676,10 @@ export async function answerQuestion(env, message, question, { context = '' } = 
     const uname = user.username ? `يوزره @${user.username}` : 'مفيش يوزرنيم';
     ctxParts.push(`المتحدث الحالي: ${user.first_name || 'محمد'} — ${uname} — ده صاحب البوت. سلّم عليه باسمه.`);
   }
+  // 2026-12-29 · طلب محمد: أي رد محادثي لازم يبقى عارف مين اللي بيكلمه (اسم · نقط · ترتيب)
+  // وممنوع يسأله عن اسمه — الاسم موجود في الداتابيز.
+  const stats = await memberStatsLine(env, user.id).catch(() => '');
+  if (stats) ctxParts.push(`المتحدث الحالي: ${user.first_name || 'عضو'} — ${stats}. متسألوش عن اسمه أبدًا، نادِه باسمه.`);
   if (refsBlock.text) ctxParts.push(refsBlock.text);
   // ٢٠٢٦-١٢-٢٨ · حقائق العضو كمان للخاص بس: في الجروب كانت بتتكرر في كل رد.
   // ٢٠٢٩-١٢-٢٩ · isGroup لازم تتعرف قبل أول استخدام ليها، وإلا كل رد لعضو عنده بروفايل بيقع.
