@@ -693,6 +693,14 @@ export default {
       const saved = await first(env, "SELECT value FROM config WHERE key = 'diag:key'").catch(() => null);
       const key = String(saved?.value || '');
       if (!key || url.searchParams.get('key') !== key) return new Response('forbidden', { status: 403 });
+
+      // ٢٠٢٦-١٢-٢٩ · لينك دعوة للجروب (بمفتاح diag) — للتأكيد من غير متصفح.
+      if (url.searchParams.get('tg') === 'invite') {
+        const c = url.searchParams.get('chat') || '';
+        if (!c) return Response.json({ ok: false, error: 'chat مطلوب' }, { status: 400 });
+        const r = await call(env, 'exportChatInviteLink', { chat_id: c });
+        return Response.json({ ok: Boolean(r.ok), link: r.ok ? r.result : null, error: r.error || null });
+      }
       const me = await getMe(env);
       const chat = url.searchParams.get('chat');
       let member = null;
