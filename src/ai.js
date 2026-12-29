@@ -123,7 +123,7 @@ export async function probeModel(env, { text, provider } = {}) {
     if (!caller) continue;
     const res = await caller(env, messages).catch((e) => ({ ok: false, error: String(e).slice(0, 60) }));
     if (res?.ok && String(res.text || '').trim()) {
-      return { ok: true, text: String(res.text).trim(), provider: name, error: null, tried };
+      return { ok: true, text: String(res.text).trim(), provider: name, model: res.model || null, error: null, tried };
     }
     last = `${name}:${res?.error || 'empty'}`;
     tried.push(last);
@@ -602,6 +602,9 @@ async function callGemini(env, messages, opts = {}) {
     );
     if (!res.ok) {
       last = `gemini_${res.status}`;
+      // ٢٠٢٦-١٢-٢٩ · 404 = الموديل مش موجود خالص، فمفيش فايدة نجرّبه بكل مفتاح.
+      // بنكسر حلقة المفاتيح ونروح للموديل اللي بعده على طول (وفر وقت رد).
+      if (res.status === 404) break;
       // 429 = كوتة المفتاح خلصت: علّمه لبكرة وروح على اللي بعده
       // ٢٠٢٦-١٢-٢٩ · 429 = حد في الدقيقة غالبًا، مش كوتة يوم. بنعمل تهدئة دقيقة ونفضل نجرّبه.
       // كوتة اليوم الحقيقية بتيجي 403 أو برسالة فيها per day / daily limit.
@@ -617,7 +620,7 @@ async function callGemini(env, messages, opts = {}) {
     const raw = body?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
     // لو لسه فيه أثر تفكير، بناخد آخر سطر نضيف عربي
     const text = cleanModelText(raw);
-    if (text) return { ok: true, text };
+    if (text) return { ok: true, text, model };
     last = 'gemini_empty';
   } catch (e) {
     last = 'gemini_failed';
