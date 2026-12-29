@@ -102,7 +102,17 @@ export async function sendPhoto(env, chat_id, photo, caption, reply_markup) {
   } catch {
     return { ok: false, error: 'bad_json' };
   }
-  if (body.ok) return body;
+  if (body.ok) {
+    // 2026-12-29 · سجل رسايل البوت: sendPhoto مش بيمر على call() فكانت الكروت بتفلت من «مسح رسايلي».
+    const cid = body.result?.chat?.id;
+    if (Number(cid) < 0 && body.result?.message_id) {
+      try {
+        const { logBotMessage } = await import('./botlog.js');
+        await logBotMessage(env, cid, body.result.message_id, String(body.result.caption || caption || ''));
+      } catch { /* السجل مش حرج */ }
+    }
+    return body;
+  }
   return { ok: false, error: body.description || 'unknown', code: body.error_code };
 }
 
