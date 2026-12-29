@@ -22,3 +22,11 @@ test('capWords: بيقص عند آخر جملة كاملة', () => {
 test('سطر المراجع لوحده = نص فاضي (المسار لازم يحط fallback)', () => {
   assert.equal(stripRefs('[[REF: none]]').trim(), '');
 });
+
+test('سؤال الهوية مش هزار جاهز', async () => {
+  const { localBrain } = await import('../src/ai.js');
+  for (const q of ['انت مين', 'مين انت']) {
+    const out = localBrain(q);
+    assert.ok(!out || !/هزر|مزح|بضحك/.test(out), `«${q}» رجع هزار: ${out}`);
+  }
+});
