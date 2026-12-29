@@ -104,12 +104,23 @@ async function groupTitle(env, chatId) {
 }
 
 export async function standings(env, day = dayKey(), limit = 10) {
-  const rows = await q(env, 'SELECT chat_id, score, players FROM cup_scores WHERE day = ? ORDER BY score DESC, players DESC LIMIT ?', [day, limit]);
-  const out = [];
-  for (const row of rows) {
-    out.push({ chatId: row.chat_id, score: Number(row.score) || 0, players: Number(row.players) || 0, title: await groupTitle(env, row.chat_id) });
-  }
-  return out;
+  // 2026-12-29 · استعلام واحد بدل ١ + N: اسم الجروب بييجي مع الترتيب في نفس الاستعلام.
+  const rows = await q(
+    env,
+    `SELECT c.chat_id, c.score, c.players, g.title
+       FROM cup_scores c
+       LEFT JOIN groups g ON CAST(g.chat_id AS TEXT) = CAST(c.chat_id AS TEXT)
+      WHERE c.day = ?
+      ORDER BY c.score DESC, c.players DESC
+      LIMIT ?`,
+    [day, limit],
+  );
+  return rows.map((row) => ({
+    chatId: row.chat_id,
+    score: Number(row.score) || 0,
+    players: Number(row.players) || 0,
+    title: row.title || String(row.chat_id),
+  }));
 }
 
 async function finishCup(env, chatId, day) {
@@ -173,7 +184,8 @@ export async function cupAnswer(env, cq) {
     await w(env, 'UPDATE cup_scores SET score = score + 1 WHERE day = ? AND chat_id = ?', [day, String(chatId)]);
     await addPoints(env, chatId, cq.from.id, 2).catch(() => {});
   }
-  await answerCallback(env, cq.id, correct ? '✅ صح!' : '❌ غلط');
+  // 2026-12-29 · التوست بيقول النتيجة كاملة مش كلمة واحدة.
+  await answerCallback(env, cq.id, correct ? '✅ صح! +٢ نقط لجروبك' : '❌ غلط — السؤال لسه مفتوح لباقي الجروب');
 
   // غلط: السؤال بيفضل مفتوح لباقي الجروب (العضو نفسه مبيجاوبش تاني).
   // لو ٨ غلط، بنكشف الصح ونكمّل عشان السؤال ما يعلّقش الجروب.
@@ -262,7 +274,7 @@ export async function handleCupCommand(env, message, ctx) {
   const lines = ['🏆 <b>كاس الجروبات الليلي</b>', `<i>أسئلة الليلة ${ar(CUP_QUESTIONS)} — تبدأ ${ar(CUP_HOUR)} بالليل</i>`, RULE];
   if (mine) lines.push(`جروبكم: ${ar(Number(mine.score) || 0)} نقطة · ${ar(Number(mine.players) || 0)} لاعب`);
   if (table.length) {
-    lines.push('<b>ترتيب الجروبات</b>');
+    lines.push(`<b>ترتيب الجروبات</b> · ${ar(table.length)} جروب مشارك`);
     for (let i = 0; i < Math.min(5, table.length); i += 1) {
       lines.push(`${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${ar(i + 1)}.`} ${escapeHtml(table[i].title)} — ${ar(table[i].score)}`);
     }
