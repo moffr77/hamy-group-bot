@@ -595,13 +595,17 @@ async function callGemini(env, messages, opts = {}) {
         thinkingConfig: { thinkingBudget: 0 },
       },
     };
-    const post = (body) =>
-      fetch(url, {
+    // كل محاولة ليها مهلتها: مهلة واحدة مشتركة كانت بتخلي المحاولة التانية
+    // تاكل وقت الأولى والتالتة تتقطع، فالموديل يبان فاشل وهو سليم.
+    const post = (body) => {
+      const at = timeoutSignal(4500);
+      return fetch(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
-        signal: t.signal,
-      });
+        signal: at.signal,
+      }).finally(() => at.done());
+    };
     let res = await post(payload);
     // ٢٠٢٦-١٢-٢٩ · gemma-4 بترفض thinkingConfig بـ400. بنعيد الطلب من غيره
     // بدل ما نرمي الموديل اللي حصته ١٤٤٠٠ في اليوم.
