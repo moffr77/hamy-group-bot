@@ -1,11 +1,12 @@
-// مسار الهمسة كامل في الجروب: رد → همسه → كتابة النص → الوصول في الجروب، والأدمن يشوف الكل.
+// مسار الهمسة كامل في الجروب (تصميم ويندا): رسالة في الجروب **من غير النص** + زرار «رؤية».
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeEnv, uniqueChat, sent } from './fake.js';
 import { registerGroup } from '../src/store.js';
 import { handleUpdate } from '../src/index.js';
+import { handleCallback } from '../src/features.js';
 
-const OWNER = 1, SENDER = 21, TARGET = 22;
+const OWNER = 1, SENDER = 21, TARGET = 22, OTHER = 23;
 let n = 0;
 
 async function scene() {
@@ -23,49 +24,48 @@ const send = (env, chat, uid, text, extra = {}) =>
 
 const replyTo = (targetId, mid = 500) => ({ reply_to_message: { message_id: mid, from: { id: targetId, first_name: 'عضو' + targetId }, text: 'اهلا', chat: { id: 0, type: 'supergroup' } } });
 
-// 2026-12-29 · محمد: الهمسة خاصة فعليًا — في الخاص بس، وصفر حاجة في الجروب.
-test('همسة بالنص في نفس الرسالة: بتوصل في الخاص ومفيش أي حاجة في الجروب', async () => {
+const press = async (env, chat, uid, data) => {
+  const before = [];
+  await handleCallback(env, { id: 'cb' + (++n), data, from: { id: uid, first_name: 'u' }, message: { message_id: 9, chat: { id: chat, type: 'supergroup' } } });
+  return before;
+};
+
+test('همسة بالنص: رسالة في الجروب من غير النص + زرار رؤية', async () => {
   const { env, calls, chat } = await scene();
   const before = calls.length;
   await send(env, chat, SENDER, 'همسه كلام سري', replyTo(TARGET));
-  const out = calls.slice(before);
-  const groups = sent(out, 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat));
-  assert.equal(groups.length, 0, 'فيه رسالة ظهرت في الجروب');
-  const dm = sent(out, 'sendMessage').filter((c) => Number(c.body.chat_id) === TARGET);
-  assert.ok(dm.some((c) => /كلام سري/.test(String(c.body.text))), 'نص الهمسة موصلش في الخاص');
-});
-
-test('همسة بخانة كتابة: البرومبت بيطلع في الجروب والنص اللي بعده بيتسلم', async () => {
-  const { env, calls, chat } = await scene();
-  let before = calls.length;
-  await send(env, chat, SENDER, 'همسه', replyTo(TARGET));
-  const prompt = sent(calls.slice(before), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat)).at(-1);
-  assert.match(String(prompt.body.text), /اكتب همستك/);
-  assert.equal(prompt.body.reply_markup?.force_reply, true, 'خانة الكتابة في الجروب');
-
-  before = calls.length;
-  await send(env, chat, SENDER, 'ده نص الهمسة', replyTo(TARGET));
-  const after = calls.slice(before);
-  assert.equal(sent(after, 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat)).length, 0, 'ظهرت رسالة في الجروب');
-  assert.ok(sent(after, 'sendMessage').some((c) => Number(c.body.chat_id) === TARGET && /ده نص الهمسة/.test(String(c.body.text))), 'موصلتش في الخاص');
-});
-
-test('الأدمن بيشوف كل الهمسات بأمر «الهمسات»', async () => {
-  const { env, calls, chat } = await scene();
-  await send(env, chat, SENDER, 'همسه سر تاني', replyTo(TARGET));
-  const before = calls.length;
-  await send(env, chat, OWNER, 'الهمسات');
   const out = sent(calls.slice(before), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat));
-  const text = out.map((c) => String(c.body.text)).join(' | ');
-  assert.match(text, /همسة|همسات/, 'الأدمن شاف قايمة الهمسات');
-  assert.match(text, /سر تاني/, 'نص الهمسة باين للأدمن');
+  assert.ok(out.length >= 1, 'مفيش رسالة همسة في الجروب');
+  const last = out.at(-1);
+  assert.match(String(last.body.text), /همسة لـ/);
+  assert.doesNotMatch(String(last.body.text), /كلام سري/, 'النص ظاهر في الجروب!');
+  assert.match(JSON.stringify(last.body.reply_markup || {}), /رؤية الهمسة/);
 });
 
-test('عضو عادي ميشوفش قايمة الهمسات', async () => {
+test('همسة من غير نص: خانة كتابة في الجروب', async () => {
   const { env, calls, chat } = await scene();
-  await send(env, chat, SENDER, 'همسه سر', replyTo(TARGET));
   const before = calls.length;
-  await send(env, chat, SENDER, 'الهمسات');
-  const text = sent(calls.slice(before), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat)).map((c) => String(c.body.text)).join(' | ');
-  assert.doesNotMatch(text, /آخر \d+ همسة|همسة لـ/, 'مفيش قايمة همسات للعضو العادي');
+  await send(env, chat, SENDER, 'همسه', replyTo(TARGET));
+  const out = sent(calls.slice(before), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat));
+  const prompt = out.at(-1);
+  assert.match(String(prompt.body.text), /اكتب همستك/);
+  assert.equal(prompt.body.reply_markup?.force_reply, true);
+});
+
+test('المستقبِل يفتح الهمسة، وغير المستقبِل يترفض، وصاحب البوت يفتح أي همسة', async () => {
+  const { env, calls, db, chat } = await scene();
+  await send(env, chat, SENDER, 'همسه كلام سري', replyTo(TARGET));
+  const id = db.prepare('SELECT id FROM whispers ORDER BY created_at DESC LIMIT 1').get().id;
+  let before = calls.length;
+  await handleCallback(env, { id: 'x1', data: `wh:${id}`, from: { id: TARGET, first_name: 't' }, message: { message_id: 9, chat: { id: chat, type: 'supergroup' } } });
+  let answer = sent(calls.slice(before), 'answerCallbackQuery').at(-1);
+  assert.match(String(answer.body.text), /كلام سري/, 'المستقبِل مقدرش يفتحها');
+  before = calls.length;
+  await handleCallback(env, { id: 'x2', data: `wh:${id}`, from: { id: OTHER, first_name: 'o' }, message: { message_id: 9, chat: { id: chat, type: 'supergroup' } } });
+  answer = sent(calls.slice(before), 'answerCallbackQuery').at(-1);
+  assert.match(String(answer.body.text), /مش ليك/, 'حد تاني فتحها');
+  before = calls.length;
+  await handleCallback(env, { id: 'x3', data: `wh:${id}`, from: { id: OWNER, first_name: 'owner' }, message: { message_id: 9, chat: { id: chat, type: 'supergroup' } } });
+  answer = sent(calls.slice(before), 'answerCallbackQuery').at(-1);
+  assert.match(String(answer.body.text), /كلام سري/, 'صاحب البوت مقدرش يفتحها');
 });

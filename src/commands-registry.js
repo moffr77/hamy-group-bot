@@ -1,0 +1,82 @@
+// 2026-12-29 · سجل الأوامر: مصدر واحد للحقيقة (طلب محمد).
+// الأمر بيتنفّذ بس لو الرسالة **تبدأ بيه** (أو تكون هي الأمر)، أو الرسالة رد على البوت،
+// أو فيها منشن. أي أمر جوه جملة عادية ⇒ سكوت.
+//
+// trailing: هل الأمر بيقبل كلام/أرقام بعده؟ (اقرا لي · ابحث · كويز · تصويت … = yes)
+// kind: game | admin | general
+
+const G = 'general';
+const A = 'admin';
+const M = 'game';
+
+/** [النص, النوع, هل بيقبل كلام بعده] */
+export const COMMAND_ROWS = [
+  // ——— عام
+  ['القايمه', G, false], ['الالعاب', G, false], ['مينفعش', G, false], ['اوامر الجروب', G, false],
+  ['قايمه الاوامر', G, false], ['توب', G, false], ['توب الفلوس', G, false], ['توب الجروبات', G, false],
+  ['توب المذاكره', G, false], ['فلوسي', G, false], ['راتب', G, false], ['ممتلكاتي', G, false],
+  ['تحويل', G, true], ['بقشيش', G, true], ['شيك', G, true], ['الهمسات', G, false],
+  ['تسبيح', G, false], ['اذاعه القران', G, true], ['وقف الاذاعه', G, false],
+  ['ذاكرتك', G, false], ['ذاكرتي', G, false], ['اللي فاكره', G, false], ['امسح ذاكرتك', G, false],
+  ['اسمي ايه', G, false], ['مذاكرتي', G, false], ['نقاطي', G, false], ['مستواي', G, false], ['كيبورد', G, true], ['اقرا لي', G, true], ['ابحث', G, true],
+  ['تصويت', G, true], ['كويز', G, true], ['استفتاء', G, true],
+
+  // ——— ألعاب
+  ['كلمه اليوم', M, false], ['المشنقه', M, true], ['فزوره', M, false], ['لغز', M, false],
+  ['معاني', M, false], ['التشابه', M, false], ['دين', M, false], ['مشاهير', M, false],
+  ['المربعات', M, true], ['سلم وتعبان', M, false], ['المليون', M, false], ['تحدي المعلومات', M, false],
+  ['صح ولا غلط', M, false], ['لو خيروك', M, false], ['ذاكر', M, true], ['الختمه', M, false],
+  ['خد', M, false], ['خلصت', M, false],
+
+  // ——— إدارة
+  ['طرد', A, true], ['الطرد', A, true], ['حظر', A, true], ['كتم', A, true], ['انذار', A, true],
+  ['مسح', A, true], ['مسح رسايلي', A, false], ['تثبيت', A, true], ['تاك', A, false], ['تاج للكل', A, false],
+  ['تاك للكل', A, false], ['تقرير', A, false], ['كارت', A, true], ['عضو', A, true],
+  ['حمايه جاهزه', A, false], ['التكرار', A, false], ['الاعدادات', A, false], ['ضبط', A, false],
+  ['ترحيب', A, false], ['نقاط', A, true], ['المكتومين', A, false], ['التحذيرات', A, true],
+  ['قوانين', A, false], ['الغاء الكتم', A, true], ['الغاء كتم', A, true], ['فك الكتم', A, true],
+  ['الغاء الحظر', A, true], ['فك الحظر', A, true],
+];
+
+export const REGISTRY = new Map(COMMAND_ROWS.map(([text, kind, trailing]) => [text, { text, kind, trailing }]));
+
+/** أول كلمة في النص (بعد التطبيع) لو هي أمر مسجّل. */
+export function commandAtStart(tokens) {
+  if (!tokens.length) return null;
+  const first = tokens[0];
+  const one = REGISTRY.get(first);
+  if (one) return one;
+  // أوامر من كلمتين: «كلمه اليوم» · «توب الفلوس» · «ذاكر 50»…
+  const two = tokens.length > 1 ? REGISTRY.get(`${first} ${tokens[1]}`) : null;
+  return two || null;
+}
+
+/** هل فيه أمر مسجّل ظاهر في وسط الجملة (مش في البداية)؟ */
+export function commandInMiddle(tokens) {
+  if (tokens.length < 2) return null;
+  for (let i = 1; i < tokens.length; i += 1) {
+    const one = REGISTRY.get(tokens[i]);
+    if (one) return one;
+    if (i + 1 < tokens.length) {
+      const two = REGISTRY.get(`${tokens[i]} ${tokens[i + 1]}`);
+      if (two) return two;
+    }
+  }
+  return null;
+}
+
+/**
+ * القرار: هل نكمّل تنفيذ الأمر؟
+ * aimed = منشن أو رد على رسالة البوت (بيتحدد عند المستدعي).
+ */
+export function commandAllowed(tokens, aimed) {
+  if (aimed) return true;
+  const start = commandAtStart(tokens);
+  if (start) {
+    if (start.trailing) return true;
+    // أمر مبياخدش كلام بعده: لازم تكون الرسالة هي الأمر نفسه (بعد شيل علامات الترقيم).
+    return tokens.length <= 2 && !REGISTRY.get(tokens.slice(2).join(' '));
+  }
+  // مفيش أمر في البداية: لو فيه أمر جوه الجملة ⇒ سكوت.
+  return !commandInMiddle(tokens);
+}

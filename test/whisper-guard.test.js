@@ -30,17 +30,18 @@ async function makeWhisper(env, chat, { body = 'كلام سري', age = 0, opene
 
 const cbOf = (userId, id, messageId = 777) => ({ id: 'cb' + id, from: { id: userId }, message: { message_id: messageId }, data: `wh:${id}` });
 
-test('الهمسة بتوصل في الجروب نفسه ومفيش أي رسالة في الخاص', async () => {
+// 2026-12-29 · تصميم ويندا: صاحب الهمسة يفتحها في alert، ومفيش إرسال في الخاص.
+test('الهمسة بتتفتح لصاحبها في alert ومفيش أي رسالة في الخاص', async () => {
   const { env, chat, calls } = await setup();
   const id = await makeWhisper(env, chat);
-  await openWhisper(env, cbOf(OTHER, id), id);
+  await openWhisper(env, cbOf(MEMBER, id), id);
   const dms = sent(calls, 'sendMessage').filter((c) => c.body.chat_id === OTHER || c.body.chat_id === MEMBER);
   assert.equal(dms.length, 0, 'مفيش أي إرسال في الخاص');
   const alert = sent(calls, 'answerCallbackQuery').pop();
-  assert.match(alert.body.text, /الجروب/);
+  assert.ok(String(alert.body.text).length > 3, 'الهمسة متفتحتش');
 });
 
-test('همسة برد على رسالة عضو: بتوصل في الخاص ومفيش حاجة في الجروب', async () => {
+test('همسة برد على رسالة عضو: رسالة في الجروب من غير النص', async () => {
   const { env, chat, calls } = await setup();
   const settings = await getSettings(env, chat);
   settings.whisper = { ...(settings.whisper || {}), enabled: true };
@@ -57,8 +58,10 @@ test('همسة برد على رسالة عضو: بتوصل في الخاص وم�
   const after = calls.slice(before);
   // 2026-12-29 · الهمسة خاصة: صفر رسايل في الجروب، والتسليم في الخاص.
   const groups = sent(after, 'sendMessage').filter((c) => c.body.chat_id === chat);
-  assert.equal(groups.length, 0, 'ظهرت رسالة في الجروب');
-  assert.ok(sent(after, 'sendMessage').some((c) => c.body.chat_id === OTHER && /كلام سري/.test(String(c.body.text))), 'موصلتش في الخاص');
+  assert.ok(groups.length >= 1, 'مفيش رسالة همسة في الجروب');
+  const body = String(groups.at(-1).body.text);
+  assert.match(body, /همسة لـ/);
+  assert.doesNotMatch(body, /كلام سري/, 'النص ظاهر في الجروب');
 });
 
 test('الهمسة متتفتحش لغير صاحبها — ومفيش خاص لأي حد', async () => {

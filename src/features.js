@@ -899,11 +899,13 @@ export async function handleCommand(env, message, ctx) {
     const said = String(messageText(message) || '').trim();
     const words = said.split(/\s+/).filter(Boolean).length;
     const aimed = /@[A-Za-z0-9_]*bot\b/i.test(said) || Boolean(message.reply_to_message?.from?.is_bot);
-    // 2026-12-29 · كلمات الذاكرة/التقرير جوه جملة عادية مش أمر («ذاكرتك حلوه»).
-    const MEM_LIKE = ['ذاكرتك', 'ذاكرتي', 'اللي فاكره', 'تقرير', 'نقاطك', 'نقاطي'];
-    const tokens = normalise(said).split(/\s+/).filter(Boolean);
-    const embedded = tokens.slice(1).some((t) => MEM_LIKE.includes(t.replace(/[!؟?.,،]/g, '')));
-    if (!aimed && words > 1 && embedded) return false;
+    // 2026-12-29 · سجل الأوامر: الأمر لازم يبدأ الرسالة (أو تكون هي الرسالة).
+    const { commandAllowed } = await import('./commands-registry.js');
+    let tokens = normalise(said).split(/\s+/).map((t) => t.replace(/[!؟?.,،؛;:…]+$/g, '')).filter(Boolean);
+    if (['بوت', 'bot', 'cyborg', 'سايبورغ', 'سايبروج', 'يا'].includes(tokens[0]) && tokens.length > 1) tokens = tokens.slice(1);
+    // أوامر الإدارة ليها مُطابِق خاص — بنسيبها له بدل ما السجل يمنعها.
+    const adminMatched = matchAdminCommand(normalise(said));
+    if (!commandAllowed(tokens, aimed) && !adminMatched) return false;
   }
 
   const settings = await getSettings(env, chatId);
@@ -1814,19 +1816,16 @@ const WHISPER_OWNER = 8368500979;
 // 2026-12-29 · محمد: الهمسة بقت إعلان في الجروب — لازم تبقى خاصة فعليًا.
 // الخاص للمستقبِل + نسخة لصاحب البوت، وصفر حاجة في الجروب.
 async function deliverWhisper(env, row) {
-  const body = escapeHtml(String(row.body || '').slice(0, 900));
+  // 2026-12-29 · محمد: زي ويندا — رسالة في الجروب **من غير النص**، والنص ورا زرار.
   const fromName = String(row.from_name || row.from_id || 'حد');
-  const dm = await sendMessage(env, row.to_id, `💌 <b>همسة من ${escapeHtml(fromName)}</b>\n\n${body}`).catch(() => ({ ok: false }));
-  if (dm?.ok) {
-    await run(env, 'UPDATE whispers SET opened_at = ? WHERE id = ?', [new Date().toISOString(), row.id]).catch(() => null);
-    if (Number(row.to_id) !== Number(WHISPER_OWNER)) {
-      await sendMessage(env, WHISPER_OWNER, `💌 <b>نسخة همسة</b>\nمن: ${escapeHtml(fromName)}\nلـ: <b>${escapeHtml(row.to_name || String(row.to_id))}</b>\n\n${body}`).catch(() => null);
-    }
-    await sendMessage(env, row.from_id, `✅ همستك وصلت لـ <b>${escapeHtml(row.to_name || 'العضو')}</b>.`).catch(() => null);
-  } else {
-    await sendMessage(env, row.from_id, 'العضو ده مش فاتح الخاص معايا — مش هينفع توصله همسة.').catch(() => null);
-  }
-  return { ok: Boolean(dm?.ok) };
+  const msg = await sendMessage(
+    env,
+    row.chat_id,
+    `🔒 <b>همسة لـ ${escapeHtml(row.to_name || 'العضو')}</b>\nمن ${escapeHtml(fromName)}`,
+    { reply_markup: { inline_keyboard: [[{ text: '👁 رؤية الهمسة', callback_data: `wh:${row.id}` }]] } },
+  ).catch(() => null);
+  if (msg?.ok) await run(env, 'UPDATE whispers SET opened_at = ? WHERE id = ?', [new Date().toISOString(), row.id]).catch(() => null);
+  return { ok: Boolean(msg?.ok) };
 }
 
 
@@ -1835,12 +1834,33 @@ async function deliverWhisper(env, row) {
  * المرسل إليه هو صاحب الرسالة المردود عليها بس — والنص بييجي من رسالة المُرسل نفسه،
  * إما في نفس الرسالة بعد الكلمة، أو في الخاص لما البوت يسأله.
  */
+/** رسالة للباعث: الخاص أولًا، ولو مقفول ⇒ رسالة في الجروب بتتشال بعد ٣٠ ثانية. */
+async function dmOrTemp(env, chatId, userId, text) {
+  const dm = await sendMessage(env, userId, text).catch(() => ({ ok: false }));
+  if (dm?.ok) return dm;
+  const msg = await sendMessage(env, chatId, text, { reply_markup: { inline_keyboard: [] } }).catch(() => null);
+  if (msg?.ok && msg.result?.message_id) {
+    await run(env, 'INSERT OR REPLACE INTO state (key, value, updated_at) VALUES (?, ?, ?)', [
+      `wdel:${chatId}:${msg.result.message_id}`, String(Date.now() + 30000), new Date().toISOString(),
+    ]).catch(() => null);
+  }
+  return msg || { ok: false };
+}
+
 export async function beginWhisper(env, message, settings) {
   const chatId = message.chat.id;
   if (!settings.whisper?.enabled) return sendOnce(env, chatId, 'whisper-off', G.whisperOff());
-  const target = message.reply_to_message?.from;
-  if (!target) return sendMessage(env, chatId, G.whisperNoReply());
-  if (target.id === message.from.id) return sendMessage(env, chatId, G.whisperSelf());
+  let target = message.reply_to_message?.from;
+  // 2026-12-29 · محمد: «همس @username النص» كمان من غير رد.
+  if (!target) {
+    const uname = (String(messageText(message) || '').match(/@([A-Za-z0-9_]{4,32})/) || [])[1];
+    if (uname) {
+      const row = await first(env, 'SELECT user_id, first_name, username FROM known_users WHERE lower(username) = lower(?) LIMIT 1', [uname]).catch(() => null);
+      if (row?.user_id) target = { id: row.user_id, first_name: row.first_name || uname, username: row.username || uname };
+    }
+  }
+  if (!target) return dmOrTemp(env, chatId, message.from.id, 'رد على رسالة الشخص واكتب «همس النص»، أو اكتب «همس @اليوزر النص».');
+  if (target.id === message.from.id) return dmOrTemp(env, chatId, message.from.id, 'بتحوّل همسة لنفسك؟ 😅');
   const inline = inlineWhisperBody(message);
   const name = displayName(target);
   // تيليجرام ممكن يبعت نفس التحديث مرتين — مسودة واحدة بس في النافذة دي.
@@ -1856,8 +1876,20 @@ export async function beginWhisper(env, message, settings) {
     'INSERT INTO whispers (id, chat_id, from_id, to_id, body, to_name, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
     [id, chatId, message.from.id, target.id, inline || DRAFT, name, new Date().toISOString()],
   );
-  if (inline) {
-    const row = { id, chat_id: chatId, from_id: message.from.id, to_id: target.id, body: inline, to_name: name };
+  if (!inline) {
+    const prompt = await sendMessage(env, chatId, '✍️ اكتب همستك — الخانة تحت 👇', {
+      reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true },
+      reply_markup: { force_reply: true, selective: true, input_field_placeholder: 'اكتب الهمسة…' },
+    });
+    if (prompt?.ok && prompt.result?.message_id) {
+      await run(env, 'INSERT OR REPLACE INTO state (key, value, updated_at) VALUES (?, ?, ?)', [
+        `wdel:${chatId}:${prompt.result.message_id}`, String(Date.now() + 60000), new Date().toISOString(),
+      ]).catch(() => null);
+    }
+    return prompt;
+  }
+  {
+    const row = { id, chat_id: chatId, from_id: message.from.id, to_id: target.id, body: inline, to_name: name, from_name: displayName(message.from) };
     return deliverWhisper(env, row);
   }
   // 2026-12-28 · بدل ما نبعته للخاص: force_reply في نفس الجروب — تليجرام بيفتح
@@ -1907,12 +1939,12 @@ export async function openWhisper(env, cb, id) {
     await answerCallback(env, cb.id, G.whisperMissing());
     return { ok: true };
   }
-  if (Number(cb.from.id) !== Number(row.to_id)) {
-    await answerCallback(env, cb.id, G.whisperNotYours());
+  const owner = isOwner(env, cb.from.id);
+  if (Number(cb.from.id) !== Number(row.to_id) && !owner) {
+    await answerCallback(env, cb.id, 'الهمسة دي مش ليك');
     return { ok: true };
   }
-  // ٢٠٢٦-١٢-٢٩ · طلب محمد: الهمسة بتتبعت في الجروب نفسه — مفيش «افتح الهمسة» ولا خاص.
-  await answerCallback(env, cb.id, 'الهمسة دي اتبعتت في الجروب على طول — مفيش حاجة تفتحها.', { show_alert: true });
+  await answerCallback(env, cb.id, `💌 ${String(row.body || '').slice(0, 190)}`, { show_alert: true });
   return { ok: true };
 }
 
