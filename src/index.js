@@ -1,5 +1,5 @@
 // Cyborg — بوت جروبات مستقل: Worker منفصل، توكن منفصل، تخزين منفصل.
-import { call, setWebhook, getWebhookInfo, getMe, sendMessage, leaveChat, deleteMessage, answerCallback, editMessage } from './tg.js';
+import { call, setWebhook, getWebhookInfo, getMe, sendMessage, leaveChat, deleteMessage, answerCallback, editMessage, startDryRun, stopDryRun } from './tg.js';
 import { budget, first, all, getSettings, registerGroup, deactivateGroup, touchMember, rememberUser, addPoints, run, dbStatus, seenRecently, markSeen, cleanupState, noteHandlerError, bumpCommand, commandStats } from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
 import { displayName, escapeHtml, floodKey, messageText, normalise } from './text.js';
@@ -684,7 +684,67 @@ export default {
     if (url.pathname === '/diag') {
       const saved = await first(env, "SELECT value FROM config WHERE key = 'diag:key'").catch(() => null);
       const key = String(saved?.value || '');
-      if (!key || url.searchParams.get('key') !== key) return new Response('forbidden', { status: 403 });
+      const given = url.searchParams.get('key') || '';
+      const alt = String(env.SELFTEST_KEY || '');
+      const okKey = (key && given === key) || (alt && given === alt);
+      if (!okKey) return new Response('forbidden', { status: 403 });
+
+      // اختبار ذاتي: بنشغّل نفس معالج الرسايل على update صناعي، وكل نداء لتليجرام
+      // بيتسجل بدل ما يتبعت. مفيش أي رسالة بتوصل تيليجرام، ونفس الكود ونفس D1.
+      // الاستخدام: /diag?key=…&selftest={"chatId":-100…,"userId":77,"text":"ايدي"}
+      const selftest = url.searchParams.get('selftest');
+      if (selftest) {
+        let spec = null;
+        try {
+          spec = JSON.parse(selftest);
+        } catch {
+          return Response.json({ ok: false, error: 'selftest مش JSON صالح' }, { status: 400 });
+        }
+        const chatId = Number(spec.chatId || 0);
+        const userId = Number(spec.userId || 0);
+        if (!chatId || !userId) return Response.json({ ok: false, error: 'chatId و userId مطلوبين' }, { status: 400 });
+        if (!startDryRun({ isAdmin: spec.isAdmin !== false })) {
+          return Response.json({ ok: false, error: 'فيه اختبار شغال بالفعل — استنى ثانية' }, { status: 409 });
+        }
+        let calls = [];
+        let failure = null;
+        try {
+          const n = Date.now();
+          const update = {
+            update_id: 1,
+            message: {
+              message_id: Math.floor(n / 1000) % 100000,
+              date: Math.floor(n / 1000),
+              chat: { id: chatId, type: 'supergroup', title: spec.title || 'جروب الاختبار' },
+              from: { id: userId, first_name: spec.name || 'عضو الاختبار', username: spec.username || null },
+              text: String(spec.text || ''),
+            },
+          };
+          // رد على عضو: عشان الأوامر اللي بتشتغل بالرد (منعه · برنت · كتم).
+          if (spec.replyTo) {
+            update.message.reply_to_message = {
+              message_id: (Math.floor(n / 1000) % 100000) + 1,
+              date: Math.floor(n / 1000),
+              chat: update.message.chat,
+              from: { id: Number(spec.replyTo), first_name: spec.replyName || 'عضو' + spec.replyTo },
+              text: spec.replyText || 'رسالة العضو',
+            };
+          }
+          await handleUpdate(env, update);
+        } catch (e) {
+          failure = String(e?.message || e);
+        } finally {
+          calls = stopDryRun();
+        }
+        const shaped = calls.map((c) => ({
+          method: c.method,
+          chat_id: c.payload?.chat_id ?? null,
+          text: c.payload?.text || c.payload?.caption || null,
+          buttons: c.payload?.reply_markup || null,
+          parse_mode: c.payload?.parse_mode || null,
+        }));
+        return Response.json({ ok: !failure, error: failure, count: shaped.length, calls: shaped });
+      }
       const me = await getMe(env);
       const chat = url.searchParams.get('chat');
       let member = null;

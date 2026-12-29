@@ -40,6 +40,15 @@ async function targetOf(env, message, rest = '') {
 
 const isAdmin = (role) => role === 'creator' || role === 'admin';
 
+/**
+ * النص الأصلي بعد أول n كلمة من الأمر — بنكتب بيه الردود المخصصة زي ما العضو كتبها.
+ * (raw في features.js متطبَّع: «تجربة» بتبقى «تجربه»، والرد لازم يفضل بالحرف.)
+ */
+function afterWords(message, n) {
+  const words = String(message.text || '').trim().split(/\s+/);
+  return words.slice(n).join(' ').trim();
+}
+
 // ======================= ١) قفل التعديل =======================
 // ويندا: تعديل نص لنص مش مخالفة. تعديل وسائط أو لينك = يتحذف + إشعار للمالك.
 const LINK_RE = /https?:\/\/|t\.me\/|www\./i;
@@ -133,7 +142,8 @@ async function wordCommand(env, message, raw, admin) {
     if (!admin) return sendMessage(env, chatId, 'الأمر ده للمشرفين بس.');
     const rest = m[1].trim();
     const target = await targetOf(env, message, rest);
-    const word = normalise(rest.replace(/@[A-Za-z0-9_]{4,32}/, '').replace(/^\d{5,}\s*/, '').trim());
+    const rawWord = afterWords(message, 1).replace(/@[A-Za-z0-9_]{4,32}/, '').replace(/^\d{5,}\s*/, '').trim();
+    const word = rawWord || normalise(rest);
     if (!target || !word) {
       return sendMessage(env, chatId, 'الصيغة: ردّ على رسالة العضو واكتب «منعه الكلمة» — أو «منعه @يوزر الكلمة».');
     }
@@ -516,7 +526,7 @@ async function specialCommand(env, message, raw, admin) {
 
   if (add) {
     if (!admin) return sendMessage(env, chatId, 'الأمر ده للمشرفين بس.');
-    const parts = add[1].split('|').map((s) => s.trim()).filter(Boolean);
+    const parts = afterWords(message, 3).split('|').map((s) => s.trim()).filter(Boolean);
     if (parts.length < 2) return sendMessage(env, chatId, 'الصيغة: «اضف رد مميز الكلمة | الرد» — مثال: اضف رد مميز فيصل | تعال يا فيصل يتكلموا عنك');
     const [keyword, ...rest] = parts;
     await w(env, 'INSERT OR REPLACE INTO special_replies (chat_id, keyword, text, at) VALUES (?, ?, ?, ?)', [chatId, normalise(keyword), rest.join(' | ').slice(0, 500), iso()]);
@@ -550,7 +560,7 @@ async function inlineCommand(env, message, raw, admin) {
   const del = raw.match(/^مسح رد انلاين\s+([\s\S]+)$/);
   if (add) {
     if (!admin) return sendMessage(env, chatId, 'الأمر ده للمشرفين بس.');
-    const parts = add[1].split('|').map((s) => s.trim()).filter(Boolean);
+    const parts = afterWords(message, 3).split('|').map((s) => s.trim()).filter(Boolean);
     if (parts.length < 3) return sendMessage(env, chatId, 'الصيغة: «اضف رد انلاين الكلمة | نص الزرار | الرابط».');
     const [keyword, label, ...urlParts] = parts;
     const url = urlParts.join(' | ');
@@ -590,7 +600,7 @@ async function keyboardCommand(env, message, raw, admin) {
   const add = raw.match(/^كيبورد\s+([\s\S]+)$/);
   if (add) {
     if (!admin) return sendMessage(env, chatId, 'الأمر ده للمشرفين بس.');
-    const rows = add[1].split('|').map((s) => s.trim()).filter(Boolean).slice(0, 3);
+    const rows = afterWords(message, 1).split('|').map((s) => s.trim()).filter(Boolean).slice(0, 3);
     if (!rows.length) return sendMessage(env, chatId, 'الصيغة: «كيبورد زر1 | زر2 | زر3»');
     const keyboard = rows.map((label) => [{ text: label.slice(0, 30) }]);
     await w(env, 'INSERT OR REPLACE INTO keyboards (chat_id, rows, at) VALUES (?, ?, ?)', [chatId, rows.join(' | '), iso()]);
