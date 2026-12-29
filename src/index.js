@@ -912,6 +912,24 @@ export default {
         return new Response(JSON.stringify({ chats: out }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-30 · قراءة بوست في قناة: بنعيد توجيهه لجروب الاختبار ونقرا نصه من رد
+      // تيليجرام (البوت مش عنده وسيلة تانية يقرا بيها تاريخ قناة). الوجهة جروب الاختبار بس.
+      if (url.searchParams.get('fwd')) {
+        const TEST_CHAT = '-1005903404886';
+        const [srcArg, midArg] = String(url.searchParams.get('fwd')).split(':');
+        const res = await call(env, 'forwardMessage', { chat_id: Number(TEST_CHAT), from_chat_id: Number(srcArg), message_id: Number(midArg) }).catch((e) => ({ ok: false, error: String(e).slice(0, 120) }));
+        const msg = res?.result || {};
+        return new Response(JSON.stringify({
+          from: srcArg,
+          message_id: Number(midArg),
+          ok: Boolean(res?.ok),
+          error: res?.error || null,
+          date: msg.date ? new Date(msg.date * 1000).toISOString() : null,
+          new_id: msg.message_id || null,
+          text: msg.text || msg.caption || null,
+        }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-29 · محمد: «في طريقة نمسح أقدم من ٤٨ ساعة؟» — بنجرّب على جروب الاختبار
       // ونسجّل رد تيليجرام الحرفي. مقفول على جروب الاختبار بس.
       if (url.searchParams.get('del')) {
