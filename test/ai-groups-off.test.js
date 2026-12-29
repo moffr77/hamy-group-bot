@@ -89,3 +89,14 @@ test('كارت الجروب مفيش فيه زرار «اسأل»، وكارت �
   const privKb = markupOf(CARD.main(), 777).inline_keyboard.flat();
   assert.ok(privKb.some((x) => x.callback_data === 'c:ai'), 'زرار اسأل اختفى من الخاص');
 });
+
+// 2026-12-29 · شرح الأوامر في الجروب ميقولش حاجة مش حقيقية (كان بيقول «الكلام العادي
+// محتاج منشن أو رد على رسالة البوت» — والصح إن البوت مابيردش خالص في الجروبات).
+test('شرح أوامر الجروب بيوصف الواقع: مفيش رد على كلام عادي', async () => {
+  const { env, calls, chat } = await scene();
+  const b = calls.length;
+  await handleUpdate(env, group(chat, 'اوامر الجروب'));
+  const out = sent(calls.slice(b), 'sendMessage').map((c) => String(c.body.text || '')).join(' | ');
+  assert.match(out, /مابيردش على كلام عادي/, `الشرح لسه قديم: ${out.slice(0, 160)}`);
+  assert.doesNotMatch(out, /الكلام العادي محتاج منشن/, 'لسه بيوعد برد على المنشن');
+});

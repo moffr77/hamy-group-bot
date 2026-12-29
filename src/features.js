@@ -1008,7 +1008,7 @@ export async function handleCommand(env, message, ctx) {
     const adm = ['طرد · حظر · كتم · انذار · مسح · تاك', 'الاعدادات · الردود · الكيبورد'];
     const lines = pub.map((l) => `• ${l}`).join('\n');
     const admLines = admin ? `\n\n<b>أوامر الإدارة</b>\n${adm.map((l) => `• ${l}`).join('\n')}` : '';
-    return sendMessage(env, chatId, `<b>الأوامر المتاحة في الجروب ده</b>\n${lines}${admLines}\n\n<i>الأوامر بتشتغل من غير منشن. الكلام العادي محتاج منشن أو رد على رسالة البوت.</i>`);
+    return sendMessage(env, chatId, `<b>الأوامر المتاحة في الجروب ده</b>\n${lines}${admLines}\n\n<i>الأوامر بتشتغل من غير منشن. البوت مابيردش على كلام عادي في الجروبات — الذكاء الصناعي في الخاص بس، والتحية والصلاة على النبي ليهم رد ثابت.</i>`);
   }
 
   // طلب محمد: القايمة و/start يردوا فورا في الجروب نفسه مش خاص.
