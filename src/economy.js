@@ -394,17 +394,28 @@ export async function handleBankCommand(env, message, ctx = {}) {
     if (!target) return sendMessage(env, chatId, kind === 'بقشيش' ? 'رد على اللي هتديله بقشيش — «بقشيش 100» لوحدها مش بتنفع.' : 'رد على اللي هتحوّل له — «تحويل 100» لوحدها مش بتنفع.');
     if (Number(target.id) === Number(user.id)) return sendMessage(env, chatId, kind === 'بقشيش' ? 'بقشيش لنفسك؟ 😅' : 'بتحوّل لنفسك؟ 😅');
     if (!Number.isFinite(amount) || amount <= 0) return sendMessage(env, chatId, 'اكتب مبلغ صحيح — مثال: «تحويل 500».');
+    if (target.is_bot) return sendMessage(env, chatId, 'البوت مش بيمسك فلوس — حوّل لعضو.');
     const acc = await ensureAccount(env, chatId, user.id);
     const cash = Number(acc.cash) || 0;
     const fee = kind === 'تحويل' ? Math.max(1, Math.round(amount * 0.02)) : 0;
     if (cash < amount + fee) return sendMessage(env, chatId, `معاك ${money(cash)} بس — مش كفاية${fee ? ` (وفيه رسوم تحويل ${money(fee)})` : ''}.`);
-    await ensureAccount(env, chatId, target.id);
+    // 2026-12-29 · سقف الحساب: لو المستقبِل قرب من الحد الأقصى، الفلوس كانت بتتبخر
+    // (المُرسِل يتخصم والمستقبِل يتقص عند السقف). بنرفض قبل أي خصم.
+    const targetAcc = await ensureAccount(env, chatId, target.id);
+    const room = MAX_CASH - (Number(targetAcc.cash) || 0);
+    if (amount > room) {
+      const canSend = Math.max(0, room);
+      return sendMessage(env, chatId, canSend > 0
+        ? `حساب ${mention(target.id, displayName(target))} قرب من الحد الأقصى — ينفع تحوّل <b>${money(canSend)}</b> بس.`
+        : `حساب ${mention(target.id, displayName(target))} وصل الحد الأقصى — مش هينفع تحوّل له دلوقتي.`);
+    }
     await addCash(env, chatId, user.id, -(amount + fee));
     await addCash(env, chatId, target.id, amount);
+    const left = Math.max(0, cash - amount - fee);
     if (kind === 'بقشيش') {
-      return sendMessage(env, chatId, `💵 ${mention(user.id, displayName(user))} دفع بقشيش <b>${money(amount)}</b> لـ ${mention(target.id, displayName(target))} 👏`);
+      return sendMessage(env, chatId, `💵 ${mention(user.id, displayName(user))} دفع بقشيش <b>${money(amount)}</b> لـ ${mention(target.id, displayName(target))} 👏\n<i>فاضل معاك: ${money(left)}</i>`);
     }
-    return sendMessage(env, chatId, `🏦 ${mention(user.id, displayName(user))} حوّل <b>${money(amount)}</b> لـ ${mention(target.id, displayName(target))}${fee ? `\n<i>رسوم التحويل: ${money(fee)}</i>` : ''}`);
+    return sendMessage(env, chatId, `🏦 ${mention(user.id, displayName(user))} حوّل <b>${money(amount)}</b> لـ ${mention(target.id, displayName(target))}${fee ? `\n<i>رسوم التحويل: ${money(fee)}</i>` : ''}\n<i>فاضل معاك: ${money(left)}</i>`);
   }
 
   // ممتلكاتي — كل العقارات اللي باسمك وإيجارها

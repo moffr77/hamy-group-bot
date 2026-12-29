@@ -77,3 +77,24 @@ test('توب الفلوس بيرتب بالأغنى', async () => {
   assert.match(text, /توب الفلوس/);
   assert.match(text, /5,000|5000/);
 });
+
+
+// 2026-12-29 · سقف الحساب: التحويل لمستقبِل قرب من الحد الأقصى كان بيبخّر فلوس
+// (المُرسِل يتخصم والمستقبِل يتقص عند السقف). لازم يترفض قبل أي خصم.
+test('تحويل لمستقبِل عند السقف: مفيش خصم ولا فلوس بتتبخر', async () => {
+  const { handleBankCommand, MAX_CASH } = await import('../src/economy.js');
+  const { env, calls, db } = makeEnv({ owner: 1, admins: [] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'احا', 1);
+  const msgOf = (from, text, replyTo) => ({ chat: { id: chat, type: 'supergroup', title: 'x' }, from: { id: from, first_name: 'عضو' + from }, text, reply_to_message: replyTo ? { from: { id: replyTo, first_name: 'عضو' + replyTo } } : undefined });
+  await handleBankCommand(env, msgOf(21, 'فلوسي'), { raw: 'فلوسي' });
+  await handleBankCommand(env, msgOf(22, 'فلوسي'), { raw: 'فلوسي' });
+  db.prepare('UPDATE bank SET cash = 500 WHERE user_id = 21').run();
+  db.prepare('UPDATE bank SET cash = ? WHERE user_id = 22').run(MAX_CASH);
+  const before = calls.length;
+  await handleBankCommand(env, msgOf(21, 'تحويل 100', 22), { raw: 'تحويل 100' });
+  const text = String(calls.slice(before).filter((c) => c.method === 'sendMessage').at(-1)?.body.text || '');
+  assert.match(text, /الحد الأقصى/, 'التحويل عدّى رغم السقف');
+  const sender = db.prepare('SELECT cash FROM bank WHERE user_id = 21').get();
+  assert.equal(Number(sender.cash), 500, 'فلوس المُرسِل اتخصمت على الفاضي');
+});
