@@ -474,3 +474,33 @@ CREATE TABLE IF NOT EXISTS chat_memory (
   ts      TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS chat_memory_chat_ts ON chat_memory (chat_id, ts DESC);
+
+-- ===== كاس الجروبات الليلي =====
+CREATE TABLE IF NOT EXISTS cup_scores (
+  day     TEXT NOT NULL,
+  chat_id TEXT NOT NULL,
+  score   INTEGER NOT NULL DEFAULT 0,
+  players INTEGER NOT NULL DEFAULT 0,
+  at      TEXT NOT NULL,
+  PRIMARY KEY (day, chat_id)
+);
+CREATE INDEX IF NOT EXISTS cup_scores_day ON cup_scores (day, score DESC);
+
+CREATE TABLE IF NOT EXISTS cup_answers (
+  day     TEXT NOT NULL,
+  chat_id TEXT NOT NULL,
+  step    INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  correct INTEGER NOT NULL DEFAULT 0,
+  at      TEXT NOT NULL,
+  PRIMARY KEY (day, chat_id, step, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS cup_rounds (
+  day        TEXT NOT NULL,
+  chat_id    TEXT NOT NULL,
+  step       INTEGER NOT NULL,
+  message_id INTEGER,
+  started_at TEXT NOT NULL,
+  PRIMARY KEY (day, chat_id)
+);

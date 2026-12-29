@@ -72,6 +72,7 @@ import {
 import { isOwner, primaryOwnerId } from './owner.js';
 import { handleExtrasCommand, likeCount, recordReason } from './winda.js';
 import { handleChallengeCommand } from './challenge.js';
+import { handleCupCommand } from './cup.js';
 import { CONFIRM_FROM, MAX_PURGE, purgeMessages } from './purge.js';
 import { newJob, resolveVideo, serviceDownload, writeRequest } from './audio.js';
 import { startKhyarak, khyarakCallback, khyarakNext } from './khyarak.js';
@@ -842,6 +843,9 @@ export async function handleCommand(env, message, ctx) {
 
   // تحدي اليوم (لعبة يومية · ترتيب لايف · streak · توب أسبوعي)
   if (await handleChallengeCommand(env, message, { raw, admin, settings })) return true;
+
+  // كاس الجروبات الليلي (نفس الأسئلة لكل الجروبات + ترتيب جروبات)
+  if (await handleCupCommand(env, message, { raw, admin, settings })) return true;
 
   // قنوات الاشتراك الإجباري — للمالك بس.
   if (isOwner(env, user.id)) {
