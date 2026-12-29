@@ -1,7 +1,7 @@
 // «المليون» — ١٥ سؤال · سلم بيتضاعف · ٣ لايف لاينز · بر أمان بعد ٥ و١٠ · مؤقت حقيقي.
 // البنك من جولة دارك الحقيقية (١٥ سؤال + سؤال الحليب).
 import { sendMessage, editMessage, answerCallback } from './tg.js';
-import { first, run, addPoints } from './store.js';
+import { all, first, run, addPoints } from './store.js';
 import { escapeHtml } from './text.js';
 import { ar } from './voice.js';
 
@@ -241,6 +241,21 @@ export async function millionTimeout(env, chatId, st) {
   await addPoints(env, chatId, st.user || 0, res.score, null).catch(() => null);
   await sendMessage(env, chatId, res.text, { reply_markup: { inline_keyboard: [[{ text: 'العب تاني', callback_data: 'ml:new' }, { text: 'التوب', callback_data: 'ml:top' }]] } }).catch(() => null);
   return true;
+}
+
+/** مسح الكرون: أي لعبة مليون وقتها خلص بتتقفل بالمبلغ المضمون.
+ *  الحالة في مليون_games مش في game_state، فمينفعش تعتمد على gameTimeout. */
+export async function sweepMillion(env, now = Date.now()) {
+  const rows = await all(env, 'SELECT chat_id, json FROM million_games', []).catch(() => []);
+  let closed = 0;
+  for (const row of rows || []) {
+    let st = null;
+    try { st = JSON.parse(row.json); } catch { continue; }
+    if (!st || !Number(st.deadline) || now < Number(st.deadline)) continue;
+    const played = await millionTimeout(env, row.chat_id, st).catch(() => false);
+    if (played) closed += 1;
+  }
+  return closed;
 }
 
 export async function handleMillionCommand(env, message, ctx = {}) {

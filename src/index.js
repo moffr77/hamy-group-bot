@@ -930,6 +930,8 @@ export default {
       // وقت الإيقاف: بنقفل الألعاب/الأسئلة المنتهية بس، ومفيش أي بوست جديد.
       ctx.waitUntil(cronTask(env, 'quiz_timeout', import('./autoquiz.js').then((m) => m.closeExpiredCards(env))));
       ctx.waitUntil(cronTask(env, 'game_timeout', import('./gamestate.js').then((m) => m.gameTimeout(env))));
+      // المليون حالته في جدولها، فمحتاجة مسحها الخاص كل دقيقة.
+      ctx.waitUntil(cronTask(env, 'million_timeout', import('./million.js').then((m) => m.sweepMillion(env))));
       ctx.waitUntil(cronTask(env, 'audio', pollAudioJobs(env)));
       if (!paused) {
         ctx.waitUntil(cronTask(env, 'posts', import('./publish.js').then((m) => m.sendDue(env))));
