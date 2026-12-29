@@ -256,18 +256,21 @@ function messagesFor(text, context, meta = '') {
 
 // نماذج مفتوحة المصدر متاحة على free tier بتاع Groq.
 // موديلات Gemini الموجودة فعلاً (٢٠٢٦): القديمة اتقفلت
-const GEMINI_MODELS = ['gemini-2.5-pro', 'gemini-3-flash-preview', 'gemini-flash-latest'];
+// ٢٠٢٦-١٢-٢٩ · flash-latest = gemini-3.8-flash وكوتته اليومية بتخلص بسرعة (٢٠ طلب/يوم لكل مشروع).
+// lite آخر احتياطي: كوتته لوحدها وردّه مقبول، أحسن من إن البوت يسكت.
+const GEMINI_MODELS = ['gemini-2.5-pro', 'gemini-3-flash-preview', 'gemini-flash-latest', 'gemini-3.5-flash-lite'];
 
 /** مفاتيح Gemini بالترتيب — كل مشروع ليه كوتة لوحده. */
 function geminiKeyList(env) {
   // المفاتيح الأحدث الأول: كل مشروع ليه كوتة لوحده
   return [
+    // ٦ = أحدث مشروع، فكوتته اليومية أوسع حاليًا
+    ['gemini:6', env.GEMINI_API_KEY_6],
     ['gemini:4', env.GEMINI_API_KEY_4],
     ['gemini:3', env.GEMINI_API_KEY_3],
     ['gemini:2', env.GEMINI_API_KEY_2],
     ['gemini:1', env.GEMINI_API_KEY],
     ['gemini:5', env.GEMINI_API_KEY_5],
-    ['gemini:6', env.GEMINI_API_KEY_6],
   ].filter(([, k]) => Boolean(k));
 }
 
