@@ -29,6 +29,7 @@ import { autoPromoteOwner } from './admins.js';
 import { isOwner } from './owner.js';
 import { channelGuard, extrasCallback, handleExtrasMessage, onEdit, pornGuard } from './winda.js';
 import { challengeCallback } from './challenge.js';
+import { rulesCallback } from './rules.js';
 import { cupAnswer, cupTick } from './cup.js';
 import { kingsTick } from './kings.js';
 import { titlesCallback, titlesTick } from './titles.js';
@@ -289,6 +290,14 @@ export async function handleUpdate(env, update, ctx = null) {
 
     if (await extrasCallback(env, cq)) return { ok: true };
     if (await challengeCallback(env, cq)) return { ok: true };
+
+    // القواعد الجاهزة: أزرار rl:* (اعتماد البريسِت من الأدمن)
+    if (String(cq.data || '').startsWith('rl:')) {
+      const rlChat = cq.message?.chat?.id;
+      const rlAdmin = Boolean(rlChat && cq.from?.id) &&
+        (isOwner(env, cq.from.id) || (await isChatAdmin(env, rlChat, cq.from.id).catch(() => false)));
+      if (await rulesCallback(env, cq, { isAdmin: rlAdmin })) return { ok: true };
+    }
     if (await cupAnswer(env, cq)) return { ok: true };
     if (await titlesCallback(env, cq)) return { ok: true };
     if (await bankCallback(env, cq)) return { ok: true };

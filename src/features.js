@@ -77,6 +77,7 @@ import { handleKingsCommand } from './kings.js';
 import { handleTitlesCommand } from './titles.js';
 import { handleStarsCommand } from './stars.js';
 import { handleBankCommand } from './economy.js';
+import { handleRulesCommand } from './rules.js';
 import { CONFIRM_FROM, MAX_PURGE, purgeMessages } from './purge.js';
 import { newJob, resolveVideo, serviceDownload, writeRequest } from './audio.js';
 import { startKhyarak, khyarakCallback, khyarakNext } from './khyarak.js';
@@ -1354,6 +1355,9 @@ export async function handleCommand(env, message, ctx) {
   }
 
   // أوامر الإدارة بالمعنى: أي صيغة قريبة بتشتغل
+  // القواعد الجاهزة: ٥ أنواع × ٨ قوانين، والأدمن بيعتمدها في ضغطة
+  if (await handleRulesCommand(env, message, { raw, admin })) return true;
+
   const adminAction = strict?.action;
   // ٢٠٢٦-١٢-٢٨ · أمر إداري بصيغة مش مفهومة = رسالة توضيح، مش سكوت.
   if (!adminAction && admin) {
