@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { makeEnv, uniqueChat } from './fake.js';
 import { handleUpdate } from '../src/index.js';
 import { registerGroup } from '../src/store.js';
-import { CUP_QUESTIONS, cupAnswer, dayKey, questionsOf, standings, startCup } from '../src/cup.js';
+import { CUP_QUESTIONS, cupAnswer, dayKey, handleCupCommand, questionsOf, standings, startCup } from '../src/cup.js';
 
 const OWNER = 1;
 const MEMBER = 77;
@@ -126,4 +126,15 @@ test('بداية الكاس كارت واحد: الترحيب فوق أول سؤ
   assert.match(text, /كاس الجروبات الليلي بدأ/);
   assert.match(text, /سؤال 1 من 5/);
   assert.ok(sends[0].body.reply_markup, 'لازم أزرار الإجابة');
+});
+
+test('«دخّل جروبنا»: للمشرف، وبيطمّن من غير ما يبقى شرط للبداية', async () => {
+  const { env, calls, chat } = await scene();
+  await handleCupCommand(env, msg(chat, 11, 'دخل جروبنا').message, { raw: 'دخل جروبنا', admin: false });
+  assert.match(String(calls.at(-1).body.text), /للمشرفين/);
+
+  await handleCupCommand(env, msg(chat, 1, 'دخل جروبنا').message, { raw: 'دخل جروبنا', admin: true });
+  assert.match(String(calls.at(-1).body.text), /جروبك داخل الكاس/);
+  // البداية التلقائية فضلت زي ما هي
+  assert.equal(await startCup(env, chat), true);
 });

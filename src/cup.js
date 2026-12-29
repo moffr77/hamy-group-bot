@@ -231,6 +231,20 @@ export async function cupTick(env) {
 export async function handleCupCommand(env, message, ctx) {
   const raw = String(ctx?.raw || '').trim();
   const chatId = message.chat.id;
+
+  // «دخّل جروبنا» — تسجيل ودّي للمشرف. الكاس بيبدأ لوحده ٩ بالليل زي ما هو.
+  if (['دخل جروبنا', 'دخّل جروبنا', 'دخل جروبنا في الكاس', 'سجل جروبنا'].includes(raw)) {
+    if (!ctx?.admin) return sendMessage(env, chatId, 'التسجيل للمشرفين — أو استنى الكاس يبدأ لوحده ٩ بالليل.');
+    const day = dayKey();
+    await w(env, 'INSERT OR REPLACE INTO config (key, value) VALUES (?, ?)', [`cup:in:${chatId}`, iso()]);
+    const row = await one(env, 'SELECT score, players FROM cup_scores WHERE day = ? AND chat_id = ?', [day, String(chatId)]);
+    return sendMessage(
+      env,
+      chatId,
+      `✅ <b>جروبك داخل الكاس</b>\n${RULE}\nكل ليلة ${ar(CUP_HOUR)} بالليل نفس الأسئلة في كل الجروبات، والجروب اللي يجاوب صح أكتر وأسرع ياخد الكاس.\n${row ? `جروبكم دلوقتي: ${ar(Number(row.score) || 0)} نقطة · ${ar(Number(row.players) || 0)} لاعب` : '<i>أول سؤال هينزل لوحده الليلة.</i>'}`,
+    );
+  }
+
   if (!['كاس الجروبات', 'كاس', 'الكاس', 'كاس الليلة'].includes(raw)) return false;
   const settings = await getSettings(env, chatId);
   if (!settings.games?.enabled) return false;

@@ -5,6 +5,8 @@ import { makeEnv, uniqueChat } from './fake.js';
 import { registerGroup } from '../src/store.js';
 import {
   STAR_CARDS,
+  starsCallback,
+  rarityCard,
   TOTAL_CARDS,
   WINDOW_MS,
   cardByName,
@@ -35,6 +37,16 @@ const msg = (chat, from, text, replyTo = null) => ({
   },
 }).message;
 
+const press = (chat, userId, data) => ({
+  update_id: ++n,
+  callback_query: {
+    id: 'cb' + n,
+    from: { id: userId, first_name: 'عضو' + userId },
+    data,
+    message: { message_id: 11, chat: { id: chat, type: 'supergroup' } },
+  },
+}).callback_query;
+
 async function scene() {
   const { env, calls, db } = makeEnv({ owner: OWNER, admins: [] });
   const chat = uniqueChat();
@@ -44,15 +56,15 @@ async function scene() {
 
 const SALAH = 'c01'; // محمد صلاح — اسطوري
 
-test('٦٩ كارت: ٤٠ عادي · ٢٠ نادر · ٩ اسطوري، وأسماء وأرقام مكررة مفيش', () => {
-  assert.equal(TOTAL_CARDS, 69);
-  assert.equal(STAR_CARDS.length, 69);
-  assert.equal(new Set(STAR_CARDS.map((c) => c.id)).size, 69);
-  assert.equal(new Set(STAR_CARDS.map((c) => c.name)).size, 69);
+test('٧٥ كارت: ٣٥ عادي · ٢٨ نادر · ١٢ اسطوري، وأسماء وأرقام مكررة مفيش', () => {
+  assert.equal(TOTAL_CARDS, 75);
+  assert.equal(STAR_CARDS.length, 75);
+  assert.equal(new Set(STAR_CARDS.map((c) => c.id)).size, 75);
+  assert.equal(new Set(STAR_CARDS.map((c) => c.name)).size, 75);
   const count = (r) => STAR_CARDS.filter((c) => c.rarity === r).length;
-  assert.equal(count('common'), 40);
-  assert.equal(count('rare'), 20);
-  assert.equal(count('legend'), 9);
+  assert.equal(count('common'), 35);
+  assert.equal(count('rare'), 28);
+  assert.equal(count('legend'), 12);
   for (const card of STAR_CARDS) assert.ok(card.cat && card.icon, card.name);
 });
 
@@ -217,9 +229,10 @@ test('«كروتي» فاضي وبعدين فيه كروت', async () => {
   await checkCardAnswer(env, msg(chat, 11, 'محمد صلاح'));
   await handleStarsCommand(env, msg(chat, 11, 'كروتي'), { raw: 'كروتي' });
   const text = String(calls.at(-1).body.text);
-  assert.match(text, /1 من 69/);
-  assert.match(text, /محمد صلاح/);
-  assert.match(text, /اسطوري 1/);
+  assert.match(text, /مجموعتي — اجمع الكروت/);
+  assert.match(text, /1 مختلف من 75/);
+  assert.match(text, /اسطوري · 1 من 12/);
+  assert.match(text, /اكتملت 1%/);
 });
 
 test('«توب المجمعين» بيرتب بعدد الكروت المختلفة', async () => {
@@ -244,10 +257,10 @@ test('«كروت النجوم» بتعرض التقسيم الصح', async () =>
   const { env, calls, chat } = await scene();
   await handleStarsCommand(env, msg(chat, 11, 'كروت النجوم'), { raw: 'كروت النجوم' });
   const text = String(calls.at(-1).body.text);
-  assert.match(text, /69 كارت/);
-  assert.match(text, /عادي — 40/);
-  assert.match(text, /نادر — 20/);
-  assert.match(text, /اسطوري — 9/);
+  assert.match(text, /75 كارت/);
+  assert.match(text, /عادي — 35/);
+  assert.match(text, /نادر — 28/);
+  assert.match(text, /اسطوري — 12/);
 });
 
 test('«نزل كارت» للمشرفين بس، ومش فوق كارت شغال', async () => {
@@ -288,12 +301,12 @@ test('collectionOf بترجع التقسيم والمكرر', async () => {
   const now = new Date().toISOString();
   const ins = db.prepare('INSERT INTO star_cards (chat_id, user_id, card_id, qty, first_at) VALUES (?, 11, ?, ?, ?)');
   ins.run(String(chat), 'c01', 2, now);
-  ins.run(String(chat), 'c10', 1, now);
+  ins.run(String(chat), 'c50', 1, now); // c50 عادي
   const mine = await collectionOf(env, chat, 11);
   assert.equal(mine.unique, 2);
   assert.equal(mine.total, 3);
   assert.equal(mine.by.legend, 1);
-  assert.equal(mine.by.rare, 1);
+  assert.equal(mine.by.common, 1);
 });
 
 test('الوصل في المسار الحقيقي: رسالة جروب فيها اسم النجم بتاخد الكارت', async () => {
@@ -331,4 +344,24 @@ test('إيموجي التصنيفات مضمونة في تيليجرام (مش �
   assert.match(text, /🟡 اسطوري/);
   assert.ok(!text.includes('⚪'), 'مفيش ⚪️');
   assert.ok(!text.includes('🔷'), 'مفيش 🔷');
+});
+
+test('أزرار كروتي: التصنيفات وتوب المجمّعين', async () => {
+  const { env, calls, db, chat } = await scene();
+  await startDrop(env, chat, { cardId: SALAH });
+  await checkCardAnswer(env, msg(chat, 11, 'محمد صلاح'));
+
+  const legend = await rarityCard(env, chat, 11, 'legend');
+  assert.match(legend.text, /كروت اسطوري/);
+  assert.match(legend.text, /معاك 1 من 12/);
+  assert.match(legend.text, /✅ محمد صلاح/);
+  assert.match(legend.text, /🔒/);
+
+  assert.equal(await starsCallback(env, press(chat, 11, 'st:r:legend')), true);
+  const edit = calls.filter((c) => c.method === 'editMessageText').at(-1);
+  assert.match(String(edit.body.text), /كروت اسطوري/);
+
+  assert.equal(await starsCallback(env, press(chat, 11, 'st:top')), true);
+  assert.ok(calls.some((c) => c.method === 'sendMessage' && /توب المجمّعين/.test(String(c.body.text))));
+  assert.equal(await starsCallback(env, press(chat, 11, 'bk:home')), false);
 });

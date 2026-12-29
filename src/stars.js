@@ -3,9 +3,9 @@
 //
 // الرسالة بتفضل لغز: مفيش اسم في الكارت، بس التصنيف وعدد الحروف، وبعدها أول حرف
 // وآخر حرف. كده اللي يعرف النجم فعلاً هو اللي ياخده، مش اللي بيلقط كلام.
-import { sendMessage, editMessage } from './tg.js';
+import { sendMessage, editMessage, answerCallback } from './tg.js';
 import { all, first, run, getSettings } from './store.js';
-import { displayName, escapeHtml, mention, menuKey, messageText } from './text.js';
+import { displayName, escapeHtml, mention, menuKey, messageCount, messageText } from './text.js';
 import { ar } from './voice.js';
 import { RULE } from './theme.js';
 
@@ -41,6 +41,9 @@ const TABLE = {
     ['الخوارزمي', 'sci'],
     ['ألفريد نوبل', 'sci'],
     ['نيل أرمسترونج', 'space'],
+    ['أحمد خالد توفيق', 'book'],
+    ['محمد عبده', 'sing'],
+    ['يوسف شاهين', 'act'],
   ],
   rare: [
     ['أحمد زكي', 'act'],
@@ -63,6 +66,14 @@ const TABLE = {
     ['نجيب محفوظ', 'book'],
     ['طه حسين', 'book'],
     ['أحمد شوقي', 'poet'],
+    ['فؤاد المهندس', 'act'],
+    ['عبد المنعم مدبولي', 'act'],
+    ['سميرة سعيد', 'singf'],
+    ['أنغام', 'singf'],
+    ['محمد منير', 'sing'],
+    ['صالح سليم', 'ball'],
+    ['أحمد شوبير', 'sport'],
+    ['مصطفى أمين', 'book'],
   ],
   common: [
     ['إيهاب توفيق', 'sing'],
@@ -86,32 +97,27 @@ const TABLE = {
     ['أحمد السقا', 'act'],
     ['يسرا', 'actf'],
     ['ليلى علوي', 'actf'],
-    ['إلهام شاهين', 'actf'],
     ['يحيى الفخراني', 'act'],
     ['محمود عبد العزيز', 'act'],
-    ['نور الشريف', 'act'],
     ['رمضان صبحي', 'ball'],
     ['محمد النني', 'ball'],
     ['عمر مرموش', 'ball'],
     ['محمود تريزيجيه', 'ball'],
-    ['أحمد حجازي', 'ball'],
     ['محمد الشناوي', 'ball'],
     ['روبرت ليفاندوفسكي', 'ball'],
     ['كيليان مبابي', 'ball'],
-    ['لوكا مودريتش', 'ball'],
     ['كيفن دي بروين', 'ball'],
     ['روجر فيدرر', 'sport'],
     ['رافاييل نادال', 'sport'],
     ['نوفاك دجوكوفيتش', 'sport'],
-    ['مايكل فيلبس', 'sport'],
     ['عبد الرحمن الأبنودي', 'poet'],
   ],
 };
 
 export const RARITY = {
-  common: { key: 'common', label: 'عادي', emoji: '🟢', weight: 65 },
-  rare: { key: 'rare', label: 'نادر', emoji: '🔵', weight: 28 },
-  legend: { key: 'legend', label: 'اسطوري', emoji: '🟡', weight: 7 },
+  common: { key: 'common', label: 'عادي', emoji: '🟢', weight: 60 },
+  rare: { key: 'rare', label: 'نادر', emoji: '🔵', weight: 30 },
+  legend: { key: 'legend', label: 'اسطوري', emoji: '🟡', weight: 10 },
 };
 
 export const STAR_CARDS = Object.entries(TABLE)
@@ -119,6 +125,7 @@ export const STAR_CARDS = Object.entries(TABLE)
   .map((card, i) => ({ ...card, id: `c${String(i + 1).padStart(2, '0')}` }));
 
 export const TOTAL_CARDS = STAR_CARDS.length;
+export const byRarity = (rarity) => STAR_CARDS.filter((c) => c.rarity === rarity).length;
 export const WINDOW_MS = 2 * 60 * 1000; // دقيقتين زي ما الطالب بيشوف الكارت
 export const HINT_AT = [45 * 1000, 90 * 1000]; // أول حرف، وبعده آخر حرف
 const GAP_MIN = 60 * 60 * 1000; // أقرب كارتين ساعة
@@ -446,16 +453,100 @@ export async function handleStarsCommand(env, message, ctx = {}) {
   if (isPrivate) return sendMessage(env, chatId, 'الكروت في الجروبات — اكتب «كروتي» في الجروب.');
   const mine = await collectionOf(env, chatId, user.id);
   if (!mine.unique) return sendMessage(env, chatId, 'لسه معندكش كروت. أول ما كارت ينزل اكتب اسم النجم بسرعة — اللي بيلحق بيلقط.');
+  const pct = Math.round((mine.unique / TOTAL_CARDS) * 100);
+  const filled = Math.round(pct / 10);
+  const bar = '▰'.repeat(filled) + '▱'.repeat(10 - filled);
   const lines = [
-    `🃏 <b>كروتك — ${ar(mine.unique)} من ${ar(TOTAL_CARDS)}</b>`,
+    '🃏 <b>مجموعتي — اجمع الكروت</b>',
     RULE,
-    `🟢 عادي ${ar(mine.by.common)} · 🔵 نادر ${ar(mine.by.rare)} · 🟡 اسطوري ${ar(mine.by.legend)}`,
+    `معاك ${messageCount(mine.total)} · ${ar(mine.unique)} مختلف من ${ar(TOTAL_CARDS)}`,
+    `اكتملت ${ar(pct)}% ${bar}`,
+    '',
+    `${RARITY.legend.emoji} اسطوري · ${ar(mine.by.legend)} من ${ar(byRarity('legend'))}`,
+    `${RARITY.rare.emoji} نادر · ${ar(mine.by.rare)} من ${ar(byRarity('rare'))}`,
+    `${RARITY.common.emoji} عادي · ${ar(mine.by.common)} من ${ar(byRarity('common'))}`,
+    RULE,
+    'اهدي كارت لصاحبك: «اهدي كارت + الاسم» بالرد عليه في الجروب',
   ];
-  if (mine.total > mine.unique) lines.push(`فيه ${ar(mine.total - mine.unique)} مكرر — اهديهم بالرد: «اهدي كارت &lt;الاسم&gt;»`);
-  lines.push(RULE);
-  for (const item of mine.cards.slice(0, 12)) {
-    lines.push(`${RARITY[item.card.rarity].emoji} ${escapeHtml(item.card.name)}${item.qty > 1 ? ` ×${ar(item.qty)}` : ''}`);
+  if (mine.total > mine.unique) lines.push(`<i>وعندك ${ar(mine.total - mine.unique)} مكرر تقدر تهديهم.</i>`);
+  const keyboard = {
+    inline_keyboard: [
+      [
+        { text: '🟡 اسطوري', callback_data: 'st:r:legend' },
+        { text: '🔵 نادر', callback_data: 'st:r:rare' },
+        { text: '🟢 عادي', callback_data: 'st:r:common' },
+      ],
+      [{ text: '🏆 توب المجمّعين', callback_data: 'st:top' }],
+    ],
+  };
+  return sendMessage(env, chatId, lines.join('\n'), { reply_markup: keyboard });
+}
+
+// ---------------- أزرار «كروتي» ----------------
+
+/** كارت تصنيف واحد: كل كروته، ومعاه ✅ اللي معاك. */
+export async function rarityCard(env, chatId, userId, rarity) {
+  const meta = RARITY[rarity];
+  if (!meta) return null;
+  const rows = await q(env, 'SELECT card_id FROM star_cards WHERE chat_id = ? AND user_id = ?', [String(chatId), userId]);
+  const mine = new Set(rows.map((r) => r.card_id));
+  const pool = STAR_CARDS.filter((c) => c.rarity === rarity);
+  const have = pool.filter((c) => mine.has(c.id)).length;
+  const lines = [
+    `${meta.emoji} <b>كروت ${meta.label}</b>`,
+    RULE,
+    `معاك ${ar(have)} من ${ar(pool.length)}`,
+    '',
+  ];
+  for (const card of pool) lines.push(`${mine.has(card.id) ? '✅' : '🔒'} ${escapeHtml(card.name)}`);
+  lines.push(RULE, '🔒 يعني لسه مجبتوش — أول ما ينزل، اكتب اسم النجم بسرعة.');
+  const keyboard = {
+    inline_keyboard: [
+      [
+        { text: '🟡 اسطوري', callback_data: 'st:r:legend' },
+        { text: '🔵 نادر', callback_data: 'st:r:rare' },
+        { text: '🟢 عادي', callback_data: 'st:r:common' },
+      ],
+      [{ text: '🏆 توب المجمّعين', callback_data: 'st:top' }],
+    ],
+  };
+  return { text: lines.join('\n'), keyboard };
+}
+
+export async function starsCallback(env, cq) {
+  const data = String(cq.data || '');
+  if (!data.startsWith('st:')) return false;
+  const chatId = cq.message?.chat?.id;
+  const userId = cq.from?.id;
+  if (!chatId || !userId) return false;
+  const [, action, arg] = data.split(':');
+
+  if (action === 'top') {
+    const top = await topCollectors(env, chatId, 10);
+    if (!top.length) {
+      await answerCallback(env, cq.id, 'محدش جمع كارت لسه');
+      return true;
+    }
+    const lines = ['🏆 <b>توب المجمّعين</b>', RULE];
+    for (let i = 0; i < top.length; i += 1) {
+      const name = await nameOf(env, chatId, top[i].user_id);
+      lines.push(`${ar(i + 1)}. ${mention(top[i].user_id, name)} — ${ar(Number(top[i].unique_cards))} من ${ar(TOTAL_CARDS)}`);
+    }
+    await answerCallback(env, cq.id, '');
+    await sendMessage(env, chatId, lines.join('\n')).catch(() => {});
+    return true;
   }
-  if (mine.cards.length > 12) lines.push(`<i>و${ar(mine.cards.length - 12)} كارت كمان.</i>`);
-  return sendMessage(env, chatId, lines.join('\n'));
+
+  if (action === 'r') {
+    const card = await rarityCard(env, chatId, userId, arg);
+    if (!card) {
+      await answerCallback(env, cq.id, 'تصنيف مش معروف');
+      return true;
+    }
+    await answerCallback(env, cq.id, '');
+    await editMessage(env, chatId, cq.message.message_id, card.text, { reply_markup: card.keyboard }).catch(() => {});
+    return true;
+  }
+
+  return false;
 }

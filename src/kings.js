@@ -86,7 +86,7 @@ export async function runKings(env, chatId, { since = kingsSince().toISOString()
 
   const lines = [
     '👑 <b>ملوك الكلام النهاردة</b>',
-    `<i>من ٨ بالليل · ${messageCount(data.messages)} من ${memberCount(data.members)}</i>`,
+    `<i>اكتر اتنين اتفاعلوا من ٨ بالليل · ${messageCount(data.messages)} من ${memberCount(data.members)}</i>`,
     RULE,
   ];
   for (let i = 0; i < kings.length; i += 1) {
@@ -122,6 +122,8 @@ export async function kingsTick(env) {
     const chatId = row.chat_id;
     const settings = await getSettings(env, chatId).catch(() => null);
     if (!settings?.games?.enabled) continue;
+    const off = await one(env, 'SELECT key FROM config WHERE key IN (?, ?, ?)', [`kings:off:${chatId}:all`, `kings:off:${chatId}:${day}`, '']);
+    if (off) continue;
     const done = await one(env, 'SELECT value FROM config WHERE key = ?', [`kings:done:${chatId}:${day}`]);
     if (done) continue;
     await w(env, 'INSERT OR REPLACE INTO config (key, value) VALUES (?, ?)', [`kings:done:${chatId}:${day}`, iso()]);
@@ -130,21 +132,37 @@ export async function kingsTick(env) {
   return true;
 }
 
-export async function handleKingsCommand(env, message) {
+const ADMIN_WORDS = ['تعطيل ابطال اليوم', 'تعطيل أبطال اليوم', 'تعطيل ملوك الكلام', 'تفعيل ملوك الكلام'];
+
+export async function handleKingsCommand(env, message, ctx = {}) {
   const raw = String(message.text || '').trim();
-  if (!['ملوك الكلام', 'ملك الكلام'].includes(raw)) return false;
   const chatId = message.chat.id;
+
+  // أوامر المشرف — زي دارك بالحرف.
+  if (ADMIN_WORDS.includes(raw)) {
+    if (!ctx?.admin) return sendMessage(env, chatId, 'ده للمشرفين بس.');
+    const day = cairoDay();
+    if (raw.startsWith('تعطيل')) {
+      const permanent = raw.includes('ملوك');
+      await w(env, 'INSERT OR REPLACE INTO config (key, value) VALUES (?, ?)', [`kings:off:${chatId}:${permanent ? 'all' : day}`, iso()]);
+      return sendMessage(env, chatId, permanent ? 'قفلت ملوك الكلام في الجروب ده — «تفعيل ملوك الكلام» ترجّعه.' : 'مفيش إعلان لأبطال النهاردة — «تفعيل ملوك الكلام» ترجّعه.');
+    }
+    await w(env, 'DELETE FROM config WHERE key IN (?, ?)', [`kings:off:${chatId}:all`, `kings:off:${chatId}:${day}`]);
+    return sendMessage(env, chatId, '✅ ملوك الكلام رجع شغال — النهاردة من ١١ بالليل.');
+  }
+
+  if (!['ملوك الكلام', 'ملك الكلام'].includes(raw)) return false;
   const settings = await getSettings(env, chatId);
   if (!settings.games?.enabled) return false;
   const data = await kingsFor(env, chatId, kingsSince().toISOString());
   if (!data.top.length) return sendMessage(env, chatId, 'لسه محدش اتكلم بعد ٨ بالليل.');
-  const lines = ['👑 <b>مين بيتكلم دلوقتي</b>', `<i>من ٨ بالليل · ${messageCount(data.messages)} من ${memberCount(data.members)}</i>`, RULE];
+  const lines = ['👑 <b>مين بيتكلم دلوقتي</b>', `<i>اكتر اتنين اتفاعلوا من ٨ بالليل · ${messageCount(data.messages)} من ${memberCount(data.members)}</i>`, RULE];
   for (let i = 0; i < Math.min(3, data.top.length); i += 1) {
     const name = await nameOf(env, chatId, data.top[i].userId);
     lines.push(`${ar(i + 1)}. ${mention(data.top[i].userId, name)} — ${ar(data.top[i].count)}`);
   }
   if (data.messages < MIN_MESSAGES || data.members < MIN_MEMBERS) {
-    lines.push(RULE, `الشرط: ${messageCount(MIN_MESSAGES)} من ${memberCount(MIN_MEMBERS)} — لسه مكملناش الشرط.`);
+    lines.push(RULE, 'لسه الحركة مش كفاية لتاج النهاردة 👀');
   }
   return sendMessage(env, chatId, lines.join('\n'));
 }

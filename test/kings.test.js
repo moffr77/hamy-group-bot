@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { makeEnv, uniqueChat } from './fake.js';
 import { handleUpdate } from '../src/index.js';
 import { registerGroup } from '../src/store.js';
-import { cairoAtHour, kingsFor, runKings } from '../src/kings.js';
+import { cairoAtHour, handleKingsCommand, kingsFor, runKings } from '../src/kings.js';
 import { memberCount, messageCount } from '../src/text.js';
 
 const OWNER = 1;
@@ -113,7 +113,8 @@ test('لما الشرط ميكملش: «لسه مكملناش الشرط» با�
   await handleUpdate(env, msg(chat, 11, 'ملوك الكلام'));
   const live = calls.filter((c) => c.method === 'sendMessage' && Number(c.body.chat_id) === chat).at(-1);
   assert.match(String(live.body.text), /10\d رسالة من 8 أعضاء/); // الأمر نفسه بيتسجل
-  assert.match(String(live.body.text), /الشرط: 150 رسالة من 8 أعضاء — لسه مكملناش الشرط/);
+  assert.match(String(live.body.text), /لسه الحركة مش كفاية لتاج النهاردة/);
+  assert.ok(!/150/.test(String(live.body.text)), 'الشرط مش بيتكتب في الكارت');
 });
 
 test('المثنى والمفرد في العدّ', () => {
@@ -125,4 +126,21 @@ test('المثنى والمفرد في العدّ', () => {
   assert.equal(messageCount(2), 'رسالتين');
   assert.equal(messageCount(5), '5 رسائل');
   assert.equal(messageCount(150), '150 رسالة');
+});
+
+test('أوامر المشرف: تعطيل أبطال اليوم وتفعيل ملوك الكلام', async () => {
+  const { env, calls, db, chat } = await scene();
+
+  // عضو عادي: مرفوض
+  await handleKingsCommand(env, msg(chat, 11, 'تعطيل ابطال اليوم').message, { admin: false });
+  assert.match(String(calls.at(-1).body.text), /للمشرفين/);
+
+  await handleKingsCommand(env, msg(chat, 1, 'تعطيل ابطال اليوم').message, { admin: true });
+  assert.match(String(calls.at(-1).body.text), /مفيش إعلان/);
+  const off = db.prepare('SELECT key FROM config WHERE key LIKE ?').all(`kings:off:${chat}:%`);
+  assert.equal(off.length, 1);
+
+  await handleKingsCommand(env, msg(chat, 1, 'تفعيل ملوك الكلام').message, { admin: true });
+  assert.match(String(calls.at(-1).body.text), /رجع شغال/);
+  assert.equal(db.prepare('SELECT key FROM config WHERE key LIKE ?').all(`kings:off:${chat}:%`).length, 0);
 });
