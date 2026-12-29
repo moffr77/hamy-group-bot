@@ -22,7 +22,7 @@ test('مشاهير: بينزل بكارت التلميح مش صورة', async (
   const res = await startCeleb(env, chat, { rng: () => 0 });
   assert.equal(res.started, true);
   const text = lastText(calls);
-  assert.match(text, /مشاهير · 1 من 10/);
+  assert.match(text, /مشاهير · 1 من 32/);
   assert.match(text, /الملك المصري/, 'التلميح نفسه');
   assert.match(text, /1\. اقرأ التلميح/);
   assert.equal(calls.filter((c) => c.method === 'sendPhoto').length, 0, 'مفيش صور');
@@ -35,7 +35,7 @@ test('مشاهير: الاسم الصح بيدي نقطة', async () => {
   const all = calls.filter((c) => c.method === 'sendMessage').map((c) => String(c.body.text)).join(' | ');
   assert.match(all, /اجابه صح/);
   // والجولة بتكمّل لوحدها بتلميح جديد
-  assert.match(all, /مشاهير · 2 من 10/);
+  assert.match(all, /مشاهير · 2 من 32/);
   assert.equal(Number(db.prepare('SELECT points FROM members WHERE chat_id = ? AND user_id = 11').get(String(chat))?.points), 1);
 });
 
@@ -65,4 +65,26 @@ test('مشاهير: زرار الايقاف بيقفل', async () => {
   await startCeleb(env, chat, { rng: () => 0 });
   assert.equal(await celebCallback(env, { data: `cb:stop:${chat}`, message: { chat: { id: chat } } }), true);
   assert.match(lastText(calls), /اتوقفت اللعبه/);
+});
+
+
+// 2026-12-29 · محمد: قايمة المشاهير كانت ١٠ بس. التست ده بيقفل: القايمة كبيرة،
+// مفيش اسم أو تلميح مكرر، واسم بديل لحد مايتقبلش كإجابة لحد تاني.
+test('قايمة المشاهير: كبيرة ومفيهاش تكرار ولا خلط بين الأسماء', async () => {
+  const { HINTS, normName, nameMatches } = await import('../src/celeb.js');
+  assert.ok(HINTS.length >= 25, 'القايمة صغيرة');
+  const answers = HINTS.map((h) => normName(h[1]));
+  const hints = HINTS.map((h) => h[0]);
+  assert.equal(new Set(answers).size, answers.length, 'فيه اسم مكرر');
+  assert.equal(new Set(hints).size, hints.length, 'فيه تلميح مكرر');
+  for (const row of HINTS) {
+    for (const other of HINTS) {
+      if (row === other) continue;
+      assert.equal(nameMatches(row[1], other[1], other[2] || []), false, `«${row[1]}» بتتقبل كإجابة لـ«${other[1]}»`);
+    }
+  }
+  // أسماء بديلة لازم تشتغل
+  assert.ok(nameMatches('صلاح', 'محمد صلاح', ['صلاح', 'محمد صلاح']), '«صلاح» مش مقبولة');
+  assert.ok(nameMatches('ابو تريكه', 'محمد أبو تريكة', ['ابو تريكه', 'أبو تريكة']), '«ابو تريكه» مش مقبولة');
+  assert.ok(nameMatches('صلاح الدين', 'صلاح الدين الأيوبي', ['صلاح الدين']), '«صلاح الدين» مش مقبولة');
 });
