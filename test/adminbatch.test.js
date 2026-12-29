@@ -287,3 +287,24 @@ test('مسح انذاراته: بيصفّر التحذيرات ويكتب سطر
   assert.match(said(calls, b), /مسحت إنذارات/);
   assert.match(said(calls, b), /كانت/);
 });
+
+// 2026-12-29 · محمد: «رفع مشرف» ٤ صلاحيات بس — مش صلاحيات كاملة.
+// التست ده بيقفل الباب: أي حد يزوّد صلاحية في PROMOTE_RIGHTS لازم يفشل هنا الأول.
+test('رفع مشرف: الصلاحيات المبعوتة لتيليجرام هي ال٤ بس', async () => {
+  const { env, chat, calls } = await setup();
+  const b = calls.length;
+  await handleUpdate(env, reply(chat, OWNER, 'رفع مشرف', MEMBER));
+  const call = calls.slice(b).find((c) => c.method === 'promoteChatMember');
+  assert.ok(call, 'لازم يتبعت promoteChatMember');
+  const rights = Object.fromEntries(Object.entries(call.body).filter(([k]) => k.startsWith('can_')));
+  assert.deepEqual(rights, {
+    can_delete_messages: true,
+    can_restrict_members: true,
+    can_invite_users: true,
+    can_pin_messages: true,
+    can_manage_video_chats: false,
+    can_change_info: false,
+    can_promote_members: false,
+    can_manage_chat: false,
+  });
+});
