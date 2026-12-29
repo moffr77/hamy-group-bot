@@ -1264,12 +1264,19 @@ async function proverbAnswer(env, message, state) {
 
 // ---------------- 15) أعلام ----------------
 
-/** بيقبل الاسم أو أي اسم بديل ليه. */
-function nameMatches(said, name) {
+/**
+ * 2026-12-29 · محمد (باج «قبرص»): المطابقة كانت حرفية، فـ«سعودية» مش «السعودية»
+ * و«جمهورية مصر العربية» مش «مصر». بقت: الاسم · بدون «ال» · أي اسم بديل مسجّل.
+ */
+export function nameMatches(said, name) {
   const target = normalise(name);
-  if (said === target) return true;
+  if (!target || !said) return false;
+  const bare = (t) => t.replace(/^ال/, '');
+  if (said === target || bare(said) === bare(target)) return true;
   for (const [alias, canonical] of Object.entries(ALIASES)) {
-    if (normalise(canonical) === target && said === normalise(alias)) return true;
+    if (normalise(canonical) !== target) continue;
+    const a = normalise(alias);
+    if (said === a || bare(said) === bare(a)) return true;
   }
   return false;
 }
@@ -1477,6 +1484,11 @@ async function handleArenaMessageImpl(env, message) {
   if (MENU_WORDS.has(text)) return false; // أوامر القايمة تعدي عادي وتقفل اللعبة
   const byText = ['flag', 'capital', 'tf', 'proverb', 'describe', 'fast', 'num', 'chain', 'password', 'pwd_bot'];
   if (byText.includes(state.type)) {
+    // 2026-12-29 · محمد: نفس الرد مرتين ورا بعض بيبان باج — التاني بيقول إن دي آخر محاولة.
+    if (state.type === 'flag') {
+      await send(env, chatId, Number(state.tries || 0) >= 2 ? 'لسه مش دي — دي آخر محاولة 🤔' : NUDGE.wrongAnswer());
+      return true;
+    }
     await send(env, chatId, NUDGE.wrongAnswer());
     return true;
   }
