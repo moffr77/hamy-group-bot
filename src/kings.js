@@ -84,20 +84,28 @@ export async function runKings(env, chatId, { since = kingsSince().toISOString()
   const kings = data.top.slice(0, 2);
   if (!kings.length) return { ok: false, reason: 'empty' };
 
+  // 2026-12-29 · استعلام واحد لأسماء الملوك بدل ٤ (اسم للكارت + اسم للتأكيد لكل ملك).
+  const nameRows = await q(
+    env,
+    `SELECT user_id, first_name FROM members WHERE chat_id = ? AND user_id IN (${kings.map(() => '?').join(',')})`,
+    [String(chatId), ...kings.map((k) => k.userId)],
+  ).catch(() => []);
+  const nameMap = new Map(nameRows.map((r) => [Number(r.user_id), r.first_name]));
+  const nameFor = (id) => nameMap.get(Number(id)) || `عضو ${id}`;
+
   const lines = [
     '👑 <b>ملوك الكلام النهاردة</b>',
     `<i>اكتر اتنين اتفاعلوا من ٨ بالليل · ${messageCount(data.messages)} من ${memberCount(data.members)}</i>`,
     RULE,
   ];
   for (let i = 0; i < kings.length; i += 1) {
-    const name = await nameOf(env, chatId, kings[i].userId);
-    lines.push(`${i === 0 ? '🥇' : '🥈'} ${mention(kings[i].userId, name)} — ${messageCount(kings[i].count)}`);
+    lines.push(`${i === 0 ? '🥇' : '🥈'} ${mention(kings[i].userId, nameFor(kings[i].userId))} — ${messageCount(kings[i].count)}`);
   }
   lines.push(RULE, 'بكرة التاج ممكن يكون لحد تاني 👀');
   await sendMessage(env, chatId, lines.join('\n')).catch(() => {});
 
   for (let i = 0; i < kings.length; i += 1) {
-    const name = await nameOf(env, chatId, kings[i].userId);
+    const name = nameFor(kings[i].userId);
     await sendMessage(
       env,
       kings[i].userId,
@@ -157,12 +165,24 @@ export async function handleKingsCommand(env, message, ctx = {}) {
   const data = await kingsFor(env, chatId, kingsSince().toISOString());
   if (!data.top.length) return sendMessage(env, chatId, 'لسه محدش اتكلم بعد ٨ بالليل.');
   const lines = ['👑 <b>مين بيتكلم دلوقتي</b>', `<i>اكتر اتنين اتفاعلوا من ٨ بالليل · ${messageCount(data.messages)} من ${memberCount(data.members)}</i>`, RULE];
-  for (let i = 0; i < Math.min(3, data.top.length); i += 1) {
-    const name = await nameOf(env, chatId, data.top[i].userId);
-    lines.push(`${ar(i + 1)}. ${mention(data.top[i].userId, name)} — ${ar(data.top[i].count)}`);
+  // 2026-12-29 · استعلام واحد لأسماء التوب بدل استعلام لكل واحد.
+  const top = data.top.slice(0, 3);
+  const nameRows = await q(
+    env,
+    `SELECT user_id, first_name FROM members WHERE chat_id = ? AND user_id IN (${top.map(() => '?').join(',')})`,
+    [String(chatId), ...top.map((t) => t.userId)],
+  ).catch(() => []);
+  const names = new Map(nameRows.map((r) => [Number(r.user_id), r.first_name]));
+  for (let i = 0; i < top.length; i += 1) {
+    const name = names.get(Number(top[i].userId)) || `عضو ${top[i].userId}`;
+    lines.push(`${ar(i + 1)}. ${mention(top[i].userId, name)} — ${ar(top[i].count)}`);
   }
   if (data.messages < MIN_MESSAGES || data.members < MIN_MEMBERS) {
-    lines.push(RULE, 'لسه الحركة مش كفاية لتاج النهاردة 👀');
+    // 2026-12-29 · المشرف لازم يعرف فاضل كام بالظبط، مش «مش كفاية» وخلاص.
+    const need = [];
+    if (data.messages < MIN_MESSAGES) need.push(`${messageCount(MIN_MESSAGES - data.messages)} رسالة`);
+    if (data.members < MIN_MEMBERS) need.push(`${memberCount(MIN_MEMBERS - data.members)} عضو`);
+    lines.push(RULE, `لسه الحركة مش كفاية لتاج النهاردة — فاضل ${need.join(' و')}.`);
   }
   return sendMessage(env, chatId, lines.join('\n'));
 }
