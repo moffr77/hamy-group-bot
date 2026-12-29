@@ -37,7 +37,7 @@ export const COMMAND_ROWS = [
   ['طرد', A, true], ['الطرد', A, true], ['حظر', A, true], ['كتم', A, true], ['انذار', A, true],
   ['مسح', A, true], ['مسح رسايلي', A, false], ['تثبيت', A, true], ['تاك', A, false], ['تاج للكل', A, false],
   ['تاك للكل', A, false], ['تقرير', A, false], ['كارت', A, true], ['عضو', A, true],
-  ['مسح انذاراته', A, true], ['حمايه جاهزه', A, false], ['التكرار', A, false], ['الاعدادات', A, false], ['ضبط', A, false],
+  ['رفع مشرف', A, true], ['تنزيل مشرف', A, true], ['مسح انذاراته', A, true], ['حمايه جاهزه', A, false], ['التكرار', A, false], ['الاعدادات', A, false], ['ضبط', A, false],
   ['ترحيب', A, false], ['نقاط', A, true], ['المكتومين', A, false], ['التحذيرات', A, true],
   ['قوانين', A, false], ['الغاء الكتم', A, true], ['الغاء كتم', A, true], ['فك الكتم', A, true],
   ['الغاء الحظر', A, true], ['فك الحظر', A, true],
