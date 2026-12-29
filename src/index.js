@@ -803,6 +803,21 @@ export default {
         const out = await handleUpdate(env, { update_id: Date.now(), message: { message_id: Math.floor(Date.now() / 1000), date: Math.floor(Date.now() / 1000), chat: { id: Number(chat), type: 'supergroup', title: 'اختبار Cyborg' }, from: { id: Number(url.searchParams.get('as') || 1), first_name: 'Mohamed', is_bot: false }, text } }).catch((e) => ({ error: String(e).slice(0, 120) }));
         return new Response(JSON.stringify({ ok: true, text, out }), { headers: { 'content-type': 'application/json' } });
       }
+      // 2026-12-29 · تشخيص: إيه اللي بيرجع من handleCommand مباشرة للأمر ده.
+      if (url.searchParams.get('why')) {
+        const TEST_CHAT = '-1005903404886';
+        const chat = String(url.searchParams.get('chat') || TEST_CHAT);
+        const text = String(url.searchParams.get('why')).slice(0, 60);
+        const as = Number(url.searchParams.get('as') || 1);
+        const { handleCommand } = await import('./features.js');
+        const res = await handleCommand(env, {
+          message_id: Math.floor(Date.now() / 1000), date: Math.floor(Date.now() / 1000),
+          chat: { id: Number(chat), type: 'supergroup', title: 'اختبار Cyborg' },
+          from: { id: as, first_name: 'diag', is_bot: false }, text,
+        }, {}).catch((e) => ({ error: String(e).slice(0, 160) }));
+        return new Response(JSON.stringify({ text, as, res: res === undefined ? 'undefined' : (res === false ? 'false' : res) }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-29 · بروفة أزرار في جروب الاختبار: بنضغط الـcallback كأن مستخدم ضغطه.
       if (url.searchParams.get('cb')) {
         const TEST_CHAT = '-1005903404886';
