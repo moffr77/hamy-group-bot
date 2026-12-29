@@ -110,3 +110,28 @@ test('سلم وتعبان: اللعبة بتخلص بفوز أو خسارة', as
   const final = String(calls.filter((c) => c.method === 'editMessageText').at(-1)?.body.text || '');
   assert.match(final, /كسب|البوت وصل/, 'اللعبة مخلصتش');
 });
+
+
+// 2026-12-29 · محمد: الفايز في «المربعات» بياخد نقط زي سلم وتعبان.
+test('المربعات: قفل آخر مربع بيكسب اللاعب وياخد ١٠ نقط', async () => {
+  const { sidesOf } = await import('../src/dots.js');
+  const { env, calls, db, chat } = await scene();
+  await handleBoardGames(env, msg(chat, 11, 'المربعات'), { raw: 'المربعات' });
+  const row = db.prepare('SELECT json FROM game_state WHERE chat_id = ?').get(chat);
+  const st = JSON.parse(row.json);
+  // كل الخطوط مرسومة، وكل المربعات للاعب ما عدا الأخير
+  const L = '1'.repeat(st.lines.length).split('');
+  const O = '1'.repeat(st.owners.length).split('');
+  O[24] = '0';
+  const side = sidesOf(24)[0];
+  L[side] = '0';
+  st.lines = L.join('');
+  st.owners = O.join('');
+  st.turn = 1;
+  st.over = false;
+  db.prepare('UPDATE game_state SET json = ? WHERE chat_id = ?').run(JSON.stringify(st), chat);
+  const before = calls.length;
+  await boardCallback(env, { id: 'cb', data: `bd:q:l:24:0`, from: { id: 11, first_name: 'عضو' }, message: { message_id: st.msg, chat: { id: chat } } });
+  const edited = String(calls.slice(before).filter((c) => c.method === 'editMessageText').at(-1)?.body.text || '');
+  assert.match(edited, /نقط للفايز/, 'مفيش نقط للفايز');
+});

@@ -5,6 +5,7 @@ import { sendMessage, editMessage, answerCallback } from './tg.js';
 import { ar } from './voice.js';
 import { escapeHtml } from './text.js';
 import { loadGame, saveGame } from './gamestate.js';
+import { addPoints } from './store.js';
 import { RULE } from './theme.js';
 
 const N = 6; // نقط في كل ضلع
@@ -223,6 +224,18 @@ function botTurn(state, noteOut) {
   if (done(state)) state.over = true;
 }
 
+/** 2026-12-29 · محمد: الفايز في المربعات بياخد نقط زي سلم وتعبان (١٠ نقط). */
+async function awardIfHumanWon(env, chatId, state) {
+  const mine = scoreOf(state.owners, '1');
+  const his = scoreOf(state.owners, '2');
+  const winnerId = state.mode === 'duo'
+    ? (mine > his ? state.duo?.a?.id : his > mine ? state.duo?.b?.id : 0)
+    : (mine > his ? state.starter?.id : 0);
+  if (!winnerId) return 0;
+  await addPoints(env, chatId, winnerId, 10).catch(() => null);
+  return 10;
+}
+
 function finish(state) {
   state.over = true;
   const mine = scoreOf(state.owners, '1');
@@ -333,11 +346,18 @@ export async function dotsCallback(env, cq) {
   if (done(state)) {
     state.over = true;
     notes.push(finish(state));
+    const pts = await awardIfHumanWon(env, chatId, state);
+    if (pts) notes.push(`🪙 +${ar(pts)} نقط للفايز`);
   } else if (gained === 0) {
     if (state.turn === 1 && state.mode === 'bot') { state.turn = 2; botTurn(state, notes); }
     else if (state.turn === 1 && state.mode === 'duo') { state.turn = 2; state.deadline = Date.now() + TURN_MS; }
     else { state.turn = 1; state.deadline = Date.now() + TURN_MS; }
-    if (done(state)) { state.over = true; notes.push(finish(state)); }
+    if (done(state)) {
+      state.over = true;
+      notes.push(finish(state));
+      const pts = await awardIfHumanWon(env, chatId, state);
+      if (pts) notes.push(`🪙 +${ar(pts)} نقط للفايز`);
+    }
   } else {
     state.deadline = Date.now() + TURN_MS;
   }
