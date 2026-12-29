@@ -51,7 +51,8 @@ test('همس لوحدها: خانة كتابة، وبعد النص الخانة 
   const prompt = sent(calls.slice(before), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat));
   assert.equal(prompt.length, 1, 'لازم سطر واحد بس في الجروب');
   assert.equal(prompt[0].body.reply_markup?.force_reply, true, 'مفيش خانة كتابة');
-  const promptId = 777;
+  const promptId = Number(db.prepare("SELECT value FROM state WHERE key LIKE 'wprompt:%'").get()?.value || 0);
+  assert.ok(promptId > 0, 'الخانة مش مربوطة برسالة برومبت');
   // العضو كتب الهمسة كرد على الخانة
   before = calls.length;
   await handleUpdate(env, {

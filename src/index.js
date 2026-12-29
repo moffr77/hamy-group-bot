@@ -479,7 +479,11 @@ async function handleUpdateInner(env, update, ctx = null) {
   if (message.from && !message.from.is_bot && message.text) {
     const pendKey = `wpend:${chatId}:${message.from.id}`;
     const pend = await first(env, 'SELECT value FROM state WHERE key = ?', [pendKey]).catch(() => null);
-    if (pend?.value) {
+    // 2026-12-29 · الخانة مربوطة برسالة البرومبت: أي كلام تاني العضو يكتبه في الجروب
+    // مش همسة. لازم تكون الرسالة رد على البرومبت نفسه.
+    const promptRow = pend?.value ? await first(env, 'SELECT value FROM state WHERE key = ?', [`wprompt:${chatId}:${message.from.id}`]).catch(() => null) : null;
+    const repliesToPrompt = !promptRow?.value || Number(message.reply_to_message?.message_id || 0) === Number(promptRow.value);
+    if (pend?.value && repliesToPrompt) {
       await run(env, 'DELETE FROM state WHERE key = ?', [pendKey]).catch(() => {});
       const filled = await fillWhisper(env, message, pend.value).catch(() => false);
       if (filled) return { ok: true };
