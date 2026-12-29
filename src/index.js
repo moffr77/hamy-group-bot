@@ -43,6 +43,7 @@ import { zakhrafaCallback } from './zakhrafa.js';
 import { answerQuizText, handleArenaCallback, handleArenaMessage } from './arena.js';
 import { fastGameCallback, handleFastGames, ringCallback } from './fastgames.js';
 import { anyChatState } from './game-flag.js';
+import { forgetState, prefetchRows, prefetchState, stateValue } from './store.js';
 import { boardCallback, handleBoardGames } from './board.js';
 import { handleDeen, deenCallback } from './deen.js';
 import { handleRiddle, riddleCallback } from './riddle.js';
@@ -431,6 +432,14 @@ async function handleUpdateInner(env, update, ctx = null) {
   // منطقة والداتابيز في منطقة تانية)، فالاستعلامات المستقلة بتتنفذ مع بعض مش ورا بعض.
   // قبل كده: إعدادات ← كتم ← رد كويز ← حالة ألعاب ← برومبت همسة = ٥ رحلات متتالية.
   const wpendKey = user?.id ? `wpend:${chatId}:${user.id}` : null;
+  // 2026-12-30 · محمد: كل استعلام رحلة شبكة — بنجيب مفاتيح state اللي الرسالة
+  // محتاجاها في استعلام واحد بدل ما كل جزء يسأل لوحده.
+  await prefetchState(env, [
+    `mute:${chatId}`,
+    wpendKey,
+    user?.id ? `wprompt:${chatId}:${user.id}` : null,
+    `gameopen:${chatId}`,
+  ]).catch(() => {});
   const [settings, muted, quizHit, anyState, whisperPend] = await Promise.all([
     getSettings(env, chatId),
     isMuted(env, chatId, user.id),
@@ -497,8 +506,8 @@ async function handleUpdateInner(env, update, ctx = null) {
     const pend = whisperPend;
     // 2026-12-29 · الخانة مربوطة برسالة البرومبت: أي كلام تاني العضو يكتبه في الجروب
     // مش همسة. لازم تكون الرسالة رد على البرومبت نفسه.
-    const promptRow = pend?.value ? await first(env, 'SELECT value FROM state WHERE key = ?', [`wprompt:${chatId}:${message.from.id}`]).catch(() => null) : null;
-    const repliesToPrompt = !promptRow?.value || Number(message.reply_to_message?.message_id || 0) === Number(promptRow.value);
+    const promptValue = pend?.value ? await stateValue(env, `wprompt:${chatId}:${message.from.id}`).catch(() => null) : null;
+    const repliesToPrompt = !promptValue || Number(message.reply_to_message?.message_id || 0) === Number(promptValue);
     if (pend?.value && repliesToPrompt) {
       await run(env, 'DELETE FROM state WHERE key = ?', [pendKey]).catch(() => {});
       const filled = await fillWhisper(env, message, pend.value).catch(() => false);

@@ -1,5 +1,5 @@
 // حالة الألعاب في D1 بدل ذاكرة الوركر: بتفضل بعد أي إعادة تشغيل، وبتتقرا في كل isolate.
-import { first, run, all } from './store.js';
+import { first, run, all, forgetRow, prefetchedRow } from './store.js';
 import { sendMessage } from './tg.js';
 import { escapeHtml } from './text.js';
 
@@ -15,7 +15,11 @@ const unpack = (key, value) => {
 
 /** بيقرا الحالة من الداتابيز. بيرجع null لو مفيش لعبة أو انتهت صلاحيتها. */
 export async function loadGame(env, chatId) {
-  const row = await first(env, 'SELECT game, json, version, updated_at FROM game_state WHERE chat_id = ?', [chatId]);
+  // 2026-12-30 · الصف بيتجاب مع دفعة الرسالة، فمفيش استعلام تاني.
+  const cached = prefetchedRow(env, 'game');
+  const row = cached !== undefined
+    ? cached
+    : await first(env, 'SELECT game, json, version, updated_at FROM game_state WHERE chat_id = ?', [chatId]);
   if (!row) return null;
   const age = Date.now() - Date.parse(row.updated_at || 0);
   if (!Number.isFinite(age) || age > TTL_MS) {
@@ -32,6 +36,7 @@ export async function loadGame(env, chatId) {
 
 /** بيكتب الحالة بشرط إن النسخة ما اتغيّرتش (compare-and-set). */
 export async function saveGame(env, chatId, state, version = 0) {
+  forgetRow(env, 'game');
   const json = JSON.stringify(state, pack);
   const now = new Date().toISOString();
   if (version === 0) {
@@ -54,6 +59,7 @@ export async function saveGame(env, chatId, state, version = 0) {
 }
 
 export async function dropGame(env, chatId) {
+  forgetRow(env, 'game');
   try { await run(env, 'DELETE FROM game_state WHERE chat_id = ?', [chatId]); } catch {}
 }
 

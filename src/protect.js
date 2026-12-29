@@ -1,7 +1,7 @@
 // The protection engine: decides whether a message breaks a lock, and applies the penalty.
 import { deleteMessage, restrictMember, banMember, kickMember, sendMessage, MUTE_PERMISSIONS } from './tg.js';
 import { containsBadWord, displayName, hasLink, hasMention, isForwarded, mediaKind, messageText } from './text.js';
-import { first, run, warningsFor, setWarnings } from './store.js';
+import { first, run, warningsFor, setWarnings, forgetRow, prefetchedRow } from './store.js';
 import { violationNote as voiceViolation } from './voice.js';
 
 // Flood window kept in isolate memory: cheap, and a missed window is not dangerous.
@@ -90,7 +90,11 @@ export function violationsFor(message, settings, { flood = false } = {}) {
 }
 
 export async function isMuted(env, chatId, userId) {
-  const row = await first(env, 'SELECT mode, until FROM mutes WHERE chat_id = ? AND user_id = ?', [chatId, userId]);
+  // 2026-12-30 · لو الصف اتجاب في دفعة الرسالة، منعملش استعلام تاني.
+  const cached = prefetchedRow(env, 'mutes');
+  const row = cached !== undefined
+    ? cached
+    : await first(env, 'SELECT mode, until FROM mutes WHERE chat_id = ? AND user_id = ?', [chatId, userId]);
   if (!row) return null;
   if (row.until && new Date(row.until).getTime() < Date.now()) {
     await run(env, 'DELETE FROM mutes WHERE chat_id = ? AND user_id = ?', [chatId, userId]);
@@ -100,6 +104,7 @@ export async function isMuted(env, chatId, userId) {
 }
 
 export async function mute(env, chatId, userId, mode = 'delete', until = null) {
+  forgetRow(env, 'mutes');
   await run(
     env,
     `INSERT INTO mutes (chat_id, user_id, mode, until) VALUES (?, ?, ?, ?)

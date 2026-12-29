@@ -455,6 +455,75 @@ export async function budget(env) {
   return { used: flush.count, share, degraded: flush.count >= threshold, groupsCap: cap };
 }
 
+// ——— كاش الطلب الواحد (2026-12-30) ———
+// محمد: كل استعلام D1 رحلة شبكة (~٣٦ms)، و«انا» كان بيعمل ١٧–٢٠ استعلام.
+// الفكرة: نجمع كل مفاتيح state اللي الرسالة محتاجاها في استعلام واحد، ونخدم
+// القراءات من الكاش في نفس الطلب. الكاش عمره = عمر الطلب، ومفيش كاش لقيمة
+// أمر لسه كتبها (بنلغي المفتاح عند الكتابة).
+const reqCache = new WeakMap();
+
+function reqMap(env) {
+  let m = reqCache.get(env);
+  if (!m) {
+    m = new Map();
+    reqCache.set(env, m);
+  }
+  return m;
+}
+
+/** بيقرأ مجموعة مفاتيح state في استعلام واحد (IN) ويحطها في كاش الطلب. */
+export async function prefetchState(env, keys) {
+  const map = reqMap(env);
+  const need = [...new Set((keys || []).filter((k) => k && !map.has(k)))];
+  if (!need.length) return;
+  const rows = await all(
+    env,
+    `SELECT key, value FROM state WHERE key IN (${need.map(() => '?').join(',')})`,
+    need,
+  ).catch(() => []);
+  const found = new Map((rows || []).map((r) => [String(r.key), r.value]));
+  for (const k of need) map.set(k, found.has(k) ? found.get(k) : null);
+}
+
+/** دفعة واحدة: كل الاستعلامات المستقلة للرسالة في نداء batch واحد. */
+export async function prefetchRows(env, items) {
+  const map = reqMap(env);
+  const todo = (items || []).filter((it) => it && it.name && !map.has(`row:${it.name}`));
+  if (!todo.length) return;
+  const stmts = todo.map((it) => env.DB.prepare(it.sql).bind(...(it.params || [])));
+  const out = await env.DB.batch(stmts).catch(() => null);
+  todo.forEach((it, i) => {
+    const res = out?.[i];
+    const row = res?.results?.[0] ?? null;
+    map.set(`row:${it.name}`, row);
+  });
+}
+
+/** بيلغي صف مجهّز بعد كتابة — مفيش قراءة قديمة بعد الكتابة. */
+export function forgetRow(env, name) {
+  reqMap(env).delete(`row:${name}`);
+}
+
+/** صف اتجاب في الدفعة (أو null لو مش موجود/مش متجاب). */
+export function prefetchedRow(env, name) {
+  const map = reqMap(env);
+  return map.has(`row:${name}`) ? map.get(`row:${name}`) : undefined;
+}
+
+/** قراءة مفتاح state — من الكاش لو متجاب، وإلا استعلام عادي. */
+export async function stateValue(env, key) {
+  const map = reqMap(env);
+  if (map.has(key)) return map.get(key);
+  const row = await first(env, 'SELECT value FROM state WHERE key = ?', [key]).catch(() => null);
+  map.set(key, row?.value ?? null);
+  return row?.value ?? null;
+}
+
+/** كتابة/حذف مفتاح state — بيلغي الكاش عشان مفيش قراءة قديمة بعد الكتابة. */
+export function forgetState(env, key) {
+  reqMap(env).delete(key);
+}
+
 /** يسجّل حدث لعبة في الداتابيز — best effort، عمره ما يوقف اللعبة. */
 export async function logGame(env, chatId, game, phase, { actor = null, target = null, detail = '' } = {}) {
   try {
