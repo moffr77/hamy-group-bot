@@ -922,13 +922,6 @@ export default {
         return new Response(JSON.stringify({ chat: chatArg, message_id: Number(midArg), api: res }), { headers: { 'content-type': 'application/json' } });
       }
 
-      // 2026-12-29 · حقوق البوت نفسه في الجروب (is_admin + كل can_*).
-      if (url.searchParams.get('member')) {
-        const [chatArg, uidArg] = String(url.searchParams.get('member')).split(':');
-        const res = await call(env, 'getChatMember', { chat_id: chatArg, user_id: Number(uidArg || 0) }).catch((e) => ({ ok: false, error: String(e).slice(0, 120) }));
-        return new Response(JSON.stringify({ chat: chatArg, user: uidArg || 'self', api: res }), { headers: { 'content-type': 'application/json' } });
-      }
-
       // 2026-12-29 · تشخيص: نبدأ علم دولة محددة في جروب الاختبار (اختبار الإجابات بالظبط).
       if (url.searchParams.get('flag')) {
         const TEST_CHAT = '-1005903404886';
