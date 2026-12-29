@@ -26,7 +26,13 @@ export function khatmaCard(rows) {
     const list = rows.filter((r) => Number(r.user_id) > 0).map((r) => `${ar(Number(r.juz))} — ${escapeHtml(r.name || 'عضو')}${Number(r.done) === 1 ? ' ✅' : ''}`);
     lines.push('', ...list.slice(0, 30));
   }
-  lines.push('', 'اكتب <b>«خد»</b> تاخد جزء، و<b>«خلصت»</b> تعلّمه مقروء.');
+  lines.push(
+    '',
+    '1. اكتب «خد» تاخد جزء من الـ٣٠',
+    '2. اقرأ الجزء في وقتك',
+    '3. اكتب «خلصت» تعلّمه مقروء',
+    '4. لما الـ٣٠ جزء يخلصوا، الجروب ختم القرآن',
+  );
   return lines.join('\n');
 }
 

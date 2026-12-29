@@ -57,7 +57,14 @@ export async function startInfoQuiz(env, chatId, user) {
     'INSERT OR REPLACE INTO info_games (chat_id, idx, score, user_id, at) VALUES (?, 0, 0, ?, ?)',
     [String(chatId), Number(user?.id || 0), new Date().toISOString()],
   ).catch(() => false);
-  return sendMessage(env, chatId, questionCard(0, 0), { reply_markup: buttons(0) });
+  // 2026-12-29 · طلب محمد: القواعد قايمة مرقّمة تحت رسالة اللعبة.
+  const rules = [
+    '1. ١٠ أسئلة ورا بعض، كل سؤال ٤ اختيارات',
+    '2. دوس على الاختيار الصح من الأزرار',
+    '3. كل إجابة صح = نقطة، والغلط مبيوقفش اللعبة',
+    '4. في الآخر بتشوف نتيجتك وأحسن نتيجة في الجروب',
+  ].join('\n');
+  return sendMessage(env, chatId, `${questionCard(0, 0)}\n\n${rules}`, { reply_markup: buttons(0) });
 }
 
 /** ضغطة على اختيار: بنقارن، وبنبعت كارت السؤال اللي بعده (أو نتيجة النهاية). */

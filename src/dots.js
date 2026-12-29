@@ -128,6 +128,10 @@ export function dotsView(state, note = '') {
   else turnLine = state.mode === 'duo' ? `دور <b>${escapeHtml(blue)}</b> 🔵` : 'دور البوت… 🤖';
   return [
     '🔴 <b>المربعات</b> · ٦×٦ نقط · ٢٥ مربع · ٦٠ خط',
+    '1. دوس على مربع فاضي واختار الضلع اللي عايز توصله',
+    '2. اللي يقفل الضلع الرابع في مربع يخده ويتكتب باسمه',
+    '3. كل مربع بنقطة، وأكتر مربعات يفوز',
+    '4. الدور بينتقل بعد كل ضلع، وعندك ٣٠ ثانية تلعب',
     RULE,
     `🔴 ${escapeHtml(red)}: <b>${ar(mine)}</b> · 🔵 ${escapeHtml(blue)}: <b>${ar(his)}</b> · فاضل <b>${ar(left)}</b> مربع`,
     turnLine,

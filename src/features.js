@@ -1864,6 +1864,22 @@ export async function handleWhisperDm() {
   return false;
 }
 
+// 2026-12-29 · طلب محمد: برومبت الهمسة (force_reply) في الجروب بيتمسح بعد دقيقة.
+export async function sweepWhisperPrompts(env, now = Date.now()) {
+  const rows = await all(env, "SELECT key, value FROM state WHERE key LIKE 'wdel:%' LIMIT 50").catch(() => []);
+  let removed = 0;
+  for (const row of rows) {
+    if (Number(row.value) > now) continue;
+    const parts = String(row.key).split(':');
+    const chatId = parts[1];
+    const messageId = parts[2];
+    const res = await deleteMessage(env, chatId, messageId).catch(() => ({ ok: false }));
+    await run(env, 'DELETE FROM state WHERE key = ?', [row.key]).catch(() => null);
+    if (res?.ok) removed += 1;
+  }
+  return { tried: rows.length, removed };
+}
+
 export async function whisperShortcut(env, message, settings) {
   return beginWhisper(env, message, settings);
 }

@@ -1030,6 +1030,8 @@ export default {
       // إذاعة القرآن: دفعة آيات كل دقيقة.
       ctx.waitUntil(cronTask(env, 'radio', import('./radio.js').then((m) => m.radioTick(env))));
       ctx.waitUntil(cronTask(env, 'audio', pollAudioJobs(env)));
+      // 2026-12-29 · مسح برومبتات الهمسة من الجروبات بعد دقيقة.
+      ctx.waitUntil(cronTask(env, 'whisper_prompt', import('./features.js').then((m) => m.sweepWhisperPrompts(env))));
       if (!paused) {
         ctx.waitUntil(cronTask(env, 'posts', import('./publish.js').then((m) => m.sendDue(env))));
         ctx.waitUntil(cronTask(env, 'feed', import('./publish.js').then((m) => m.feedTask(env))));

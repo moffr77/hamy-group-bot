@@ -43,8 +43,10 @@ export async function startStudy(env, chatId, user, raw) {
     env,
     chatId,
     `📚 <b>جلسة مذاكرة — ${ar(minutes)} دقيقه</b>\n\n`
-    + `يلا بينا نذاكر مع بعض. اكتب <b>«معايا»</b> عشان أناديك معاهم لما الوقت يخلص.\n`
-    + `⏰ هبدأ أنادي ${ar(minutes)} دقيقه من دلوقتي.`,
+    + `1. اكتب «معايا» عشان أناديك لما الوقت يخلص\n`
+    + `2. ذاكر في الوقت اللي اتفقنا عليه\n`
+    + `3. اللي يخلص بياخد نقط مذاكرة\n`
+    + `4. اكتب «مذاكرتي» تشوف رصيدك، و«توب المذاكرة» تشوف ترتيب الجروب`,
     { reply_markup: { inline_keyboard: [[{ text: '✅ معايا', callback_data: 'st:join' }, { text: '❌ مش فاضي', callback_data: 'st:skip' }]] } },
   );
   return true;
