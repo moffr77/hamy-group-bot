@@ -1637,6 +1637,10 @@ export async function withChat(env, chatId, fn) {
   const loaded = await hydrate(env, chatId);
   const out = await fn();
   await persist(env, chatId, loaded);
+  // 2026-12-29 · مفتاح «فيه لعبة مفتوحة» لكل بدايات ألعاب الأرينا (كلها بتعدي من هنا).
+  if (arena.has(chatId)) {
+    await import('./game-flag.js').then((m) => m.markGameOpen(env, chatId)).catch(() => null);
+  }
   return out;
 }
 
