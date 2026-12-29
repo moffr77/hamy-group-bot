@@ -399,13 +399,16 @@ export async function warnMember(env, chatId, target, settings) {
 
 /** صلاحيات المشرف اللي البوت بيدّيها — مش صلاحيات كاملة. */
 const PROMOTE_RIGHTS = {
+  // 2026-12-29 · محمد: ٤ صلاحيات بس — حذف رسائل · تقييد أعضاء · تثبيت · دعوة.
+  // مش إضافة مشرفين ولا تغيير إعدادات الجروب، عشان أي غلطة ما تخربش الجروب.
   can_delete_messages: true,
   can_restrict_members: true,
   can_invite_users: true,
   can_pin_messages: true,
-  can_manage_video_chats: true,
+  can_manage_video_chats: false,
   can_change_info: false,
   can_promote_members: false,
+  can_manage_chat: false,
 };
 
 /** يترجم خطأ تيليجرام لكلام يفهمه الأدمن. */
@@ -1547,6 +1550,19 @@ export async function handleCommand(env, message, ctx) {
       return notifyAdmin(env, message, `الأمر مش واضح — اكتبه كده: <b>${escapeHtml(hint)}</b>`);
     }
   }
+  // 2026-12-29 · محمد: «مسح انذاراته» — المشرف بيصفّر تحذيرات عضو، وبرد عليه لو مش متحدد.
+  if (['مسح انذاراته', 'الغاء انذاراته', 'مسح تحذيراته', 'الغاء تحذيراته'].includes(raw)) {
+    if (!admin) return notifyAdmin(env, message, V.notAdmin());
+    const target = await adminTarget(env, message);
+    if (!target) return notifyAdmin(env, message, 'اعملي رد على رسالة العضو واكتب «مسح انذاراته» — أو اكتب «مسح انذاراته @اليوزر».');
+    const before = Number(await warningsFor(env, chatId, target.id).catch(() => 0)) || 0;
+    await run(env, 'UPDATE members SET warnings = 0 WHERE chat_id = ? AND user_id = ?', [chatId, target.id]);
+    await run(env, 'INSERT INTO admin_log (chat_id, actor, action, target, at) VALUES (?, ?, ?, ?, ?)', [
+      chatId, user.id, 'clear_warnings', target.id, new Date().toISOString(),
+    ]).catch(() => null);
+    return sendMessage(env, chatId, `✅ مسحت إنذارات ${escapeHtml(displayName(target))} — كانت <b>${ar(before)}</b> وبقت <b>0</b>.`);
+  }
+
   if (adminAction === 'warn') {
     if (!admin) return notifyAdmin(env, message, V.notAdmin());
     const who = message.reply_to_message?.from;
@@ -1556,6 +1572,10 @@ export async function handleCommand(env, message, ctx) {
   }
   if (adminAction && ['mute', 'unmute', 'kick', 'ban', 'unban', 'promote', 'demote', 'pin', 'unpin'].includes(adminAction)) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    // 2026-12-29 · محمد: رفع وتنزيل المشرفين لصاحب البوت بس.
+    if ((adminAction === 'promote' || adminAction === 'demote') && !isOwner(env, user.id)) {
+      return notifyAdmin(env, message, 'رفع المشرفين وتنزيلهم لصاحب البوت بس.');
+    }
     if (adminAction === 'pin' || adminAction === 'unpin') {
       const mid = message.reply_to_message?.message_id;
       // ٢٠٢٦-١٢-٢٨ · الأمر لوحده = سكوت (قرار محمد). أمر + كلمة زيادة من غير رد = توضيح.

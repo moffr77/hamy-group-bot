@@ -140,9 +140,11 @@ test('الأمر بيشتغل بمنشن داخلي (text_mention)', async () =>
 
 test('من غير هدف: سكوت تام — مفيش تنفيذ ومفيش أي رسالة', async () => {
   const { env, chat, calls } = await setup();
-  for (const cmd of ['كتم', 'طرد', 'حظر', 'رفع مشرف', 'ثبت', 'انذار']) {
+  // 2026-12-29 · محمد: «رفع مشرف» لصاحب البوت بس — فالسكوت بيتقاس عليه من المالك،
+  // والأدمن بياخد سطر «لصاحب البوت بس» (ده متغطي في تست تاني).
+  for (const [cmd, who] of [['كتم', ADMIN], ['طرد', ADMIN], ['حظر', ADMIN], ['رفع مشرف', OWNER], ['ثبت', ADMIN], ['انذار', ADMIN]]) {
     const b = calls.length;
-    await handleUpdate(env, msg(chat, ADMIN, cmd));
+    await handleUpdate(env, msg(chat, who, cmd));
     assert.deepEqual(apiCalls(calls, b), [], `«${cmd}» من غير هدف مينفّذش`);
     assert.equal(said(calls, b).trim(), '', `«${cmd}» من غير هدف لازم يسكت تمامًا`);
   }
@@ -158,20 +160,20 @@ const CASES = [
   ['حظر', MEMBER, ['banChatMember']],
   ['إلغاء حظر', MEMBER, ['unbanChatMember']],
   ['فك الحظر', MEMBER, ['unbanChatMember']],
-  ['رفع ادمن', MEMBER, ['promoteChatMember']],
-  ['رفع مشرف', MEMBER, ['promoteChatMember']],
-  ['ترقية مشرف', MEMBER, ['promoteChatMember']],
-  ['تنزيل مشرف', OTHER, ['promoteChatMember']],
-  ['شيل الادمن', OTHER, ['promoteChatMember']],
+  ['رفع ادمن', MEMBER, ['promoteChatMember'], OWNER],
+  ['رفع مشرف', MEMBER, ['promoteChatMember'], OWNER],
+  ['ترقية مشرف', MEMBER, ['promoteChatMember'], OWNER],
+  ['تنزيل مشرف', OTHER, ['promoteChatMember'], OWNER],
+  ['شيل الادمن', OTHER, ['promoteChatMember'], OWNER],
   ['كتم؟', MEMBER, ['restrictChatMember']],
   ['كِتَم', MEMBER, ['restrictChatMember']],
 ];
 
 test('الأدمن بينفّذ كل أمر إداري بكل صيغة كتابة', async () => {
-  for (const [text, target, expected] of CASES) {
+  for (const [text, target, expected, actor] of CASES) {
     const { env, chat, calls } = await setup();
     const b = calls.length;
-    await handleUpdate(env, reply(chat, ADMIN, text, target));
+    await handleUpdate(env, reply(chat, actor || ADMIN, text, target));
     assert.deepEqual(apiCalls(calls, b), expected, `«${text}» المفروض ${expected.join('+')}`);
   }
 });
@@ -259,4 +261,29 @@ test('الكرون بينادي تذكير الصلاة على النبي', asyn
   });
   await Promise.allSettled(waited2);
   assert.ok((await getSettings(env, chat)).salahReminder?.lastAt, 'لما يتشغّل، الكرون بيبدأ العدّ');
+});
+
+
+// 2026-12-29 · محمد: رفع المشرفين وتنزيلهم لصاحب البوت بس.
+test('رفع/تنزيل المشرفين: الأدمن مرفوض، والمالك مسموح', async () => {
+  const { env, chat, calls } = await setup();
+  let b = calls.length;
+  await handleUpdate(env, reply(chat, ADMIN, 'رفع مشرف', MEMBER));
+  assert.deepEqual(apiCalls(calls, b), [], 'الأدمن رقّى مشرف');
+  assert.match(said(calls, b), /لصاحب البوت/);
+  b = calls.length;
+  await handleUpdate(env, reply(chat, OWNER, 'رفع مشرف', MEMBER));
+  assert.deepEqual(apiCalls(calls, b), ['promoteChatMember'], 'المالك مش قادر يرقّي');
+});
+
+// 2026-12-29 · محمد: «مسح انذاراته» بيصفّر التحذيرات وبيقول اللي حصل.
+test('مسح انذاراته: بيصفّر التحذيرات ويكتب سطر تأكيد', async () => {
+  const { env, chat, calls, db } = await setup();
+  db.prepare('INSERT OR REPLACE INTO members (chat_id, user_id, first_name, warnings) VALUES (?, ?, ?, ?)').run(String(chat), MEMBER, 'عضو', 2);
+  const b = calls.length;
+  await handleUpdate(env, reply(chat, ADMIN, 'مسح انذاراته', MEMBER));
+  const row = db.prepare('SELECT warnings FROM members WHERE chat_id = ? AND user_id = ?').get(String(chat), MEMBER);
+  assert.equal(Number(row.warnings), 0, 'الإنذارات ماتصفّرش');
+  assert.match(said(calls, b), /مسحت إنذارات/);
+  assert.match(said(calls, b), /كانت/);
 });
