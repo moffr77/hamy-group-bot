@@ -1489,7 +1489,8 @@ async function handleArenaMessageImpl(env, message) {
   const addressed = /@[A-Za-z0-9_]*bot\b/i.test(said)
     || Boolean(message?.reply_to_message?.from?.is_bot)
     || /^\s*(?:يا\s+)?(?:بوت|bot|سايبورغ|سايبروج|cyborg)\s+\S/i.test(said);
-  if (!addressed) return true;
+  // 2026-12-29 · رسالة موجهة للبوت (منشن/رد) بتعدي للذكاء مش للعبة.
+  if (addressed) return false;
   await send(env, chatId, NUDGE.useButtons());
   return true;
 }
