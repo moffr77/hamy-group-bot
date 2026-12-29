@@ -38,7 +38,7 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 SEM = threading.Semaphore(MAX_CONCURRENT)
 STARTED = time.time()
 STATE = {"cookies_entries": 0, "logged_in": None, "checked_at": None}
-BUILD = "2026-12-29-shrink"
+BUILD = "2026-12-29-diag"
 
 
 # ---------------------------------------------------------------- cookies
@@ -215,7 +215,8 @@ def fetch_audio(query, workdir):
                      if f.startswith("audio.") and not f.endswith(".part")]
             if files:
                 return files[0], "", trace
-        last = ((run.stderr or "") + (run.stdout or ""))[-600:]
+        produced = [f for f in os.listdir(workdir)]
+        last = ("files=" + ",".join(produced) + " | " + ((run.stderr or "") + (run.stdout or "")))[-900:]
         time.sleep(1)
     return None, last, trace
 
@@ -349,7 +350,8 @@ class Handler(BaseHTTPRequestHandler):
                 dl_seconds = round(time.time() - dl_started, 1)
                 if not path_file:
                     return self._json(502, {"ok": False, "error": "download_failed",
-                                            "log": err, "seconds": round(time.time() - started, 1)})
+                                            "log": err, "trace": trace,
+                                            "seconds": round(time.time() - started, 1)})
                 size = os.path.getsize(path_file)
                 if size > MAX_BYTES:
                     # مقاطع طويلة (ألبوم/ميكس) بتعدي حد تيليجرام: بنضغطها بدل ما نرفضها.
