@@ -23,14 +23,15 @@ test('سلم وتعبان: بيبدأ بلوحة وزرار رمي', async () =>
   assert.match(String(sent.body.text), /سلم وتعبان/);
   const kb = sent.body.reply_markup.inline_keyboard.flat();
   assert.equal(kb.length, 1);
-  assert.match(kb[0].callback_data, /^bd:s:0:0:1$/);
+  // 2026-12-29 · محمد: اللعبة مربوطة بصاحبها — آيدي اللاعب جوه زرار الرمي.
+  assert.match(kb[0].callback_data, /^bd:s:0:0:11$/);
 });
 
 test('سلم وتعبان: الرمية بتعدّل نفس الرسالة مش بتبعت جديدة', async () => {
   const { env, calls, chat } = await scene();
-  await startSnakes(env, chat);
+  await startSnakes(env, chat, { id: 11, first_name: 'عضو' });
   const before = calls.filter((c) => c.method === 'sendMessage').length;
-  await boardCallback(env, { id: 'cb', data: 'bd:s:0:0:1', from: { id: 11, first_name: 'عضو' }, message: { message_id: 9, chat: { id: chat }, text: 'x' } });
+  await boardCallback(env, { id: 'cb', data: 'bd:s:0:0:11', from: { id: 11, first_name: 'عضو' }, message: { message_id: 9, chat: { id: chat }, text: 'x' } });
   assert.equal(calls.filter((c) => c.method === 'sendMessage').length, before);
   assert.ok(calls.some((c) => c.method === 'editMessageText'));
 });
@@ -59,4 +60,53 @@ test('المربعات: دوس مربع بيوري أضلاعه الأربعة',
 test('أمر مش بتاعنا بيرجع false', async () => {
   const { env, chat } = await scene();
   assert.equal(await handleBoardGames(env, msg(chat, 11, 'ازيك'), { raw: 'ازيك' }), false);
+});
+
+
+// 2026-12-29 · محمد: «سلم وتعبان» كاملة — حركة اللاعبين، ضغطة واحدة للاتنين،
+// اللي يوصل ١٠٠ ياخد نقط، ومحدش يلعب بدال صاحب اللعبة.
+test('سلم وتعبان: ضغطة واحدة بتحرّك اللاعب والبوت', async () => {
+  const { env, calls, chat } = await scene();
+  await startSnakes(env, chat, { id: 11, first_name: 'عضو' });
+  await boardCallback(env, { id: 'cb', data: 'bd:s:0:0:11', from: { id: 11, first_name: 'عضو' }, message: { message_id: 9, chat: { id: chat } } });
+  const edited = String(calls.filter((c) => c.method === 'editMessageText').at(-1)?.body.text || '');
+  const mine = Number((edited.match(/خانة <b>(\d+)<\/b>/) || [])[1] || 0);
+  const bot = Number((edited.match(/البوت: خانة <b>(\d+)<\/b>/) || [])[1] || 0);
+  assert.ok(mine > 0, 'اللاعب ماتحركش');
+  assert.ok(bot > 0, 'البوت ماتحركش في نفس الضغطة');
+});
+
+test('سلم وتعبان: حد تاني ميحركش لعبة غيره', async () => {
+  const { env, calls, chat } = await scene();
+  await startSnakes(env, chat, { id: 11, first_name: 'عضو' });
+  const before = calls.length;
+  await boardCallback(env, { id: 'cb', data: 'bd:s:0:0:11', from: { id: 22, first_name: 'حد تاني' }, message: { message_id: 9, chat: { id: chat } } });
+  assert.equal(calls.slice(before).filter((c) => c.method === 'editMessageText').length, 0, 'اللعبة اتحركت من غير صاحبها');
+  const toast = String(calls.slice(before).filter((c) => c.method === 'answerCallbackQuery').at(-1)?.body.text || '');
+  assert.match(toast, /مش بتاعتك/);
+});
+
+test('سلم وتعبان: حركة اللوحة — سلم · تعبان · رقم مظبوط للـ١٠٠', async () => {
+  const { snakeStep } = await import('../src/board.js');
+  assert.equal(snakeStep(1, 2).pos, 22, 'السلم مش بيطلع');
+  assert.equal(snakeStep(16, 1).pos, 4, 'التعبان مش بينزل');
+  assert.equal(snakeStep(98, 5).pos, 98, 'قبل رقم زيادة عن ١٠٠');
+  assert.equal(snakeStep(95, 5).pos, 100, 'الوصول المظبوط لـ١٠٠');
+});
+
+test('سلم وتعبان: اللعبة بتخلص بفوز أو خسارة', async () => {
+  const { env, calls, chat } = await scene();
+  await startSnakes(env, chat, { id: 11, first_name: 'عضو' });
+  let p1 = 95;
+  for (let i = 0; i < 60; i += 1) {
+    await boardCallback(env, { id: 'cb' + i, data: `bd:s:${p1}:0:11`, from: { id: 11, first_name: 'عضو' }, message: { message_id: 9, chat: { id: chat } } });
+    const text = String(calls.filter((c) => c.method === 'editMessageText').at(-1)?.body.text || '');
+    if (/كسب|البوت وصل/.test(text)) break;
+    const kb = calls.filter((c) => c.method === 'editMessageText').at(-1)?.body.reply_markup?.inline_keyboard?.flat() || [];
+    const next = String(kb[0]?.callback_data || '');
+    if (!next.startsWith('bd:s:')) break;
+    p1 = Number(next.split(':')[2]);
+  }
+  const final = String(calls.filter((c) => c.method === 'editMessageText').at(-1)?.body.text || '');
+  assert.match(final, /كسب|البوت وصل/, 'اللعبة مخلصتش');
 });

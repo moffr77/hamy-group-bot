@@ -3,6 +3,7 @@
 import { sendMessage, editMessage, answerCallback } from './tg.js';
 import { ar } from './voice.js';
 import { RULE } from './theme.js';
+import { addPoints } from './store.js';
 import { startDots, dotsCallback } from './dots.js';
 
 const rnd = (n) => Math.floor(Math.random() * n);
@@ -12,36 +13,58 @@ const dice = () => 1 + rnd(6);
 const LADDERS = { 3: 22, 8: 30, 20: 41, 28: 55, 36: 63, 50: 69, 71: 92, 88: 99 };
 const SNAKES = { 17: 4, 32: 10, 48: 26, 62: 18, 74: 53, 85: 58, 95: 75, 98: 79 };
 
-function track(pos) {
+/** حركة اللاعب على اللوحة: لازم رقم مظبوط للـ١٠٠، والسلالم بتطلع والتعبان بتنزل. */
+export function snakeStep(pos, roll, who = 'player') {
+  const from = Number(pos) || 0;
+  const target = from + Number(roll);
+  if (target > 100) return { pos: from, note: who === 'bot' ? `🤖 البوت رمى ${ar(roll)} — محتاج رقم مظبوط عشان يخلص` : `🎲 رميت ${ar(roll)} — محتاج رقم مظبوط للـ١٠٠` };
+  if (LADDERS[target]) {
+    return { pos: LADDERS[target], note: who === 'bot' ? `🪜 البوت طلع سلم ${ar(target)} → ${ar(LADDERS[target])}` : `🪜 سلم! ${ar(target)} → ${ar(LADDERS[target])}` };
+  }
+  if (SNAKES[target]) {
+    return { pos: SNAKES[target], note: who === 'bot' ? `🐍 البوت وقع في تعبان ${ar(target)} → ${ar(SNAKES[target])}` : `🐍 تعبان! ${ar(target)} → ${ar(SNAKES[target])}` };
+  }
+  return { pos: target, note: who === 'bot' ? `🤖 البوت رمى ${ar(roll)}` : `🎲 رميت ${ar(roll)}` };
+}
+
+function track(p1, p2) {
   const cells = [];
   for (let i = 0; i < 10; i += 1) {
     const row = [];
     for (let j = 1; j <= 10; j += 1) {
       const n = i * 10 + j;
-      row.push(n === pos ? '🔵' : LADDERS[n] ? '🪜' : SNAKES[n] ? '🐍' : '·');
+      let mark = '·';
+      if (LADDERS[n]) mark = '🪜';
+      else if (SNAKES[n]) mark = '🐍';
+      if (n === p1 && n === p2) mark = '🟪';
+      else if (n === p1) mark = '🟦';
+      else if (n === p2) mark = '🟥';
+      row.push(mark);
     }
     cells.push(row.join(' '));
   }
   return cells.join('\n');
 }
 
-function snakeView(p1, p2, turn) {
-  return [
+function snakeView(p1, p2, note, name) {
+  const lines = [
     '🎲 <b>سلم وتعبان</b>',
     RULE,
-    `🔵 إنت: خانة <b>${ar(p1)}</b> · 🤖 البوت: خانة <b>${ar(p2)}</b>`,
-    turn ? 'الدور عليك — دوس ارمي.' : 'دور البوت...',
-    '',
-    `<code>${track(turn ? p1 : p2)}</code>`,
-  ].join('\n');
+    `🟦 ${name || 'إنت'}: خانة <b>${ar(p1)}</b> · 🟥 البوت: خانة <b>${ar(p2)}</b>`,
+  ];
+  if (note) lines.push(note);
+  lines.push('', `<code>${track(p1, p2)}</code>`);
+  return lines.join('\n');
 }
 
-const snakeButtons = (p1, p2, turn) => ({
-  inline_keyboard: [[{ text: turn ? '🎲 ارمي' : '🤖 دوّر البوت', callback_data: `bd:s:${p1}:${p2}:${turn ? 1 : 0}` }]],
+const snakeButtons = (p1, p2, uid) => ({
+  inline_keyboard: [[{ text: '🎲 ارمي', callback_data: `bd:s:${p1}:${p2}:${uid}` }]],
 });
 
-export async function startSnakes(env, chatId) {
-  return sendMessage(env, chatId, snakeView(0, 0, 1), { reply_markup: snakeButtons(0, 0, 1) });
+export async function startSnakes(env, chatId, user = {}) {
+  const uid = Number(user.id) || 0;
+  const name = String(user.first_name || 'إنت');
+  return sendMessage(env, chatId, `${snakeView(0, 0, 'دوس «ارمي» — كل ضغطة بتحرّكك إنت والبوت.', name)}\n\n<i>اللي يوصل ١٠٠ الأول ياخد ١٠ نقط.</i>`, { reply_markup: snakeButtons(0, 0, uid) });
 }
 
 /** أزرار ألعاب اللوحة — بترجّع true لو اتعاملت مع الضغطة. */
@@ -54,39 +77,42 @@ export async function boardCallback(env, cq) {
   const messageId = cq.message?.message_id;
   if (!chatId || !messageId) return false;
   const parts = data.split(':');
-  const who = cq.from?.first_name || 'لاعب';
 
   // ---- سلالم وتعبان ----
   if (parts[1] === 's') {
     let p1 = Number(parts[2]) || 0;
     let p2 = Number(parts[3]) || 0;
-    let turn = parts[4] === '1';
-    let note = '';
-    if (turn) {
-      const d = dice();
-      p1 = Math.min(100, p1 + d);
-      if (LADDERS[p1]) { note = `🪜 سلم! ${ar(p1)} → ${ar(LADDERS[p1])}`; p1 = LADDERS[p1]; }
-      else if (SNAKES[p1]) { note = `🐍 تعبان! ${ar(p1)} → ${ar(SNAKES[p1])}`; p1 = SNAKES[p1]; }
-      else note = `🎲 رميت ${ar(d)}`;
-      turn = false;
-    } else {
-      const d = dice();
-      p2 = Math.min(100, p2 + d);
-      if (LADDERS[p2]) { note = `🪜 البوت طلع سلم ${ar(p2)} → ${ar(LADDERS[p2])}`; p2 = LADDERS[p2]; }
-      else if (SNAKES[p2]) { note = `🐍 البوت وقع في تعبان ${ar(p2)} → ${ar(SNAKES[p2])}`; p2 = SNAKES[p2]; }
-      else note = `🤖 البوت رمى ${ar(d)}`;
-      turn = true;
-    }
-    if (p1 >= 100 || p2 >= 100) {
-      const won = p1 >= 100;
-      await editMessage(env, chatId, messageId, `${snakeView(p1, p2, false)}\n\n${note}\n\n${won ? `🏆 ${who} وصل ١٠٠ وكسب!` : '😅 البوت وصل ١٠٠ قبلك.'}`, {
-        reply_markup: { inline_keyboard: [[{ text: '🔁 لعبة جديدة', callback_data: 'bd:s:0:0:1' }]] },
-      }).catch(() => null);
-      await answerCallback(env, cq.id, won ? 'كسبت 🏆' : 'خسرت 😅').catch(() => null);
+    const owner = Number(parts[4]) || 0;
+    const presser = Number(cq.from?.id) || 0;
+    // 2026-12-29 · محمد: اللعبة لصاحبها — حد تاني يضغط مبيحركش حاجة.
+    if (owner && presser !== owner) {
+      await answerCallback(env, cq.id, 'اللعبة دي مش بتاعتك — اكتب «سلم وتعبان» وابدأ واحدة لنفسك.').catch(() => null);
       return true;
     }
-    await editMessage(env, chatId, messageId, `${snakeView(p1, p2, turn)}\n\n${note}`, { reply_markup: snakeButtons(p1, p2, turn) }).catch(() => null);
-    await answerCallback(env, cq.id, note.slice(0, 60)).catch(() => null);
+    const name = String(cq.from?.first_name || 'اللاعب');
+    const mine = snakeStep(p1, dice(), 'player');
+    p1 = mine.pos;
+    if (p1 >= 100) {
+      const pts = await addPoints(env, chatId, owner || presser, 10).catch(() => null);
+      await editMessage(env, chatId, messageId, `${snakeView(p1, p2, mine.note, name)}\n\n🏆 <b>${name} وصل ١٠٠ وكسب!</b> +${ar(10)} نقط`, {
+        reply_markup: { inline_keyboard: [[{ text: '🔁 لعبة جديدة', callback_data: `bd:s:0:0:${owner || presser}` }]] },
+      }).catch(() => null);
+      await answerCallback(env, cq.id, 'كسبت 🏆 +١٠ نقط').catch(() => null);
+      void pts;
+      return true;
+    }
+    // 2026-12-29 · محمد: ضغطة واحدة بتحرّك الاتنين — مش «دوّر البوت» ضغطة تانية.
+    const bot = snakeStep(p2, dice(), 'bot');
+    p2 = bot.pos;
+    if (p2 >= 100) {
+      await editMessage(env, chatId, messageId, `${snakeView(p1, p2, `${mine.note}\n${bot.note}`, name)}\n\n😅 البوت وصل ١٠٠ قبلك.`, {
+        reply_markup: { inline_keyboard: [[{ text: '🔁 لعبة جديدة', callback_data: `bd:s:0:0:${owner || presser}` }]] },
+      }).catch(() => null);
+      await answerCallback(env, cq.id, 'خسرت 😅').catch(() => null);
+      return true;
+    }
+    await editMessage(env, chatId, messageId, snakeView(p1, p2, `${mine.note}\n${bot.note}`, name), { reply_markup: snakeButtons(p1, p2, owner || presser) }).catch(() => null);
+    await answerCallback(env, cq.id, mine.note.slice(0, 60)).catch(() => null);
     return true;
   }
 
@@ -98,7 +124,7 @@ export async function handleBoardGames(env, message, ctx = {}) {
   const raw = String(ctx.raw || '').trim();
   if (!chatId) return false;
   if (['سلم وتعبان', 'سلم وتعابين', 'السلم والتعبان'].includes(raw)) {
-    await startSnakes(env, chatId);
+    await startSnakes(env, chatId, message.from || {});
     return true;
   }
   if (['المربعات', 'مربعات'].includes(raw)) {
