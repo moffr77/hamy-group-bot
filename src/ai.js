@@ -610,6 +610,15 @@ async function callGemini(env, messages, opts = {}) {
       delete plain.generationConfig.thinkingConfig;
       const retry = await post(plain);
       if (retry.ok) res = retry;
+      else {
+        // gemma-4 بترفض systemInstruction كمان: بنحط التعليمات في أول رسالة مستخدم.
+        const inline = {
+          contents: [{ role: 'user', parts: [{ text: `${system}\n\n${contents.map((c) => c.parts.map((x) => x.text).join(' ')).join('\n')}` }] }],
+          generationConfig: { temperature: 0.65, maxOutputTokens: 700 },
+        };
+        const retry2 = await post(inline);
+        if (retry2.ok) res = retry2;
+      }
     }
     if (!res.ok) {
       last = `gemini_${res.status}`;
