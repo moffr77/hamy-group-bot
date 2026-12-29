@@ -105,6 +105,13 @@ const FEWSHOT = [
 /** اختبار مباشر للموديل بنفس الـsystem prompt والأمثلة الحية — مش بيبعت تيليجرام. */
 export async function probeModel(env, { text } = {}) {
   const messages = [{ role: 'system', content: SYSTEM_PROMPT }, ...FEWSHOT, { role: 'user', content: String(text || '').slice(0, 400) }];
+  // ٢٠٢٦-١٢-٢٩ · الاختبارات الكبيرة (الـ١٠٠٠) بتحرق كوتة اليوم للمفتاح الأساسي.
+  // لو فيه GEMINI_EVAL_KEY، البروب بيستخدمه هو لوحده.
+  if (env.GEMINI_EVAL_KEY) {
+    const only = await callGemini(env, messages, { keys: [['gemini:eval', env.GEMINI_EVAL_KEY]] }).catch(() => null);
+    if (only?.ok) return { ok: true, text: String(only.text).trim(), provider: 'gemini-eval', error: null };
+    return { ok: false, text: '', provider: null, error: only?.error || 'eval_key_failed' };
+  }
   // نفس سلسلة المزوّدين الحقيقية: لو Groq وقع أو رجّع 429 نكمّل على اللي بعده.
   let last = 'none';
   for (const name of providerChain(env)) {
@@ -529,14 +536,14 @@ export function cleanModelText(raw) {
   return txt.slice(0, 300);
 }
 
-async function callGemini(env, messages) {
+async function callGemini(env, messages, opts = {}) {
   let last = 'gemini_failed';
   const system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
   const contents = messages
     .filter((m) => m.role !== 'system')
     .map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
   const models = env.GEMINI_MODEL ? [env.GEMINI_MODEL] : GEMINI_MODELS;
-  const gkeys = await liveKeys(env, geminiKeyList(env));
+  const gkeys = opts?.keys || (await liveKeys(env, geminiKeyList(env)));
   for (const model of models) {
   for (const [kid, key] of gkeys) {
   const t = timeoutSignal(4500);
