@@ -1608,8 +1608,24 @@ export function refBlock(rows, question, now = Date.now()) {
   return { text: lines.join('\n'), resolved: top ? top.value : null, note: top ? top.note || '' : '' };
 }
 
-/** رد كامل على سؤال: typing، ثم رد، ولو التأخير زاد رسالة «سيبني أفكر». */
-export /** سطر إحصاءات العضو: النقط الكلية · الترتيب · عدد الجروبات. */
+// 2026-12-29 · طلب محمد: ذاكرة ٢٠ رسالة للعضو نفسه في نفس الشات.
+export const MEMBER_MEMORY_ROWS = 20;
+async function memberHistory(env, chatId, userId, limit = MEMBER_MEMORY_ROWS) {
+  const rows = await all(
+    env,
+    'SELECT role, text FROM chat_memory WHERE chat_id = ? AND user_id = ? ORDER BY ts DESC, id DESC LIMIT ?',
+    [chatId, userId, limit],
+  ).catch(() => []);
+  if (!rows.length) return '';
+  return rows
+    .slice()
+    .reverse()
+    .map((r) => `${r.role === 'assistant' ? 'انت' : 'هو'}: ${String(r.text || '').replace(/\s+/g, ' ').slice(0, 120)}`)
+    .filter((l) => l.length > 6)
+    .join('\n');
+}
+
+/** سطر إحصاءات العضو: النقط الكلية · الترتيب · عدد الجروبات. */
 async function memberStatsLine(env, userId) {
   const id = Number(userId || 0);
   if (!id) return '';
@@ -1686,6 +1702,8 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   // وممنوع يسأله عن اسمه — الاسم موجود في الداتابيز.
   const stats = await memberStatsLine(env, user.id).catch(() => '');
   if (stats) ctxParts.push(`المتحدث الحالي: ${user.first_name || 'عضو'} — ${stats}. متسألوش عن اسمه أبدًا، نادِه باسمه.`);
+  const mine = await memberHistory(env, chatId, user.id).catch(() => '');
+  if (mine) ctxParts.push(`آخر ٢٠ رسالة من اللي بيكلمك (سياقه الشخصي، استخدمها لو سأل عن حاجة قالها قبل كده):\n${mine}`);
   if (refsBlock.text) ctxParts.push(refsBlock.text);
   // ٢٠٢٦-١٢-٢٨ · حقائق العضو كمان للخاص بس: في الجروب كانت بتتكرر في كل رد.
   // ٢٠٢٩-١٢-٢٩ · isGroup لازم تتعرف قبل أول استخدام ليها، وإلا كل رد لعضو عنده بروفايل بيقع.
@@ -1820,7 +1838,24 @@ export function groupQuestion(env, message) {
   return null;
 }
 
+/** «اسمي ايه» بتترد من الداتابيز على طول — مش سؤال للموديل (طلب محمد 2026-12-29). */
+export async function nameAnswer(env, message, question = '') {
+  const user = message?.from || {};
+  const q = String(question || messageText(message) || '').replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه').trim();
+  if (!user.first_name) return null;
+  if (!/^(اسمي|اسمى|انا مين|مين انا|تعرفني|انت عارف اسمي)/.test(q)) return null;
+  const stats = await memberStatsLine(env, user.id).catch(() => '');
+  const line = `اسمك <b>${escapeHtml(String(user.first_name))}</b>${stats ? ` — ${escapeHtml(stats)}` : ''}.`;
+  await replyTo(env, message, line).catch(() => sendMessage(env, message.chat.id, line).catch(() => null));
+  return line;
+}
+
 export async function handleAiGroup(env, message, { state = null } = {}) {
+  // 2026-12-29 · الاسم مش محتاج موديل: بنرد من الداتابيز قبل أي حاجة.
+  {
+    const hit = groupQuestion(env, message);
+    if (hit?.question && (await nameAnswer(env, message, hit.question))) return true;
+  }
   if (!aiReady(env)) return false;
   if (state?.degraded) return false;
   // صورة في الجروب: لازم تكون رد على البوت أو منشن أو «اسأل»
@@ -1849,6 +1884,8 @@ export async function handleAiGroup(env, message, { state = null } = {}) {
 }
 
 export async function handleAiDm(env, message) {
+  // 2026-12-29 · نفس القاعدة في الخاص: الاسم من الداتابيز مش من الموديل.
+  if (await nameAnswer(env, message, String(messageText(message) || ''))) return true;
   if (!aiReady(env)) return false;
   if (message.photo?.length) {
     await answerPhoto(env, message, String(message.caption || '').trim() || null);
