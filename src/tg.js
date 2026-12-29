@@ -174,8 +174,10 @@ export const deleteMessage = (env, chat_id, message_id) =>
 export const deleteMessages = (env, chat_id, message_ids) =>
   call(env, 'deleteMessages', { chat_id, message_ids });
 
-export const answerCallback = (env, id, text) =>
-  call(env, 'answerCallbackQuery', { callback_query_id: id, text }).catch(() => ({ ok: true }));
+// 2026-12-29 · محمد: البوب-أب لازم يبقى في نص الشاشة (show_alert) — الدالة كانت بتهمل
+// الخيار الرابع فكل الـalerts كانت toast فوق ومش باينة.
+export const answerCallback = (env, id, text, opts = {}) =>
+  call(env, 'answerCallbackQuery', { callback_query_id: id, text, ...(opts?.show_alert ? { show_alert: true } : {}) }).catch(() => ({ ok: true }));
 
 // 2026-12-28 · حماية صريحة: البوت عمره ما يكتم/يحظر/يطرد صاحب البوت أو نفسه،
 // حتى لو أمر أو فلتر تلقائي حاول.

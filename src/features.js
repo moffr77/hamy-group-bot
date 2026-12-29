@@ -1993,11 +1993,33 @@ export async function openWhisper(env, cb, id) {
     return { ok: true };
   }
   const owner = isOwner(env, cb.from.id);
-  if (Number(cb.from.id) !== Number(row.to_id) && !owner) {
+  const isTarget = Number(cb.from.id) === Number(row.to_id);
+  const isSender = Number(cb.from.id) === Number(row.from_id);
+  if (!isTarget && !owner && !isSender) {
     await answerCallback(env, cb.id, 'الهمسة دي مش ليك');
     return { ok: true };
   }
-  await answerCallback(env, cb.id, `💌 ${String(row.body || '').slice(0, 190)}`, { show_alert: true });
+  const body = String(row.body || '');
+  const fromName = String(row.from_name || row.from_id || 'حد');
+  // 2026-12-29 · محمد: عدّاد القراءة بيتسجل لكل فتحة من المستهدف.
+  if (isTarget) {
+    const k = `wread:${id}`;
+    const cur = await first(env, 'SELECT value FROM state WHERE key = ?', [k]).catch(() => null);
+    await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [k, String(Number(cur?.value || 0) + 1), new Date().toISOString()]).catch(() => null);
+  }
+  // 2026-12-29 · محمد: البوب-أب في نص الشاشة (show_alert). تليجرام بيسمح بـ٢٠٠ حرف بس،
+  // فالهمسة الطويلة بتتبعت كاملة في الخاص — ممنوع أي قص.
+  const head = `💌 من ${fromName}:\n`;
+  if (head.length + body.length <= 195) {
+    await answerCallback(env, cb.id, `${head}${body}`, { show_alert: true });
+    return { ok: true };
+  }
+  const dmTo = isTarget ? Number(row.to_id) : Number(cb.from.id);
+  const dm = await sendMessage(env, dmTo, `💌 <b>همسة من ${escapeHtml(fromName)}</b>\n\n${escapeHtml(body)}`).catch(() => null);
+  const note = dm?.ok
+    ? 'الهمسة أطول من إنها تتعرض هنا — بعتهالك في الخاص ✓'
+    : 'الهمسة طويلة ومقدرتش أبعتلك في الخاص — افتح البوت في الخاص الأول وجرب تاني.';
+  await answerCallback(env, cb.id, note, { show_alert: true });
   return { ok: true };
 }
 

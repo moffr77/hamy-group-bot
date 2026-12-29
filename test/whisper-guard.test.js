@@ -64,15 +64,31 @@ test('همسة برد على رسالة عضو: رسالة في الجروب م�
   assert.doesNotMatch(body, /كلام سري/, 'النص ظاهر في الجروب');
 });
 
-test('الهمسة متتفتحش لغير صاحبها — ومفيش خاص لأي حد', async () => {
+// 2026-12-29 · محمد: الباعث + المستهدف + صاحب البوت بس. أي حد تاني «مش ليك».
+test('الهمسة متتفتحش لأي حد برّه الباعث والمستهدف وصاحب البوت', async () => {
   const { env, chat, calls } = await setup();
+  const STRANGER = 999;
   const id = await makeWhisper(env, chat);
-  await openWhisper(env, cbOf(MEMBER, id), id);
+  await openWhisper(env, cbOf(STRANGER, id), id);
   const notYours = sent(calls, 'answerCallbackQuery').pop();
   assert.match(notYours.body.text, /مش ليك|مش بتاعتك/);
   await openWhisper(env, cbOf(OTHER, id), id);
+  assert.equal(sent(calls, 'sendMessage').filter((c) => c.body.chat_id === STRANGER).length, 0, 'ولا رسالة خاصة واحدة');
+});
+
+// 2026-12-29 · محمد: البوب-أب في نص الشاشة، والهمسة الطويلة بتتبعت كاملة في الخاص من غير قص.
+test('همسة أطول من ٢٠٠ حرف: النص كامل في الخاص والـalert بيقول كده', async () => {
+  const { env, chat, calls } = await setup();
+  const long = 'ا'.repeat(260);
+  const id = await makeWhisper(env, chat, { body: long });
   await openWhisper(env, cbOf(OTHER, id), id);
-  assert.equal(sent(calls, 'sendMessage').filter((c) => c.body.chat_id === OTHER).length, 0, 'ولا رسالة خاصة واحدة');
+  const dm = sent(calls, 'sendMessage').filter((c) => c.body.chat_id === OTHER).pop();
+  assert.ok(dm, 'مفيش رسالة في الخاص');
+  assert.match(String(dm.body.text), new RegExp(long), 'النص اتحوّل أو اتقص');
+  const alert = sent(calls, 'answerCallbackQuery').pop();
+  assert.equal(alert.body.show_alert, true);
+  assert.match(String(alert.body.text), /في الخاص/);
+  assert.ok(String(alert.body.text).length <= 200);
 });
 
 test('زرار مسح الهمسة بيمسح الرسالة في الجروب، ومش بيشتغل لغيره', async () => {
