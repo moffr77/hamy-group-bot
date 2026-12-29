@@ -266,7 +266,7 @@ test('رد انلاين: بيبعت كلام مفهوم مش الكلمة الم
   await handleUpdate(env, msg(chat, ADMIN, 'اضف رد انلاين موقع | افتح | https://example.com'));
   await handleUpdate(env, msg(chat, MEMBER, 'فين موقع'));
   const last = calls.filter((c) => c.method === 'sendMessage').at(-1);
-  assert.equal(last.body.text, 'اتفضل 👇');
+  assert.equal(last.body.text, '🔗 افتح 👇');
   assert.equal(last.body.reply_markup?.inline_keyboard?.[0]?.[0]?.url, 'https://example.com');
 });
 

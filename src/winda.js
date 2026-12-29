@@ -588,7 +588,8 @@ async function inlineCommand(env, message, raw, admin) {
     const [keyword, label, ...rest] = parts;
     // الجزء الرابع اختياري: نص الرسالة. من غيره بنبعت كلام مفهوم مش الكلمة نفسها.
     const url = rest[0] || '';
-    const messageText2 = rest.slice(1).join(' | ').trim() || 'اتفضل 👇';
+    // 2026-12-29 · محمد: ممنوع «اتفضل 👇» لوحدها — النص الافتراضي بيقول اسم الزرار.
+    const messageText2 = rest.slice(1).join(' | ').trim() || `🔗 ${label} 👇`;
     if (!/^https?:\/\//i.test(url)) return sendMessage(env, chatId, 'الرابط لازم يبدأ بـ http أو https.');
     await w(env, 'INSERT OR REPLACE INTO inline_replies (chat_id, keyword, text, label, url, at) VALUES (?, ?, ?, ?, ?, ?)', [
       chatId, normalise(keyword), messageText2.slice(0, 300), label.slice(0, 40), url.slice(0, 500), iso(),
@@ -864,7 +865,9 @@ export async function handleExtrasMessage(env, message, settings) {
 
   const inline = tables.inline.find((r) => norm.includes(r.keyword));
   if (inline) {
-    await sendMessage(env, chatId, escapeHtml(inline.text), {
+    // 2026-12-29 · الصفوف القديمة اللي اتسجلت بـ«اتفضل 👇» بتتعرض باسم الزرار بدل السطر الفاضي.
+    const inlineText = !inline.text || inline.text === 'اتفضل 👇' ? `🔗 ${inline.label} 👇` : inline.text;
+    await sendMessage(env, chatId, escapeHtml(inlineText), {
       reply_markup: { inline_keyboard: [[{ text: inline.label, url: inline.url }]] },
     });
     return true;
