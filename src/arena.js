@@ -1294,6 +1294,17 @@ async function startFlagImpl(env, message, settings) {
   return send(env, chatId, `🚩 <b>أعلام</b>\n${flagEmoji(code)}\nاكتب اسم الدولة. تلميح: عاصمتها ${escapeHtml(capital)}`);
 }
 
+/** 2026-12-29 · تشخيص (جروب الاختبار بس): نبدأ علم دولة محددة عشان نختبر الإجابة بالظبط. */
+export async function startFlagNamed(env, message, name) {
+  const row = COUNTRIES.find((c) => normalise(c[0]) === normalise(name));
+  if (!row) return { ok: false, error: 'unknown_country' };
+  const chatId = message.chat.id;
+  const [n2, capital, code] = row;
+  setGame(chatId, { type: 'flag', answer: normalise(n2), name: n2, capital, code, tries: 0 });
+  await send(env, chatId, `🚩 <b>أعلام</b>\n${flagEmoji(code)}\nاكتب اسم الدولة. تلميح: عاصمتها ${escapeHtml(capital)}`);
+  return { ok: true, country: n2, capital };
+}
+
 async function flagAnswer(env, message, state) {
   const chatId = message.chat.id;
   const said = normalise(messageText(message));

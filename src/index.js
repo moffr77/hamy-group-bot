@@ -902,6 +902,15 @@ export default {
         return new Response(JSON.stringify({ chats: out }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-29 · تشخيص: نبدأ علم دولة محددة في جروب الاختبار (اختبار الإجابات بالظبط).
+      if (url.searchParams.get('flag')) {
+        const TEST_CHAT = '-1005903404886';
+        const name = String(url.searchParams.get('flag')).slice(0, 40);
+        const { startFlagNamed } = await import('./arena.js');
+        const res = await startFlagNamed(env, { chat: { id: Number(TEST_CHAT), type: 'supergroup' }, from: { id: 1 } }, name).catch((e) => ({ ok: false, error: String(e).slice(0, 100) }));
+        return new Response(JSON.stringify(res), { headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-29 · قياس إنتاجي حقيقي: كام استعلام D1 بيروح على رسالة واحدة؟
       // ?pm=1&text=... — بيشغّل نفس مسار handleUpdate في نفس الـisolate ويرجّع الفرق.
       if (url.searchParams.get('pm')) {
