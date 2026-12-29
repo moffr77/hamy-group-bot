@@ -40,7 +40,7 @@ test('الهمسة بتوصل في الجروب نفسه ومفيش أي رسا�
   assert.match(alert.body.text, /الجروب/);
 });
 
-test('همسة برد على رسالة عضو: بتظهر في الجروب ومفيش خاص', async () => {
+test('همسة برد على رسالة عضو: بتوصل في الخاص ومفيش حاجة في الجروب', async () => {
   const { env, chat, calls } = await setup();
   const settings = await getSettings(env, chat);
   settings.whisper = { ...(settings.whisper || {}), enabled: true };
@@ -55,9 +55,10 @@ test('همسة برد على رسالة عضو: بتظهر في الجروب و�
     },
   });
   const after = calls.slice(before);
+  // 2026-12-29 · الهمسة خاصة: صفر رسايل في الجروب، والتسليم في الخاص.
   const groups = sent(after, 'sendMessage').filter((c) => c.body.chat_id === chat);
-  assert.ok(groups.some((c) => /كلام سري/.test(String(c.body.text))), 'الهمسة ظهرت في الجروب');
-  assert.equal(sent(after, 'sendMessage').filter((c) => c.body.chat_id === OTHER).length, 0, 'مفيش خاص للمستهدف');
+  assert.equal(groups.length, 0, 'ظهرت رسالة في الجروب');
+  assert.ok(sent(after, 'sendMessage').some((c) => c.body.chat_id === OTHER && /كلام سري/.test(String(c.body.text))), 'موصلتش في الخاص');
 });
 
 test('الهمسة متتفتحش لغير صاحبها — ومفيش خاص لأي حد', async () => {

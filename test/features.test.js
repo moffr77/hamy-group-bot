@@ -176,6 +176,7 @@ test('a whisper needs a reply, then only the named member can open it', async ()
   await startWhisper(env, msg(chat, OWNER, 'همسه'), settings);
   assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /رد على رسالة/);
 
+  const mark = calls.length;
   const card = await startWhisper(
     env,
     msg(chat, OWNER, 'همسه كلام سري', { reply_to_message: { from: { id: 900, first_name: 'سارة' } } }),
@@ -186,10 +187,11 @@ test('a whisper needs a reply, then only the named member can open it', async ()
   assert.equal(row.to_id, 900);
   assert.equal(row.body, 'كلام سري');
 
-  // ٢٠٢٦-١٢-٢٩ · طلب محمد: الهمسة بتتبعت في الجروب نفسه، ومفيش أي إرسال في الخاص.
-  const inGroup = sent(calls, 'sendMessage').filter((c) => c.body.chat_id === chat);
-  assert.ok(inGroup.some((c) => /همسة لـ/.test(String(c.body.text))), 'الهمسة المفروض تظهر في الجروب');
-  assert.equal(sent(calls, 'sendMessage').filter((c) => c.body.chat_id === 900).length, 0, 'مفيش إرسال في الخاص');
+  // ٢٠٢٦-١٢-٢٩ · محمد: الهمسة خاصة — في الخاص بس، وصفر رسايل في الجروب.
+  const after = calls.slice(mark);
+  const inGroup = sent(after, 'sendMessage').filter((c) => c.body.chat_id === chat);
+  assert.equal(inGroup.length, 0, 'ظهرت رسالة في الجروب');
+  assert.ok(sent(after, 'sendMessage').some((c) => c.body.chat_id === 900 && /كلام سري/.test(String(c.body.text))), 'موصلتش في الخاص');
   assert.ok(db.prepare('SELECT opened_at FROM whispers WHERE id = ?').get(row.id).opened_at);
 });
 

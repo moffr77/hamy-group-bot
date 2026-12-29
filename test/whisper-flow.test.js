@@ -23,15 +23,16 @@ const send = (env, chat, uid, text, extra = {}) =>
 
 const replyTo = (targetId, mid = 500) => ({ reply_to_message: { message_id: mid, from: { id: targetId, first_name: 'عضو' + targetId }, text: 'اهلا', chat: { id: 0, type: 'supergroup' } } });
 
-test('همسة بالنص في نفس الرسالة: بتوصل في الجروب ومفيش خاص', async () => {
+// 2026-12-29 · محمد: الهمسة خاصة فعليًا — في الخاص بس، وصفر حاجة في الجروب.
+test('همسة بالنص في نفس الرسالة: بتوصل في الخاص ومفيش أي حاجة في الجروب', async () => {
   const { env, calls, chat } = await scene();
   const before = calls.length;
   await send(env, chat, SENDER, 'همسه كلام سري', replyTo(TARGET));
   const out = calls.slice(before);
   const groups = sent(out, 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat));
-  assert.ok(groups.some((c) => /همسة لـ/.test(String(c.body.text))), 'الهمسة ظهرت في الجروب');
-  assert.ok(groups.some((c) => /كلام سري/.test(String(c.body.text))), 'نص الهمسة وصل');
-  assert.equal(sent(out, 'sendMessage').filter((c) => Number(c.body.chat_id) === TARGET).length, 0, 'مفيش إرسال في الخاص');
+  assert.equal(groups.length, 0, 'فيه رسالة ظهرت في الجروب');
+  const dm = sent(out, 'sendMessage').filter((c) => Number(c.body.chat_id) === TARGET);
+  assert.ok(dm.some((c) => /كلام سري/.test(String(c.body.text))), 'نص الهمسة موصلش في الخاص');
 });
 
 test('همسة بخانة كتابة: البرومبت بيطلع في الجروب والنص اللي بعده بيتسلم', async () => {
@@ -44,9 +45,9 @@ test('همسة بخانة كتابة: البرومبت بيطلع في الجر�
 
   before = calls.length;
   await send(env, chat, SENDER, 'ده نص الهمسة', replyTo(TARGET));
-  const after = sent(calls.slice(before), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat));
-  assert.ok(after.some((c) => /ده نص الهمسة/.test(String(c.body.text))), 'الهمسة اتسلمت في الجروب');
-  assert.equal(sent(calls.slice(before), 'sendMessage').filter((c) => Number(c.body.chat_id) === TARGET).length, 0, 'مفيش خاص');
+  const after = calls.slice(before);
+  assert.equal(sent(after, 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat)).length, 0, 'ظهرت رسالة في الجروب');
+  assert.ok(sent(after, 'sendMessage').some((c) => Number(c.body.chat_id) === TARGET && /ده نص الهمسة/.test(String(c.body.text))), 'موصلتش في الخاص');
 });
 
 test('الأدمن بيشوف كل الهمسات بأمر «الهمسات»', async () => {

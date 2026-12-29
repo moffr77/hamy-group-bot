@@ -1798,12 +1798,22 @@ function inlineWhisperBody(message) {
 // وصاحب البوت يشوف كل الهمسات. لو الخاص مقفول، بنرجع لكارت «افتح الهمسة» القديم.
 const WHISPER_OWNER = 8368500979;
 
+// 2026-12-29 · محمد: الهمسة بقت إعلان في الجروب — لازم تبقى خاصة فعليًا.
+// الخاص للمستقبِل + نسخة لصاحب البوت، وصفر حاجة في الجروب.
 async function deliverWhisper(env, row) {
   const body = escapeHtml(String(row.body || '').slice(0, 900));
-  // ٢٠٢٦-١٢-٢٩ · طلب محمد: الهمسة تتبعت **في الجروب نفسه** — مفيش خاص خالص.
-  const sent = await sendMessage(env, row.chat_id, `🤫 <b>همسة لـ ${escapeHtml(row.to_name || 'العضو')}</b>\n\n${body}`).catch(() => null);
-  await run(env, 'UPDATE whispers SET opened_at = ? WHERE id = ?', [new Date().toISOString(), row.id]).catch(() => null);
-  return { ok: Boolean(sent?.ok) };
+  const fromName = String(row.from_name || row.from_id || 'حد');
+  const dm = await sendMessage(env, row.to_id, `💌 <b>همسة من ${escapeHtml(fromName)}</b>\n\n${body}`).catch(() => ({ ok: false }));
+  if (dm?.ok) {
+    await run(env, 'UPDATE whispers SET opened_at = ? WHERE id = ?', [new Date().toISOString(), row.id]).catch(() => null);
+    if (Number(row.to_id) !== Number(WHISPER_OWNER)) {
+      await sendMessage(env, WHISPER_OWNER, `💌 <b>نسخة همسة</b>\nمن: ${escapeHtml(fromName)}\nلـ: <b>${escapeHtml(row.to_name || String(row.to_id))}</b>\n\n${body}`).catch(() => null);
+    }
+    await sendMessage(env, row.from_id, `✅ همستك وصلت لـ <b>${escapeHtml(row.to_name || 'العضو')}</b>.`).catch(() => null);
+  } else {
+    await sendMessage(env, row.from_id, 'العضو ده مش فاتح الخاص معايا — مش هينفع توصله همسة.').catch(() => null);
+  }
+  return { ok: Boolean(dm?.ok) };
 }
 
 
@@ -2395,15 +2405,6 @@ export async function fillWhisper(env, message, id) {
   if (!body) return false;
   await run(env, 'UPDATE whispers SET body = ? WHERE id = ?', [body, id]).catch(() => {});
   // ٢٠٢٦-١٢-٢٩ · الهمسة بتتبعت في الجروب نفسه، والمُرسِل بياخد تأكيد في نفس الجروب.
-  const out = await deliverWhisper(env, { ...row, body });
-  if (out.ok) {
-    const isAdminSender = isAdminRole(await roleOf(env, message.chat.id, message.from.id).catch(() => 'member'));
-    await sendMessage(
-      env,
-      message.chat.id,
-      `✅ همستك وصلت لـ <b>${escapeHtml(row.to_name || 'العضو')}</b>.`,
-      isAdminSender ? { reply_markup: { inline_keyboard: [[{ text: '📜 عرض الهمسة', callback_data: `wa:one:${row.id}` }]] } } : {},
-    ).catch(() => {});
-  }
+  await deliverWhisper(env, { ...row, body, from_name: message.from.first_name || String(message.from.id) });
   return true;
 }
