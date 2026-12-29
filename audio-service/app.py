@@ -38,7 +38,7 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 SEM = threading.Semaphore(MAX_CONCURRENT)
 STARTED = time.time()
 STATE = {"cookies_entries": 0, "logged_in": None, "checked_at": None}
-BUILD = "2026-12-29-diag"
+BUILD = "2026-12-29-diag2"
 
 
 # ---------------------------------------------------------------- cookies
@@ -215,8 +215,9 @@ def fetch_audio(query, workdir):
                      if f.startswith("audio.") and not f.endswith(".part")]
             if files:
                 return files[0], "", trace
-        produced = [f for f in os.listdir(workdir)]
-        last = ("files=" + ",".join(produced) + " | " + ((run.stderr or "") + (run.stdout or "")))[-900:]
+        produced = ",".join(os.listdir(workdir)) or "-"
+        # stderr فيه سطر الخطأ الحقيقي — بنحتفظ بيه كامل قبل stdout.
+        last = "files=" + produced + " ERR:" + (run.stderr or "")[-700:]
         time.sleep(1)
     return None, last, trace
 
