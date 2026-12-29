@@ -5,6 +5,7 @@ import { all, first, run, addPoints } from './store.js';
 import { escapeHtml } from './text.js';
 import { ar } from './voice.js';
 
+// 2026-12-29 · محمد: مفيش أي جايزة مالية — اللاددر بقى نقطه مش جنيه.
 export const LADDER = [100, 200, 300, 500, 1000, 2000, 4000, 8000, 16000, 32000, 64000, 125000, 250000, 500000, 1000000];
 const SAFE = [5, 10]; // بعد السؤال ٥ و١٠
 
@@ -52,7 +53,7 @@ function shuffle(list, rng) {
 /** كارت السؤال — بنص دارك. */
 export function millionCard(st, note = '') {
   const q = st.questions[st.i];
-  const lines = [`السؤال ${ar(st.i + 1)} من ${ar(st.questions.length)} · على ${money(LADDER[st.i])} جنيه`];
+  const lines = [`السؤال ${ar(st.i + 1)} من ${ar(st.questions.length)} · على ${ar(LADDER[st.i])} نقطه`];
   if (note) lines.push(note);
   // 2026-12-29 · طلب محمد: القواعد قايمة مرقّمة في أول اللعبة.
   if (st.i === 0 && !note) {
@@ -60,7 +61,7 @@ export function millionCard(st, note = '') {
       '1. ١٥ سؤال ورا بعض، كل سؤال ٤ اختيارات',
       '2. دوس على الاختيار الصح قبل ما الوقت يخلص',
       '3. عندك ٣ وسايل مساعدة: حذف اتنين · الجمهور · غيّر السؤال',
-      '4. غلطة واحدة = تخرج، وتقدر تنسحب بالفلوس اللي كسبتها في أي وقت',
+      '4. غلطة واحدة = تخرج، وتقدر تنسحب بالنقط اللي كسبتها في أي وقت',
     );
   }
   lines.push('', escapeHtml(q[0]), '');
@@ -78,7 +79,7 @@ export function millionCard(st, note = '') {
   const left = Number(st.deadline) ? Math.max(0, Math.ceil((Number(st.deadline) - Date.now()) / 1000)) : total;
   if (left >= total - 1) lines.push(`عندك ${ar(total)} ثانيه`);
   else lines.push(`فاضلك ${ar(left)} ثانيه`);
-  lines.push(`مضمون ${money(st.safe)} ·  معاك ${money(st.won)}`);
+  lines.push(`مضمون ${ar(st.safe)} نقطه · معاك ${ar(st.won)} نقطه`);
   return lines.join('\n');
 }
 
@@ -96,7 +97,7 @@ function millionButtons(st) {
   if (!st.used.includes('audience')) lives.push({ text: 'الجمهور', callback_data: 'ml:audience' });
   if (!st.used.includes('swap')) lives.push({ text: 'غيّر السؤال', callback_data: 'ml:swap' });
   if (lives.length) rows.push(lives);
-  const quit = st.won > 0 ? `انسحب بـ ${money(st.won)}` : 'انسحب';
+  const quit = st.won > 0 ? `انسحب بـ ${ar(st.won)} نقطه` : 'انسحب';
   rows.push([{ text: quit, callback_data: 'ml:quit' }]);
   return { inline_keyboard: rows };
 }
@@ -116,13 +117,13 @@ function endGame(st, kind, extra = '') {
   const score = kind === 'win' ? 5 : 1;
   const lines = [];
   if (kind === 'win') {
-    lines.push('مليووون! انت كسبت المليون', '', 'جاوبت الـ15 سؤال صح — انت بطل بجد', `خرجت بـ ${money(1000000)} جنيه`);
+    lines.push('مليووون! انت كسبت المليون', '', 'جاوبت الـ15 سؤال صح — انت بطل بجد', `خرجت بـ ${ar(1000000)} نقطه`);
   } else {
     lines.push('خلصت اللعبه', '');
     if (kind === 'timeout') lines.push(`الوقت خلص · الصح كان «${st.questions[st.i][1]}»`);
     if (kind === 'wrong') lines.push(`غلط · الصح كان «${st.questions[st.i][1]}»`);
     if (kind === 'quit') lines.push('انسحبت');
-    lines.push(`خرجت بـ ${money(st.won)} جنيه`, `وصلت للسؤال ${ar(st.i + 1)} من ${ar(st.questions.length)}`);
+    lines.push(`خرجت بـ ${ar(st.won)} نقطه`, `وصلت للسؤال ${ar(st.i + 1)} من ${ar(st.questions.length)}`);
   }
   if (extra) lines.push('', extra);
   lines.push('', `+${ar(score)} نقطه في رصيدك`);
@@ -228,7 +229,7 @@ export async function millionCallback(env, cq) {
   }
   st.won = LADDER[st.i];
   const passed = st.i + 1;
-  const safeLine = SAFE.includes(passed) ? `\nبر الامان! الـ${money(st.won)} بقوا مضمونين` : '';
+  const safeLine = SAFE.includes(passed) ? `\nبر الامان! الـ${ar(st.won)} نقطه بقوا مضمونين` : '';
   if (SAFE.includes(passed)) st.safe = st.won;
   if (passed >= st.questions.length) {
     const res = endGame({ ...st, won: LADDER[LADDER.length - 1] }, 'win');
@@ -242,7 +243,7 @@ export async function millionCallback(env, cq) {
   st.audience = null;
   st.deadline = Date.now() + TURN_MS(st.i);
   await save(env, chatId, st);
-  const note = `صح! «${q[1]}» · معاك ${money(st.won)} جنيه${safeLine}`;
+  const note = `صح! «${q[1]}» · معاك ${ar(st.won)} نقطه${safeLine}`;
   await editMessage(env, chatId, messageId, millionCard(st, note), { reply_markup: millionButtons(st) }).catch(() => null);
   return true;
 }
