@@ -894,6 +894,13 @@ export default {
         return new Response(JSON.stringify({ chats: out }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-29 · قراءة مفاتيح state ببادئة (تشخيص): ?st=wtok:
+      if (url.searchParams.get('st')) {
+        const prefix = String(url.searchParams.get('st')).slice(0, 40);
+        const rows = await all(env, 'SELECT key, value FROM state WHERE key LIKE ? LIMIT 5', [`${prefix}%`]).catch(() => []);
+        return new Response(JSON.stringify({ prefix, count: rows.length, rows: rows.map((r) => ({ key: r.key, value: String(r.value).slice(0, 200) })) }), { headers: { 'content-type': 'application/json' } });
+      }
+
       if (url.searchParams.get('botmsgs')) {
         const chat = String(url.searchParams.get('botmsgs'));
         const { botMessages } = await import('./botlog.js');
