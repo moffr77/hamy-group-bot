@@ -103,7 +103,7 @@ const FEWSHOT = [
 
 
 /** اختبار مباشر للموديل بنفس الـsystem prompt والأمثلة الحية — مش بيبعت تيليجرام. */
-export async function probeModel(env, { text, provider } = {}) {
+export async function probeModel(env, { text, provider, model } = {}) {
   const messages = [{ role: 'system', content: SYSTEM_PROMPT }, ...FEWSHOT, { role: 'user', content: String(text || '').slice(0, 400) }];
   // ٢٠٢٦-١٢-٢٩ · الاختبارات الكبيرة (الـ١٠٠٠) بتحرق كوتة اليوم للمفتاح الأساسي.
   // لو فيه GEMINI_EVAL_KEY، البروب بيستخدمه هو لوحده.
@@ -118,10 +118,12 @@ export async function probeModel(env, { text, provider } = {}) {
   // provider محدّد = نجرّب ده لوحده، عشان نعرف مزوّد بعينه شغال ولا لأ.
   const tried = [];
   const chain = provider && CALLERS[provider] ? [provider] : providerChain(env);
+  // model محدّد = نجبر موديل بعينه (نقيس جودته لوحده) بدل ما نخمّن مين رد.
+  const runEnv = model ? { ...env, GEMINI_MODEL: model, OPENROUTER_MODEL: model, WORKERS_AI_MODEL: model } : env;
   for (const name of chain) {
     const caller = CALLERS[name];
     if (!caller) continue;
-    const res = await caller(env, messages).catch((e) => ({ ok: false, error: String(e).slice(0, 60) }));
+    const res = await caller(runEnv, messages).catch((e) => ({ ok: false, error: String(e).slice(0, 60) }));
     if (res?.ok && String(res.text || '').trim()) {
       return { ok: true, text: String(res.text).trim(), provider: name, model: res.model || null, error: null, tried };
     }
