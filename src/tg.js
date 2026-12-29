@@ -4,10 +4,21 @@ import { stripRefs } from './text.js';
 const BASE = 'https://api.telegram.org';
 
 // سطر المراجع بتاع الـAI بيتشال من أي نص خارج لتليجرام — شبكة أمان واحدة لكل المسارات.
+function stripMarkdown(s) {
+  return String(s)
+    .replace(/\*\*([^*]+)\*\*/g, '$1') // **عريض**
+    .replace(/(^|\s)[*_]{1,2}([^*_]+)[*_]{1,2}(?=\s|$)/g, '$1$2')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '$1 $2')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function withoutRefs(payload) {
   const out = { ...payload };
   for (const key of ['text', 'caption', 'question']) {
-    if (typeof out[key] === 'string') out[key] = stripRefs(out[key]);
+    if (typeof out[key] === 'string') out[key] = stripMarkdown(stripRefs(out[key]));
   }
   return out;
 }
