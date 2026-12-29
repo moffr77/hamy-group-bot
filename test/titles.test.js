@@ -222,3 +222,16 @@ test('الكرون بيمشي من غير ما يقع', async () => {
   seed(db, chat, 11, 5);
   assert.equal(await titlesTick(env), true);
 });
+
+// 2026-12-29 · محمد: قبل لقطة ١١ بالليل «الألقاب» كانت بتقول «مفيش تفاعل» في جروب شغال.
+test('«الألقاب» بتشتغل من msg_log لو مفيش لقطة أسبوعية', async () => {
+  const { env, calls, db, chat } = await scene();
+  const ins = db.prepare('INSERT OR REPLACE INTO msg_log (chat_id, message_id, user_id, at) VALUES (?, ?, ?, ?)');
+  const now = new Date().toISOString();
+  for (let i = 0; i < 3; i += 1) ins.run(String(chat), 900 + i, 11, now);
+  ins.run(String(chat), 910, 22, now);
+  await handleTitlesCommand(env, m(chat, 11, 'الألقاب'));
+  const text = String(calls.at(-1).body.text);
+  assert.match(text, /أكتر الناس تفاعلًا/, 'لسه بيقول مفيش تفاعل');
+  assert.match(text, /30|3 رسالة|رسالة/, 'مفيش عدّاد رسايل');
+});

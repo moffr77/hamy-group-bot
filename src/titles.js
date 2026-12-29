@@ -54,11 +54,20 @@ export async function snapshotActivity(env) {
 /** أكتر N تفاعلوا في آخر أسبوع. */
 export async function weeklyTop(env, chatId, limit = TITLES_PER_WEEK, days = 7) {
   const since = cairoDay(new Date(Date.now() - (days - 1) * 24 * 3600 * 1000));
-  return q(
+  const rows = await q(
     env,
     'SELECT user_id, SUM(n) AS n FROM weekly_activity WHERE chat_id = ? AND day >= ? GROUP BY user_id ORDER BY n DESC, user_id ASC LIMIT ?',
     [String(chatId), since, limit],
   );
+  if (rows.length) return rows;
+  // 2026-12-29 · محمد: اللقطة بتتاخد ١١ بالليل بس، فقبل كده «الألقاب» كانت بتقول «مفيش تفاعل»
+  // في جروب شغال. لو مفيش لقطة، بنحسب من msg_log على طول.
+  const live = await q(
+    env,
+    'SELECT user_id, COUNT(*) AS n FROM msg_log WHERE chat_id = ? AND at >= ? AND user_id IS NOT NULL GROUP BY user_id ORDER BY n DESC, user_id ASC LIMIT ?',
+    [String(chatId), new Date(Date.now() - days * 24 * 3600 * 1000).toISOString(), limit],
+  ).catch(() => []);
+  return live;
 }
 
 async function nameOf(env, chatId, userId) {
