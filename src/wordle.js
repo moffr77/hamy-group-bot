@@ -55,6 +55,14 @@ export function scoreGuess(guess, answer) {
   return out;
 }
 
+// 2026-12-29 · طلب محمد: القواعد قايمة مرقّمة تحت رسالة اللعبة (مش سطر مدمج).
+export const RULES = [
+  '1. الكلمة ٥ حروف',
+  '2. اكتب تخمينك في الشات أو دوس «العب بالكيبورد»',
+  '3. 🟩 الحرف في مكانه · 🟨 الحرف موجود بس مش في مكانه · ⬛ الحرف مش موجود',
+  '4. عندك ٦ محاولات',
+].join('\n');
+
 export function wordleCard(state) {
   const tries = state.guesses.length;
   const rows = [];
@@ -71,9 +79,7 @@ export function wordleCard(state) {
     '',
     ...rows,
     '',
-    '🟩 الحرف في مكانه · 🟨 موجود في مكان تاني · ⬛ مش موجود',
-    '',
-    '💡 عايز نقاط وترتيب في جروبك؟ اكتب «كلمه اليوم» هناك والعب من الزرار',
+    RULES,
     '',
   ];
   if (inWord.length) lines.push(`↳ في الكلمه: ${inWord.join(' ')}`);
@@ -86,17 +92,17 @@ export function wordleCard(state) {
 
 const buttons = () => ({
   inline_keyboard: [[
-    { text: '⌨️ العب بالكيبورد', callback_data: 'wd:kb' },
-    { text: '📊 احصائياتي', callback_data: 'wd:stats' },
-    { text: '❓ ازاي العب؟', callback_data: 'wd:how' },
+    { text: '⌨️ العب بالكيبورد', callback_data: 'wd:kb', style: 'success' },
+    { text: '📊 احصائياتي', callback_data: 'wd:stats', style: 'primary' },
+    { text: '❓ ازاي العب؟', callback_data: 'wd:how', style: 'danger' },
   ]],
 });
 
 // رسالة نهاية المحاولات — بالنص اللي وصل من دارك.
 const loseButtons = () => ({
   inline_keyboard: [
-    [{ text: 'شارك نتيجتك', callback_data: 'wd:share' }],
-    [{ text: '📊 احصائياتي', callback_data: 'wd:stats' }, { text: '❓ ازاي العب؟', callback_data: 'wd:how' }],
+    [{ text: 'شارك نتيجتك', callback_data: 'wd:share', style: 'success' }],
+    [{ text: '📊 احصائياتي', callback_data: 'wd:stats', style: 'primary' }, { text: '❓ ازاي العب؟', callback_data: 'wd:how', style: 'danger' }],
   ],
 });
 
@@ -109,7 +115,7 @@ export function loseCard(state) {
   ].join('\n');
 }
 
-const HOW = 'كلمه سرية من 5 حروف كل يوم –\nعندك 6 محاولات في الخاص\n🟩 مكانها صح · 🟨 موجودة في مكان\nتاني · ⬛ مش فيها\nاكتب «كلمه اليوم» في خاص البوت وابدا';
+const HOW = `كلمه اليوم — إزاي تلعب:\n${RULES}`;
 
 const key = (env, userId) => String(userId);
 

@@ -31,8 +31,24 @@ export function setKeyboardProvider(fn) {
   keyboardProvider = fn;
 }
 
+// 2026-12-29 · طلب محمد: ألوان أزرار الألعاب (success/primary/danger بس).
+export function styleKeyboard(markup) {
+  const kb = markup?.inline_keyboard;
+  if (!Array.isArray(kb)) return markup;
+  const pick = (label) => {
+    if (/ازاي|إزاي|الغاء|إلغاء|انهاء|إنهاء|اقفل|إقفال|خروج|وقف/i.test(label)) return 'danger';
+    if (/احصائ|إحصائ|معلومات|توب|ترتيب|قائمه|قائمة|نتيج|شارك/i.test(label)) return 'primary';
+    return 'success';
+  };
+  return {
+    ...markup,
+    inline_keyboard: kb.map((row) => (Array.isArray(row) ? row : [row]).map((b) => (b && b.text && !b.style ? { ...b, style: pick(String(b.text)) } : b))),
+  };
+}
+
 export async function call(env, method, payload = {}) {
   let outgoing = withoutRefs(payload);
+  if (outgoing.reply_markup?.inline_keyboard) outgoing = { ...outgoing, reply_markup: styleKeyboard(outgoing.reply_markup) };
   if (method === 'sendMessage' && !outgoing.reply_markup && keyboardProvider) {
     const keyboard = await keyboardProvider(env, outgoing.chat_id).catch(() => null);
     // 'clear' = الجروب ده لسه شايل كيبورد قديم: أول رسالة بتشيله بدل ما نبعت بوست زيادة.
@@ -91,7 +107,7 @@ export async function sendPhoto(env, chat_id, photo, caption, reply_markup) {
     form.append('caption', stripRefs(caption));
     form.append('parse_mode', 'HTML');
   }
-  if (reply_markup) form.append('reply_markup', JSON.stringify(reply_markup));
+  if (reply_markup) form.append('reply_markup', JSON.stringify(styleKeyboard(reply_markup)));
 
   const res = await fetch(`${BASE}/bot${env.BOT_TOKEN}/sendPhoto`, { method: 'POST', body: form }).catch(
     (e) => ({ ok: false, json: async () => ({ ok: false, description: String(e) }) }),
