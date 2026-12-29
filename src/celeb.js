@@ -61,7 +61,16 @@ export async function startCeleb(env, chatId, { rng = Math.random, index = null 
   await sendMessage(
     env,
     chatId,
-    `🎬 مشاهير · ${ar(i + 1)} من ${ar(HINTS.length)}\n━━━━━━━━━━━━\n${escapeHtml(hint)}\n━━━━━━━━━━━━\nاكتب الاسم`,
+    [
+      `🎬 مشاهير · ${ar(i + 1)} من ${ar(HINTS.length)}`,
+      '━━━━━━━━━━━━',
+      escapeHtml(hint),
+      '━━━━━━━━━━━━',
+      '1. اقرأ التلميح',
+      '2. اكتب اسم المشهور في الشات (أو رد على الرسالة دي)',
+      '3. أول اسم صح ياخد نقطة',
+      '4. عندك ٥ دقايق قبل ما الوقت يخلص',
+    ].join('\n'),
     { reply_markup: { inline_keyboard: [[{ text: 'ايقاف اللعبه', callback_data: `cb:stop:${chatId}` }]] } },
   ).catch(() => null);
   return { started: true, name };

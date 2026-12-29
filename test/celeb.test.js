@@ -24,7 +24,7 @@ test('مشاهير: بينزل بكارت التلميح مش صورة', async (
   const text = lastText(calls);
   assert.match(text, /مشاهير · 1 من 10/);
   assert.match(text, /الملك المصري/, 'التلميح نفسه');
-  assert.match(text, /اكتب الاسم/);
+  assert.match(text, /1\. اقرأ التلميح/);
   assert.equal(calls.filter((c) => c.method === 'sendPhoto').length, 0, 'مفيش صور');
 });
 

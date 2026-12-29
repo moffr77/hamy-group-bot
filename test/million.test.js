@@ -32,11 +32,11 @@ test('البنك ١٦ سؤال والسلم ١٥ درجة لحد المليون'
   }
 });
 
-test('كارت السؤال الأول فيه «بسم الله» والمؤقت والمضمون', () => {
+test('كارت السؤال الأول فيه القواعد المرقّمة والمؤقت والمضمون', () => {
   const st = { i: 0, won: 0, safe: 0, questions: BANK.slice(0, 15), removed: [], used: [], audience: null };
   const card = millionCard(st);
   assert.match(card, /السؤال 1 من 15 · على 100 جنيه/);
-  assert.match(card, /بسم الله/);
+  assert.match(card, /1\. ١٥ سؤال ورا بعض/);
   assert.match(card, /عندك 30 ثانيه/);
   assert.match(card, /مضمون 0 ·  معاك 0/);
 });

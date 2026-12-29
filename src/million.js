@@ -54,7 +54,15 @@ export function millionCard(st, note = '') {
   const q = st.questions[st.i];
   const lines = [`السؤال ${ar(st.i + 1)} من ${ar(st.questions.length)} · على ${money(LADDER[st.i])} جنيه`];
   if (note) lines.push(note);
-  if (st.i === 0 && !note) lines.push('بسم الله — اول سؤال، بالتوفيق');
+  // 2026-12-29 · طلب محمد: القواعد قايمة مرقّمة في أول اللعبة.
+  if (st.i === 0 && !note) {
+    lines.push(
+      '1. ١٥ سؤال ورا بعض، كل سؤال ٤ اختيارات',
+      '2. دوس على الاختيار الصح قبل ما الوقت يخلص',
+      '3. عندك ٣ وسايل مساعدة: حذف اتنين · الجمهور · غيّر السؤال',
+      '4. غلطة واحدة = تخرج، وتقدر تنسحب بالفلوس اللي كسبتها في أي وقت',
+    );
+  }
   lines.push('', escapeHtml(q[0]), '');
   if (st.audience) {
     lines.push('راي الجمهور');
