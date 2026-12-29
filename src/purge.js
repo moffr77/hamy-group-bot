@@ -17,30 +17,24 @@ export const TEXT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export async function logMessage(env, chatId, messageId, userId, at = new Date().toISOString(), text = '') {
   if (!messageId) return false;
   const body = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 500);
-  // ٢٠٢٦-١٢-٢٩ · محمد: الكتابات التلاتة (نص · سجل · عدّاد) في batch واحد = رحلة واحدة
-  // بدل رحلتين لكل رسالة.
-  const { day, hour } = cairoDayHour(at);
-  const stmts = [];
-  if (body) {
-    stmts.push(env.DB.prepare('INSERT OR REPLACE INTO msg_text (chat_id, message_id, user_id, text, at) VALUES (?, ?, ?, ?, ?)').bind(String(chatId), Number(messageId), userId ?? null, body, at));
-  }
-  const logStmt = env.DB.prepare('INSERT OR REPLACE INTO msg_log (chat_id, message_id, user_id, at) VALUES (?, ?, ?, ?)').bind(String(chatId), Number(messageId), userId ?? null, at);
-  stmts.push(logStmt);
-  const dayStmt = userId
-    ? env.DB.prepare('INSERT INTO msg_daily (chat_id, user_id, day, hour, n) VALUES (?, ?, ?, ?, 1) ON CONFLICT(chat_id, user_id, day, hour) DO UPDATE SET n = n + 1').bind(String(chatId), String(userId), day, hour)
-    : null;
-  if (dayStmt) stmts.push(dayStmt);
-  if (stmts.length > 1 && typeof env.DB.batch === 'function') {
-    const batched = await env.DB.batch(stmts).then(() => true).catch(() => false);
-    if (batched) return true;
-    // لو الـbatch وقع (جدول العدّاد لسه مش موجود مثلًا): كل كتابة لازم تتكتب برضه.
-  }
   if (body) {
     await run(
       env,
       'INSERT OR REPLACE INTO msg_text (chat_id, message_id, user_id, text, at) VALUES (?, ?, ?, ?, ?)',
       [String(chatId), Number(messageId), userId ?? null, body, at],
     ).catch(() => false);
+  }
+  // ٢٠٢٦-١٢-٢٩ · مع كل رسالة بنزوّد عدّاد اليوم/الساعة (للأوامر: رسائلي · تفاعلي · نشاط الجروب).
+  // بنحاول batch عشان تبقى رحلة واحدة، وإلا كتابتين عاديين.
+  const { day, hour } = cairoDayHour(at);
+  const logStmt = env.DB.prepare('INSERT OR REPLACE INTO msg_log (chat_id, message_id, user_id, at) VALUES (?, ?, ?, ?)').bind(String(chatId), Number(messageId), userId ?? null, at);
+  const dayStmt = userId
+    ? env.DB.prepare('INSERT INTO msg_daily (chat_id, user_id, day, hour, n) VALUES (?, ?, ?, ?, 1) ON CONFLICT(chat_id, user_id, day, hour) DO UPDATE SET n = n + 1').bind(String(chatId), String(userId), day, hour)
+    : null;
+  if (dayStmt && typeof env.DB.batch === 'function') {
+    const batched = await env.DB.batch([logStmt, dayStmt]).then(() => true).catch(() => false);
+    if (batched) return true;
+    // لو الـbatch وقع (جدول العدّاد لسه مش موجود مثلًا): سجل الرسالة لازم يتكتب برضه.
   }
   if (dayStmt) await dayStmt.run().catch(() => false);
   return logStmt.run().then(() => true).catch(() => false);
