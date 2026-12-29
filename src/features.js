@@ -1519,7 +1519,7 @@ export async function handleCommand(env, message, ctx) {
         .catch(() => null);
       if (ctx?.waitUntil) ctx.waitUntil(fast);
       else await fast;
-      return sendMessage(env, chatId, pick(AUDIO_LINES.queued)(escapeHtml(q)));
+      return sendMessage(env, chatId, pick(AUDIO_LINES.fast)(escapeHtml(q)));
     }
     const id = await newJob(env, { chatId, userId: user.id, query: q });
     const wrote = await writeRequest(env, id, { id, url: found.url, query: q, chat_id: chatId });
