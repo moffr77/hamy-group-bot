@@ -39,8 +39,15 @@ function groupSafe(rows, chatId) {
   }));
 }
 
-function markupOf(card, chatId) {
-  if (card.buttons) return { inline_keyboard: groupSafe(card.buttons, chatId) };
+// 2026-12-29 · محمد: زرار «🤖 اسأل» مبيظهرش في الجروبات خالص — الذكاء في الخاص بس.
+// بنشيله من أي كارت بينزل في جروب، وفي الخاص بيفضل زي ما هو.
+function stripGroupAi(rows, chatId) {
+  if (!(Number(chatId) < 0)) return rows;
+  return rows.map((row) => row.filter((b) => b?.callback_data !== 'c:ai')).filter((row) => row.length);
+}
+
+export function markupOf(card, chatId) {
+  if (card.buttons) return { inline_keyboard: groupSafe(stripGroupAi(card.buttons, chatId), chatId) };
   if (card.replyKeyboard) {
     return { keyboard: card.replyKeyboard, resize_keyboard: true, is_persistent: true };
   }

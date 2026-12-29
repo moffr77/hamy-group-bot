@@ -77,3 +77,15 @@ test('زرار «اسأل» في الجروب بيقول إن الذكاء في 
   const kb = sent(calls.slice(b), 'sendMessage').at(-1)?.body.reply_markup?.inline_keyboard?.flat() || [];
   assert.ok(kb.some((x) => String(x.url || '').includes('t.me/')), 'مفيش لينك للخاص');
 });
+
+// 2026-12-29 · محمد: «زرار اسأل يختفي» من قايمة الجروب — وفي الخاص زي ما هو.
+test('كارت الجروب مفيش فيه زرار «اسأل»، وكارت الخاص فيه', async () => {
+  const { markupOf, CARD } = await import('../src/cards.js');
+  const groupKb = markupOf(CARD.main(), -100123).inline_keyboard.flat();
+  assert.ok(groupKb.length > 0, 'كارت الجروب فضي');
+  assert.equal(groupKb.some((x) => x.callback_data === 'c:ai'), false, 'زرار اسأل لسه في الجروب');
+  assert.ok(groupKb.some((x) => String(x.callback_data || '').startsWith('c:')), 'باقي الأزرار ضاعت');
+
+  const privKb = markupOf(CARD.main(), 777).inline_keyboard.flat();
+  assert.ok(privKb.some((x) => x.callback_data === 'c:ai'), 'زرار اسأل اختفى من الخاص');
+});
