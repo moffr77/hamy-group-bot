@@ -626,6 +626,11 @@ async function callGemini(env, messages, opts = {}) {
     }
     if (!res.ok) {
       last = `gemini_${res.status}`;
+      // ٢٠٢٦-١٢-٢٩ · 400 من غير سبب = تخمين. بنرجّع نص جوجل نفسه.
+      if (res.status === 400) {
+        const why = String(await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 220);
+        last = `gemini_400: ${why}`;
+      }
       // ٢٠٢٦-١٢-٢٩ · 404 = الموديل مش موجود خالص، فمفيش فايدة نجرّبه بكل مفتاح.
       // بنكسر حلقة المفاتيح ونروح للموديل اللي بعده على طول (وفر وقت رد).
       if (res.status === 404) break;

@@ -711,6 +711,17 @@ export default {
       const key = String(saved?.value || '');
       if (!key || url.searchParams.get('key') !== key) return new Response('forbidden', { status: 403 });
 
+      // ٢٠٢٦-١٢-٢٩ · قايمة الموديلات المتاحة فعلاً على حساب محمد (بمفتاح diag).
+      if (url.searchParams.get('models') === '1') {
+        const k = env.GEMINI_API_KEY_8 || env.GEMINI_API_KEY_7 || env.GEMINI_API_KEY_6 || env.GEMINI_API_KEY_5;
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=${k}`);
+        const j = await r.json().catch(() => ({}));
+        const names = (j.models || []).map((m) => String(m.name || '').replace('models/', ''));
+        return new Response(JSON.stringify({ status: r.status, count: names.length, models: names }), {
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+
       // ٢٠٢٦-١٢-٢٩ · لينك دعوة للجروب (بمفتاح diag) — للتأكيد من غير متصفح.
       if (url.searchParams.get('tg') === 'invite') {
         const c = url.searchParams.get('chat') || '';
