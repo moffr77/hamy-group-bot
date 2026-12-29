@@ -3,6 +3,7 @@
 
 import { isOwner } from './owner.js';
 import { call } from './tg.js';
+import { STAR_CARDS, TOTAL_CARDS } from './stars.js';
 import { getSettings, saveSettings, all, first, run } from './store.js';
 import { PRESETS, LOCK_LABELS, PENALTY_LABELS, PENALTIES } from './panel.js';
 
@@ -164,6 +165,73 @@ export async function handleAppApi(env, request) {
     });
   }
 
+  // ٢٠٢٦-١٢-٢٩ · شاشات: كروتي · التوب · إحصائياتي · الألقاب — كلها للمستخدم نفسه بعد التحقق.
+  if (body.action === 'cards') {
+    const rows = await all(env, 'SELECT card_id, SUM(qty) AS n FROM star_cards WHERE user_id = ? GROUP BY card_id', [userId]);
+    const byId = new Map(rows.map((r) => [String(r.card_id), Number(r.n) || 0]));
+    const mine = STAR_CARDS.filter((c) => byId.has(c.id)).map((c) => ({ name: c.name, rarity: c.rarity, qty: byId.get(c.id) }));
+    const total = [...byId.values()].reduce((a, b) => a + b, 0);
+    return Response.json({
+      ok: true,
+      unique: mine.length,
+      total,
+      all: TOTAL_CARDS,
+      cards: mine.sort((a, b) => ({ legend: 0, rare: 1, common: 2 }[a.rarity] - { legend: 0, rare: 1, common: 2 }[b.rarity])),
+    });
+  }
+
+  if (body.action === 'top') {
+    const rows = await all(env, 'SELECT user_id, first_name, username, SUM(points) AS points FROM members WHERE points > 0 GROUP BY user_id ORDER BY points DESC LIMIT 20', []);
+    const meRow = await first(env, 'SELECT COALESCE(SUM(points),0) AS p FROM members WHERE user_id = ?', [userId]);
+    const myPoints = Number(meRow?.p || 0);
+    const ahead = await first(env, 'SELECT COUNT(*) AS n FROM (SELECT user_id, SUM(points) AS p FROM members GROUP BY user_id HAVING SUM(points) > ?) t', [myPoints]);
+    return Response.json({
+      ok: true,
+      me: { points: myPoints, rank: Number(ahead?.n || 0) + 1 },
+      top: rows.map((r) => ({ name: r.first_name || r.username || 'لاعب', points: Number(r.points) || 0, me: String(r.user_id) === String(userId) })),
+    });
+  }
+
+  if (body.action === 'stats') {
+    const pts = await first(env, 'SELECT COALESCE(SUM(points),0) AS points, COALESCE(SUM(reputation),0) AS rep, COALESCE(SUM(warnings),0) AS warns, COALESCE(MAX(streak),0) AS streak FROM members WHERE user_id = ?', [userId]);
+    const msgs = await first(env, 'SELECT COALESCE(SUM(n),0) AS n FROM msg_daily WHERE user_id = ?', [String(userId)]);
+    const games = await first(env, 'SELECT COUNT(*) AS n FROM game_log WHERE actor = ?', [userId]);
+    const cards = await first(env, 'SELECT COUNT(*) AS n FROM star_cards WHERE user_id = ?', [userId]);
+    const myPoints = Number(pts?.points || 0);
+    const ahead = await first(env, 'SELECT COUNT(*) AS n FROM (SELECT user_id, SUM(points) AS p FROM members GROUP BY user_id HAVING SUM(points) > ?) t', [myPoints]);
+    return Response.json({
+      ok: true,
+      points: myPoints,
+      reputation: Number(pts?.rep || 0),
+      warnings: Number(pts?.warns || 0),
+      streak: Number(pts?.streak || 0),
+      messages: Number(msgs?.n || 0),
+      games: Number(games?.n || 0),
+      cards: Number(cards?.n || 0),
+      rank: Number(ahead?.n || 0) + 1,
+    });
+  }
+
+  if (body.action === 'titles') {
+    const rows = await all(env, 'SELECT chat_id, title, expires_at FROM member_titles WHERE user_id = ? ORDER BY chosen_at DESC LIMIT 20', [userId]);
+    const legacy = await all(env, 'SELECT chat_id, title FROM members WHERE user_id = ? AND title IS NOT NULL AND title != \'\' LIMIT 20', [userId]);
+    const seen = new Set();
+    const out = [];
+    for (const r of rows) {
+      const k = `${r.chat_id}:${r.title}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push({ title: r.title, expires: r.expires_at });
+    }
+    for (const r of legacy) {
+      const k = `${r.chat_id}:${r.title}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push({ title: r.title, expires: null });
+    }
+    return Response.json({ ok: true, count: out.length, titles: out });
+  }
+
   const chatId = Number(body.chatId);
   if (!chatId) return Response.json({ ok: false, error: 'no_chat' }, { status: 400 });
   if (!(await isAdminOf(env, chatId, userId))) return Response.json({ ok: false, error: 'not_admin' }, { status: 403 });
@@ -274,8 +342,10 @@ export const MINI_HTML = `<!doctype html>
 <nav>
   <button data-tab="home" class="on"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/></svg></span>الرئيسية</button>
   <button data-tab="groups"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.2a3.2 3.2 0 0 1 0 6"/><path d="M17.5 14.8c2.1.6 3.5 2.4 3.5 5.2"/></svg></span>جروباتي</button>
-  <button data-tab="points"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 5H5.5v1.5A3.5 3.5 0 0 0 9 10"/><path d="M16 5h2.5v1.5A3.5 3.5 0 0 1 15 10"/><path d="M12 13v4"/><path d="M8.5 20h7"/><path d="M10 20l.6-3h2.8l.6 3"/></svg></span>نقاطي</button>
-  <button data-tab="games"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="10" rx="5"/><path d="M7.5 10.5v3"/><path d="M6 12h3"/><circle cx="16" cy="11" r="1"/><circle cx="18" cy="13.5" r="1"/></svg></span>الألعاب</button>
+  <button data-tab="cards"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="15" rx="2.5"/><path d="M7 3h11a2.5 2.5 0 0 1 2.5 2.5V16"/></svg></span>كروتي</button>
+  <button data-tab="top"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><rect x="6" y="11" width="3.6" height="6"/><rect x="11" y="7" width="3.6" height="10"/><rect x="16" y="13" width="3.6" height="4"/></svg></span>التوب</button>
+  <button data-tab="stats"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 16l3.5-4 3 2.5L20 8"/></svg></span>إحصائياتي</button>
+  <button data-tab="titles"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M12 13v4"/><path d="M8.5 20h7"/></svg></span>الألقاب</button>
 </nav>
 <div class="toast" id="toast"></div>
 <script>
@@ -408,12 +478,74 @@ function paintNav(){
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === state.tab || (state.tab === 'group' && b.dataset.tab === 'groups')));
 }
 
+function cardLine(c){
+  const R = { legend:'🟡', rare:'🔵', common:'🟢' };
+  return '<div class="row"><div><div class="name">' + (R[c.rarity]||'') + ' ' + c.name + '</div><div class="sub">' + (c.qty > 1 ? 'معاك ' + num(c.qty) + ' نسخة' : 'نسخة واحدة') + '</div></div><span class="chip">' + (c.rarity === 'legend' ? 'اسطوري' : c.rarity === 'rare' ? 'نادر' : 'عادي') + '</span></div>';
+}
+
+async function renderCards(){
+  const box = el('<div></div>');
+  box.appendChild(el('<div class="hero"><h1>كروتي</h1><p>بجمع الأرقام من كل جروباتك...</p></div>'));
+  document.getElementById('app').replaceChildren(box);
+  const d = await api('cards');
+  if (!d || !d.ok) { document.getElementById('app').innerHTML = '<div class="empty">مش قادر أجيب كروتك دلوقتي.</div>'; return; }
+  const out = el('<div></div>');
+  out.appendChild(el('<div class="hero"><h1>' + num(d.unique) + ' من ' + num(d.all) + ' كارت</h1><p>معاك ' + num(d.total) + ' كارت في كل جروباتك. الكارت بينزل في الجروب وأول واحد يكتب اسم النجم ياخده.</p></div>'));
+  if (!d.cards.length) out.appendChild(el('<div class="empty">لسه مجمعتش كروت — استنى الكارت ينزل في جروبك واكتب اسم النجم بسرعة.</div>'));
+  d.cards.forEach(c => out.appendChild(el(cardLine(c))));
+  document.getElementById('app').replaceChildren(out);
+}
+
+async function renderTop(){
+  const box = el('<div></div>');
+  box.appendChild(el('<div class="hero"><h1>التوب</h1><p>بجمع الترتيب...</p></div>'));
+  document.getElementById('app').replaceChildren(box);
+  const d = await api('top');
+  if (!d || !d.ok) { document.getElementById('app').innerHTML = '<div class="empty">مش قادر أجيب التوب دلوقتي.</div>'; return; }
+  const out = el('<div></div>');
+  out.appendChild(el('<div class="hero"><h1>ترتيبك ' + num(d.me.rank) + '</h1><p>معاك ' + num(d.me.points) + ' نقطة في كل الجروبات.</p></div>'));
+  out.appendChild(el('<div class="section">أول ' + num(d.top.length) + ' لاعب</div>'));
+  if (!d.top.length) out.appendChild(el('<div class="empty">مفيش ترتيب لسه — أول ما حد يلعب هيظهر هنا.</div>'));
+  d.top.forEach((r, i) => out.appendChild(el('<div class="row' + (r.me ? ' me' : '') + '"><div><div class="name">' + num(i+1) + '. ' + r.name + (r.me ? ' (إنت)' : '') + '</div></div><span class="chip">' + num(r.points) + '</span></div>')));
+  document.getElementById('app').replaceChildren(out);
+}
+
+async function renderStats(){
+  const box = el('<div></div>');
+  box.appendChild(el('<div class="hero"><h1>إحصائياتي</h1><p>بجمع أرقامك...</p></div>'));
+  document.getElementById('app').replaceChildren(box);
+  const d = await api('stats');
+  if (!d || !d.ok) { document.getElementById('app').innerHTML = '<div class="empty">مش قادر أجيب إحصائياتك دلوقتي.</div>'; return; }
+  const out = el('<div></div>');
+  out.appendChild(el('<div class="hero"><h1>' + num(d.points) + ' نقطة</h1><p>ترتيبك ' + num(d.rank) + ' · سمعة ' + num(d.reputation) + '</p></div>'));
+  const rows = [['📨','رسايل',d.messages],['🎮','ألعاب خلصتها',d.games],['🃏','كروت مختلفة',d.cards],['👏','سمعة',d.reputation],['🔥','أطول سلسلة',d.streak],['⚠️','إنذارات',d.warnings]];
+  rows.forEach(r => out.appendChild(el('<div class="row"><div><div class="name">' + r[0] + ' ' + r[1] + '</div></div><span class="chip">' + num(r[2]) + '</span></div>')));
+  document.getElementById('app').replaceChildren(out);
+}
+
+async function renderTitles(){
+  const box = el('<div></div>');
+  box.appendChild(el('<div class="hero"><h1>الألقاب</h1><p>بجمع ألقابك...</p></div>'));
+  document.getElementById('app').replaceChildren(box);
+  const d = await api('titles');
+  if (!d || !d.ok) { document.getElementById('app').innerHTML = '<div class="empty">مش قادر أجيب ألقابك دلوقتي.</div>'; return; }
+  const out = el('<div></div>');
+  out.appendChild(el('<div class="hero"><h1>' + num(d.count) + ' لقب</h1><p>الألقاب بتتاخد من الجروبات اللي إنت فيها.</p></div>'));
+  if (!d.titles.length) out.appendChild(el('<div class="empty">مفيش ألقاب لسه — الألقاب بتظهر من نشاطك في الجروب.</div>'));
+  d.titles.forEach(t => out.appendChild(el('<div class="row"><div><div class="name">🎖 ' + t.title + '</div>' + (t.expires ? '<div class="sub">لحد ' + String(t.expires).slice(0,10) + '</div>' : '') + '</div></div>')));
+  document.getElementById('app').replaceChildren(out);
+}
+
 function setTab(tab){
   state.tab = tab;
   if (tab === 'home') renderHome();
   else if (tab === 'groups') renderGroups();
   else if (tab === 'points') renderPoints();
   else if (tab === 'games') renderGames();
+  else if (tab === 'cards') renderCards();
+  else if (tab === 'top') renderTop();
+  else if (tab === 'stats') renderStats();
+  else if (tab === 'titles') renderTitles();
   paintNav();
 }
 
