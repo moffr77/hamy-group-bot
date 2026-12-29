@@ -483,7 +483,6 @@ export async function handleUpdate(env, update, ctx = null) {
   if (!adminWhileGame && (await handleCeleb(env, message))) return { ok: true };
   if (!adminWhileGame && (await handleRiddle(env, message))) return { ok: true };
   if (!adminWhileGame && (await handleDeen(env, message))) return { ok: true };
-  if (!adminWhileGame && !readOnly && (await handleArenaMessage(env, message))) return { ok: true };
   if (await handleFileMessage(env, message, { settings })) return { ok: true };
   // كارت نجم نازل؟ أول واحد يكتب اسمه ياخده — قبل الأوامر وقبل الـAI.
   if (await checkCardAnswer(env, message)) return { ok: true };
@@ -515,6 +514,10 @@ export async function handleUpdate(env, update, ctx = null) {
   }
   if (handled && cmdKey) await bumpCommand(env, cmdKey, true).catch(() => {});
   if (handled) return { ok: true };
+
+  // ٢٠٢٦-١٢-٢٩ · الأوامر الأول وبعدها ردود اللعبة: قبل كده كانت ألعاب الأرينا بتاكل
+  // «القايمة» و«المربعات» وأي أمر نصي وهي شغالة، وترد «دوس على الأزرار».
+  if (!adminWhileGame && !readOnly && (await handleArenaMessage(env, message))) return { ok: true };
 
   // رسالة عادية (مش أمر): نقط XP بسقف يومي وكولداون، وإشعار ترقية مرة واحدة.
   awardMessageXp(env, chatId, user, settings)

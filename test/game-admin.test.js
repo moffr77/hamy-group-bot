@@ -35,11 +35,12 @@ test('الأدمن يقفل الروابط وهو في نص لعبة شغالة'
   assert.equal((await getSettings(env, chat)).locks.links, true, 'القفل اتطبق فعلًا');
 });
 
-test('العضو العادي لسه بيشوف تلميح اللعبة مش الأوامر', async () => {
+test('العضو العادي بيفضل ممنوع من أوامر الأدمن واللعبة شغالة', async () => {
   const { say } = await scene();
   await say(MEMBER, 'المشنقه');
   const out = (await say(MEMBER, 'قفل الصور')).join(' | ');
-  assert.match(out, /بالأزرار/, 'العضو مش أدمن، فبياخد تلميح اللعبة');
+  // ٢٠٢٦-١٢-٢٩ · الأوامر بقت تتفحص قبل ردود اللعبة، فالرفض بيبان بدل تلميح «دوس على الأزرار».
+  assert.match(out, /للأدمن|مش هتجاوز/, 'العضو مش أدمن، فبياخد رفض');
 });
 
 test('الإنذار بالرد بيعدّي واللعبة شغالة', async () => {
@@ -48,7 +49,7 @@ test('الإنذار بالرد بيعدّي واللعبة شغالة', async (
   const before = calls.length;
   await say(ADMIN, 'انذار', { reply_to_message: { message_id: 3, from: { id: MEMBER, first_name: 'عضو' } } });
   const texts = calls.slice(before).map((c) => String(c.body.text || c.body.caption || '')).join(' | ');
-  assert.doesNotMatch(texts, /بالأزرار/, 'مش تلميح اللعبة');
+  assert.doesNotMatch(texts, /مش فاهم/, 'مش تلميح اللعبة');
   const row = db.prepare('SELECT warnings FROM members WHERE chat_id = ? AND user_id = ?').get(chat, MEMBER);
   assert.equal(Number(row?.warnings) || 0, 1, 'الإنذار اتسجل فعلًا');
 });
