@@ -7,7 +7,9 @@ import { sendAudio, sendMessage } from './tg.js';
 const REPO = 'moffr77/hamy-group-bot';
 const RAW = `https://raw.githubusercontent.com/${REPO}/main`;
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122 Safari/537.36';
-export const JOB_TIMEOUT_MS = 3 * 60 * 1000;
+export const JOB_TIMEOUT_MS = 10 * 60 * 1000;
+// أول ما نستنى أكتر من كده، بنطمّن العضو إنها شغالة — بدل ما نسكت ونقوله فشلت.
+export const JOB_NOTICE_MS = 60 * 1000;
 const SEARCH_TIMEOUT_MS = 8000;
 
 // إنفيديوس: بنجربهم بالترتيب، وأول واحد يرد بنتيجة صح بيكسب. لو كله وقع، فيه بديل بعده.
@@ -114,7 +116,7 @@ export async function newJob(env, { chatId, userId, query }) {
 
 /** بيدوّر على الطلبات الجاهزة ويبعت الأغاني، وبيقفل اللي عدّى ٣ دقايق. */
 export async function pollAudioJobs(env, now = new Date()) {
-  const rows = await all(env, "SELECT id, chat_id, user_id, query, created_at FROM audio_jobs WHERE status = 'pending' ORDER BY created_at ASC LIMIT 10").catch(() => []);
+  const rows = await all(env, "SELECT id, chat_id, user_id, query, created_at, status FROM audio_jobs WHERE status IN ('pending', 'working') ORDER BY created_at ASC LIMIT 10").catch(() => []);
   const out = [];
   for (const job of rows || []) {
     const age = now.getTime() - new Date(job.created_at).getTime();
@@ -139,8 +141,13 @@ export async function pollAudioJobs(env, now = new Date()) {
     }
     if (age > JOB_TIMEOUT_MS) {
       await run(env, "UPDATE audio_jobs SET status = 'timeout', updated_at = ? WHERE id = ?", [new Date().toISOString(), job.id]);
-      await sendMessage(env, job.chat_id, 'الأغنية واخدة وقت أكتر من ٣ دقايق 🙃 جرّب تاني كمان شوية.');
+      await sendMessage(env, job.chat_id, 'مقدرتش أجهّزها المرة دي 🙃 جرّب تاني بعد شوية أو ابعت اللينك على طول.');
       out.push({ id: job.id, ok: false, error: 'timeout' });
+    } else if (job.status === 'pending' && age > JOB_NOTICE_MS) {
+      // طمأنة مبكرة: التنزيل بياخد دقيقة-دقيقتين على الأقل، والسكوت بيقلق العضو.
+      await run(env, "UPDATE audio_jobs SET status = 'working', updated_at = ? WHERE id = ?", [new Date().toISOString(), job.id]);
+      await sendMessage(env, job.chat_id, 'بجهّزها 🎧 هتاخد كام دقيقة، هبعتهالك أول ما تخلص.');
+      out.push({ id: job.id, ok: false, error: 'working' });
     }
   }
   return out;

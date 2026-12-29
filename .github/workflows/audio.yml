@@ -22,7 +22,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: 'pip'
       - name: deno + ffmpeg
+        uses: actions/cache@v4
+        with:
+          path: ~/.deno
+          key: deno-${{ runner.os }}
+        continue-on-error: true
+      - name: deno + ffmpeg (install)
         run: |
           curl -fsSL https://deno.land/install.sh | sh -s -- -y >/dev/null
           echo "$HOME/.deno/bin" >> "$GITHUB_PATH"
@@ -30,11 +37,22 @@ jobs:
           ffmpeg -version | head -1
       - name: yt-dlp nightly
         run: python -m pip install --quiet --upgrade --pre "yt-dlp[default]" yt-dlp-ejs
+      - name: PO provider build (cached)
+        uses: actions/cache@v4
+        with:
+          path: /tmp/bgutil
+          key: bgutil-${{ runner.os }}-v1
+        continue-on-error: true
       - name: PO token provider (bgutil)
         run: |
           python -m pip install --quiet --upgrade bgutil-ytdlp-pot-provider
-          git clone --depth 1 https://github.com/Brainicism/bgutil-ytdlp-pot-provider.git /tmp/bgutil
-          cd /tmp/bgutil/server && npm ci --silent && npx tsc
+          if [ ! -f /tmp/bgutil/server/build/main.js ]; then
+            git clone --depth 1 https://github.com/Brainicism/bgutil-ytdlp-pot-provider.git /tmp/bgutil
+            cd /tmp/bgutil/server && npm ci --silent && npx tsc
+          else
+            echo "bgutil build restored from cache"
+          fi
+          cd /tmp/bgutil/server
           nohup node build/main.js --port 4416 > /tmp/pot.log 2>&1 &
           for i in $(seq 1 40); do curl -fsS http://127.0.0.1:4416/ping >/dev/null 2>&1 && break; sleep 1; done
           echo "PING: $(curl -s http://127.0.0.1:4416/ping)"
@@ -188,6 +206,33 @@ jobs:
               rel = gh('/releases', 'POST', {'tag_name': 'audio', 'name': 'Cyborg audio',
                                              'body': 'ملفات أمر «يوت» — بتتمسح بعد ٣ أيام.'})
 
+          def gh_put(path, payload, message):
+              import base64 as b64
+              body = {'message': message, 'content': b64.b64encode(payload).decode()}
+              try:
+                  cur = gh('/contents/' + path)
+                  if isinstance(cur, dict) and cur.get('sha'):
+                      body['sha'] = cur['sha']
+              except Exception:
+                  pass
+              return gh('/contents/' + path, 'PUT', body)
+
+          def finish(rid, done):
+              # النتيجة بتتكتب بالـAPI مش بـgit push — عشان دفع تاني على main ميفشّلش الـjob.
+              try:
+                  gh_put('audio-done/' + rid + '.json',
+                         json.dumps(done, ensure_ascii=False).encode('utf-8'),
+                         'audio: نتيجة ' + rid)
+              except Exception as e:
+                  print('result_write_failed', rid, type(e).__name__)
+              try:
+                  cur = gh('/contents/audio-requests/' + rid + '.json')
+                  if isinstance(cur, dict) and cur.get('sha'):
+                      gh('/contents/audio-requests/' + rid + '.json', 'DELETE',
+                         {'message': 'audio: تنظيف الطلب ' + rid, 'sha': cur['sha']})
+              except Exception:
+                  print('request_delete_failed', rid)
+
           pathlib.Path('audio-done').mkdir(exist_ok=True)
           cookie_file = os.path.join(os.environ.get('RUNNER_TEMP', '/tmp'), 'cookies.txt')
           logged_in = False
@@ -207,8 +252,7 @@ jobs:
               if not logged_in:
                   done = {'id': rid, 'ok': False, 'error': 'audio_service_down',
                           'message': 'خدمة الصوت مش شغالة دلوقتي — جرّب تاني بعد شوية.'}
-                  pathlib.Path('audio-done/' + rid + '.json').write_text(json.dumps(done, ensure_ascii=False))
-                  f.unlink()
+                  finish(rid, done)
                   print('done', rid, 'service_down')
                   continue
 
@@ -236,8 +280,7 @@ jobs:
                   done = {'id': rid, 'ok': False, 'error': 'download_failed', 'log': last_err[-400:]}
                   if 'Sign in to confirm' in last_err:
                       done['cookies_needed'] = True
-                  pathlib.Path('audio-done/' + rid + '.json').write_text(json.dumps(done, ensure_ascii=False))
-                  f.unlink()
+                  finish(rid, done)
                   print('done', rid, 'failed')
                   continue
 
@@ -255,14 +298,6 @@ jobs:
               asset = json.loads(urllib.request.urlopen(up).read())
               done = {'id': rid, 'ok': True, 'url': asset['browser_download_url'], 'ext': ext,
                       'size': size, 'seconds': round(time.time() - started, 1)}
-              pathlib.Path('audio-done/' + rid + '.json').write_text(json.dumps(done, ensure_ascii=False))
-              f.unlink()
+              finish(rid, done)
               print('done', rid, True, size)
           PY
-      - name: رجّع النتيجة للريبو
-        if: always()
-        run: |
-          git config user.name "cyborg-bot"
-          git config user.email "bot@users.noreply.github.com"
-          git add -A audio-done audio-requests
-          if git diff --cached --quiet; then echo "مفيش تغيير"; else git commit -m "audio: نتيجة طلب «يوت»" && git push; fi
