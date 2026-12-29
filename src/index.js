@@ -312,7 +312,8 @@ async function handleUpdateInner(env, update, ctx = null) {
     }
 
     // بوابة الاشتراك لباقي الأزرار — في الخاص بس (الجروبات بتشتغل على طول).
-    if (cq.from?.id !== ownerId && cq.message?.chat?.type === 'private') {
+    // 2026-12-29 · محمد: أزرار الهمسة (زي «رؤية الهمسة») لازم تشتغل للمستلم حتى لو مش مشترك.
+    if (cq.from?.id !== ownerId && cq.message?.chat?.type === 'private' && !(await whisperGateExempt(env, cq.from.id))) {
       const sub = await isSubscribed(env, cq.from.id);
       if (sub.gate && !sub.ok) {
         await answerCallback(env, cq.id, 'اشترك في القناة الأول 🚪');

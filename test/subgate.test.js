@@ -304,3 +304,27 @@ test('اللي ملوش همسة لسه بيتقفل في الخاص', async () 
   await handleUpdate(env, msg(999, 999, 'عايز ألعب', { chatType: 'private' }));
   assert.match(texts(calls.slice(b), 999).join(' | '), /اشترك|القناة/, 'البوابة بقت مفتوحة للكل');
 });
+
+// 2026-12-29 · محمد: أزرار الهمسة في الخاص (زي «رؤية الهمسة») لازم تشتغل للمستلم
+// حتى لو مش مشترك — البوابة كانت بتقفله على الأزرار كمان.
+test('زر همسة في الخاص بيفتح للمستلم المش مشترك', async () => {
+  const { run } = await import('../src/store.js');
+  const { env, calls, chat } = await scene({ subscribers: [] });
+  await run(
+    env,
+    'INSERT INTO whispers (id, chat_id, from_id, to_id, body, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    ['w-3', String(chat), MEMBER, 666, 'همسة', new Date().toISOString()],
+  );
+  const b = calls.length;
+  await handleUpdate(env, {
+    update_id: ++n,
+    callback_query: {
+      id: 'cb-w3',
+      from: { id: 666, first_name: 'مستلم' },
+      data: 'wa:view:w-3',
+      message: { message_id: 12, chat: { id: 666, type: 'private' } },
+    },
+  });
+  const toasts = sent(calls.slice(b), 'answerCallbackQuery').map((c) => String(c.body.text || '')).join(' | ');
+  assert.doesNotMatch(toasts, /اشترك/, 'البوابة قفلت زر الهمسة على المستلم');
+});
