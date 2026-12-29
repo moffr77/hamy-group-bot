@@ -1519,30 +1519,9 @@ export async function handleCommand(env, message, ctx) {
     return runPurge(env, chatId, n, user);
   }
 
-  // 2026-12-28 · «يوت <اسم أو لينك>»: البحث هنا في الوركر، والتنزيل على GitHub Actions.
+  // 2026-12-28 · «يوت <اسم أو لينك>» — شغال في الجروب وفي الخاص بنفس الكود.
   if (/^(?:يوت|yoot|song)\s+\S/.test(messageText(message).trim())) {
-    const q = messageText(message).trim().replace(/^(?:يوت|yoot|song)\s+/i, '').trim().slice(0, 120);
-    const found = await resolveVideo(q);
-    if (!found) return sendMessage(env, chatId, pick(AUDIO_LINES.notFound)(escapeHtml(q)));
-    // 2026-12-29 · المسار السريع: خدمة الصوت الدائمة (Railway) بتنزّل وتبعت في ثواني.
-    // لو رجعت خطأ أو وقعت، بنرجع لمسار GitHub Actions القديم — نفس الطابور والـpolling.
-    if (env.AUDIO_SERVICE_URL) {
-      const fast = serviceDownload(env, { query: q, url: found.url, chatId, replyToMessageId: message.message_id })
-        .then(async (res) => {
-          if (res && res.ok) return;
-          const id = await newJob(env, { chatId, userId: user.id, query: q });
-          const wrote = await writeRequest(env, id, { id, url: found.url, query: q, chat_id: chatId });
-          if (!wrote) await sendMessage(env, chatId, pick(AUDIO_LINES.broken)());
-        })
-        .catch(() => null);
-      if (ctx?.waitUntil) ctx.waitUntil(fast);
-      else await fast;
-      return sendMessage(env, chatId, pick(AUDIO_LINES.fast)(escapeHtml(q)));
-    }
-    const id = await newJob(env, { chatId, userId: user.id, query: q });
-    const wrote = await writeRequest(env, id, { id, url: found.url, query: q, chat_id: chatId });
-    if (!wrote) return sendMessage(env, chatId, pick(AUDIO_LINES.broken)());
-    return sendMessage(env, chatId, pick(AUDIO_LINES.queued)(escapeHtml(q)));
+    return handleSongCommand(env, message, chatId, user, ctx);
   }
 
   if (raw === 'توب') {
@@ -2183,6 +2162,31 @@ export async function readAloud(env, message) {
   return true;
 }
 
+/** أمر «يوت» — نفس المسار للجروب والخاص: بحث → خدمة سريعة → طابور GitHub. */
+export async function handleSongCommand(env, message, chatId, user, ctx) {
+  const q = String(messageText(message) || '').trim().replace(/^(?:يوت|yoot|song)\s+/i, '').trim().slice(0, 120);
+  if (!q) return sendMessage(env, chatId, 'اكتب اسم الأغنية بعد «يوت» — مثال: يوت بهجت صابر');
+  const found = await resolveVideo(q).catch(() => null);
+  if (!found) return sendMessage(env, chatId, pick(AUDIO_LINES.notFound)(escapeHtml(q)));
+  if (env.AUDIO_SERVICE_URL) {
+    const fast = serviceDownload(env, { query: q, url: found.url, chatId, replyToMessageId: message.message_id })
+      .then(async (res) => {
+        if (res && res.ok) return;
+        const id = await newJob(env, { chatId, userId: user.id, query: q });
+        const wrote = await writeRequest(env, id, { id, url: found.url, query: q, chat_id: chatId });
+        if (!wrote) await sendMessage(env, chatId, pick(AUDIO_LINES.broken)());
+      })
+      .catch(() => null);
+    if (ctx?.waitUntil) ctx.waitUntil(fast);
+    else await fast;
+    return sendMessage(env, chatId, pick(AUDIO_LINES.fast)(escapeHtml(q)));
+  }
+  const id = await newJob(env, { chatId, userId: user.id, query: q });
+  const wrote = await writeRequest(env, id, { id, url: found.url, query: q, chat_id: chatId });
+  if (!wrote) return sendMessage(env, chatId, pick(AUDIO_LINES.broken)());
+  return sendMessage(env, chatId, pick(AUDIO_LINES.queued)(escapeHtml(q)));
+}
+
 export async function handlePrivate(env, message) {
   const user = message.from;
   const userId = user.id;
@@ -2193,6 +2197,10 @@ export async function handlePrivate(env, message) {
   if (await islamicCommand(env, userId, normalise(messageText(message)))) return { ok: true };
   if (await voiceSwitch(env, userId, normalise(messageText(message)))) return { ok: true };
   if (await readAloud(env, message)) return { ok: true };
+  // «يوت» في الخاص — كان بيروح للـAI ويرد «النت بيتنفس» بدل ما يجيب الأغنية.
+  if (/^(?:يوت|yoot|song)\s+\S/.test(messageText(message).trim())) {
+    return handleSongCommand(env, message, userId, user);
+  }
   const dmCalc = calcReply(messageText(message));
   if (dmCalc) return sendMessage(env, userId, dmCalc);
   const dmSummary = await summarizeReply(env, message, user);

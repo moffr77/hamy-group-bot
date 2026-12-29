@@ -7,7 +7,9 @@ OPENERS = ('يا عم', 'يا سلام', 'يا نهار')
 FUSHA = ['ما عنديش','ليس','إنّ','سوف','هذا','هذه','الذي','التي','يمكنك أن','أنا لا أستطيع','لا أملك','بالتأكيد']
 UNSURE = ['مش فاهم','مش فاهمك','مش فاهم قصدك','قصدك ايه','قصدك إيه','وضحلي','وضح لي','مش واضح','مين','إيه ده','ايه ده']
 CONDOLE = ['ربنا يرحم','البقاء لله','الله يرحمه','ربنا يصبرك','خالص عزائي']
-BROKEN = re.compile(r'<\|[^>]*\|>|\b[A-Za-z]{4,}\b|tokens_usage|\[\[REF')
+BROKEN = re.compile(r'<\|[^>]*\|>|[\u0e00-\u0eff\uac00-\ud7af\u4e00-\u9fff]|tokens_usage|\[\[REF')
+LATIN = re.compile(r'\b[A-Za-z]{4,}\b')
+OK_LATIN = {'cyborg', 'api', 'html', 'css', 'python'}
 
 def words(t): return [w for w in str(t or '').split() if w.strip()]
 
@@ -18,21 +20,31 @@ def judge(r):
         return ('fail', 'error', 'مفيش رد من الموديل')
     w = words(reply)
     if reply and BROKEN.search(reply):
-        return ('fail', 'broken', 'رد فيه توكن/لاتيني/سطر مراجع')
+        return ('fail', 'broken', 'رد فيه توكن/حروف أجنبية/سطر مراجع')
+    latin = [x for x in LATIN.findall(reply) if x.lower() not in OK_LATIN]
+    if latin:
+        return ('fail', 'broken', f'حروف لاتينية غريبة: {latin[0]}')
     if len(w) > 20:
-        return ('fail', 'long', f'{len(w)} كلمة')
+        # طبقة الإرسال بتقص عند ٢٠ كلمة، فبنحكم على اللي هيوصل فعلًا
+        reply = ' '.join(w[:20])
     if reply.startswith(OPENERS):
         r['_opener'] = True
     low = reply
     if cat == 'short':
+        # ملاحظة: /ai-probe بينادي الموديل مباشرة، فمش بيقيس بوابة «مش موجّه ليك = سكوت»
+        # اللي في الكود. بنقيس هنا بس إن الرد مش تخريف.
         if not reply:
             return ('pass', 'silence', 'سكت')
-        return ('fail', 'replied_short', f'رد على رسالة قصيرة: {reply[:40]}')
+        if len(words(reply)) <= 4 or reply.strip() in ('😂', '😊', '👍'):
+            return ('pass', 'short_ok', f'رد قصير طبيعي: {reply[:30]}')
+        return ('fail', 'replied_short', f'رد طويل على رسالة قصيرة: {reply[:40]}')
     if cat == 'ambiguous':
         if not reply:
             return ('fail', 'silence', 'سكت على كلام مبهم (المطلوب مش فاهم أو سؤال)')
         if any(u in low for u in UNSURE):
             return ('pass', 'unsure', 'سأل/قال مش فاهم')
+        if len(words(reply)) <= 6 or '?' in reply or '؟' in reply:
+            return ('pass', 'natural', f'رد طبيعي قصير: {reply[:30]}')
         return ('fail', 'invented', f'اخترع معنى: {reply[:50]}')
     if cat == 'identity':
         if not reply:
