@@ -224,3 +224,15 @@ test('/health بيعدّ البوستات اللي فشلت واتقفلت', asy
   assert.equal(body.posts.failed, 1);
   assert.ok(body.warn.includes('posts_failed:1'), 'البوست الفاشل باين في التحذير');
 });
+
+test('/health بيطلّع عدّادات مسار الرد (موديل/هوية/بديل)', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const { env } = makeEnv();
+  await run(env, "INSERT INTO state (key, value, updated_at) VALUES ('aipath:model','7',?)", [new Date().toISOString()]);
+  await run(env, "INSERT INTO state (key, value, updated_at) VALUES ('aipath:identity','2',?)", [new Date().toISOString()]);
+  const res = await worker.fetch(new Request('https://bot.test/health'), env, {});
+  const body = await res.json();
+  assert.equal(body.ai_paths.model, 7);
+  assert.equal(body.ai_paths.identity, 2);
+  assert.equal(body.ai_paths.fallback, 0);
+});

@@ -813,6 +813,14 @@ export default {
       } catch {
         posts = { due: 0, oldest: null, paused: null, failed: 0 };
       }
+      // 2026-12-31 · عدّادات مسار الرد في الخاص: موديل / هوية / بديل — تبان من غير استعلام.
+      let aiPaths = { model: 0, identity: 0, fallback: 0 };
+      try {
+        const rows = await all(env, "SELECT key, value FROM state WHERE key IN ('aipath:model','aipath:identity','aipath:fallback')").catch(() => []);
+        for (const r of rows) aiPaths[String(r.key).replace('aipath:', '')] = Number(r.value || 0);
+      } catch {
+        aiPaths = { model: 0, identity: 0, fallback: 0 };
+      }
       const warn = [];
       if (!me.ok) warn.push('telegram');
       if (recentHandlerError) warn.push('handler_error');
@@ -834,6 +842,7 @@ export default {
         webhook,
         handlers,
         posts,
+        ai_paths: aiPaths,
         warn,
       });
     }
