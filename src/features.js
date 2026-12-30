@@ -957,6 +957,9 @@ export async function handleCommand(env, message, ctx) {
 
   // ٢٠٢٦-١٢-٢٩ · طلب محمد: الأدمن (صاحب البوت) يشوف كل الهمسات.
   if (canReadWhispers(env, user.id) && /^(?:الهمسات|همسات|كل الهمسات)$/.test(raw)) {
+    // 2026-12-30 · أول مرة قارئ همسات يستخدم الأمر: زرار ثابت في الجروب يفتح الشاشة بدوسة.
+    const { ensureWhisperButton } = await import('./whisper-admin.js');
+    await ensureWhisperButton(env, chatId, user.id).catch(() => null);
     const rows = await all(env, 'SELECT * FROM whispers ORDER BY created_at DESC LIMIT 15').catch(() => []);
     if (!rows.length) return sendMessage(env, chatId, 'مفيش همسات لسه.');
     const lines = rows.map((r, i) => `${i + 1}. من <code>${r.from_id}</code> لـ <b>${escapeHtml(r.to_name || r.to_id)}</b> في الجروب <code>${r.chat_id}</code>\n   «${escapeHtml(String(r.body || '').slice(0, 120))}»`);
@@ -1308,7 +1311,8 @@ export async function handleCommand(env, message, ctx) {
     if (!admin) {
       // 2026-12-30 · قارئ الهمسات مش أدمن: بيوصله شاشة الهمسات بس — مش اللوحة ولا مفاتيحها.
       if (canReadWhispers(env, user.id)) {
-        const { whisperScreen } = await import('./whisper-admin.js');
+        const { whisperScreen, ensureWhisperButton } = await import('./whisper-admin.js');
+        await ensureWhisperButton(env, chatId, user.id).catch(() => null);
         const screen = await whisperScreen(env, chatId, 0);
         return sendMessage(env, chatId, screen.text, { reply_markup: screen.keyboard });
       }
@@ -2014,7 +2018,17 @@ export async function beginWhisper(env, message, settings) {
   }
   // 2026-12-29 · محمد: «همس» لوحدها = صفر رسايل في الجروب. التعليمات في الخاص بس،
   // ولو الخاص مقفول بنسكت — مفيش رسالة مؤقتة في الجروب.
-  if (!target) return sendMessage(env, message.from.id, 'رد على رسالة الشخص واكتب «همس النص»، أو اكتب «همس @اليوزر النص».').catch(() => ({ ok: true, silent: true }));
+  // 2026-12-30 · طلب محمد: صاحب البوت وقارئ الهمسات بس، لو كتبوا «همسه» لوحدها،
+  // بيوصلهم سطر واحد في الخاص يدلّهم على أمر القراءة. الجروب بيفضل ساكت زي ما هو.
+  if (!target) {
+    if (canReadWhispers(env, message.from.id)) {
+      // 2026-12-30 · زرار ثابت في الجروب (مرة واحدة) + سطر في الخاص — الجروب مش بيتحوّل لساحة رسايل.
+      const { ensureWhisperButton } = await import('./whisper-admin.js');
+      await ensureWhisperButton(env, chatId, message.from.id).catch(() => null);
+      return sendMessage(env, message.from.id, 'عايز همسات الجروب؟ دوس على زرار «📜 الهمسات» اللي في الجروب، أو اكتب: الهمسات').catch(() => ({ ok: true, silent: true }));
+    }
+    return sendMessage(env, message.from.id, 'رد على رسالة الشخص واكتب «همس النص»، أو اكتب «همس @اليوزر النص».').catch(() => ({ ok: true, silent: true }));
+  }
   if (target.id === message.from.id) return dmOrTemp(env, chatId, message.from.id, 'بتحوّل همسة لنفسك؟ 😅');
   const inline = inlineWhisperBody(message);
   const name = displayName(target);

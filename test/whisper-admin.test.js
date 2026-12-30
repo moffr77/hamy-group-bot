@@ -111,3 +111,50 @@ test('زرار اللوحة (c:panel): قارئ الهمسات بيوصله ال
   const memberOut = await press(MEMBER);
   assert.ok(!memberOut.some((c) => c.method === 'sendMessage' && /همسات الجروب/.test(String(c.body.text || ''))), 'عضو عادي شاف الشاشة من الزرار');
 });
+
+test('«همسه» لوحدها: قارئ الهمسات بيوصله سطر القراءة في الخاص، والجروب ساكت', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER, admins: [ADMIN] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'ج', OWNER);
+  const { handleUpdate } = await import('../src/index.js');
+  const say = async (uid) => {
+    const before = calls.length;
+    await handleUpdate(env, { update_id: ++n, message: { message_id: ++n, date: 1, chat: { id: chat, type: 'supergroup', title: 'ج' }, from: { id: uid, first_name: 'u' }, text: 'همسه' } });
+    return calls.slice(before).filter((c) => c.method === 'sendMessage');
+  };
+  const reader = await say(READER);
+  // رسالة واحدة بس مسموحة في الجروب: زرار الهمسات الثابت. مفيش همسات ولا سطور تانية.
+  const groupMsgs = reader.filter((c) => String(c.body.chat_id) === String(chat));
+  assert.ok(groupMsgs.every((c) => /دوس على الزرار/.test(String(c.body.text || ''))), 'قارئ الهمسات: اتبعت رسالة تانية في الجروب');
+  assert.ok(groupMsgs.length <= 1, 'أكتر من رسالة زرار في الجروب');
+  const dm = reader.find((c) => String(c.body.chat_id) === String(READER));
+  assert.ok(dm, 'مفيش رسالة خاصة لقارئ الهمسات');
+  assert.match(String(dm.body.text), /الهمسات/, 'السطر مش بيدل على أمر الهمسات: ' + String(dm.body.text));
+  const member = await say(MEMBER);
+  assert.ok(!member.some((c) => String(c.body.chat_id) === String(chat)), 'عضو عادي: اتبعت رسالة في الجروب');
+  assert.ok(!member.some((c) => /الهمسات/.test(String(c.body.text || ''))), 'عضو عادي وصله سطر الهمسات');
+});
+
+test('زرار «📜 الهمسات» في الجروب: بيتبعت مرة واحدة وبيتثبّت، والدوسة بتفتح الشاشة', async () => {
+  const { env, calls, db } = makeEnv({ owner: OWNER, admins: [ADMIN] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'ج', OWNER);
+  const { handleUpdate } = await import('../src/index.js');
+  const say = async (uid, text) => {
+    const before = calls.length;
+    await handleUpdate(env, { update_id: ++n, message: { message_id: ++n, date: 1, chat: { id: chat, type: 'supergroup', title: 'ج' }, from: { id: uid, first_name: 'u' }, text } });
+    return calls.slice(before);
+  };
+  const first = await say(READER, 'الهمسات');
+  const btnMsg = first.find((c) => c.method === 'sendMessage' && JSON.stringify(c.body.reply_markup || {}).includes('wa:0') && /الهمسات/.test(String(c.body.text)));
+  assert.ok(btnMsg, 'مفيش رسالة فيها زرار الهمسات');
+  assert.ok(first.some((c) => c.method === 'pinChatMessage'), 'الرسالة مش اتثبتت');
+  // تاني مرة: مفيش رسالة زرار تانية في نفس الجروب
+  const second = await say(READER, 'الهمسات');
+  assert.ok(!second.some((c) => c.method === 'sendMessage' && JSON.stringify(c.body.reply_markup || {}).includes('wa:0') && /دوس على الزرار/.test(String(c.body.text))), 'الزرار اتبعت مرتين');
+  // الدوسة نفسها (من غير رسالة قديمة) بتفتح الشاشة
+  const before = calls.length;
+  await handleCallback(env, { id: 'press' + n, data: 'wa:0', from: { id: READER, first_name: 'u' }, message: { chat: { id: chat, type: 'supergroup' } } });
+  const out = calls.slice(before);
+  assert.ok(out.some((c) => c.method === 'sendMessage' && /همسات الجروب/.test(String(c.body.text || ''))), 'الدوسة مفتحتش الشاشة');
+});

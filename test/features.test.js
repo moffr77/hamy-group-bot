@@ -177,7 +177,11 @@ test('a whisper needs a reply, then only the named member can open it', async ()
   const settings = await getSettings(env, chat);
   settings.whisper.enabled = true;
 
+  // 2026-12-30 · صاحب البوت/قارئ الهمسات بيوصله سطر يدلّه على أمر القراءة بدل سطر الرد.
   await startWhisper(env, msg(chat, OWNER, 'همسه'), settings);
+  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /الهمسات/);
+  // أي عضو عادي لسه بيوصله سطر «رد على رسالة».
+  await startWhisper(env, msg(chat, 4321, 'همسه'), settings);
   assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /رد على رسالة/);
 
   const mark = calls.length;

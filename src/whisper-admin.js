@@ -1,7 +1,7 @@
 // شاشة الهمسات للمشرفين (طلب محمد 2026-12-29): عرض · صفحات · مسح المقروء.
 // الحماية في مكانين: الزرار مبيظهرش لغير المشرفين، والـcallback نفسه بيتحقق تاني.
 import { first, all, run, getSettings } from './store.js';
-import { sendMessage, answerCallback, editMessage } from './tg.js';
+import { sendMessage, answerCallback, editMessage, pinMessage } from './tg.js';
 import { escapeHtml } from './text.js';
 
 const PAGE = 20;
@@ -10,6 +10,32 @@ const KEEP_ROWS = 500;
 
 export function whisperListButton() {
   return { text: '📜 عرض الهمسات', callback_data: 'wa:0' };
+}
+
+/** 2026-12-30 · محمد: زرار في الجروب نفسه يفتح الهمسات بدوسة واحدة، من غير أي أمر. */
+export function whisperButtonRow() {
+  return [{ text: '📜 الهمسات', callback_data: 'wa:0' }];
+}
+
+/**
+ * رسالة واحدة ثابتة في الجروب فيها زرار الهمسات، لأول مرة قارئ همسات يستخدم أي أمر همسة.
+ * بتتثبّت من غير إشعار، ومش بتتبعت تاني في نفس الجروب (state: whisperbtn:<chat>).
+ */
+export async function ensureWhisperButton(env, chatId, userId) {
+  const { canReadWhispers } = await import('./owner.js');
+  if (!canReadWhispers(env, userId)) return false;
+  const key = `whisperbtn:${chatId}`;
+  const seen = await first(env, 'SELECT value FROM state WHERE key = ?', [key]).catch(() => null);
+  if (seen) return false;
+  const sent = await sendMessage(env, chatId, '📜 <b>الهمسات</b>\n\nدوس على الزرار ده عشان تشوف همسات الجروب — من غير ما تكتب أي أمر.', {
+    reply_markup: { inline_keyboard: [whisperButtonRow()] },
+  }).catch(() => null);
+  const mid = sent?.result?.message_id;
+  if (mid) await pinMessage(env, chatId, mid, false).catch(() => null);
+  await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [
+    key, String(mid || 1), new Date().toISOString(),
+  ]).catch(() => {});
+  return Boolean(mid);
 }
 
 function whenLabel(iso) {
