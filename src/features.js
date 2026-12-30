@@ -1768,7 +1768,8 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, `«${vague.word}» لوحدها مش واضحة${on} — ${opts}؟ اكتب الأمر كامل، ومفيش حاجة هتتنفّذ غير لما توضّح.`);
   }
 
-  if (raw === 'تاك للكل' || raw === 'تاج للكل' || raw === '@all' || raw === 'تاك') {
+  // 2026-12-30 · محمد: «منشن الكل» هو الاسم اللي الناس بتقوله.
+  if (raw === 'تاك للكل' || raw === 'تاج للكل' || raw === '@all' || raw === 'تاك' || raw === 'منشن الكل' || raw === 'منشن للكل' || raw === 'منشن') {
     return tagAll(env, message, settings, admin);
   }
 
@@ -1918,35 +1919,141 @@ export async function handleCommand(env, message, ctx) {
 
 // ---------------- tag all ----------------
 
+// 2026-12-30 · محمد: «منشن الكل» — ١٠٠ منشن في الرسالة (حد تيليجرام ٤٠٩٦ حرف)،
+// وبمعدل آمن (١٥ رسالة في الدقيقة عبر الكرون) عشان الجروب مايتحظرش.
+const TAG_PER_MESSAGE = 100;
+const TAG_MAX_CHARS = 3800;
+const TAG_PER_TICK = 15;
+const TAG_START_RATE = 10;
+const TAG_MAX_RATE = 20;
+const TAG_JOB_TTL_MS = 30 * 60 * 1000;
+
+const tagJobKey = (chatId) => `tagjob:${chatId}`;
+
+async function readTagJob(env, chatId) {
+  const row = await first(env, 'SELECT value FROM state WHERE key = ?', [tagJobKey(chatId)]).catch(() => null);
+  if (!row?.value) return null;
+  try { return JSON.parse(row.value); } catch { return null; }
+}
+
+async function writeTagJob(env, chatId, job) {
+  return run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [
+    tagJobKey(chatId), JSON.stringify(job), new Date().toISOString(),
+  ]).catch(() => null);
+}
+
+/** منشن حقيقي بالآيدي (مش @username) — أغلب الأعضاء من غير يوزرنيم. */
+const mentionOf = (m) => `<a href="tg://user?id=${Number(m.user_id)}">${escapeHtml(String(m.first_name || 'عضو').slice(0, 32))}</a>`;
+
 export async function tagAll(env, message, settings, admin) {
   const chatId = message.chat.id;
   if (!admin) return sendMessage(env, chatId, V.notAdmin());
-  const members = await all(env, 'SELECT user_id, first_name FROM members WHERE chat_id = ? ORDER BY last_seen DESC LIMIT 2000', [chatId]);
-  if (!members.length) return sendMessage(env, chatId, V.tagNoMembers());
+  // مفيش تنفيذ تلقائي ومفيش تشغيلين ورا بعض: لو فيه منشن شغال، بنرفض.
+  const running = await readTagJob(env, chatId);
+  if (running && Date.now() - Number(running.started_at || 0) < TAG_JOB_TTL_MS) {
+    return sendMessage(env, chatId, `فيه منشن شغال دلوقتي (${ar(running.sent || 0)} من ${ar(running.total || 0)}). استنى يخلص.`);
+  }
+  const members = await all(
+    env,
+    'SELECT user_id, first_name FROM members WHERE chat_id = ? AND user_id > 0 ORDER BY last_seen DESC LIMIT 5000',
+    [chatId],
+  ).catch(() => []);
+  const list = (members || []).filter((m) => Number(m.user_id) > 0);
+  if (!list.length) return sendMessage(env, chatId, V.tagNoMembers());
+  const text = (messageText(message).split(/\s+/).slice(2).join(' ') || 'منشن للكل').trim().slice(0, 300);
+  // بنقسّم على عدد المنشن وطول النص مع بعض — الرسالة لازم تفضل تحت ٤٠٩٦ حرف.
+  // تيليجرام بيعدّ النص الظاهر بس (مش ماركب HTML)، فالميزانية بأطوال الأسماء.
   const chunks = [];
-  for (let i = 0; i < members.length; i += 8) chunks.push(members.slice(i, i + 8));
-  const text = (messageText(message).split(/\s+/).slice(2).join(' ') || 'تاك للكل').trim();
-  let queued = 0;
-  for (const chunk of chunks.slice(0, 250)) {
+  let cur = [];
+  let chars = escapeHtml(text).length + 2;
+  for (const m of list) {
+    const visible = String(m.first_name || 'عضو').slice(0, 32).length + 1;
+    if (cur.length && (cur.length >= TAG_PER_MESSAGE || chars + visible > TAG_MAX_CHARS)) {
+      chunks.push(cur);
+      cur = [];
+      chars = escapeHtml(text).length + 2;
+    }
+    cur.push(m);
+    chars += visible;
+  }
+  if (cur.length) chunks.push(cur);
+  await run(env, 'DELETE FROM tag_queue WHERE chat_id = ?', [chatId]).catch(() => null);
+  for (const chunk of chunks) {
     await run(env, 'INSERT INTO tag_queue (chat_id, text, created_at) VALUES (?, ?, ?)', [
       chatId,
-      `${escapeHtml(text)}\n${chunk.map((m) => `<a href="tg://user?id=${m.user_id}">${escapeHtml(m.first_name || 'عضو')}</a>`).join(' ')}`,
+      `${escapeHtml(text)}\n${chunk.map(mentionOf).join(' ')}`,
       new Date().toISOString(),
     ]);
-    queued += 1;
   }
-  return sendMessage(
-    env,
-    chatId,
-    V.tagQueued(queued, members.length),
-  );
+  const progress = await sendMessage(env, chatId, `📣 اتعمل منشن لـ٠ من ${ar(list.length)}`).catch(() => null);
+  await writeTagJob(env, chatId, {
+    total: list.length,
+    sent: 0,
+    messages: chunks.length,
+    done_messages: 0,
+    progress_mid: progress?.result?.message_id || null,
+    started_at: Date.now(),
+  });
+  return sendMessage(env, chatId, V.tagQueued(chunks.length, list.length));
 }
 
+/**
+ * الكرون بينفّذ الدفعات: ١٥ رسالة في الدقيقة (تيليجرام بيسمح ~٢٠).
+ * كل ٥ رسايل بيعدّل رسالة واحدة فيها التقدم — مش رسالة لكل دفعة.
+ */
 export async function drainTagQueue(env) {
-  const rows = await all(env, 'SELECT id, chat_id, text FROM tag_queue ORDER BY id LIMIT 20', []);
+  // 2026-12-30 · محمد: أقصى سرعة آمنة. بنبدأ بـ١٠ في الدقيقة، ونزوّد ٢ كل دورة نضيفة،
+  // وأول 429 بنرجع خطوة ونستنى retry_after بالظبط ونكمّل من نفس المكان.
+  const jobs = await all(env, "SELECT key, value FROM state WHERE key LIKE 'tagjob:%' LIMIT 5", []).catch(() => []);
+  const jobByChat = new Map();
+  for (const j of jobs) {
+    try { jobByChat.set(String(j.key).slice(7), JSON.parse(j.value)); } catch { /* سطر بايظ */ }
+  }
+  const now = Date.now();
+  const ready = [...jobByChat.entries()].filter(([, j]) => !j.next_at || now >= Number(j.next_at));
+  if (jobByChat.size && !ready.length) return 0; // كله مستني retry_after
+  const limit = ready.length ? Math.max(3, ...ready.map(([, j]) => Number(j.rate || TAG_START_RATE))) : TAG_START_RATE;
+  const rows = await all(env, 'SELECT id, chat_id, text FROM tag_queue ORDER BY id LIMIT ?', [Math.min(limit, TAG_PER_TICK * 2)], []).catch(() => []);
+  if (!rows.length) return 0;
+  const byChat = new Map();
   for (const row of rows) {
-    await sendMessage(env, row.chat_id, row.text, { disable_web_page_preview: true });
-    await run(env, 'DELETE FROM tag_queue WHERE id = ?', [row.id]);
+    const sent = await sendMessage(env, row.chat_id, row.text, { disable_web_page_preview: true }).catch(() => null);
+    if (sent?.code === 429 || sent?.retry_after) {
+      // ارجع خطوة: نصّف المعدل، واستنى اللي تيليجرام قاله، وكمّل من نفس المكان بعدين.
+      const job = byChat.get(row.chat_id) || jobByChat.get(String(row.chat_id)) || (await readTagJob(env, row.chat_id));
+      if (job) {
+        job.rate = Math.max(3, Math.floor(Number(job.rate || TAG_START_RATE) / 2));
+        job.next_at = now + Number(sent.retry_after || 30) * 1000;
+        job.hits_429 = Number(job.hits_429 || 0) + 1;
+        await writeTagJob(env, row.chat_id, job);
+      }
+      break;
+    }
+    if (!sent?.ok) continue; // رسالة مرفوضة/عضو محظور — منكملش ونكمل
+    await run(env, 'DELETE FROM tag_queue WHERE id = ?', [row.id]).catch(() => null);
+    const job = byChat.get(row.chat_id) || (await readTagJob(env, row.chat_id));
+    if (!job) continue;
+    // عدد المنشن في الرسالة = عدد اللي اتنده عليهم
+    const count = (String(row.text).match(/tg:\/\/user\?id=/g) || []).length;
+    job.sent = Number(job.sent || 0) + count;
+    job.done_messages = Number(job.done_messages || 0) + 1;
+    // دورة نضيفة = نزوّد المعدل خطوة (بحد أقصى ٢٠/دقيقة، وهو سقف تيليجرام للجروبات).
+    job.rate = Math.min(TAG_MAX_RATE, Number(job.rate || TAG_START_RATE) + 2);
+    job.next_at = 0;
+    byChat.set(row.chat_id, job);
+    if (job.progress_mid && job.done_messages % 5 === 0) {
+      await editMessage(env, row.chat_id, job.progress_mid, `📣 اتعمل منشن لـ${ar(Math.min(job.sent, job.total))} من ${ar(job.total)}`).catch(() => null);
+    }
+    await writeTagJob(env, row.chat_id, job);
+  }
+  for (const [chatId, job] of byChat) {
+    const left = await first(env, 'SELECT COUNT(*) AS n FROM tag_queue WHERE chat_id = ?', [chatId]).catch(() => null);
+    if (!Number(left?.n || 0)) {
+      if (job.progress_mid) {
+        await editMessage(env, chatId, job.progress_mid, `✅ خلص: اتعمل منشن لـ${ar(job.total)} عضو في ${ar(job.done_messages)} رسالة.`).catch(() => null);
+      }
+      await run(env, 'DELETE FROM state WHERE key = ?', [tagJobKey(chatId)]).catch(() => null);
+    }
   }
   return rows.length;
 }

@@ -144,7 +144,7 @@ test('only the named member can pass the gate', async () => {
   assert.equal(sent(calls, 'restrictChatMember').length, 1);
 });
 
-test('tag all refuses a member and queues chunks of eight for an admin', async () => {
+test('tag all refuses a member and queues one message for an admin', async () => {
   const { env, calls, db } = makeEnv();
   const chat = uniqueChat();
   for (let i = 0; i < 20; i += 1) {
@@ -155,8 +155,10 @@ test('tag all refuses a member and queues chunks of eight for an admin', async (
 
   await tagAll(env, msg(chat, OWNER, 'تاك للكل'), await getSettings(env, chat), true);
   const rows = db.prepare('SELECT * FROM tag_queue WHERE chat_id = ?').all(chat);
-  assert.equal(rows.length, 3, '20 members at 8 per message is three messages');
-  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /3 رسالة/);
+  // 2026-12-30 · بقى ١٠٠ منشن في الرسالة (كان ٨) — ٢٠ عضو = رسالة واحدة.
+  assert.equal(rows.length, 1, '20 members fit in one message of 100 mentions');
+  assert.equal((rows[0].text.match(/tg:\/\/user\?id=/g) || []).length, 20, 'كل الأعضاء لازم يكونوا في المنشن');
+  assert.match(textOf(sent(calls, 'sendMessage').at(-1)), /1 رسالة/);
 });
 
 test('the tag queue drains and clears itself', async () => {

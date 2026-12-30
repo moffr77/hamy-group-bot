@@ -100,7 +100,8 @@ export async function call(env, method, payload = {}) {
   const description = body.description || 'unknown';
   // Benign: nothing to do, not a failure of the feature.
   if (/message is not modified/i.test(description)) return { ok: true, ignored: true };
-  return { ok: false, error: description, code: body.error_code };
+  // 2026-12-30 · تيليجرام بيقول استنى قد إيه في retry_after — بنمرّره عشان نستنى بالظبط.
+  return { ok: false, error: description, code: body.error_code, retry_after: body.parameters?.retry_after ?? null };
 }
 
 /** استفتاء/كويز حقيقي في تيليجرام. */

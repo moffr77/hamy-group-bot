@@ -101,6 +101,10 @@ export function makeEnv({ maxGroups = 70, owner = 1, admins = [], channel = null
     } else if (method === 'getMe') {
       result = { id: 42, username: 'HamyGroupBot', is_bot: true };
     } else if (method === 'sendMessage') {
+      // 2026-12-30 · محاكاة 429: globalThis.__tg429 = عدد الثواني المطلوب استناؤها.
+      if (globalThis.__tg429) {
+        return { ok: true, json: async () => ({ ok: false, error_code: 429, description: 'Too Many Requests: retry after ' + globalThis.__tg429, parameters: { retry_after: globalThis.__tg429 } }) };
+      }
       result = { message_id: 1000 + calls.length, chat: { id: body.chat_id } };
     } else if (method === 'sendPoll') {
       result = { message_id: 3000 + calls.length, chat: { id: body.chat_id }, poll: { id: 'poll-' + calls.length, question: body.question, options: body.options } };
