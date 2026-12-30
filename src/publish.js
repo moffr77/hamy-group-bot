@@ -1,13 +1,14 @@
 // النشر المجدول على القناة: طابور في D1، والكرون بيبعت اللي ميعاده جه.
 // القرار من السجل مش من الذاكرة — إعادة تشغيل الوركر مش بتنشر حاجة مرتين.
 import { sendMessage } from './tg.js';
+import { uploadVideo } from './video.js';
 import { all, first, run } from './store.js';
 
 const CHANNEL = '-1005890976345'; // حبر على ورق
 const MAX_ATTEMPTS = 3;
 
 /** بيضيف بوست للطابور. dueAt = ISO، أو Date. */
-export async function enqueuePost(env, text, dueAt, { chatId = CHANNEL, key = null } = {}) {
+export async function enqueuePost(env, text, dueAt, { chatId = CHANNEL, key = null, videoUrl = null, caption = null } = {}) {
   const due = dueAt instanceof Date ? dueAt.toISOString() : String(dueAt);
   const at = new Date(due);
   if (Number.isNaN(at.getTime())) return { ok: false, error: 'تاريخ غير مفهوم' };
@@ -17,8 +18,8 @@ export async function enqueuePost(env, text, dueAt, { chatId = CHANNEL, key = nu
   }
   await run(
     env,
-    'INSERT INTO posts (chat_id, body, key, due_at, created_at) VALUES (?, ?, ?, ?, ?)',
-    [String(chatId), String(text), key, due, new Date().toISOString()],
+    'INSERT INTO posts (chat_id, body, key, due_at, created_at, video_url, caption) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [String(chatId), String(text || ''), key, due, new Date().toISOString(), videoUrl, caption],
   );
   const row = await first(env, 'SELECT id FROM posts WHERE chat_id = ? AND due_at = ? ORDER BY id DESC LIMIT 1', [String(chatId), due]);
   return { ok: true, id: row?.id || null };
@@ -28,7 +29,7 @@ export async function enqueuePost(env, text, dueAt, { chatId = CHANNEL, key = nu
 export async function duePosts(env, now = new Date()) {
   return all(
     env,
-    `SELECT id, chat_id, body, due_at FROM posts
+    `SELECT id, chat_id, body, due_at, video_url, caption FROM posts
       WHERE sent_at IS NULL AND error IS NULL AND due_at <= ?
       ORDER BY due_at ASC LIMIT 10`,
     [now.toISOString()],
@@ -51,10 +52,19 @@ export async function sendDue(env, now = new Date()) {
     );
     const won = claim === true || (claim && claim.meta && claim.meta.changes === 1);
     if (!won) continue;
-    const res = await sendMessage(env, row.chat_id, row.body, {
-      parse_mode: 'HTML',
-      disable_web_page_preview: true,
-    });
+    // فيديو = رفع multipart حقيقي (حد ٥٠ ميجا)؛ نص = sendMessage عادي.
+    let res;
+    if (row.video_url) {
+      const up = await uploadVideo(env, row.chat_id, row.video_url, { caption: row.caption || '' });
+      res = up.ok
+        ? { ok: true, result: { message_id: up.message_id } }
+        : { ok: false, error: `video_${up.step || 'upload'}${up.description ? `: ${up.description}` : ''}` };
+    } else {
+      res = await sendMessage(env, row.chat_id, row.body, {
+        parse_mode: 'HTML',
+        disable_web_page_preview: true,
+      });
+    }
     if (res?.ok) {
       // due_at بيرجع لميعاده الأصلي بعد النجاح: الحجز المؤقت بتاع الاستلام الذري
       // ميفضلش في السجل، فيبان في الطابور إن البوست اتبعت في وقته بالظبط.
