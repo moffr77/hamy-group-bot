@@ -31,7 +31,7 @@ export const COMMAND_ROWS = [
   ['معاني', M, false], ['التشابه', M, false], ['دين', M, false], ['مشاهير', M, false],
   ['المربعات', M, true], ['سلم وتعبان', M, false], ['المليون', M, false], ['تحدي المعلومات', M, false],
   ['صح ولا غلط', M, false], ['لو خيروك', M, false], ['ذاكر', M, true], ['الختمه', M, false],
-  ['خد', M, false], ['خلصت', M, false], ['كت', M, false],
+  ['خد', M, false], ['خلصت', M, false],
 
   // ——— إدارة
   ['طرد', A, true], ['الطرد', A, true], ['حظر', A, true], ['كتم', A, true], ['انذار', A, true],

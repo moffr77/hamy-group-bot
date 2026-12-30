@@ -137,6 +137,41 @@ export async function probeModel(env, { text, provider, model, meta } = {}) {
   return { ok: false, text: '', provider: null, error: last, tried };
 }
 
+// 2026-12-30 · كتابة بنك «كت» بالموديل: البرومبت هنا مش برومبت البوت المحادثي،
+// ده برومبت كاتب أسئلة — عشان الكلام يطلع طبيعي ومترابط، مش إطارات مركّبة.
+const GEN_PROMPT = `انت كاتب محتوى لمجموعة أسئلة ترفيهية في جروب طلبة مصري على تيليجرام.
+المطلوب: أسئلة خفيفة عن رأي الشخص وذوقه (زي «إيه أكتر حاجة بتخليك مبسوط في يومك؟»).
+
+قواعد لازم تلتزم بيها:
+- مصري عامي زي ما البنات والشباب بيكتبوا، سليم إملائيًا، بدون فصحى متكلّفة.
+- كل سؤال له أربع اختيارات، والأربعة لازم يكونوا من نفس النوع بالظبط: أربع أكلات، أو أربع أماكن، أو أربع أشخاص، أو أربع صفات — ممنوع تخلط نوع مع نوع، وممنوع تحط اسم فئة (زي «شعر» أو «أكل») وسط أسماء.
+- السؤال لازم يكون له معنى واضح، وميكونش سؤال محرج أو شخصي زيادة.
+- ممنوع التكرار: كل سؤال بصياغة مختلفة عن اللي قبله.
+- ممنوع أي حاجة مش منطقية: لو السؤال عن مكان، الاختيارات أماكن؛ لو عن وقت، الاختيارات أوقات.
+- كل الاختيارات قصيرة (من كلمة لكلمتين).
+
+الشكل: JSON بس، من غير أي كلام قبله أو بعده:
+[{"q":"نص السؤال؟","o":["اختيار","اختيار","اختيار","اختيار"]}]`;
+
+/** كتابة دفعة أسئلة بالموديل (بتستخدم في بناء بنك «كت»). */
+export async function generateBatch(env, { seed, provider, model } = {}) {
+  const messages = [
+    { role: 'system', content: GEN_PROMPT },
+    { role: 'user', content: String(seed || '').slice(0, 600) },
+  ];
+  const chain = provider && CALLERS[provider] ? [provider] : providerChain(env);
+  const runEnv = model ? { ...env, GEMINI_MODEL: model, OPENROUTER_MODEL: model, WORKERS_AI_MODEL: model } : env;
+  const tried = [];
+  for (const name of chain) {
+    const caller = CALLERS[name];
+    if (!caller) continue;
+    const res = await caller(runEnv, messages).catch((e) => ({ ok: false, error: String(e).slice(0, 60) }));
+    if (res?.ok && String(res.text || '').trim()) return { ok: true, text: String(res.text), provider: name, tried };
+    tried.push(`${name}:${res?.error || 'empty'}`);
+  }
+  return { ok: false, text: '', provider: null, tried };
+}
+
 const LIMIT_PER_MINUTE = 20;
 const MAX_CHARS = 700;
 
