@@ -1174,11 +1174,27 @@ export default {
 
       // 2026-12-30 · مسح بوست من قناة «حبر على ورق» بالـid (مقفول على القناة بس).
       if (url.searchParams.get('delc')) {
-        const CHANNEL = '-1005890976345';
+        const ALLOWED = new Set(['-1005890976345', '-1005903404886']);
         const [chatArg, midArg] = String(url.searchParams.get('delc')).split(':');
-        if (String(chatArg) !== CHANNEL) return new Response(JSON.stringify({ ok: false, error: 'only_channel' }), { status: 403, headers: { 'content-type': 'application/json' } });
+        if (!ALLOWED.has(String(chatArg))) return new Response(JSON.stringify({ ok: false, error: 'only_channel' }), { status: 403, headers: { 'content-type': 'application/json' } });
         const res = await call(env, 'deleteMessage', { chat_id: Number(chatArg), message_id: Number(midArg) }).catch((e) => ({ ok: false, error: String(e).slice(0, 160) }));
         return new Response(JSON.stringify({ chat: chatArg, message_id: Number(midArg), api: res }), { headers: { 'content-type': 'application/json' } });
+      }
+
+      // 2026-12-30 · تخزين الفيديو مرة واحدة عند تيليجرام: تنزيل + رفع على جروب الاختبار،
+      // ونسجّل file_id على صف البوست. وقت النشر بنبعت الـfile_id — مفيش نت ولا لينك يقع.
+      if (url.searchParams.get('stagepost')) {
+        const STAGE = '-1005903404886';
+        const id = Number(url.searchParams.get('stagepost'));
+        const row = await env.DB.prepare('SELECT id, video_url, caption, file_id FROM posts WHERE id = ?').bind(id).first().catch(() => null);
+        if (!row) return new Response(JSON.stringify({ ok: false, error: 'no_row', id }), { status: 404, headers: { 'content-type': 'application/json' } });
+        if (!row.video_url) return new Response(JSON.stringify({ ok: false, error: 'no_video_url', id }), { status: 400, headers: { 'content-type': 'application/json' } });
+        const { uploadVideo } = await import('./video.js');
+        const up = await uploadVideo(env, STAGE, row.video_url, { caption: row.caption || '' });
+        if (up.ok && up.file_id) {
+          await env.DB.prepare('UPDATE posts SET file_id = ?, stage_msg = ? WHERE id = ?').bind(up.file_id, up.message_id || null, id).run().catch(() => null);
+        }
+        return new Response(JSON.stringify({ id, ...up, buf: undefined }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
 
       // 2026-12-30 · ارفع فيديو من لينك مباشر على القناة (رفع multipart حقيقي، مش إرسال بلينك).

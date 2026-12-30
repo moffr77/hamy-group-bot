@@ -1,6 +1,6 @@
 // النشر المجدول على القناة: طابور في D1، والكرون بيبعت اللي ميعاده جه.
 // القرار من السجل مش من الذاكرة — إعادة تشغيل الوركر مش بتنشر حاجة مرتين.
-import { sendMessage } from './tg.js';
+import { sendMessage, call } from './tg.js';
 import { uploadVideo } from './video.js';
 import { all, first, run } from './store.js';
 
@@ -29,7 +29,7 @@ export async function enqueuePost(env, text, dueAt, { chatId = CHANNEL, key = nu
 export async function duePosts(env, now = new Date()) {
   return all(
     env,
-    `SELECT id, chat_id, body, due_at, video_url, caption FROM posts
+    `SELECT id, chat_id, body, due_at, video_url, caption, file_id FROM posts
       WHERE sent_at IS NULL AND error IS NULL AND due_at <= ?
       ORDER BY due_at ASC LIMIT 10`,
     [now.toISOString()],
@@ -54,7 +54,15 @@ export async function sendDue(env, now = new Date()) {
     if (!won) continue;
     // فيديو = رفع multipart حقيقي (حد ٥٠ ميجا)؛ نص = sendMessage عادي.
     let res;
-    if (row.video_url) {
+    if (row.file_id) {
+      // الفيديو متخزّن عند تيليجرام نفسها (file_id) — مفيش تنزيل من نت ولا لينك يقع.
+      res = await call(env, 'sendVideo', {
+        chat_id: row.chat_id,
+        video: row.file_id,
+        ...(row.caption ? { caption: row.caption } : {}),
+        supports_streaming: true,
+      });
+    } else if (row.video_url) {
       const up = await uploadVideo(env, row.chat_id, row.video_url, { caption: row.caption || '' });
       res = up.ok
         ? { ok: true, result: { message_id: up.message_id } }

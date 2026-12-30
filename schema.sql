@@ -287,7 +287,9 @@ CREATE TABLE IF NOT EXISTS posts (
   attempts   INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   video_url  TEXT,
-  caption    TEXT
+  caption    TEXT,
+  file_id    TEXT,
+  stage_msg  INTEGER
 );
 CREATE UNIQUE INDEX IF NOT EXISTS posts_key ON posts(key) WHERE key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS posts_due ON posts(sent_at, due_at);
