@@ -239,14 +239,18 @@ test('كل أمر إداري + كلمة وصف: ينفّذ أو يوضّح — �
   const { env, chat, calls } = await setup();
   const { rememberUser } = await import('../src/store.js');
   await rememberUser(env, { id: 7125429383, username: 'ali_vx', first_name: 'علي' }, 'cmd:mute');
+  // 2026-12-31 · قرار محمد: الأمر = الأمر نفسه + هدف واحد بس. كلمة وصف زيادة = مش أمر.
   const CASES = [
-    ['كتم مشرف @ali_vx', 'restrictChatMember'],
-    ['طرد عضو 7125429383', 'banChatMember'],
-    ['حظر مستخدم @ali_vx', 'banChatMember'],
+    ['كتم @ali_vx', 'restrictChatMember'],
+    ['طرد 7125429383', 'banChatMember'],
+    ['حظر @ali_vx', 'banChatMember'],
+    ['رفع مشرف @ali_vx', 'promoteChatMember'],
+    ['كتم مشرف @ali_vx', null],
+    ['طرد عضو 7125429383', null],
+    ['حظر مستخدم @ali_vx', null],
     ['تحذير مخالف @ali_vx', null],
     ['ثبت رسالة', null],
-    ['رفع مشرف @ali_vx', 'promoteChatMember'],
-    ['تنزيل مشرف @ali_vx', null],
+    ['تنزيل مشرف @ali_vx', 'promoteChatMember'], // «تنزيل مشرف» صيغة كاملة للأمر، مش كلمة زيادة
     ['كتم كلام كتير هنا', null],
   ];
   for (const [cmd, expectMethod] of CASES) {
@@ -255,6 +259,7 @@ test('كل أمر إداري + كلمة وصف: ينفّذ أو يوضّح — �
     const after = calls.slice(b);
     const api = after.filter((c) => !['sendMessage', 'sendPhoto', 'getChatMember', 'getMe', 'getUserProfilePhotos', 'getChatAdministrators', 'getChat'].includes(c.method));
     const said = after.filter((c) => c.method === 'sendMessage' || c.method === 'sendPhoto').map((c) => c.body.text || c.body.caption || '').join(' ');
+    if (!expectMethod) assert.equal(api.length, 0, `«${cmd}» نفّذ حاجة وهو مش أمر: ${api.map((c) => c.method)}`);
     assert.ok(api.length > 0 || said.length > 0, `«${cmd}» سكت تمامًا`);
     if (expectMethod) assert.ok(api.some((c) => c.method === expectMethod), `«${cmd}» منفّذش ${expectMethod}: ${api.map((c) => c.method)}`);
   }

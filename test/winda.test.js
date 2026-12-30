@@ -203,13 +203,13 @@ test('قفل القنوات: رسالة قناة بتتحذف والقناة ب�
 
 // ---------------- أسباب العقوبات ----------------
 
-test('أسباب العقوبات: بتتسجل وبتظهر في برنت', async () => {
+test('2026-12-31 · الكلام الزيادة بعد الأمر مابقاش أمر خالص (قرار محمد)', async () => {
   const { env, calls, chat } = await scene();
   await handleUpdate(env, msg(chat, ADMIN, 'تفعيل الاسباب للمشرفين'));
   const target = m(chat, MEMBER, 'سبام زيادة');
+  const before = calls.length;
   await handleUpdate(env, msg(chat, ADMIN, 'كتم مسبب مشاكل', { reply_to_message: target }));
-  await handleUpdate(env, msg(chat, ADMIN, 'برنت', { reply_to_message: target }));
-  assert.match(lastText(calls), /السبب: مسبب مشاكل/);
+  assert.equal(calls.slice(before).some((c) => c.method === 'restrictChatMember'), false, 'مفيش كتم');
 });
 
 test('من غير تفعيل الأسباب: الكلام الزيادة مش أمر', async () => {

@@ -1859,7 +1859,19 @@ export async function handleCommand(env, message, ctx) {
       promote: '🛡 حالته: مشرف',
       demote: '👤 حالته: عضو عادي',
     }[adminAction];
-    return sendTargetCard(env, chatId, target, `✅ <b>${label}</b>`, detail);
+    // 2026-12-31 · قرار محمد: كل تقييد بيطلع بسطر واحد واضح في الجروب —
+    // عمل إيه، على مين، مين طلبه، وكلمة التراجع. غلطة تبان وتترجع برسالة واحدة.
+    const undo = {
+      mute: 'الغاء كتم',
+      unmute: 'كتم',
+      ban: 'الغاء حظر',
+      unban: 'حظر',
+      kick: 'مفيش تراجع — محتاج لينك دعوة جديد',
+      promote: 'تنزيل مشرف',
+      demote: 'رفع مشرف',
+    }[adminAction];
+    const visible = `${detail}\n👤 طلبه: ${escapeHtml(displayName(user))}\n↩️ للتراجع: ${undo}`;
+    return sendTargetCard(env, chatId, target, `✅ <b>${label}</b>`, visible);
   }
 
   // كلمة مزدوجة المعنى لوحدها («رفع»، «شيل»، «فك»…): بنسأل، ومفيش تنفيذ.

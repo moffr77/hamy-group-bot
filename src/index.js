@@ -1194,6 +1194,46 @@ export default {
         return new Response(JSON.stringify({ chat: chatArg, message_id: Number(midArg), api: res }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-31 · أدوات تحقق مقفولة على جروب الاختبار بس (key مطلوب زي أي diag):
+      //   sendt=<text>              — البوت يبعت رسالة في جروب الاختبار ويرجّع message id
+      //   sim=<user>:<mid>:<text>   — تشغيل نفس مسار الرسائل كأن العضو <user> بعت (mid رسالة حقيقية)
+      //   exists=<mid>              — هل الرسالة لسه موجودة؟ (editMessageText: نجاح = موجودة)
+      if (url.searchParams.get('sendt') || url.searchParams.get('sim') || url.searchParams.get('exists')) {
+        const TEST = '-1005903404886';
+        if (url.searchParams.get('sendt')) {
+          const res = await call(env, 'sendMessage', { chat_id: TEST, text: String(url.searchParams.get('sendt')).slice(0, 400) }).catch((e) => ({ ok: false, error: String(e).slice(0, 120) }));
+          return new Response(JSON.stringify({ ok: Boolean(res.ok), message_id: res.result?.message_id || null, error: res.description || res.error || null }), { headers: { 'content-type': 'application/json' } });
+        }
+        if (url.searchParams.get('exists')) {
+          const mid = Number(url.searchParams.get('exists'));
+          const res = await call(env, 'editMessageText', { chat_id: TEST, message_id: mid, text: 'موجودة' }).catch((e) => ({ ok: false, error: String(e).slice(0, 120) }));
+          return new Response(JSON.stringify({ message_id: mid, exists: Boolean(res.ok), api: res.description || res.error || 'ok' }), { headers: { 'content-type': 'application/json' } });
+        }
+        const [uid, mid, ...rest] = String(url.searchParams.get('sim')).split(':');
+        const text = rest.join(':') || 'رسالة اختبار';
+        const out = await handleUpdate(env, {
+          update_id: Date.now(),
+          message: {
+            message_id: Number(mid), date: Math.floor(Date.now() / 1000),
+            chat: { id: Number(TEST), type: 'supergroup', title: 'اختبار Cyborg' },
+            from: { id: Number(uid), first_name: 'sim' + uid }, text,
+          },
+        }).catch((e) => ({ error: String(e).slice(0, 160) }));
+        return new Response(JSON.stringify({ user: Number(uid), message_id: Number(mid), text, out }), { headers: { 'content-type': 'application/json' } });
+      }
+
+      // 2026-12-31 · فك كتم حقيقي: بيمسح صف الكتم ويرجّع صلاحيات العضو في تيليجرام.
+      if (url.searchParams.get('unmute')) {
+        const [chat, user] = String(url.searchParams.get('unmute')).split(':');
+        const { unmute } = await import('./protect.js');
+        const res = await unmute(env, chat, Number(user)).catch((e) => ({ ok: false, error: String(e).slice(0, 160) }));
+        const after = await call(env, 'getChatMember', { chat_id: chat, user_id: Number(user) }).catch(() => null);
+        return new Response(JSON.stringify({
+          chat, user: Number(user), ok: Boolean(res?.ok), error: res?.error || null,
+          status: after?.result?.status || null, can_send: after?.result?.can_send_messages ?? null,
+        }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-30 · مسح بوست من قناة «حبر على ورق» بالـid (مقفول على القناة بس).
       if (url.searchParams.get('delc')) {
         const ALLOWED = new Set(['-1005890976345', '-1005903404886']);

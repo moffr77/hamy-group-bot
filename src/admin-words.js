@@ -153,24 +153,17 @@ export function strictAdminCommand(text, { allowObject = false, allowReason = fa
   if (best.action === 'lock' || best.action === 'unlock') return null;
   // ٢٠٢٦-١٢-٢٨ · «رفع مشرف @يوزر» و«تنزيل مشرف 123»: كلمة الهدف المسموحة تتشال
   // وبعدها الهدف. قبل كده كان بيرجع null فالأمر ماكانش بيوصل للمسار خالص.
+  // 2026-12-31 · قرار محمد: الأمر صيغة كاملة — الأمر نفسه + هدف واحد بس (@يوزر أو آيدي).
+  // أي كلمة زيادة (وصف، سبب، أو كلام عادي) = مش أمر، ومفيش تنفيذ. ده اللي بيمنع
+  // «كتم» أو «طرد» وسط جملة عادية إنها تمسك حد.
+  void allowReason;
   let parts = rest;
-  if ((OBJECTS[best.action] && OBJECTS[best.action].includes(rest[0])) || DESCRIPTOR_WORDS.includes(rest[0])) {
+  if ((OBJECTS[best.action] && OBJECTS[best.action].includes(rest[0]))) {
     parts = rest.slice(1);
     if (!parts.length) return { action: best.action, target: null };
   }
-  // باقي الأوامر: هدف واحد بس (@يوزر أو آيدي) — أي كلام زيادة يلغي الأمر.
   // allowObject: الرسالة فيها منشن داخلي (text_mention) فالكلمة الزيادة هي اسم العضو.
   if (parts.length === 1 && (TARGET_ONLY.test(parts[0]) || allowObject)) return { action: best.action, target: parts[0] };
-  // allowReason (المالك بيفعّلها): «كتم @user مسبب مشاكل» = هدف + سبب،
-  // و«كتم مسبب مشاكل» بالرد = سبب بس والهدف من الرد.
-  if (allowReason) {
-    if (parts.length >= 2 && TARGET_ONLY.test(parts[0])) {
-      return { action: best.action, target: parts[0], reason: parts.slice(1).join(' ') };
-    }
-    if (parts.length >= 1 && !TARGET_ONLY.test(parts[0])) {
-      return { action: best.action, target: null, reason: parts.join(' ') };
-    }
-  }
   return null;
 }
 
