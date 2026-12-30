@@ -254,6 +254,16 @@ CREATE TABLE IF NOT EXISTS flood_counters (
 
 -- عدّاد الترحيب: صف لكل عضو جديد، وبنوع اللي اتبعتله (ترحيب أو بوابة).
 -- ده عدّاد تشخيص بس: بيخلينا نعرف البوت رحّب بمين ولا لأ من غير تخمين.
+-- 2026-12-30 · مين ضاف مين: بنحفظه لحظة الدخول عشان أمر «مين ضافني».
+CREATE TABLE IF NOT EXISTS joins (
+  chat_id       INTEGER NOT NULL,
+  user_id       INTEGER NOT NULL,
+  added_by      INTEGER,
+  added_by_name TEXT,
+  at            TEXT NOT NULL,
+  PRIMARY KEY (chat_id, user_id)
+);
+
 CREATE TABLE IF NOT EXISTS welcome_log (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   chat_id    INTEGER NOT NULL,

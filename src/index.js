@@ -71,6 +71,11 @@ async function logJoins(env, message, settings) {
       if (info?.ok && info.result?.status === 'restricted') restricted = 1;
     }
     await run(env, 'INSERT INTO welcome_log (chat_id, user_id, kind, restricted, at) VALUES (?, ?, ?, ?, ?)', [message.chat.id, user.id, kind, restricted, at]).catch(() => {});
+    // 2026-12-30 · مين ضاف العضو ده؟ بنحفظها وقت الدخول — تيليجرام مش بيقولها بعدين.
+    const inviter = message.from && Number(message.from.id) !== Number(user.id) ? message.from : null;
+    await run(env, 'INSERT OR REPLACE INTO joins (chat_id, user_id, added_by, added_by_name, at) VALUES (?, ?, ?, ?, ?)', [
+      message.chat.id, user.id, inviter?.id || null, inviter ? String(inviter.first_name || inviter.id).slice(0, 60) : null, at,
+    ]).catch(() => {});
   }
 }
 

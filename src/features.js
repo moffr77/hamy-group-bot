@@ -1468,6 +1468,18 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, `<b>توب النقط — من الأول</b>\n${lines.join('\n')}`);
   }
 
+  // 2026-12-30 · «مين ضافني» — بنحفظ اللي ضاف العضو وقت دخوله.
+  if (['مين ضافني', 'مين ضافنى', 'مين اللي ضافني', 'مين ضافني للجروب'].includes(raw)) {
+    const row = await first(env, 'SELECT added_by, added_by_name, at FROM joins WHERE chat_id = ? AND user_id = ?', [chatId, user.id]).catch(() => null);
+    if (!row) return sendMessage(env, chatId, 'معرفتش مين ضافك — يا إما دخلت بلينك، يا إما دخلت قبل ما أبدأ أسجّل.');
+    if (!row.added_by) return sendMessage(env, chatId, 'إنت دخلت بلينك بنفسك — محدش ضافك.');
+    const when = row.at ? new Date(row.at) : null;
+    const mins = when ? Math.max(0, Math.round((Date.now() - when.getTime()) / 60000)) : null;
+    const ago = mins == null ? '' : mins < 60 ? ` · قبل ${ar(mins)} دقيقة` : mins < 1440 ? ` · قبل ${ar(Math.round(mins / 60))} ساعة` : ` · قبل ${ar(Math.round(mins / 1440))} يوم`;
+    return sendMessage(env, chatId, `➕ ضمّك للجروب: <a href="tg://user?id=${Number(row.added_by)}">${escapeHtml(row.added_by_name || String(row.added_by))}</a>${ago}`);
+  }
+
+
   if (['التوب', 'توب', 'توب الاسبوع'].includes(raw)) {
     // 2026-12-27 · الافتراضي بقى الأسبوع: الترتيب العام بيموت لما حد يسبق بآلاف،
     // والعضو الجديد لازم يقدر ينافس. «توب عام» بيعرض الكلي.
