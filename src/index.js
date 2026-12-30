@@ -1181,6 +1181,17 @@ export default {
         return new Response(JSON.stringify({ chat: chatArg, message_id: Number(midArg), api: res }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-30 · اختبار إن الـfile_id لسه شغال بعد مسح الرسالة المخزّنة:
+      // sendfid=<id> بيبعت الفيديو المخزّن على جروب الاختبار ويرجّع message id.
+      if (url.searchParams.get('sendfid')) {
+        const STAGE = '-1005903404886';
+        const id = Number(url.searchParams.get('sendfid'));
+        const row = await env.DB.prepare('SELECT id, file_id, caption FROM posts WHERE id = ?').bind(id).first().catch(() => null);
+        if (!row?.file_id) return new Response(JSON.stringify({ ok: false, error: 'no_file_id', id }), { status: 404, headers: { 'content-type': 'application/json' } });
+        const res = await call(env, 'sendVideo', { chat_id: STAGE, video: row.file_id, ...(row.caption ? { caption: row.caption } : {}), supports_streaming: true }).catch((e) => ({ ok: false, description: String(e).slice(0, 160) }));
+        return new Response(JSON.stringify({ id, ok: Boolean(res.ok), message_id: res.result?.message_id || null, description: res.description || null }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-30 · تخزين الفيديو مرة واحدة عند تيليجرام: تنزيل + رفع على جروب الاختبار،
       // ونسجّل file_id على صف البوست. وقت النشر بنبعت الـfile_id — مفيش نت ولا لينك يقع.
       if (url.searchParams.get('stagepost')) {
