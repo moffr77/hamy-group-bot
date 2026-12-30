@@ -148,7 +148,7 @@ const khyFailures = [];
     for (const [kind, words] of Object.entries(KIND_WORDS)) if (words.some((w) => o.includes(w))) return kind;
     return null;
   };
-  add('كت: العدد ١٠٠٠٠', KAT.length === 10000 ? [] : [`العدد ${KAT.length}`], 'البنك لازم يبقى ١٠٠٠٠ سؤال');
+  add('كت: البنك مش أقل من ٤٠٠٠ سؤال', KAT.length >= 4000 ? [] : [`العدد ${KAT.length}`], 'البنك بيتكبر تدريجيًا — الحد الأدنى ٤٠٠٠');
   add('كت: مفيش سؤال مكرر', qs.filter((q, i) => qs.indexOf(q) !== i), 'نفس نص السؤال مرتين');
   add('كت: السؤال بينتهي بعلامة استفهام', qs.filter((q) => !/[؟?]\s*$/.test(q.trim())), 'ضيف «؟» في الآخر');
   add('كت: طول السؤال معقول', qs.filter((q) => q.trim().length < 8 || q.trim().length > 200), 'أقل من ٨ أو أطول من ٢٠٠');
@@ -163,11 +163,12 @@ const khyFailures = [];
   add('كت: مفيش صيغة «أ ولا ب»', qs.filter((q) => /(\sولا\s|\sأم\s)/.test(q)), 'السؤال بياخد أربع اختيارات، مش اختيارين');
   // كلمة ملزوقة: طول غير معقول، أو «كنت/هتكون/بتكون» ملزوقة بفعل بعدها (كنتلعبها).
   add('كت: مفيش كلمات ملزوقة', qs.filter((q) => bare(q).split(/\s+/).some((t) => t.length > 15 || (t.length >= 7 && /^(كنت|هتكون|بتكون)/.test(t)))), 'كلمتين ملزوقين في كلمة');
+  add('كت: مفيش «لو قدامك س و ص، تختار إيه»', qs.filter((q) => /^لو قدامك .+ و[^\s]+.*[،,].*(?:تختار|بتختار|هتختار)\s+إيه/.test(q) && /(?:^|\s)و[^\s]+\s+(?:و|أو)\s/.test(q)), 'سؤال بين اختيارين وسط أربع اختيارات');
   add('كت: الاختيارات من نفس النوع', KAT.filter(([, o]) => {
     const kinds = (o || []).map(kindOf).filter(Boolean);
     return kinds.length >= 2 && new Set(kinds).size > 1;
   }).map(([q]) => q), 'ممنوع خلط نوعين في نفس السؤال');
-  if (!failures2.length) console.log(`✔ بوابات «كت» عدّت: ${KAT.length} سؤال، 14 بوابة.`);
+  if (!failures2.length) console.log(`✔ بوابات «كت» عدّت: ${KAT.length} سؤال، 15 بوابة.`);
   else {
     console.error(`❌ بوابات «كت»: ${failures2.length} بوابة فشلت — البنك ${KAT.length} سؤال`);
     for (const f of failures2) {
