@@ -1009,6 +1009,19 @@ export default {
         return new Response(JSON.stringify({ chat, as, data, out, state_before: before?.n ?? null }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-30 · نص رسالة الفشل زي ما الكود المنشور بيكتبها (قراءة بس، مفيش إرسال).
+      if (url.searchParams.get('fail')) {
+        const { adminFailText } = await import('./features.js');
+        const chat = String(url.searchParams.get('chat') || '');
+        const titleRow = chat ? await env.DB.prepare('SELECT title FROM groups WHERE chat_id = ?').bind(chat).first().catch(() => null) : null;
+        return new Response(JSON.stringify({
+          error: String(url.searchParams.get('fail')),
+          action: String(url.searchParams.get('action') || 'رفع مشرف'),
+          text: adminFailText(String(url.searchParams.get('action') || 'رفع مشرف'), String(url.searchParams.get('name') || 'عضو'), String(url.searchParams.get('fail')), titleRow?.title || ''),
+          chat_title: titleRow?.title || null,
+        }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-30 · إيه الرسالة المثبّتة حالياً في الجروب؟ (للتأكد إن الزرار اتثبت)
       if (url.searchParams.get('pinned')) {
         const chat = String(url.searchParams.get('pinned'));

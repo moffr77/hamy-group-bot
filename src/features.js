@@ -440,6 +440,11 @@ const PROMOTE_RIGHTS = {
 };
 
 /** يترجم خطأ تيليجرام لكلام يفهمه الأدمن. */
+/** نص رسالة الفشل — مُصدَّر عشان التشخيص يقدر يقراه من غير ما يبعت رسالة. */
+export function adminFailText(action, name, error, chatTitle = '') {
+  return adminFail(action, name, { error }, chatTitle);
+}
+
 function adminFail(action, name, res, chatTitle = '') {
   const d = String(res?.error || '');
   const where = chatTitle ? ` في «${chatTitle}»` : '';
