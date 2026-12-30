@@ -192,3 +192,25 @@ test('noteHandlerError بيسجّل في D1 وبيعدّ', async () => {
   const last = await first(env, "SELECT value FROM config WHERE key = 'handler_last_error'");
   assert.match(last.value, /boom2/);
 });
+
+test('/health بينبّه على بوستات معادها عدّى ولسه ما اتبعتتش', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const { enqueuePost } = await import('../src/publish.js');
+  const { env } = makeEnv();
+  const past = new Date(Date.now() - 3 * 3600 * 1000).toISOString();
+  await enqueuePost(env, 'بوست قديم', past);
+  const res = await worker.fetch(new Request('https://bot.test/health'), env, {});
+  const body = await res.json();
+  assert.equal(body.posts.due, 1, 'صف واحد مستحق');
+  assert.ok(body.warn.includes('posts_due:1'), 'الوقفة الصامتة بانت في التحذير');
+  assert.ok(body.posts.oldest, 'أقدم ميعاد متسجل');
+});
+
+test('/health من غير طابور: مفيش تحذير', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const { env } = makeEnv();
+  const res = await worker.fetch(new Request('https://bot.test/health'), env, {});
+  const body = await res.json();
+  assert.equal(body.posts.due, 0);
+  assert.equal(body.warn.filter((w) => w.startsWith('posts_due')).length, 0);
+});

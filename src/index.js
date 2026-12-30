@@ -770,6 +770,16 @@ export default {
         handlers = { errors: 0, last_error: null, last_error_at: null };
       }
       const recentHandlerError = handlers.last_error_at && Date.now() - Date.parse(handlers.last_error_at) < 3600_000;
+      // طابور النشر: صفوف معادها عدّى ولسه ما اتبعتتش = وقفة صامتة. في ٢٨ ديسمبر
+      // القناة وقفت يومين و/health كان بيقول تمام، لأن الإيقاف مكانش بيبان في أي رقم.
+      let posts = { due: 0, oldest: null, paused: null };
+      try {
+        const q = await first(env, 'SELECT COUNT(*) AS n, MIN(due_at) AS oldest FROM posts WHERE sent_at IS NULL AND error IS NULL AND due_at <= ?', [new Date().toISOString()]);
+        const pausedRow = await first(env, "SELECT value FROM config WHERE key = 'autopost:paused'");
+        posts = { due: Number(q?.n || 0), oldest: q?.oldest || null, paused: pausedRow ? String(pausedRow.value) === '1' : null };
+      } catch {
+        posts = { due: 0, oldest: null, paused: null };
+      }
       const warn = [];
       if (!me.ok) warn.push('telegram');
       if (recentHandlerError) warn.push('handler_error');
@@ -779,6 +789,7 @@ export default {
       for (const [name, res] of Object.entries(tasks)) {
         if (res && res.ok === false) warn.push(`cron_task:${name}`);
       }
+      if (posts.due > 0) warn.push(`posts_due:${posts.due}`);
       return Response.json({
         ok: Boolean(me.ok),
         bot: me.result?.username || null,
@@ -788,6 +799,7 @@ export default {
         cron,
         webhook,
         handlers,
+        posts,
         warn,
       });
     }
