@@ -173,6 +173,26 @@ async function handleUpdateInner(env, update, ctx = null) {
     if (m && m.chat && m.chat.type !== 'private' && !repliedToBot && txt && !/[\u0621-\u064Aa-zA-Z0-9]/.test(txt)) return { ok: true };
   }
 
+  // 2026-12-30 · نداء D1 واحد للرسالة كلها بيتعمل بدري، قبل فحص كتم الجروب —
+  // كده مفتاح الكتم نفسه بييجي في نفس النداء بدل استعلام لوحده (٣٥ms لكل رسالة).
+  {
+    const early = update.message || update.edited_message;
+    const earlyChat = early?.chat?.id ?? update.callback_query?.message?.chat?.id ?? null;
+    const earlyUser = early?.from?.id ?? update.callback_query?.from?.id ?? null;
+    if (earlyChat) {
+      await prefetchMessage(env, {
+        chatId: earlyChat,
+        userId: earlyUser,
+        keys: [
+          `mute:${earlyChat}`,
+          earlyUser ? `wpend:${earlyChat}:${earlyUser}` : null,
+          earlyUser ? `wprompt:${earlyChat}:${earlyUser}` : null,
+          `gameopen:${earlyChat}`,
+        ],
+      }).catch(() => {});
+    }
+  }
+
   // 2026-12-29 · جروب مكتوم = صفر ردود. بيتشيّك قبل أي معالجة خالص.
   const mutedChat = update.message?.chat?.id ?? update.edited_message?.chat?.id ?? update.callback_query?.message?.chat?.id ?? null;
   if (mutedChat !== null && (await isMutedChat(env, mutedChat))) return { ok: true };
@@ -446,18 +466,6 @@ async function handleUpdateInner(env, update, ctx = null) {
   const wpendKey = user?.id ? `wpend:${chatId}:${user.id}` : null;
   // 2026-12-30 · محمد: كل استعلام رحلة شبكة — بنجيب مفاتيح state اللي الرسالة
   // محتاجاها في استعلام واحد بدل ما كل جزء يسأل لوحده.
-  // 2026-12-30 · نداء D1 واحد للرسالة كلها: مفاتيح state + الإعدادات + الكتم +
-  // الألعاب + جداول الردود + الكلمات الممنوعة + الكيبورد + كلمه اليوم + حالة اللعبة.
-  await prefetchMessage(env, {
-    chatId,
-    userId: user?.id,
-    keys: [
-      `mute:${chatId}`,
-      wpendKey,
-      user?.id ? `wprompt:${chatId}:${user.id}` : null,
-      `gameopen:${chatId}`,
-    ],
-  }).catch(() => {});
   const [settings, muted, quizHit, anyState, whisperPend] = await Promise.all([
     getSettings(env, chatId),
     isMuted(env, chatId, user.id),
