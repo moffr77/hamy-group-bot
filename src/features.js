@@ -468,6 +468,7 @@ const GAME_BUTTONS = [
   ['🎯 خمّن الإيموجي', 'g:emoji'],
   ['⚖️ أحكام', 'g:ahkam'],
   ['🤔 لو خيروك', 'g:khyarak'],
+  ['💬 كت', 'g:kat'],
   ['🟥 المربعات', 'g:squares'],
 ];
 
@@ -670,6 +671,7 @@ export async function handleCallback(env, cb, ctx) {
       tf: startTrueFalse, proverb: startProverb, flag: startFlag, capital: startCapital,
       ahkam: startAhkam,
       khyarak: (e, m, st) => startKhyarak(e, m.chat.id),
+      kat: (e, m) => startKat(e, m.chat.id),
     };
     if (kind === 'emoji') {
       await answerCallback(env, cb.id, 'يلا بينا 🎯');
@@ -1008,7 +1010,7 @@ export async function handleCommand(env, message, ctx) {
   if (['مينفعش', 'اوامر الجروب', 'قايمة الاوامر'].includes(raw.replace(/^\//, ''))) {
     const pub = [
       'القايمة · الالعاب', 'كلمه اليوم · المشنقه · فزورة · لغز · معاني · التشابه', 'دين · مشاهير · المربعات · سلم وتعبان · المليون',
-      'تحدي المعلومات · صح ولا غلط · لو خيروك', 'ذاكر 50 · مذاكرتي · توب المذاكرة', 'الختمة · توب الجروبات', 'تسبيح',
+      'تحدي المعلومات · صح ولا غلط · لو خيروك · كت', 'ذاكر 50 · مذاكرتي · توب المذاكرة', 'الختمة · توب الجروبات', 'تسبيح',
       'فلوسي · راتب · ممتلكاتي · توب الفلوس', 'تحويل 500 (بالرد على الشخص) · بقشيش 100', 'إذاعة القرآن · وقف الإذاعة', 'توب · الهمسات',
     ];
     const adm = ['طرد · حظر · كتم · انذار · مسح · تاك', 'الاعدادات · الردود · الكيبورد'];

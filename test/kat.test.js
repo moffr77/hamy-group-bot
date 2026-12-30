@@ -79,3 +79,16 @@ test('«كتم» لسه بيكتم — «كت» ماخدش مكانه', async ()
   const out = sent(calls, 'sendMessage').pop();
   assert.ok(!textOf(out).includes('سؤال تاني'), '«كتم» اتعامل كأنه «كت»');
 });
+
+test('كت: ليها زرار في كيبورد الألعاب، وباين في قايمة الأوامر', async () => {
+  const { env, chat, calls } = await fresh();
+  await handleUpdate(env, msg(chat, HOST, 'الالعاب'));
+  const board = sent(calls, 'sendMessage').filter((c) => textOf(c).includes('الألعاب')).pop();
+  const buttons = JSON.stringify(board?.body?.reply_markup || {});
+  assert.ok(buttons.includes('g:kat'), 'مفيش زرار «كت» في كيبورد الألعاب');
+  const before = calls.length;
+  await handleUpdate(env, cb(chat, HOST, 'g:kat'));
+  const out = sent(calls, 'sendMessage').slice(before).filter((c) => textOf(c).includes('كت')).pop();
+  assert.ok(out, 'الزرار مش بيشغّل «كت»');
+  assert.equal(out.body.reply_markup.inline_keyboard.length, 4, 'مش أربع اختيارات');
+});
