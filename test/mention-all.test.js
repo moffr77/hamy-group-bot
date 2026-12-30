@@ -77,7 +77,7 @@ test('429: بيرجع خطوة، بيستنى retry_after، وبيكمّل من 
   await drainTagQueue(env);
   globalThis.__tg429 = 0;
   const job = JSON.parse((await first(env, 'SELECT value FROM state WHERE key = ?', [`tagjob:${chat}`]))?.value || '{}');
-  assert.equal(job.rate, 5, 'المعدل مااتنصّفش: ' + job.rate);
+  assert.equal(job.rate, 4, 'المعدل مااتنصّفش للحد الأدنى: ' + job.rate);
   assert.ok(Number(job.next_at) > Date.now(), 'مفيش استناه لـretry_after');
   const still = (await all(env, 'SELECT id FROM tag_queue WHERE chat_id = ?', [chat])).length;
   assert.equal(still, before, 'الطابور اتمسح بدل ما يفضل');

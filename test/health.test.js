@@ -96,6 +96,16 @@ test('الكرون بيسجّل نبضه في D1 كل دورة', async () => {
 
 // ---------- مهام الكرون: الدورة بتشتغل، بس كل مهمة جواها ليها نتيجتها ----------
 
+test('كرون الدقيقة بيسجّل مهمة المنشن', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const { env } = makeEnv();
+  const waited = [];
+  await worker.scheduled({ scheduledTime: Date.now(), cron: '* * * * *' }, env, { waitUntil: (p) => waited.push(p) });
+  await Promise.allSettled(waited);
+  const body = await (await worker.fetch(new Request('https://bot.test/health'), env, {})).json();
+  assert.equal(body.cron.tasks.tags?.ok, true, 'مهمة المنشن مش مسجلة في كرون الدقيقة');
+});
+
 test('بعد دورة كرون، /health بيبان فيه نتيجة كل مهمة', async () => {
   const { default: worker } = await import('../src/index.js');
   const { env } = makeEnv();
@@ -110,7 +120,8 @@ test('بعد دورة كرون، /health بيبان فيه نتيجة كل مه�
   });
   await Promise.allSettled(waited);
   const body = await (await worker.fetch(new Request('https://bot.test/health'), env, {})).json();
-  for (const name of ['tags', 'reminders', 'ai_usage', 'cleanup', 'downloads', 'daily', 'games', 'game_log', 'salah', 'autoquiz']) {
+  // 2026-12-30 · «tags» (منشن الكل) اتنقل لكرون الدقيقة عشان السرعة — بيتقاس في الاختبار اللي تحت.
+  for (const name of ['reminders', 'ai_usage', 'cleanup', 'downloads', 'daily', 'games', 'game_log', 'salah', 'autoquiz']) {
     assert.equal(body.cron.tasks[name]?.ok, true, `المهمة ${name} اتسجلت ناجحة`);
   }
   assert.deepEqual(body.warn, [], 'مفيش مهمة واقعة = مفيش تحذير');

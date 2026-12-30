@@ -1325,6 +1325,9 @@ export default {
       ctx.waitUntil(cronTask(env, 'audio', pollAudioJobs(env)));
       // 2026-12-29 · مسح برومبتات الهمسة من الجروبات بعد دقيقة.
 
+      // 2026-12-30 · «منشن الكل» بقى في كرون الدقيقة: ١٠ رسايل/دقيقة في الأول وبيزيد
+      // لحد ٢٠ — على كرون الـ١٠ دقايق كان ١٥٧٣ عضو هياخدوا ~٢٠ دقيقة.
+      ctx.waitUntil(cronTask(env, 'tags', drainTagQueue(env)));
       if (!paused) {
         ctx.waitUntil(cronTask(env, 'posts', import('./publish.js').then((m) => m.sendDue(env))));
         ctx.waitUntil(cronTask(env, 'feed', import('./publish.js').then((m) => m.feedTask(env))));
@@ -1338,7 +1341,6 @@ export default {
     // النشر المجدول مش هنا: كرون الدقيقة الواحدة هو المسؤول عنه، والاستدعاء التاني
     // في نفس الدقيقة كان ممكن يبعت نفس البوست مرتين.
     ctx.waitUntil(cronTask(env, 'feed', import('./publish.js').then((m) => m.feedTask(env))));
-    ctx.waitUntil(cronTask(env, 'tags', drainTagQueue(env)));
     ctx.waitUntil(cronTask(env, 'reminders', drainReminders(env)));
     ctx.waitUntil(cronTask(env, 'ai_usage', cleanupAiUsage(env)));
     ctx.waitUntil(cronTask(env, 'cleanup', cleanup(env)));

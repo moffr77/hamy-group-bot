@@ -1924,7 +1924,9 @@ export async function handleCommand(env, message, ctx) {
 const TAG_PER_MESSAGE = 100;
 const TAG_MAX_CHARS = 3800;
 const TAG_PER_TICK = 15;
-const TAG_START_RATE = 10;
+const TAG_START_RATE = 8;
+const TAG_MIN_BURST = 4;
+const TAG_PARALLEL = 8;
 const TAG_MAX_RATE = 20;
 const TAG_JOB_TTL_MS = 30 * 60 * 1000;
 
@@ -2002,8 +2004,9 @@ export async function tagAll(env, message, settings, admin) {
  * كل ٥ رسايل بيعدّل رسالة واحدة فيها التقدم — مش رسالة لكل دفعة.
  */
 export async function drainTagQueue(env) {
-  // 2026-12-30 · محمد: أقصى سرعة آمنة. بنبدأ بـ١٠ في الدقيقة، ونزوّد ٢ كل دورة نضيفة،
-  // وأول 429 بنرجع خطوة ونستنى retry_after بالظبط ونكمّل من نفس المكان.
+  // 2026-12-30 · محمد: عايز المنشن في ثانية. بنبعت على دفعات متوازية (٨ في نفس اللحظة)،
+  // ونزوّد الدفعة مع كل دورة نضيفة لحد ٢٠. أول 429 = نصّف الدفعة، استنى retry_after بالظبط،
+  // وكمّل من نفس المكان (الطابور في D1 مش بيتمسح غير بعد نجاح الإرسال).
   const jobs = await all(env, "SELECT key, value FROM state WHERE key LIKE 'tagjob:%' LIMIT 5", []).catch(() => []);
   const jobByChat = new Map();
   for (const j of jobs) {
@@ -2011,40 +2014,47 @@ export async function drainTagQueue(env) {
   }
   const now = Date.now();
   const ready = [...jobByChat.entries()].filter(([, j]) => !j.next_at || now >= Number(j.next_at));
-  if (jobByChat.size && !ready.length) return 0; // كله مستني retry_after
-  const limit = ready.length ? Math.max(3, ...ready.map(([, j]) => Number(j.rate || TAG_START_RATE))) : TAG_START_RATE;
-  const rows = await all(env, 'SELECT id, chat_id, text FROM tag_queue ORDER BY id LIMIT ?', [Math.min(limit, TAG_PER_TICK * 2)], []).catch(() => []);
+  if (jobByChat.size && !ready.length) return 0;
+  const burst = ready.length
+    ? Math.max(TAG_MIN_BURST, Math.min(TAG_MAX_RATE, Math.max(...ready.map(([, j]) => Number(j.rate || TAG_START_RATE)))))
+    : TAG_START_RATE;
+  const rows = await all(env, 'SELECT id, chat_id, text FROM tag_queue ORDER BY id LIMIT ?', [burst]).catch(() => []);
   if (!rows.length) return 0;
   const byChat = new Map();
-  for (const row of rows) {
-    const sent = await sendMessage(env, row.chat_id, row.text, { disable_web_page_preview: true }).catch(() => null);
-    if (sent?.code === 429 || sent?.retry_after) {
-      // ارجع خطوة: نصّف المعدل، واستنى اللي تيليجرام قاله، وكمّل من نفس المكان بعدين.
-      const job = byChat.get(row.chat_id) || jobByChat.get(String(row.chat_id)) || (await readTagJob(env, row.chat_id));
-      if (job) {
-        job.rate = Math.max(3, Math.floor(Number(job.rate || TAG_START_RATE) / 2));
-        job.next_at = now + Number(sent.retry_after || 30) * 1000;
-        job.hits_429 = Number(job.hits_429 || 0) + 1;
-        await writeTagJob(env, row.chat_id, job);
+  let limited = false;
+  for (let i = 0; i < rows.length; i += TAG_PARALLEL) {
+    const slice = rows.slice(i, i + TAG_PARALLEL);
+    const results = await Promise.all(slice.map((row) => sendMessage(env, row.chat_id, row.text, { disable_web_page_preview: true }).catch(() => null)));
+    for (let k = 0; k < slice.length; k += 1) {
+      const row = slice[k];
+      const sent = results[k];
+      if (sent?.code === 429 || sent?.retry_after) {
+        const job = byChat.get(row.chat_id) || jobByChat.get(String(row.chat_id)) || (await readTagJob(env, row.chat_id));
+        if (job) {
+          job.rate = Math.max(TAG_MIN_BURST, Math.floor(Number(job.rate || TAG_START_RATE) / 2));
+          job.next_at = Date.now() + Number(sent.retry_after || 30) * 1000;
+          job.hits_429 = Number(job.hits_429 || 0) + 1;
+          await writeTagJob(env, row.chat_id, job);
+        }
+        limited = true;
+        break;
       }
-      break;
+      if (!sent?.ok) continue; // رسالة مرفوضة — منكملش ونكمل
+      await run(env, 'DELETE FROM tag_queue WHERE id = ?', [row.id]).catch(() => null);
+      const job = byChat.get(row.chat_id) || (await readTagJob(env, row.chat_id));
+      if (!job) continue;
+      const count = (String(row.text).match(/tg:\/\/user\?id=/g) || []).length;
+      job.sent = Number(job.sent || 0) + count;
+      job.done_messages = Number(job.done_messages || 0) + 1;
+      job.rate = Math.min(TAG_MAX_RATE, Number(job.rate || TAG_START_RATE) + 4);
+      job.next_at = 0;
+      byChat.set(row.chat_id, job);
+      if (job.progress_mid && job.done_messages % 5 === 0) {
+        await editMessage(env, row.chat_id, job.progress_mid, `📣 اتعمل منشن لـ${ar(Math.min(job.sent, job.total))} من ${ar(job.total)}`).catch(() => null);
+      }
+      await writeTagJob(env, row.chat_id, job);
     }
-    if (!sent?.ok) continue; // رسالة مرفوضة/عضو محظور — منكملش ونكمل
-    await run(env, 'DELETE FROM tag_queue WHERE id = ?', [row.id]).catch(() => null);
-    const job = byChat.get(row.chat_id) || (await readTagJob(env, row.chat_id));
-    if (!job) continue;
-    // عدد المنشن في الرسالة = عدد اللي اتنده عليهم
-    const count = (String(row.text).match(/tg:\/\/user\?id=/g) || []).length;
-    job.sent = Number(job.sent || 0) + count;
-    job.done_messages = Number(job.done_messages || 0) + 1;
-    // دورة نضيفة = نزوّد المعدل خطوة (بحد أقصى ٢٠/دقيقة، وهو سقف تيليجرام للجروبات).
-    job.rate = Math.min(TAG_MAX_RATE, Number(job.rate || TAG_START_RATE) + 2);
-    job.next_at = 0;
-    byChat.set(row.chat_id, job);
-    if (job.progress_mid && job.done_messages % 5 === 0) {
-      await editMessage(env, row.chat_id, job.progress_mid, `📣 اتعمل منشن لـ${ar(Math.min(job.sent, job.total))} من ${ar(job.total)}`).catch(() => null);
-    }
-    await writeTagJob(env, row.chat_id, job);
+    if (limited) break;
   }
   for (const [chatId, job] of byChat) {
     const left = await first(env, 'SELECT COUNT(*) AS n FROM tag_queue WHERE chat_id = ?', [chatId]).catch(() => null);
