@@ -719,7 +719,8 @@ export async function handleCallback(env, cb, ctx) {
   if (data.startsWith('whdel:')) {
     const id = data.slice(6);
     const row = await first(env, 'SELECT * FROM whispers WHERE id = ?', [id]);
-    if (!row || cb.from.id !== row.to_id) {
+    // 2026-12-30 · قراء الهمسات بيمسحوا زي صاحب البوت كمان.
+    if (!row || (cb.from.id !== row.to_id && !canReadWhispers(env, cb.from.id))) {
       await answerCallback(env, cb.id, 'الهمسة دي مش بتاعتك.');
       return { ok: true };
     }
@@ -2186,10 +2187,11 @@ export async function openWhisper(env, cb, id) {
     await answerCallback(env, cb.id, G.whisperMissing());
     return { ok: true };
   }
-  const owner = isOwner(env, cb.from.id);
+  // 2026-12-30 · محمد: قراء الهمسات بيفتحوا أي همسة زي صاحب البوت — نفس فحص canReadWhispers.
+  const reader = canReadWhispers(env, cb.from.id);
   const isTarget = Number(cb.from.id) === Number(row.to_id);
   const isSender = Number(cb.from.id) === Number(row.from_id);
-  if (!isTarget && !owner && !isSender) {
+  if (!isTarget && !reader && !isSender) {
     await answerCallback(env, cb.id, 'الهمسة دي مش ليك');
     return { ok: true };
   }

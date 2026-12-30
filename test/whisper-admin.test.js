@@ -218,3 +218,31 @@ test('في الجروب: صفر رسالة همسات في الجروب — ال
   assert.equal(out.filter((c) => String(c.body.chat_id) === String(chat)).length, 0, 'الجروب شاف رسالة من دوسة الزرار');
   assert.ok(out.some((c) => String(c.body.chat_id) === String(READER)), 'الشاشة مش راحت الخاص من الزرار');
 });
+
+test('فتح همسة واحدة: التلاتة قراء يفتحوها، والعضو العادي بيترفض — ومسحها كمان', async () => {
+  const { env, calls, db } = makeEnv({ owner: OWNER });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'ج', OWNER);
+  db.prepare("INSERT INTO whispers (id, chat_id, from_id, to_id, body, to_name, created_at) VALUES (?,?,?,?,?,?,?)")
+    .run('wtest1', String(chat), 900, 901, 'نص الهمسة', 'حد', new Date().toISOString());
+  const press = async (uid, data) => {
+    const before = calls.length;
+    await handleCallback(env, { id: 'h' + (++n), data, from: { id: uid, first_name: 'u' }, message: { message_id: 11, chat: { id: chat, type: 'supergroup' } } });
+    const out = calls.slice(before).filter((c) => c.method === 'answerCallbackQuery');
+    return out.map((c) => String(c.body.text || '')).join(' | ');
+  };
+  for (const id of [8320831051, 8941035879, 8782108716, OWNER]) {
+    const text = await press(id, 'wh:wtest1');
+    assert.ok(!/مش ليك/.test(text), `القارئ ${id} اترفض: ${text}`);
+    assert.ok(/نص الهمسة/.test(text), `القارئ ${id} مفتحش الهمسة: ${text}`);
+  }
+  const memberText = await press(555000111, 'wh:wtest1');
+  assert.match(memberText, /مش ليك/, 'عضو عادي فتح همسة مش بتاعته: ' + memberText);
+  // مسح همسة مش بتاعته: القارئ بيمسح، العضو العادي لأ
+  const readerDel = await press(8320831051, 'whdel:wtest1');
+  assert.ok(!/مش بتاعتك/.test(readerDel), 'القارئ ماقدرش يمسح: ' + readerDel);
+  db.prepare("INSERT INTO whispers (id, chat_id, from_id, to_id, body, to_name, created_at) VALUES (?,?,?,?,?,?,?)")
+    .run('wtest2', String(chat), 900, 901, 'تانية', 'حد', new Date().toISOString());
+  const memberDel = await press(555000111, 'whdel:wtest2');
+  assert.match(memberDel, /مش بتاعتك/, 'عضو عادي مسح همسة مش بتاعته: ' + memberDel);
+});
