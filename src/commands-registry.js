@@ -15,7 +15,7 @@ const S = 'silent';
 export const COMMAND_ROWS = [
   // ——— عام
   ['القايمه', G, false], ['الالعاب', G, false], ['مينفعش', G, false], ['اوامر الجروب', G, false],
-  ['قايمه الاوامر', G, false], ['توب', G, false], ['مين ضافني', G, false], ['توب الفلوس', G, false], ['توب الجروبات', G, false],
+  ['قايمه الاوامر', G, false], ['توب', G, false], ['مين ضافني', G, false], ['اخر الاضافات', A, false], ['توب الفلوس', G, false], ['توب الجروبات', G, false],
   ['توب المذاكره', G, false], ['فلوسي', G, false], ['راتب', G, false], ['ممتلكاتي', G, false],
   ['تحويل', G, true], ['بقشيش', G, true], ['شيك', G, true], ['الهمسات', G, false],
   ['تسبيح', G, false], ['اذاعه القران', G, true], ['وقف الاذاعه', G, false],

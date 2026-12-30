@@ -49,3 +49,23 @@ test('«مين ضافني» من عضو قديم مش مسجل', async () => {
   const out = calls.slice(before).filter((c) => c.method === 'sendMessage').map(textOf).join(' | ');
   assert.match(out, /معرفتش/, 'مفيش رد واضح: ' + out);
 });
+
+test('«آخر الإضافات»: للأدمن بس، وبيوضّح مين ضاف مين', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'ج', OWNER);
+  await handleUpdate(env, join(chat, INVITER, JOINED));
+  await handleUpdate(env, join(chat, INVITER, 6003));
+  // عضو عادي بيترفض
+  let before = calls.length;
+  await handleUpdate(env, say(chat, 6100, 'اخر الاضافات'));
+  let out = calls.slice(before).filter((c) => c.method === 'sendMessage').map(textOf).join(' | ');
+  assert.match(out, /للمشرفين/, 'عضو عادي شاف الإضافات: ' + out);
+  // الأدمن بيشوف
+  before = calls.length;
+  await handleUpdate(env, say(chat, OWNER, 'اخر الاضافات'));
+  out = calls.slice(before).filter((c) => c.method === 'sendMessage').map(textOf).join(' | ');
+  assert.match(out, /آخر ٢ إضافة|آخر 2 إضافة/, 'مفيش قايمة إضافات: ' + out);
+  assert.match(out, /اللي ضاف/, 'اسم اللي ضاف مش ظاهر: ' + out);
+  assert.match(out, /أكتر اللي بيضيفوا/, 'مفيش ملخص: ' + out);
+});

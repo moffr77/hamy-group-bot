@@ -1490,6 +1490,22 @@ export async function handleCommand(env, message, ctx) {
     return sendMessage(env, chatId, `<b>توب النقط — من الأول</b>\n${lines.join('\n')}`);
   }
 
+  // 2026-12-30 · «آخر الإضافات»: مين ضاف مين — للأدمن بس (بيانات أعضاء).
+  if (['اخر الاضافات', 'آخر الإضافات', 'مين بيضيف', 'الاضافات'].includes(raw)) {
+    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    const rows = await all(env, 'SELECT user_id, added_by, added_by_name, at FROM joins WHERE chat_id = ? ORDER BY at DESC LIMIT 10', [chatId]).catch(() => []);
+    if (!rows.length) return sendMessage(env, chatId, 'مسجلش عندي أي إضافة لحد الآن.');
+    const top = await all(env, "SELECT added_by_name, added_by, COUNT(*) AS n FROM joins WHERE chat_id = ? AND added_by IS NOT NULL GROUP BY added_by ORDER BY n DESC LIMIT 3", [chatId]).catch(() => []);
+    const line = (r) => {
+      const mins = Math.max(0, Math.round((Date.now() - new Date(r.at).getTime()) / 60000));
+      const ago = mins < 60 ? `${ar(mins)} دقيقة` : mins < 1440 ? `${ar(Math.round(mins / 60))} ساعة` : `${ar(Math.round(mins / 1440))} يوم`;
+      const by = r.added_by ? `<a href="tg://user?id=${Number(r.added_by)}">${escapeHtml(r.added_by_name || String(r.added_by))}</a>` : 'بلينك بنفسه';
+      return `• <a href="tg://user?id=${Number(r.user_id)}">عضو</a> ← ${by} · قبل ${ago}`;
+    };
+    const topLine = top.length ? `\n\n<b>أكتر اللي بيضيفوا:</b> ${top.map((t) => `${escapeHtml(t.added_by_name || String(t.added_by))} (${ar(t.n)})`).join(' · ')}` : '';
+    return sendMessage(env, chatId, `➕ <b>آخر ${ar(rows.length)} إضافة</b>\n${rows.map(line).join('\n')}${topLine}`);
+  }
+
   // 2026-12-30 · «مين ضافني» — بنحفظ اللي ضاف العضو وقت دخوله.
   if (['مين ضافني', 'مين ضافنى', 'مين اللي ضافني', 'مين ضافني للجروب'].includes(raw)) {
     const row = await first(env, 'SELECT added_by, added_by_name, at FROM joins WHERE chat_id = ? AND user_id = ?', [chatId, user.id]).catch(() => null);
