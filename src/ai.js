@@ -185,6 +185,36 @@ async function genCall(env, messages) {
       }
     }
   }
+  // 2026-12-30 · Gemini كمان بالتوازي: كل مفتاح ليه كوتا يومية لوحده، فالتوليد
+  // مايقفش على مزوّد واحد (طلب main).
+  const system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
+  const contents = messages.filter((m) => m.role !== 'system').map((m) => ({ role: 'user', parts: [{ text: m.content }] }));
+  const gkeys = await liveKeys(env, geminiKeyList(env)).catch(() => []);
+  for (const model of ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemma-4-31b-it']) {
+    for (const [, key] of gkeys.slice(0, 4)) {
+      const t = timeoutSignal(60000);
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: system }] },
+            contents,
+            generationConfig: { temperature: 0.95, maxOutputTokens: 4000, thinkingConfig: { thinkingBudget: 0 } },
+          }),
+          signal: t.signal,
+        });
+        if (!res.ok) { await res.text().catch(() => ''); continue; }
+        const body = await res.json();
+        const text = body?.candidates?.[0]?.content?.parts?.map((x) => x.text || '').join('') || '';
+        if (text) return { ok: true, text, provider: `gemini:${model}` };
+      } catch (e) {
+        // جرّب اللي بعده
+      } finally {
+        t.done();
+      }
+    }
+  }
   const models = env.OPENROUTER_MODEL ? [env.OPENROUTER_MODEL] : OPENROUTER_MODELS;
   let last = 'gen_failed';
   for (const model of models) {
