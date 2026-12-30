@@ -811,9 +811,13 @@ export default {
       await run(env, `INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, [dayKey, String(used + 1), new Date().toISOString()]).catch(() => {});
       // ٢٠٢٦-١٢-٢٩ · provider في البودي = نجرّب مزوّد واحد بس (تشخيص: مين شغال فعلًا).
       // 2026-12-30 · mode=gen: كتابة أسئلة «كت» بالموديل (برومبت الكاتب مش برومبت البوت).
-      const out = String(body.mode || '') === 'gen'
-        ? await (await import('./ai.js')).generateBatch(env, { seed: String(body.text || '').slice(0, 600), provider: String(body.provider || ''), model: String(body.model || '') })
-        : await probeModel(env, { text: String(body.text || '').slice(0, 400), provider: String(body.provider || ''), model: String(body.model || ''), meta: String(body.meta || '') });
+      const mode = String(body.mode || '');
+      const aiMod = await import('./ai.js');
+      const out = mode === 'gen'
+        ? await aiMod.generateBatch(env, { seed: String(body.text || '').slice(0, 600) })
+        : mode === 'review'
+          ? await aiMod.reviewBatch(env, { seed: String(body.text || '').slice(0, 3000) })
+          : await probeModel(env, { text: String(body.text || '').slice(0, 400), provider: String(body.provider || ''), model: String(body.model || ''), meta: String(body.meta || '') });
       return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json' } });
     }
 

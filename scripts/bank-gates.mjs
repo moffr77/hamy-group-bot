@@ -159,11 +159,15 @@ const khyFailures = [];
   add('كت: مفيش حروف لاتينية', KAT.filter(([q, o]) => LATIN.test(q) || (o || []).some((x) => LATIN.test(String(x)))).map(([q]) => q), 'اكتب الاسم بالعربي');
   add('كت: السؤال عن القارئ مش عن محل أو ناس', qs.filter((q) => NOT_READER.test(q)), 'السؤال لازم يكون عن ذوق اللي بيقراه');
   add('كت: مفيش سؤال معلومات عامة', qs.filter((q) => TRIVIA.test(q)), 'دي أسئلة معلومات مش ذوق');
+  // سؤال «أ ولا ب؟» بأربع اختيارات قايمة = السؤال مش متطابق مع اختياراته.
+  add('كت: مفيش صيغة «أ ولا ب»', qs.filter((q) => /(\sولا\s|\sأم\s)/.test(q)), 'السؤال بياخد أربع اختيارات، مش اختيارين');
+  // كلمة ملزوقة: طول غير معقول، أو «كنت/هتكون/بتكون» ملزوقة بفعل بعدها (كنتلعبها).
+  add('كت: مفيش كلمات ملزوقة', qs.filter((q) => bare(q).split(/\s+/).some((t) => t.length > 15 || (t.length >= 7 && /^(كنت|هتكون|بتكون)/.test(t)))), 'كلمتين ملزوقين في كلمة');
   add('كت: الاختيارات من نفس النوع', KAT.filter(([, o]) => {
     const kinds = (o || []).map(kindOf).filter(Boolean);
     return kinds.length >= 2 && new Set(kinds).size > 1;
   }).map(([q]) => q), 'ممنوع خلط نوعين في نفس السؤال');
-  if (!failures2.length) console.log(`✔ بوابات «كت» عدّت: ${KAT.length} سؤال، 12 بوابة.`);
+  if (!failures2.length) console.log(`✔ بوابات «كت» عدّت: ${KAT.length} سؤال، 14 بوابة.`);
   else {
     console.error(`❌ بوابات «كت»: ${failures2.length} بوابة فشلت — البنك ${KAT.length} سؤال`);
     for (const f of failures2) {

@@ -251,6 +251,25 @@ async function genCall(env, messages) {
   return { ok: false, error: last };
 }
 
+// 2026-12-30 · مراجعة بشرية بالوكالة: الموديل بيقرا دفعة أسئلة ويرجّع أرقام الغلط بس.
+const REVIEW_PROMPT = `انت مراجع عربي صارم لبنك أسئلة لجروب طلبة مصري.
+هتوصلك أسئلة مرقّمة، كل سؤال بأربع اختيارات. راجع كل واحد وحدد الغلط بس:
+- غلط لغوي أو إملائي أو كلمة ملزوقة.
+- السؤال مش مفهوم أو ناقص أو بيسأل عن حاجة مش عن القارئ.
+- الاختيارات مش من نفس النوع، أو فيها اختيار مش مناسب للسؤال، أو اسم فئة وسط أسماء.
+- سؤال معلومات عامة مش ذوق شخصي.
+- تكرار أو سؤال محرج.
+الرد JSON بس بالشكل ده: {"bad":[أرقام الأسئلة الغلط]} — ولو كله سليم: {"bad":[]}`;
+
+export async function reviewBatch(env, { seed } = {}) {
+  const messages = [
+    { role: 'system', content: REVIEW_PROMPT },
+    { role: 'user', content: String(seed || '').slice(0, 3000) },
+  ];
+  const res = await genCall(env, messages);
+  return { ok: Boolean(res.ok), text: String(res.text || ''), provider: res.provider || null, error: res.error || null };
+}
+
 export async function generateBatch(env, { seed } = {}) {
   const messages = [
     { role: 'system', content: GEN_PROMPT },
