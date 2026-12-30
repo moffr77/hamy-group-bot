@@ -1196,9 +1196,8 @@ export default {
 
       // 2026-12-31 · أدوات تحقق مقفولة على جروب الاختبار بس (key مطلوب زي أي diag):
       //   sendt=<text>              — البوت يبعت رسالة في جروب الاختبار ويرجّع message id
-      //   sim=<user>:<mid>:<text>   — تشغيل نفس مسار الرسائل كأن العضو <user> بعت (mid رسالة حقيقية)
       //   exists=<mid>              — هل الرسالة لسه موجودة؟ (editMessageText: نجاح = موجودة)
-      if (url.searchParams.get('sendt') || url.searchParams.get('sim') || url.searchParams.get('exists')) {
+      if (url.searchParams.get('sendt') || url.searchParams.get('exists')) {
         const TEST = '-1005903404886';
         if (url.searchParams.get('sendt')) {
           const res = await call(env, 'sendMessage', { chat_id: TEST, text: String(url.searchParams.get('sendt')).slice(0, 400) }).catch((e) => ({ ok: false, error: String(e).slice(0, 120) }));
@@ -1209,17 +1208,7 @@ export default {
           const res = await call(env, 'editMessageText', { chat_id: TEST, message_id: mid, text: 'موجودة' }).catch((e) => ({ ok: false, error: String(e).slice(0, 120) }));
           return new Response(JSON.stringify({ message_id: mid, exists: Boolean(res.ok), api: res.description || res.error || 'ok' }), { headers: { 'content-type': 'application/json' } });
         }
-        const [uid, mid, ...rest] = String(url.searchParams.get('sim')).split(':');
-        const text = rest.join(':') || 'رسالة اختبار';
-        const out = await handleUpdate(env, {
-          update_id: Date.now(),
-          message: {
-            message_id: Number(mid), date: Math.floor(Date.now() / 1000),
-            chat: { id: Number(TEST), type: 'supergroup', title: 'اختبار Cyborg' },
-            from: { id: Number(uid), first_name: 'sim' + uid }, text,
-          },
-        }).catch((e) => ({ error: String(e).slice(0, 160) }));
-        return new Response(JSON.stringify({ user: Number(uid), message_id: Number(mid), text, out }), { headers: { 'content-type': 'application/json' } });
+        return new Response(JSON.stringify({ ok: false, error: 'sim_disabled' }), { status: 400, headers: { 'content-type': 'application/json' } });
       }
 
       // 2026-12-31 · فك كتم حقيقي: بيمسح صف الكتم ويرجّع صلاحيات العضو في تيليجرام.
