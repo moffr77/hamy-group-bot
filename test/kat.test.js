@@ -5,6 +5,7 @@ import { makeEnv, uniqueChat, textOf, sent } from './fake.js';
 import { handleUpdate } from '../src/index.js';
 import { registerGroup, getSettings, saveSettings } from '../src/store.js';
 import { KAT } from '../src/kat-data.js';
+import { PLAYABLE } from '../src/kat.js';
 
 const HOST = 1, P2 = 5002, P3 = 5003;
 let n = 0;
@@ -106,4 +107,34 @@ test('كت: ليها زرار في كيبورد الألعاب، وباين في
   const out = sent(calls, 'sendMessage').slice(before).filter((c) => textOf(c).includes('كت')).pop();
   assert.ok(out, 'الزرار مش بيشغّل «كت»');
   assert.equal(out.body.reply_markup.inline_keyboard.length, 4, 'مش أربع اختيارات');
+});
+
+test('كت: الأسئلة الجامعية متعلّمة خارج النطاق ومش بتلعب', () => {
+  const oos = KAT.filter((it) => it?.[2]?.outOfScope === true);
+  assert.ok(oos.length > 0, 'مفيش أسئلة متعلّمة خارج النطاق');
+  assert.equal(PLAYABLE.length, KAT.length - oos.length, 'العداد القابل للعب مش مساوي البنك ناقص خارج النطاق');
+  assert.ok(PLAYABLE.length >= 4000, `القابل للعب ${PLAYABLE.length} — أقل من ٤٠٠٠`);
+  for (const i of PLAYABLE) assert.notEqual(KAT[i]?.[2]?.outOfScope, true, 'سؤال خارج النطاق دخل قايمة اللعب: ' + KAT[i][0]);
+});
+
+test('كت: «كت» و«سؤال تاني» عمرهم ما بيجيبوا سؤال خارج النطاق', async () => {
+  const { env, chat, calls } = await fresh();
+  const oosTexts = new Set(KAT.filter((it) => it?.[2]?.outOfScope === true).map(([q]) => q));
+  const check = (texts) => {
+    for (const t of texts) for (const bad of oosTexts) assert.ok(!t.includes(bad), 'جاب سؤال خارج النطاق: ' + bad);
+  };
+  let seen = 0;
+  for (let round = 0; round < 60; round++) {
+    const before = calls.length;
+    await handleUpdate(env, msg(chat, 9000 + round, 'كت')); // عضو مختلف كل مرة — فيه تهدئة لكل عضو
+    const fresh = calls.slice(before).filter((c) => c.method === 'sendMessage');
+    if (!fresh.length) continue; // حد السرعة في الاختبار — بنكمل من غير ما نعدّه
+    check(fresh.map(textOf));
+    seen++;
+    const before2 = calls.length;
+    await handleUpdate(env, cb(chat, HOST, 'kat:next:0'));
+    const fresh2 = calls.slice(before2).filter((c) => c.method === 'sendMessage');
+    check(fresh2.map(textOf));
+  }
+  assert.ok(seen >= 10, `جربنا ${seen} سؤال بس`);
 });

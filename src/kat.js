@@ -8,15 +8,23 @@ import { ar } from './voice.js';
 
 const LETTERS = ['أ', 'ب', 'ج', 'د'];
 
-function pickItem() {
-  return KAT[Math.floor(Math.random() * KAT.length)];
+// 2026-12-30 · كلمت main: الجروب بتاع بكالوريا ٢٠٢٧، فسؤال عن «البكالوريوس» أو «المحاضرة»
+// بيحسّس الطالب إن البوت مش بتاعه. الأسئلة دي متعلّمة `outOfScope` وبتفضل في البنك
+// (مش بتتمسح) — بس مش بتتدخل اللعب. عشان ترجّعها: شيل الفلاج من السطر في kat-data.js.
+const outOfScope = (item) => item?.[2]?.outOfScope === true;
+
+/** فهارس الأسئلة اللي بتلعب فعلاً — العداد اللي بنقوله بيتحسب من هنا. */
+export const PLAYABLE = KAT.map((_, i) => i).filter((i) => !outOfScope(KAT[i]));
+
+function pickIndex() {
+  return PLAYABLE[Math.floor(Math.random() * PLAYABLE.length)];
 }
 
 const itemAt = (id) => (Number.isInteger(id) && id >= 0 && id < KAT.length ? KAT[id] : null);
 
 /** السؤال + أربع اختيارات كأزرار. */
 export async function startKat(env, chatId, id = null) {
-  const idx = id === null ? Math.floor(Math.random() * KAT.length) : id;
+  const idx = id === null ? pickIndex() : id;
   const item = itemAt(idx);
   if (!item) return sendMessage(env, chatId, 'مفيش سؤال دلوقتي — جرّب «كت» تاني.');
   const [q, options] = item;
@@ -86,7 +94,7 @@ export async function katNext(env, cb) {
 
 /** في الخاص: نفس السؤال، الاختيارات نص عادي (مفيش جروب تتصوّت فيه). */
 export async function katPrivate(env, chatId) {
-  const [q, options] = pickItem();
+  const [q, options] = KAT[pickIndex()];
   const lines = options.map((opt, i) => `${LETTERS[i]}) ${opt}`);
   return sendMessage(env, chatId, `💬 <b>كت</b>\n\n${q}\n\n${lines.join('\n')}\n\n<i>اكتب «كت» تاني لسؤال جديد.</i>`);
 }

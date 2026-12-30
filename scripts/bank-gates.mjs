@@ -148,7 +148,12 @@ const khyFailures = [];
     for (const [kind, words] of Object.entries(KIND_WORDS)) if (words.some((w) => o.includes(w))) return kind;
     return null;
   };
-  add('كت: البنك مش أقل من ٤٠٠٠ سؤال', KAT.length >= 4000 ? [] : [`العدد ${KAT.length}`], 'البنك بيتكبر تدريجيًا — الحد الأدنى ٤٠٠٠');
+  // 2026-12-30 · العدّاد اللي بنقوله لمحمد هو الأسئلة القابلة للعب، مش إجمالي البنك:
+  // فيه أسئلة متعلّمة outOfScope (طعمها جامعي) بتفضل في البنك ومش بتلعب.
+  const playable = KAT.filter((it) => it?.[2]?.outOfScope !== true);
+  const oosCount = KAT.length - playable.length;
+  add('كت: البنك القابل للعب مش أقل من ٤٠٠٠ سؤال', playable.length >= 4000 ? [] : [`العدد ${playable.length}`], 'الأسئلة القابلة للعب بس — الحد الأدنى ٤٠٠٠');
+  add('كت: كل سؤال معلّم خارج النطاق ليه سبب واضح', KAT.filter((it) => it?.[2]?.outOfScope === true && !/الجامعة|جامعة|الكلية|كلية|محاضرة|محاضرات|التيرم|تيرم|البكالوريوس|بكالوريوس|دكاترة|الدكتور|دكتور|نشاط طلابي|قاعة|تخصص|الترم|طالب/.test(String(it[0]))).map(([q]) => q), 'الفلاج بيتحط لسؤال جامعي بس');
   add('كت: مفيش سؤال مكرر', qs.filter((q, i) => qs.indexOf(q) !== i), 'نفس نص السؤال مرتين');
   add('كت: السؤال بينتهي بعلامة استفهام', qs.filter((q) => !/[؟?]\s*$/.test(q.trim())), 'ضيف «؟» في الآخر');
   add('كت: طول السؤال معقول', qs.filter((q) => q.trim().length < 8 || q.trim().length > 200), 'أقل من ٨ أو أطول من ٢٠٠');
@@ -171,9 +176,9 @@ const khyFailures = [];
     const kinds = (o || []).map(kindOf).filter(Boolean);
     return kinds.length >= 2 && new Set(kinds).size > 1;
   }).map(([q]) => q), 'ممنوع خلط نوعين في نفس السؤال');
-  if (!failures2.length) console.log(`✔ بوابات «كت» عدّت: ${KAT.length} سؤال، 17 بوابة.`);
+  if (!failures2.length) console.log(`✔ بوابات «كت» عدّت: ${playable.length} سؤال قابل للعب (${KAT.length} في البنك، ${oosCount} خارج النطاق)، 18 بوابة.`);
   else {
-    console.error(`❌ بوابات «كت»: ${failures2.length} بوابة فشلت — البنك ${KAT.length} سؤال`);
+    console.error(`❌ بوابات «كت»: ${failures2.length} بوابة فشلت — البنك ${KAT.length} سؤال (${playable.length} قابل للعب)`);
     for (const f of failures2) {
       console.error(`\n- ${f.gate}: ${f.count} — ${f.hint}`);
       for (const ex of f.examples || []) console.error(`    مثال: ${ex}`);
