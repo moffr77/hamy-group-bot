@@ -217,12 +217,12 @@ test('قفل وفتح الجروب: رسالتين مختلفتين والحال
   const { env, chat, calls } = await setup();
   for (const lockWord of ['قفل الجروب', 'اقفل الجروب', 'قفل الدردشة']) {
     let b = calls.length;
-    await handleUpdate(env, msg(chat, ADMIN, lockWord));
+    await handleUpdate(env, msg(chat, OWNER, lockWord));
     assert.equal((await getSettings(env, chat)).locked, true, `«${lockWord}» يقفل`);
     assert.match(said(calls, b), /مقفول/);
     assert.ok(!apiCalls(calls, b).includes('setChatPermissions'), 'القفل بالمسح مش بالتقييد');
     b = calls.length;
-    await handleUpdate(env, msg(chat, ADMIN, lockWord === 'الجروب اتقفل' ? 'الجروب اتفتح' : lockWord.replace('اقفل', 'افتح').replace('قفل', 'فتح')));
+    await handleUpdate(env, msg(chat, OWNER, lockWord === 'الجروب اتقفل' ? 'الجروب اتفتح' : lockWord.replace('اقفل', 'افتح').replace('قفل', 'فتح')));
     assert.equal((await getSettings(env, chat)).locked, false, 'وبيفتح تاني');
     assert.match(said(calls, b), /اتفتحت|مفتوح/);
   }

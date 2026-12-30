@@ -94,12 +94,13 @@ test('قفل الجروب: العضو العادي بيتمنع والأدمن �
   await handleUpdate(env, msg(chat, MEMBER, 'السلام عليكم'));
   assert.ok(apiCalls(calls, b).includes('deleteMessage'), 'رسالة العضو اتمسحت');
 
+  // 2026-12-30 · القفل بقى يمسح كلام المشرفين كمان — صاحب البوت بس هو اللي بيكتب.
   b = calls.length;
   await handleUpdate(env, msg(chat, ADMIN, 'كلام الأدمن'));
-  assert.ok(!apiCalls(calls, b).includes('deleteMessage'), 'كلام الأدمن عدّى');
+  assert.ok(apiCalls(calls, b).includes('deleteMessage'), 'كلام الأدمن لازم يتمسح');
 
   b = calls.length;
-  await handleUpdate(env, msg(chat, ADMIN, 'فتح الجروب'));
+  await handleUpdate(env, msg(chat, OWNER, 'فتح الجروب'));
   assert.ok(!apiCalls(calls, b).includes('setChatPermissions'), 'الفتح مش محتاج setChatPermissions');
   const opened = await getSettings(env, chat);
   assert.equal(opened.locked, false, 'الحالة = مفتوح');
@@ -120,14 +121,14 @@ test('عضو عادي ميقدرش يقفل الجروب', async () => {
 test('قفل الجروب بيرجّع الصلاحيات زي ما كانت بالحرف (snapshot)', async () => {
   const { env, chat, calls } = await setup();
   const before = (await import('../src/tg.js')).chatPermissions(env, chat);
-  await handleUpdate(env, msg(chat, ADMIN, 'قفل الجروب'));
+  await handleUpdate(env, msg(chat, OWNER, 'قفل الجروب'));
   const locked = await getSettings(env, chat);
   assert.equal(locked.locked, true);
   assert.deepEqual(locked.locked_perms, await before, 'الصورة اتخزنت قبل القفل');
 
   // 2026-12-28 · القفل مابقاش بيلمس صلاحيات تليجرام، فمفيش رجوع صلاحيات.
   const b = calls.length;
-  await handleUpdate(env, msg(chat, ADMIN, 'فتح الجروب'));
+  await handleUpdate(env, msg(chat, OWNER, 'فتح الجروب'));
   const restore = calls.slice(b).find((c) => c.method === 'setChatPermissions');
   assert.equal(restore, undefined, 'مفيش رجوع صلاحيات — مفيش تقييد من الأساس');
   assert.equal((await getSettings(env, chat)).locked, false, 'الحالة رجعت مفتوح');
@@ -135,9 +136,9 @@ test('قفل الجروب بيرجّع الصلاحيات زي ما كانت ب�
 
 test('صاحب البوت بيكتب والجروب مقفول (القفل بالمسح مش بالتقييد)', async () => {
   const { env, chat, calls } = await setup();
-  await handleUpdate(env, msg(chat, ADMIN, 'قفل الجروب'));
+  await handleUpdate(env, msg(chat, OWNER, 'قفل الجروب'));
   assert.equal((await getSettings(env, chat)).locked, true);
-  const OWNER_ID = 8368500979;
+  const OWNER_ID = OWNER;
   const b = calls.length;
   await handleUpdate(env, { update_id: 999, message: { message_id: 55, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: OWNER_ID, first_name: 'محمد' }, text: 'كلام صاحب البوت' } });
   assert.ok(!apiCalls(calls, b).includes('deleteMessage'), 'كلامه عدّى والجروب مقفول');
