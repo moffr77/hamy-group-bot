@@ -1009,6 +1009,19 @@ export default {
         return new Response(JSON.stringify({ chat, as, data, out, state_before: before?.n ?? null }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-30 · رد تيليجرام الحرفي عن عضو في جروب: member=<chat>:<user>
+      if (url.searchParams.get('member')) {
+        const [chat, user] = String(url.searchParams.get('member')).split(':');
+        const res = await call(env, 'getChatMember', { chat_id: chat, user_id: Number(user) }).catch((e) => ({ ok: false, error: String(e).slice(0, 120) }));
+        const r = res?.result || {};
+        return new Response(JSON.stringify({
+          chat, user: Number(user), ok: Boolean(res?.ok), error: res?.error || res?.description || null,
+          status: r.status || null,
+          user_obj: r.user ? { id: r.user.id, first_name: r.user.first_name, username: r.user.username || null } : null,
+          can_pin: r.can_pin_messages ?? null, is_member: r.is_member ?? null,
+        }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-30 · نص رسالة الفشل زي ما الكود المنشور بيكتبها (قراءة بس، مفيش إرسال).
       if (url.searchParams.get('fail')) {
         const { adminFailText } = await import('./features.js');

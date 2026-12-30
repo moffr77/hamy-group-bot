@@ -1784,7 +1784,20 @@ export async function handleCommand(env, message, ctx) {
     else if (adminAction === 'kick') res = await kickMember(env, chatId, target.id);
     else if (adminAction === 'ban') res = await banMember(env, chatId, target.id);
     else if (adminAction === 'unban') res = await unbanMember(env, chatId, target.id);
-    else if (adminAction === 'promote') res = await promoteMember(env, chatId, target.id, PROMOTE_RIGHTS);
+    else if (adminAction === 'promote') {
+      // 2026-12-30 · محمد: «هو عضو فيها أصلاً» — جدولنا مش دليل. بنسأل تيليجرام نفسه
+      // قبل الترقية، ولو رد إنه مش مشارك بنبعت لينك دعوة بدل خطأ خام.
+      const live = await call(env, 'getChatMember', { chat_id: chatId, user_id: Number(target.id) }).catch(() => null);
+      const st = String(live?.result?.status || '');
+      if (live && (!live.ok || ['left', 'kicked'].includes(st))) {
+        const title = await chatTitleOf(env, chatId);
+        const link = await inviteLinkFor(env, chatId);
+        const reason = live.ok ? `حالة العضوية عند تيليجرام: ${st}` : `تيليجرام: ${live.error || 'مش لاقي العضو'}`;
+        const tail = link ? `\n\nابعتله اللينك ده يدخل بيه، وبعدها ارفعه:\n${link}` : '\n\nومقدرتش أعملك لينك — اتأكد إني أدمن وعندي صلاحية «دعوة أعضاء».';
+        return notifyAdmin(env, message, `❌ رفع مشرف فشل: ${escapeHtml(displayName(target))}\nالسبب: مش عضو${title ? ` في «${escapeHtml(title)}»` : ''} — ${reason}.${tail}`);
+      }
+      res = await promoteMember(env, chatId, target.id, PROMOTE_RIGHTS);
+    }
     else res = await demoteMember(env, chatId, target.id);
     // ٢٠٢٦-١٢-٢٨ · السجل بيتكتب وقت التنفيذ كمان، عشان «الغاء كتم @يوزر» يلاقيه بعدين.
     await rememberUser(env, { id: target.id, username: target.username, first_name: target.first_name }, `cmd:${adminAction}`);
