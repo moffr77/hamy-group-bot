@@ -198,3 +198,23 @@ test('لوحة الألعاب فيها زرار «📜 الهمسات»', async 
   const board = calls.slice(before).filter((c) => c.method === 'sendMessage').map((c) => JSON.stringify(c.body.reply_markup || '')).join(' ');
   assert.ok(board.includes('wa:0'), 'مفيش زرار همسات في لوحة الألعاب');
 });
+
+test('في الجروب: صفر رسالة همسات في الجروب — الشاشة تروح خاص القارئ', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER, admins: [ADMIN] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'ج', OWNER);
+  const { handleUpdate } = await import('../src/index.js');
+  // أمر «الهمسات» من قارئ في جروب
+  let before = calls.length;
+  await handleUpdate(env, { update_id: ++n, message: { message_id: ++n, date: 1, chat: { id: chat, type: 'supergroup', title: 'ج' }, from: { id: READER, first_name: 'u' }, text: 'الهمسات' } });
+  let out = calls.slice(before).filter((c) => c.method === 'sendMessage');
+  const toGroup = out.filter((c) => String(c.body.chat_id) === String(chat));
+  assert.ok(toGroup.every((c) => /دوس على الزرار/.test(String(c.body.text || ''))), 'همسات ظهرت في الجروب: ' + JSON.stringify(toGroup.map((c) => c.body.text)));
+  assert.ok(out.some((c) => String(c.body.chat_id) === String(READER)), 'الشاشة مش راحت الخاص');
+  // دوسة الزرار من قارئ في جروب
+  before = calls.length;
+  await handleCallback(env, { id: 'q' + (++n), data: 'wa:0', from: { id: READER, first_name: 'u' }, message: { message_id: 7, chat: { id: chat, type: 'supergroup' } } });
+  out = calls.slice(before).filter((c) => c.method === 'sendMessage');
+  assert.equal(out.filter((c) => String(c.body.chat_id) === String(chat)).length, 0, 'الجروب شاف رسالة من دوسة الزرار');
+  assert.ok(out.some((c) => String(c.body.chat_id) === String(READER)), 'الشاشة مش راحت الخاص من الزرار');
+});

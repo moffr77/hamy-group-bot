@@ -95,11 +95,26 @@ async function isAdminHere(env, chatId, userId) {
   return canReadWhispers(env, userId);
 }
 
+/**
+ * 2026-12-30 · محمد: الشاشة في الجروب كانت بتسرّب همسات ناس تانية (زرار مثبّت في جروب ١٥٩٤ عضو).
+ * القاعدة: قارئ في جروب ⇒ الشاشة في خاصه، والجروب مفيش فيه أي رسالة.
+ * لو الخاص مقفول: رسالة واحدة قصيرة في الجروب من غير أي همسة.
+ */
+export async function deliverToReader(env, chatId, userId, screen, isGroup) {
+  if (!isGroup) {
+    return sendMessage(env, chatId, screen.text, { reply_markup: screen.keyboard }).catch(() => null);
+  }
+  const dm = await sendMessage(env, userId, screen.text, { reply_markup: screen.keyboard }).catch(() => null);
+  if (dm?.ok) return dm;
+  return sendMessage(env, chatId, 'ابعتلي رسالة في الخاص الأول عشان أقدر أبعتلك الهمسات.', {}).catch(() => null);
+}
+
 /** كل ضغطات wa:* — التحقق من المشرف هنا، مش في الزرار بس. */
 export async function handleWhisperAdmin(env, cb, arg) {
   const chatId = cb.message?.chat?.id;
   const user = cb.from || {};
   if (!chatId) return { ok: true };
+  const isGroup = cb.message?.chat?.type !== 'private';
   if (!(await isAdminHere(env, chatId, user.id))) {
     await answerCallback(env, cb.id, 'مش متاح');
     return { ok: true };
@@ -110,17 +125,32 @@ export async function handleWhisperAdmin(env, cb, arg) {
     await answerCallback(env, cb.id, before ? `اتمسح ${before} همسة مقروءة` : 'مفيش همسات مقروءة');
     const screen = await whisperScreen(env, chatId, 0);
     const mid = cb.message?.message_id;
+    if (isGroup) {
+      await deliverToReader(env, chatId, user.id, screen, true);
+      return { ok: true };
+    }
     if (mid) await editMessage(env, chatId, mid, screen.text, { reply_markup: screen.keyboard }).catch(() => null);
     return { ok: true };
   }
   if (arg.startsWith('one:')) {
     const row = await first(env, 'SELECT * FROM whispers WHERE id = ? AND chat_id = ?', [arg.slice(4), chatId]).catch(() => null);
     if (!row) return answerCallback(env, cb.id, 'الهمسة مش موجودة').then(() => ({ ok: true }));
-    await sendMessage(env, chatId, `🤫 <b>همسة</b> من <code>${row.from_id}</code> لـ <b>${escapeHtml(row.to_name || String(row.to_id))}</b> · ${whenLabel(row.created_at)}\n\n«${escapeHtml(String(row.body || ''))}»`);
+    const one = `🤫 <b>همسة</b> من <code>${row.from_id}</code> لـ <b>${escapeHtml(row.to_name || String(row.to_id))}</b> · ${whenLabel(row.created_at)}\n\n«${escapeHtml(String(row.body || ''))}»`;
+    if (isGroup) {
+      const dm = await sendMessage(env, user.id, one).catch(() => null);
+      if (!dm?.ok) await sendMessage(env, chatId, 'ابعتلي رسالة في الخاص الأول عشان أقدر أبعتلك الهمسات.', {}).catch(() => null);
+      return answerCallback(env, cb.id, 'في الخاص').then(() => ({ ok: true }));
+    }
+    await sendMessage(env, chatId, one);
     return answerCallback(env, cb.id, 'اتفضل').then(() => ({ ok: true }));
   }
   const screen = await whisperScreen(env, chatId, Number(arg) || 0);
   const mid = cb.message?.message_id;
+  if (isGroup) {
+    await deliverToReader(env, chatId, user.id, screen, true);
+    await answerCallback(env, cb.id, 'في الخاص');
+    return { ok: true };
+  }
   if (mid) await editMessage(env, chatId, mid, screen.text, { reply_markup: screen.keyboard }).catch(() => null);
   else await sendMessage(env, chatId, screen.text, { reply_markup: screen.keyboard });
   await answerCallback(env, cb.id, '');

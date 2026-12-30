@@ -692,10 +692,10 @@ export async function handleCallback(env, cb, ctx) {
       if (!isAdminRole(r)) {
         // 2026-12-30 · قارئ الهمسات مش أدمن: بيفتحله شاشة الهمسات، مش لوحة الإعدادات.
         if (canReadWhispers(env, cb.from.id)) {
-          const { whisperScreen } = await import('./whisper-admin.js');
+          const { whisperScreen, deliverToReader } = await import('./whisper-admin.js');
           const screen = await whisperScreen(env, chatId, 0);
-          await answerCallback(env, cb.id, '');
-          return sendMessage(env, chatId, screen.text, { reply_markup: screen.keyboard });
+          await answerCallback(env, cb.id, 'في الخاص');
+          return deliverToReader(env, chatId, cb.from.id, screen, cb.message?.chat?.type !== 'private');
         }
         await answerCallback(env, cb.id, 'دي للأدمن بس يا صاحبي');
         return { ok: true };
@@ -966,9 +966,16 @@ export async function handleCommand(env, message, ctx) {
     const { ensureWhisperButton } = await import('./whisper-admin.js');
     await ensureWhisperButton(env, chatId, user.id).catch(() => null);
     const rows = await all(env, 'SELECT * FROM whispers ORDER BY created_at DESC LIMIT 15').catch(() => []);
-    if (!rows.length) return sendMessage(env, chatId, 'مفيش همسات لسه.');
-    const lines = rows.map((r, i) => `${i + 1}. من <code>${r.from_id}</code> لـ <b>${escapeHtml(r.to_name || r.to_id)}</b> في الجروب <code>${r.chat_id}</code>\n   «${escapeHtml(String(r.body || '').slice(0, 120))}»`);
-    return sendMessage(env, chatId, `🤫 <b>آخر ${rows.length} همسة</b>\n\n${lines.join('\n')}`);
+    const text = rows.length
+      ? `🤫 <b>آخر ${rows.length} همسة</b>\n\n${rows.map((r, i) => `${i + 1}. من <code>${r.from_id}</code> لـ <b>${escapeHtml(r.to_name || r.to_id)}</b> في الجروب <code>${r.chat_id}</code>\n   «${escapeHtml(String(r.body || '').slice(0, 120))}»`).join('\n')}`
+      : 'مفيش همسات لسه.';
+    // 2026-12-30 · في الجروب: الشاشة تروح خاص القارئ — الجروب مايشوفش همسات حد.
+    if (message.chat?.type !== 'private') {
+      const dm = await sendMessage(env, user.id, text).catch(() => null);
+      if (dm?.ok) return dm;
+      return sendMessage(env, chatId, 'ابعتلي رسالة في الخاص الأول عشان أقدر أبعتلك الهمسات.');
+    }
+    return sendMessage(env, chatId, text);
   }
 
   // 2026-12-29 · محمد: «مسح» لوحدها تمسح كل الجروب — كل الرسايل من أي حد،
@@ -1316,10 +1323,10 @@ export async function handleCommand(env, message, ctx) {
     if (!admin) {
       // 2026-12-30 · قارئ الهمسات مش أدمن: بيوصله شاشة الهمسات بس — مش اللوحة ولا مفاتيحها.
       if (canReadWhispers(env, user.id)) {
-        const { whisperScreen, ensureWhisperButton } = await import('./whisper-admin.js');
+        const { whisperScreen, ensureWhisperButton, deliverToReader } = await import('./whisper-admin.js');
         await ensureWhisperButton(env, chatId, user.id).catch(() => null);
         const screen = await whisperScreen(env, chatId, 0);
-        return sendMessage(env, chatId, screen.text, { reply_markup: screen.keyboard });
+        return deliverToReader(env, chatId, user.id, screen, message.chat?.type !== 'private');
       }
       return sendMessage(env, chatId, V.notAdmin());
     }

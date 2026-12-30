@@ -989,6 +989,21 @@ export default {
         return new Response(JSON.stringify({ ok: true, data, as, out }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-30 · بروفة دوسة زرار همسات في أي جروب (الشاشة المفروض تروح خاص القارئ).
+      if (url.searchParams.get('wacb')) {
+        const chat = String(url.searchParams.get('wacb'));
+        const as = Number(url.searchParams.get('as') || 0);
+        const data = String(url.searchParams.get('data') || 'wa:0');
+        const { handleCallback } = await import('./features.js');
+        const before = await env.DB.prepare('SELECT COUNT(*) AS n FROM state').first().catch(() => null);
+        const out = await handleCallback(env, {
+          id: `diagw-${Date.now()}`, data,
+          from: { id: as, first_name: 'diag', is_bot: false },
+          message: { message_id: Math.floor(Date.now() / 1000), chat: { id: Number(chat), type: 'supergroup', title: 'diag' } },
+        }).catch((e) => ({ error: String(e).slice(0, 120) }));
+        return new Response(JSON.stringify({ chat, as, data, out, state_before: before?.n ?? null }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-30 · إيه الرسالة المثبّتة حالياً في الجروب؟ (للتأكد إن الزرار اتثبت)
       if (url.searchParams.get('pinned')) {
         const chat = String(url.searchParams.get('pinned'));
