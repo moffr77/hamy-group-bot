@@ -214,3 +214,13 @@ test('/health من غير طابور: مفيش تحذير', async () => {
   assert.equal(body.posts.due, 0);
   assert.equal(body.warn.filter((w) => w.startsWith('posts_due')).length, 0);
 });
+
+test('/health بيعدّ البوستات اللي فشلت واتقفلت', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const { env } = makeEnv();
+  await run(env, "INSERT INTO posts (chat_id, body, key, due_at, created_at, error) VALUES ('-1005890976345','', 'x-fail', ?, ?, 'video_download: 404')", [new Date(Date.now() - 3600000).toISOString(), new Date().toISOString()]);
+  const res = await worker.fetch(new Request('https://bot.test/health'), env, {});
+  const body = await res.json();
+  assert.equal(body.posts.failed, 1);
+  assert.ok(body.warn.includes('posts_failed:1'), 'البوست الفاشل باين في التحذير');
+});

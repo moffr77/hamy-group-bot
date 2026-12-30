@@ -788,13 +788,15 @@ export default {
       const recentHandlerError = handlers.last_error_at && Date.now() - Date.parse(handlers.last_error_at) < 3600_000;
       // طابور النشر: صفوف معادها عدّى ولسه ما اتبعتتش = وقفة صامتة. في ٢٨ ديسمبر
       // القناة وقفت يومين و/health كان بيقول تمام، لأن الإيقاف مكانش بيبان في أي رقم.
-      let posts = { due: 0, oldest: null, paused: null };
+      let posts = { due: 0, oldest: null, paused: null, failed: 0 };
       try {
         const q = await first(env, 'SELECT COUNT(*) AS n, MIN(due_at) AS oldest FROM posts WHERE sent_at IS NULL AND error IS NULL AND due_at <= ?', [new Date().toISOString()]);
         const pausedRow = await first(env, "SELECT value FROM config WHERE key = 'autopost:paused'");
-        posts = { due: Number(q?.n || 0), oldest: q?.oldest || null, paused: pausedRow ? String(pausedRow.value) === '1' : null };
+        // بوست فشل ٣ مرات واتقفل: القناة ناقصة بوست ومحدش عارف — الرقم ده بيظهر في /health.
+        const failedRow = await first(env, 'SELECT COUNT(*) AS n FROM posts WHERE error IS NOT NULL AND sent_at IS NULL');
+        posts = { due: Number(q?.n || 0), oldest: q?.oldest || null, paused: pausedRow ? String(pausedRow.value) === '1' : null, failed: Number(failedRow?.n || 0) };
       } catch {
-        posts = { due: 0, oldest: null, paused: null };
+        posts = { due: 0, oldest: null, paused: null, failed: 0 };
       }
       const warn = [];
       if (!me.ok) warn.push('telegram');
@@ -806,6 +808,7 @@ export default {
         if (res && res.ok === false) warn.push(`cron_task:${name}`);
       }
       if (posts.due > 0) warn.push(`posts_due:${posts.due}`);
+      if (posts.failed > 0) warn.push(`posts_failed:${posts.failed}`);
       return Response.json({
         ok: Boolean(me.ok),
         bot: me.result?.username || null,
