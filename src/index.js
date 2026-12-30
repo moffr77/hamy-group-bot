@@ -412,6 +412,8 @@ async function handleUpdateInner(env, update, ctx = null) {
     if (ident && !message.from?.is_bot) {
       const { isIdentityQuestion, identityLine } = await import('./ai.js');
       if (isIdentityQuestion(ident)) {
+        const { noteAiPath } = await import('./ai.js');
+        await noteAiPath(env, message.chat.id, 'identity').catch(() => null);
         await sendMessage(env, message.chat.id, identityLine(message.chat.type === 'private'));
         return { ok: true };
       }
