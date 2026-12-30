@@ -153,23 +153,51 @@ const GEN_PROMPT = `انت كاتب محتوى لمجموعة أسئلة ترف�
 الشكل: JSON بس، من غير أي كلام قبله أو بعده:
 [{"q":"نص السؤال؟","o":["اختيار","اختيار","اختيار","اختيار"]}]`;
 
-/** كتابة دفعة أسئلة بالموديل (بتستخدم في بناء بنك «كت»). */
-export async function generateBatch(env, { seed, provider, model } = {}) {
+/** كتابة دفعة أسئلة بالموديل (بتستخدم في بناء بنك «كت»).
+ *  هنا بنسأل بمخرَج كبير (٤٠٠٠ توكن) — برومبت البوت محدود بـ٦٠٠ عشان الرد يبقى سريع،
+ *  وده كان بيخلّي الدفعة تطلع ٥ أسئلة بس. */
+async function genCall(env, messages) {
+  const models = env.OPENROUTER_MODEL ? [env.OPENROUTER_MODEL] : OPENROUTER_MODELS;
+  let last = 'gen_failed';
+  for (const model of models) {
+    const t = timeoutSignal(60000);
+    try {
+      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
+          'HTTP-Referer': 'https://hamy-group-bot.moffr77.workers.dev',
+          'X-Title': 'Hamy group bot',
+        },
+        body: JSON.stringify({ model, messages, temperature: 0.95, max_tokens: 4000 }),
+        signal: t.signal,
+      });
+      if (!res.ok) {
+        const why = String(await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200);
+        last = `openrouter_${res.status}${why ? `: ${why}` : ''}`;
+        continue;
+      }
+      const body = await res.json();
+      const text = body?.choices?.[0]?.message?.content || '';
+      if (text) return { ok: true, text, provider: `openrouter:${model}` };
+      last = 'openrouter_empty';
+    } catch (e) {
+      last = 'openrouter_failed';
+    } finally {
+      t.done();
+    }
+  }
+  return { ok: false, error: last };
+}
+
+export async function generateBatch(env, { seed } = {}) {
   const messages = [
     { role: 'system', content: GEN_PROMPT },
     { role: 'user', content: String(seed || '').slice(0, 600) },
   ];
-  const chain = provider && CALLERS[provider] ? [provider] : providerChain(env);
-  const runEnv = model ? { ...env, GEMINI_MODEL: model, OPENROUTER_MODEL: model, WORKERS_AI_MODEL: model } : env;
-  const tried = [];
-  for (const name of chain) {
-    const caller = CALLERS[name];
-    if (!caller) continue;
-    const res = await caller(runEnv, messages).catch((e) => ({ ok: false, error: String(e).slice(0, 60) }));
-    if (res?.ok && String(res.text || '').trim()) return { ok: true, text: String(res.text), provider: name, tried };
-    tried.push(`${name}:${res?.error || 'empty'}`);
-  }
-  return { ok: false, text: '', provider: null, tried };
+  const res = await genCall(env, messages);
+  return { ok: Boolean(res.ok), text: String(res.text || ''), provider: res.provider || null, error: res.error || null };
 }
 
 const LIMIT_PER_MINUTE = 20;
