@@ -1308,6 +1308,35 @@ export default {
         return new Response(JSON.stringify({ text, ops: dbHealth.ops - before }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-31 · محادثة خاصة تجريبية من غير ما تتبعت أي رسالة لحد:
+      // ?pchat=<نص>&as=<id> — بيمشي مسار الخاص الحقيقي، وبيلقط الردود بدل ما يبعتها.
+      if (url.searchParams.get('pchat')) {
+        const text = String(url.searchParams.get('pchat')).slice(0, 400);
+        const as = Number(url.searchParams.get('as') || 777777);
+        const realFetch = globalThis.fetch;
+        const out = [];
+        globalThis.fetch = async (input, init) => {
+          const u = typeof input === 'string' ? input : String(input?.url || '');
+          if (u.includes('api.telegram.org')) {
+            const method = u.split('/').pop().split('?')[0];
+            let body = null;
+            try { body = init?.body ? JSON.parse(String(init.body)) : null; } catch { body = null; }
+            out.push({ method, text: body?.text || body?.caption || null, chat_id: body?.chat_id ?? null });
+            return new Response(JSON.stringify({ ok: true, result: { message_id: 900000 + out.length, date: Math.floor(Date.now() / 1000) } }), { headers: { 'content-type': 'application/json' } });
+          }
+          return realFetch(input, init);
+        };
+        let err = null;
+        try {
+          await handleUpdate(env, {
+            update_id: Date.now(),
+            message: { message_id: Math.floor(Date.now() / 1000), date: Math.floor(Date.now() / 1000), chat: { id: as, type: 'private', first_name: 'تجربة' }, from: { id: as, first_name: 'محمد', is_bot: false }, text },
+          });
+        } catch (e) { err = String(e).slice(0, 200); }
+        globalThis.fetch = realFetch;
+        return new Response(JSON.stringify({ text, error: err, replies: out.filter((x) => x.method === 'sendMessage' || x.method === 'sendPhoto').map((x) => x.text) }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-29 · قراءة مفاتيح state ببادئة (تشخيص): ?st=wtok:
       if (url.searchParams.get('st')) {
         const prefix = String(url.searchParams.get('st')).slice(0, 40);

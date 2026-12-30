@@ -10,6 +10,14 @@ import { JOKES, RIDDLES, STREET, BAIT, OCCASION } from './humor-bank.js';
 import { reactTo } from './persona.js';
 import { replyTo as lexReply, needsSympathy, NEVER_SAY } from './egyptian-lexicon.js';
 
+// 2026-12-31 · محمد (شكوى الخاص): ممنوع نفس الرد مرتين ورا بعض، وممنوع «سيبني أفكر» يعلّق.
+const flat = (t) => String(t || '').replace(/[\s\u200f\u200e]+/g, ' ').replace(/[!.،,؟?…]+/g, '').trim();
+
+async function lastAssistantText(env, chatId, userId) {
+  const row = await first(env, 'SELECT text FROM ai_chat WHERE chat_id = ? AND user_id = ? AND role = ? ORDER BY id DESC LIMIT 1', [chatId, userId, 'assistant']).catch(() => null);
+  return String(row?.text || '');
+}
+
 const SYSTEM_PROMPT = `انت Cyborg (سايبورغ)، بوت جروب محمد على تيليجرام. بتتكلم مصري، دمك خفيف، وبتفهم أي كلام.
 
 مميزاتك الحقيقية — لو حد سألك بتعرف تعمل إيه، عدّد من دول بس:
@@ -38,6 +46,8 @@ const SYSTEM_PROMPT = `انت Cyborg (سايبورغ)، بوت جروب محمد
 الهزار مرة كل ٥ رسايل، وبس لما حد يهرج معاك — مش أسلوب افتراضي.
 
 متكثرش من «يا عم / يا سلام / يا نهار» كبداية رد — مرة كل ٥ ردود على الأكثر.
+
+**ممنوع التكرار (2026-12-31 · شكوى محمد):** لو حد سأل «كيف حالك» أو «شلونك» أو «إزيك»، رد في سطر قصير واحد بأسلوبك، ومتعيدش نفس الجملة اللي قلتها قبل كده في نفس المحادثة. متبدأش ردك بفقرة ترحيب جاهزة («أهلًا يا فلان، أنا زي الفل، إنت عامل إيه؟») — ده أسلوب سكريبت. اتكلم زي صاحبك: جملة أو اتنين، على قد السؤال.
 
 قاعدة واحدة: متألّفش حاجة عن نفسك ولا عن الأعضاء. غير كده اتكلم بحرية من اللي تعرفه.`;
 
@@ -1916,20 +1926,18 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   // سؤال عام ومتكرر (مش متابعة كلام)؟ نسمح بالكاش عشان نداءات المزوّدين تقل
   const generic = !refsBlock.resolved && String(question).trim().length >= 8;
   const work = Promise.race([askAi(env, { text: asked, context: fullContext, meta: REF_META, cache: generic }), deadline]);
-  const quick = await Promise.race([work, sleep(2500).then(() => null)]);
-  let placeholder = null;
-  if (quick === null) {
-    placeholder = await sendMessage(env, chatId, '🤔 سيبني أفكر...');
-  }
+  // 2026-12-31 · مفيش «سيبني أفكر» خلاص: مبنبعتش حاجة ونستنى الرد، ولو عدّى المهلة
+  // بنقول الحقيقة في سطر واحد بدل ما نسيب العضو معلّق.
   const res = await work;
-  if (placeholder?.result?.message_id) {
-    await deleteMessage(env, chatId, placeholder.result.message_id).catch(() => {});
-  }
 
   if (!res.ok) {
     // ٢٠٢٦-١٢-٢٨ · مفيش سكوت على سؤال موجّه: المهلة ليها رد، والفشل ليه رد.
     if (res.error === 'deadline') {
-      await replyTo(env, message, 'السؤال أخد وقت أطول من المسموح. ابعته تاني أو قصّره شوية — أو اكتب «القايمة».');
+      const prev = await lastAssistantText(env, chatId, user.id);
+      const line = flat(prev) === flat('مش قادر أرد على ده دلوقتي — جرّب تسألني بطريقة تانية.')
+        ? 'معلش، لسه مش قادر. جرّب سؤال أقصر أو أوضح.'
+        : 'مش قادر أرد على ده دلوقتي — جرّب تسألني بطريقة تانية.';
+      await replyTo(env, message, line);
       return res;
     }
     const brain = localBrain(question);
@@ -1940,6 +1948,24 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   const parsed = parseRefs(res.rawText || res.text);
   // ٢٠٢٦-١٢-٢٩ · لو الموديل رجّع سطر مراجع لوحده، الرد بيبقى فاضي وبيتبعت ولا حاجة — لازم رد بديل.
   res.text = capWords(String(parsed.text || '').trim() || fallbackLine());
+  // 2026-12-31 · ممنوع نفس الرد مرتين ورا بعض في نفس المحادثة: محاولة تانية بتحذير صريح،
+  // ولو رجع نفس الجملة بنغيّرها لرد محلي مختلف بدل ما نكررها.
+  const prevReply = await lastAssistantText(env, chatId, user.id);
+  if (prevReply && flat(res.text) === flat(prevReply)) {
+    const again = await askAi(env, {
+      text: `${asked}\n\n(ردك السابق على رسالة قريبة كان: «${prevReply}». ممنوع تكرره أو تعيد صياغته بكلماته — قول حاجة مختلفة تمامًا.)`,
+      context: fullContext,
+      meta: REF_META,
+      cache: false,
+    }).catch(() => ({ ok: false }));
+    const alt = again?.ok ? String(parseRefs(again.rawText || again.text || '').text || '').trim() : '';
+    if (alt && flat(alt) !== flat(prevReply)) {
+      res.text = capWords(alt);
+    } else {
+      const local = localBrain(question) || fallbackLine();
+      res.text = flat(local) === flat(prevReply) ? `${local}\n(وقولي لو لسه مش واضح — أوضح أكتر.)` : local;
+    }
+  }
   const learned = parsed.refs.length ? parsed.refs : deriveRef(question, res.text);
   if (learned.length) await saveRefs(env, chatId, user.id, learned, question).catch(() => {});
   await remember(env, chatId, user.id, 'assistant', res.text).catch(() => {});
