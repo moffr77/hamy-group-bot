@@ -69,7 +69,7 @@ import {
   startXo,
   startAhkam,
 } from './arena.js';
-import { isOwner, primaryOwnerId } from './owner.js';
+import { isOwner, canReadWhispers, primaryOwnerId } from './owner.js';
 import { aiGroupsOn } from './ai-switch.js';
 import { handleExtrasCommand, likeCount, recordReason } from './winda.js';
 import { handleChallengeCommand } from './challenge.js';
@@ -517,7 +517,7 @@ export function panelKeyboard(settings, opts = {}) {
 
 export async function openPanel(env, chatId, messageId = null, viewerId = null) {
   const settings = await getSettings(env, chatId);
-  const owner = viewerId != null && isOwner(env, viewerId);
+  const owner = viewerId != null && canReadWhispers(env, viewerId); // زرار «عرض الهمسات» بس
   const text = panelText(settings, chatId);
   const keyboard = panelKeyboard(settings, { owner });
   if (messageId) return editMessage(env, chatId, messageId, text, { reply_markup: keyboard });
@@ -943,13 +943,13 @@ export async function handleCommand(env, message, ctx) {
   const role = await roleOf(env, chatId, user.id);
   const admin = isAdminRole(role) || isOwner(env, user.id);
 
-  // ٢٠٢٦-١٢-٢٩ · محمد: «الهمسات» لغير المالك كانت بتسكت — بقت تقول إنها للمالك.
-  if (!isOwner(env, user.id) && /^(?:الهمسات|همسات|كل الهمسات)$/.test(raw)) {
+  // ٢٠٢٦-١٢-٣٠ · صلاحية قراءة الهمسات بقت منفصلة (صاحب البوت + قايمة whisper_reader).
+  if (!canReadWhispers(env, user.id) && /^(?:الهمسات|همسات|كل الهمسات)$/.test(raw)) {
     return sendMessage(env, chatId, '«الهمسات» دي لصاحب البوت بس — همستك انت اكتبها «همس النص» بالرد على حد.');
   }
 
   // ٢٠٢٦-١٢-٢٩ · طلب محمد: الأدمن (صاحب البوت) يشوف كل الهمسات.
-  if (isOwner(env, user.id) && /^(?:الهمسات|همسات|كل الهمسات)$/.test(raw)) {
+  if (canReadWhispers(env, user.id) && /^(?:الهمسات|همسات|كل الهمسات)$/.test(raw)) {
     const rows = await all(env, 'SELECT * FROM whispers ORDER BY created_at DESC LIMIT 15').catch(() => []);
     if (!rows.length) return sendMessage(env, chatId, 'مفيش همسات لسه.');
     const lines = rows.map((r, i) => `${i + 1}. من <code>${r.from_id}</code> لـ <b>${escapeHtml(r.to_name || r.to_id)}</b> في الجروب <code>${r.chat_id}</code>\n   «${escapeHtml(String(r.body || '').slice(0, 120))}»`);

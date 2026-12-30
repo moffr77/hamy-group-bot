@@ -61,10 +61,12 @@ export async function trimWhispers(env, chatId) {
   ).catch(() => null);
 }
 
-// 2026-12-29 · محمد: شاشة الهمسات لصاحب البوت بس (OWNER_ID) — مش لكل المشرفين.
+// 2026-12-29 · محمد: شاشة الهمسات لصاحب البوت بس — مش لكل المشرفين.
+// 2026-12-30 · بقى فيه صلاحية قراءة همسات منفصلة (whisper_reader) لآيديهات محددة،
+// من غير ما حد منهم يبقى أدمن.
 async function isAdminHere(env, chatId, userId) {
-  const { isOwner } = await import('./owner.js');
-  return isOwner(env, userId);
+  const { canReadWhispers } = await import('./owner.js');
+  return canReadWhispers(env, userId);
 }
 
 /** كل ضغطات wa:* — التحقق من المشرف هنا، مش في الزرار بس. */
