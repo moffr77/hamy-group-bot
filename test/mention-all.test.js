@@ -86,3 +86,26 @@ test('429: بيرجع خطوة، بيستنى retry_after، وبيكمّل من 
   const after = await drainTagQueue(env);
   assert.ok(after > 0, 'ماكملش بعد الاستناه');
 });
+
+// 2026-12-30 · القفل: يمسح كل حاجة ما عدا رسايل صاحب البوت بحسابه.
+test('القفل بيمسح رسايل المشرفين ووضع الإخفاء، ويسيب صاحب البوت بس', async () => {
+  const { makeEnv: mk, uniqueChat: uc } = await import('./fake.js');
+  const { registerGroup: reg, getSettings: gs, saveSettings: ss } = await import('../src/store.js');
+  const { handleUpdate: hu } = await import('../src/index.js');
+  const OWNER = 8368500979, ADMIN = 4242, ANON = 1087968824;
+  const box = mk({ owner: OWNER, admins: [ADMIN] });
+  const chat = uc();
+  await reg(box.env, chat, 'ج', OWNER);
+  const st = await gs(box.env, chat);
+  st.locked = true;
+  await ss(box.env, chat, st);
+  const send = async (uid, text) => {
+    const before = box.calls.length;
+    await hu(box.env, { update_id: Date.now() + uid, message: { message_id: Math.floor(Date.now() / 1000), date: 1, chat: { id: chat, type: 'supergroup', title: 'ج' }, from: { id: uid, first_name: 'u' + uid }, text } });
+    return box.calls.slice(before).filter((c) => c.method === 'deleteMessage').length;
+  };
+  assert.equal(await send(555, 'عضو عادي'), 1, 'رسالة العضو ماتمسحتش');
+  assert.equal(await send(ADMIN, 'كلام مشرف'), 1, 'رسالة المشرف ماتمسحتش');
+  assert.equal(await send(ANON, 'كلام بوضع الاخفاء'), 1, 'رسالة وضع الإخفاء ماتمسحتش');
+  assert.equal(await send(OWNER, 'كلام محمد'), 0, 'رسالة صاحب البوت اتمسحت');
+});

@@ -484,7 +484,9 @@ async function handleUpdateInner(env, update, ctx = null) {
     return { ok: true };
   }
 
-  if (settings.locked && message.message_id && !(await isChatAdmin(env, chatId, user?.id))) {
+  // 2026-12-30 · محمد: في الجروب المقفول يمسح كل حاجة — الأعضاء والمشرفين ورسايل
+  // وضع الإخفاء (بتروح من GroupAnonymousBot) — واللي يفضل بس رسايله هو بحسابه.
+  if (settings.locked && message.message_id && !isOwner(env, user?.id)) {
     await deleteMessage(env, chatId, message.message_id);
     // عدّاد بسيط: كام رسالة اتمسحت في وضع القفل.
     run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = CAST(state.value AS INTEGER) + 1, updated_at = excluded.updated_at', [

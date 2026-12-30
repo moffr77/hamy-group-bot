@@ -1322,7 +1322,11 @@ export async function handleCommand(env, message, ctx) {
         await sendMessage(env, primaryOwnerId(env), `⚠️ الدردشة اتقفلت في الجروب ${chatId}، بس أنا مش أدمن أو مش عندي «حذف الرسايل» — فمش هقدر أمسح رسايل غير الأدمن.`).catch(() => {});
       }
       await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = ?, updated_at = excluded.updated_at', [`lockdel:${chatId}`, '0', new Date().toISOString(), '0']).catch(() => {});
-      return sendMessage(env, chatId, '🔒 الدردشة مقفولة — الرسايل بتتمسح. الأدمن بس اللي بيكتب.');
+      // 2026-12-30 · محمد: «يمسح كل حاجة» — رسايل البوت نفسه كمان. بنمسحها مرة واحدة
+      // وقت القفل (مش مع كل رسالة، عشان مايدورش في لوب بيمسح رسايله الجديدة).
+      const { deleteBotMessages: sweepBotMsgs } = await import('./botlog.js');
+      const swept = await sweepBotMsgs(env, chatId).catch(() => ({ deleted: 0 }));
+      return sendMessage(env, chatId, `🔒 الدردشة مقفولة — الرسايل بتتمسح (مسحت ${ar(swept?.deleted || 0)} من رسايلي القديمة). رسايل صاحب البوت بس هي اللي بتفضل.`);
     }
     const snap = settings.locked_perms || null;
     settings.locked = false;
