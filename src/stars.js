@@ -304,12 +304,18 @@ export async function startDrop(env, chatId, { cardId = null, now = Date.now(), 
   // بنجرّب كروت تانية بدل ما ننزّل كارت من غير صورة.
   let photo = await wikiPhoto(env, card.name).catch(() => null);
   let chosen = card;
-  for (let i = 0; i < 3 && !photo; i += 1) {
+  // 2026-12-30 · صورة ناقصة مش لازم تمنع الكارت: بندور على نجم تاني عنده صورة،
+  // ولو مفيش، الكارت بينزل نص من غير صورة — الجروب مبيتسابش من غير كارت.
+  for (let i = 0; i < 5 && !photo; i += 1) {
     chosen = pickCard(rng);
     photo = await wikiPhoto(env, chosen.name).catch(() => null);
   }
-  if (!photo) return null;
-  const sent = await sendPhoto(env, chatId, photo, dropText(chosen, 0), DROP_KEYBOARD).catch(() => null);
+  let sent = null;
+  if (photo) {
+    sent = await sendPhoto(env, chatId, photo, dropText(chosen, 0), DROP_KEYBOARD).catch(() => null);
+  } else {
+    sent = await sendMessage(env, chatId, dropText(chosen, 0), { reply_markup: DROP_KEYBOARD }).catch(() => null);
+  }
   if (!sent?.ok) return null;
   const messageId = sent?.result?.message_id ?? null;
   const dropId = `d${now.toString(36)}${Math.floor(rng() * 1e6).toString(36)}`;
