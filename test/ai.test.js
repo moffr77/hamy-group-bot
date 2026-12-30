@@ -296,7 +296,7 @@ test('بنك الهزار: نكت وألغاز وردود مواقف و«قول 
   const { localBrain } = await import('../src/ai.js');
   assert.ok(bank.JOKES.length >= 95, `نكت ${bank.JOKES.length}`);
   assert.ok(bank.RIDDLES.length >= 50, `ألغاز ${bank.RIDDLES.length}`);
-  assert.ok(bank.STREET.length >= 14 && bank.BAIT.length >= 30 && bank.OCCASION.length >= 7);
+  assert.ok(bank.STREET.length >= 11 && bank.BAIT.length >= 30 && bank.OCCASION.length >= 7); // ٣ تحيات اتشالت: بتروح للموديل
   // كل نكتة/لغز ميتكررش
   assert.equal(new Set(bank.JOKES).size, bank.JOKES.length, 'فيه نكتة مكررة');
   assert.equal(new Set(bank.RIDDLES.map((r) => r[0])).size, bank.RIDDLES.length, 'فيه لغز مكرر');
@@ -310,5 +310,5 @@ test('بنك الهزار: نكت وألغاز وردود مواقف و«قول 
   assert.ok(bank.RIDDLES.some(([q]) => got.includes(q)), `«${got}» مش لغز من البنك`);
   assert.ok(localBrain('جمعة مباركة'));
   assert.ok(localBrain('عيد سعيد'));
-  assert.ok(localBrain('صباح الخير'));
+  assert.equal(localBrain('صباح الخير'), null, 'التحية بتروح للموديل');
 });

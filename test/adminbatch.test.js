@@ -56,11 +56,11 @@ test('الصلاة على النبي: رد ثابت على الصيغ المعر
   assert.doesNotMatch(said(calls, b2), /وسلِّم على نبينا محمد/);
 });
 
-test('التحية في الخاص لسه بترد', async () => {
+test('2026-12-31 · التحية في الخاص بتروح للموديل — مفيش رد جاهز', async () => {
   const { env, calls } = await setup();
   const b = calls.length;
   await handlePrivate(env, { chat: { id: MEMBER, type: 'private' }, from: { id: MEMBER, first_name: 'u' }, text: 'السلام عليكم' });
-  assert.match(said(calls, b), /وعليكم السلام/);
+  assert.doesNotMatch(said(calls, b), /وعليكم السلام/, 'لسه فيه رد جاهز للتحية');
 });
 
 test('كلام عادي مش تحية مش بياخد رد السلام', async () => {
@@ -73,12 +73,12 @@ test('كلام عادي مش تحية مش بياخد رد السلام', async 
   assert.doesNotMatch(said(calls, b2), /وعليكم السلام/, '«عليكم السلام» مش تحية تتبادل');
 });
 
-test('«السلام عليكم» في الخاص بيرد برضه — وعلامة الترقيم مش بتكسرها', async () => {
+test('2026-12-31 · مفيش رد سلام جاهز في الخاص (بيروح للموديل)', async () => {
   for (const hello of ['السلام عليكم', 'السلام عليكم؟', 'السلام عليكم!']) {
     const { env, calls } = makeEnv({ owner: OWNER });
     const U = { id: OWNER, first_name: 'محمد' };
     await handlePrivate(env, { chat: { id: OWNER, type: 'private' }, from: U, text: hello });
-    assert.match(said(calls, 0), /وعليكم السلام ورحمة الله وبركاته/, `«${hello}» في الخاص`);
+    assert.doesNotMatch(said(calls, 0), /وعليكم السلام ورحمة الله وبركاته/, `«${hello}» في الخاص`);
   }
 });
 

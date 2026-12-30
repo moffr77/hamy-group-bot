@@ -2922,9 +2922,7 @@ export async function handlePrivate(env, message) {
   const userId = user.id;
   // علامة الترقيم في الآخر («السلام عليكم؟») مش بتكسر التحية في الخاص.
   const dmRaw = normalise(messageText(message)).replace(/[!؟?.,،؛;:…]+$/, '').trim();
-  if (SALAM_RE.test(dmRaw)) {
-    return sendMessage(env, userId, SALAM_REPLY);
-  }
+  // 2026-12-31 · قرار main: التحية بتروح للموديل زي أي رسالة. مفيش سطر جاهز يرد بدله.
   if (await islamicCommand(env, userId, normalise(messageText(message)))) return { ok: true };
   if (await voiceSwitch(env, userId, normalise(messageText(message)))) return { ok: true };
   if (await readAloud(env, message)) return { ok: true };

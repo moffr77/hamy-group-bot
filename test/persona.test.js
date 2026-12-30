@@ -3,11 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { reactTo } from '../src/persona.js';
 
-test('تحية: بيرد بترحيب مصري مش باعتذار', () => {
+test('2026-12-31 · التحية مابقتش بتترد جاهز — بتروح للموديل', () => {
   for (const t of ['صباح الخير يا شباب', 'ازيك يا بوت عامل ايه', 'السلام عليكم', 'هاي']) {
-    const out = reactTo(t);
-    assert.ok(out && out.length > 5, `«${t}» لازم يترد عليها`);
-    assert.ok(!/معلش|عذرًا|اعتذر/.test(out), 'مفيش اعتذار في التحية');
+    assert.equal(reactTo(t), null, `«${t}» لسه بتترد محليًا`);
   }
 });
 

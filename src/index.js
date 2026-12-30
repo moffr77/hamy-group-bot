@@ -405,6 +405,19 @@ async function handleUpdateInner(env, update, ctx = null) {
   if (!message) return { ok: true };
 
   // الخاص: صراحة مستنية، أو قايمة الأزرار
+  // 2026-12-31 · قرار main: «انت مين؟» و«مين عملك؟» بيتردوا محليًا في أي شات —
+  // الهوية ميتعلّقش بالموديل. الاسم في الخاص بس، وفي الجروبات «صاحب البوت».
+  {
+    const ident = String(message.text || '').trim();
+    if (ident && !message.from?.is_bot) {
+      const { isIdentityQuestion, identityLine } = await import('./ai.js');
+      if (isIdentityQuestion(ident)) {
+        await sendMessage(env, message.chat.id, identityLine(message.chat.type === 'private'));
+        return { ok: true };
+      }
+    }
+  }
+
   if (message.chat.type === 'private') {
     if (!message.from?.is_bot) {
       // 2026-12-29 · محمد: الهمسة لازم تكمل في الخاص حتى لو العضو مش مشترك في القناة.

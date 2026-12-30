@@ -11,7 +11,44 @@ import { reactTo } from './persona.js';
 import { replyTo as lexReply, needsSympathy, NEVER_SAY } from './egyptian-lexicon.js';
 
 // 2026-12-31 · محمد (شكوى الخاص): ممنوع نفس الرد مرتين ورا بعض، وممنوع «سيبني أفكر» يعلّق.
-const flat = (t) => String(t || '').replace(/[\s\u200f\u200e]+/g, ' ').replace(/[!.،,؟?…]+/g, '').trim();
+// flat = مقارنة «متطابقة» بعد شيل الترقيم والإيموجي (قرار main: التشابه القريب كمان).
+const flat = (t) => String(t || '')
+  .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u200f\u200e]/gu, '')
+  .replace(/[.،,؟?!…:;"'«»\-–—()]/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim();
+
+// عدّاد: كام مرة اشتغل حارس التكرار (إجمالي + لكل شات) — عشان نقدر نقول للناس رقم.
+// 2026-12-31 · قرار main: كل رسالة خاصة بتتسجل مين رد عليها — موديل / هوية / بديل.
+export async function noteAiPath(env, chatId, path) {
+  const now = new Date().toISOString();
+  await run(env, "INSERT INTO state (key, value, updated_at) VALUES (?, '1', ?) ON CONFLICT(key) DO UPDATE SET value = CAST(state.value AS INTEGER) + 1, updated_at = excluded.updated_at", [`aipath:${path}`, now]).catch(() => null);
+  await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [`aipath:last:${chatId}`, JSON.stringify({ path, at: now }), now]).catch(() => null);
+}
+
+async function noteRepeatGuard(env, chatId) {
+  const now = new Date().toISOString();
+  await run(env, "INSERT INTO state (key, value, updated_at) VALUES (?, '1', ?) ON CONFLICT(key) DO UPDATE SET value = CAST(state.value AS INTEGER) + 1, updated_at = excluded.updated_at", [`repeatguard:${chatId}`, now]).catch(() => null);
+  await run(env, "INSERT INTO state (key, value, updated_at) VALUES (?, '1', ?) ON CONFLICT(key) DO UPDATE SET value = CAST(state.value AS INTEGER) + 1, updated_at = excluded.updated_at", ['repeatguard:total', now]).catch(() => null);
+}
+
+/** سطر الهوية — الاسم في الخاص بس. قرار محمد 31 ديسمبر: في الجروبات «صاحب البوت» من غير اسم. */
+export function identityLine(isPrivate) {
+  return isPrivate
+    ? 'أنا Cyborg — بوت على تيليجرام، اتعمل بواسطة محمد. بشتغل على Cloudflare Workers وبيرد بالذكاء الاصطناعي، وعندي أوامر وألعاب وإدارة جروبات.'
+    : 'أنا Cyborg — بوت على تيليجرام بيرد بالذكاء الاصطناعي، وعنده أوامر وألعاب وإدارة جروبات. اتعمل بواسطة صاحب البوت.';
+}
+
+const IDENTITY_RE = /^(انت مين|مين انت|مين حضرتك|who are you|مين عملك|مين اللي عملك|مين اللي عاملك|مين اللي سواك|مين اللي عملتك|مين مبرمجك|مين اللي برمجك|مين المطور|مين صاحب البوت|مين اللي عامله|مين اللي عمل البوت)$/;
+
+export function isIdentityQuestion(text) {
+  return IDENTITY_RE.test(flat(String(text || '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/[ةه]/g, 'ه')
+    .replace(/[ىي]/g, 'ي')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')));
+}
 
 async function lastAssistantText(env, chatId, userId) {
   const row = await first(env, 'SELECT text FROM ai_chat WHERE chat_id = ? AND user_id = ? AND role = ? ORDER BY id DESC LIMIT 1', [chatId, userId, 'assistant']).catch(() => null);
@@ -1224,11 +1261,7 @@ const HUMOR = [
   { words: ['انت ذكي'], replies: ['أنا أذكى من اللي بيسألني 😂', 'أه، بس متقولش لحد 😎'] },
   { words: ['قولي حاجة', 'قول حاجة'], replies: ['حاجة 😂', 'حاجة تانية 😂'] },
   { words: ['ادعيلي'], replies: ['ربنا يوفقك ويفتحها في وشك 🤲', 'يا رب ييسرلك أمرك 🤲'] },
-  { words: ['عامل ايه', 'اخبارك', 'ازيك'], replies: ['تمام والحمد لله، وانت؟ 😄', 'كويس، إنت أخبارك؟ 😄'] },
-  { words: ['صباح الخير'], replies: ['صباح الفل والياسمين ☀️', 'صباح السكر ☀️'] },
-  { words: ['تصبح على خير'], replies: ['وانت من أهله 🌙', 'تصبح على خير يا صاحبي 🌙'] },
   { words: ['شكرا', 'متشكر', 'تسلم'], replies: ['العفو يا صاحبي 😎', 'على إيه، تحت أمرك 😎'] },
-  { words: ['سلام', 'السلام عليكم', 'هاي', 'هلا'], replies: ['وعليكم السلام، أهلاً بيك 😄', 'أهلاً يا صاحبي، نورت 😎'] },
 ];
 
 // هزار «قول X» — البايت المشهور
@@ -1828,6 +1861,15 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
 
   // إجابة مضمونة محليًا (حساب/وقت/تاريخ) — من غير أي نداء
   const sure = refsBlock.resolved ? '' : localAnswer(question);
+  // 2026-12-31 · قرار main: «انت مين؟» و«مين عملك؟» ميتعلّقوش بالموديل أبدًا.
+  if (isIdentityQuestion(question)) {
+    const line = identityLine(message.chat?.type === 'private');
+    await replyTo(env, message, line);
+    await remember(env, chatId, user.id, 'user', question).catch(() => {});
+    await remember(env, chatId, user.id, 'assistant', line).catch(() => {});
+    return { ok: true, text: line, provider: 'local' };
+  }
+
   if (sure) {
     await replyTo(env, message, sure);
     await remember(env, chatId, user.id, 'user', question).catch(() => {});
@@ -1914,20 +1956,27 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
     // ٢٠٢٦-١٢-٢٨ · مفيش سكوت على سؤال موجّه: المهلة ليها رد، والفشل ليه رد.
     if (res.error === 'deadline') {
       const prev = await lastAssistantText(env, chatId, user.id);
-      const line = flat(prev) === flat('مش قادر أرد على ده دلوقتي — جرّب تسألني بطريقة تانية.')
-        ? 'معلش، لسه مش قادر. جرّب سؤال أقصر أو أوضح.'
-        : 'مش قادر أرد على ده دلوقتي — جرّب تسألني بطريقة تانية.';
+      const pool = [
+        'مش قادر أرد على ده دلوقتي — جرّب تسألني بطريقة تانية.',
+        'معلش، لسه مش قادر. جرّب سؤال أقصر أو أوضح.',
+        'الرد اتأخر عليّا المرة دي. ابعت تاني وأنا هحاول.',
+      ];
+      const line = pool.find((x) => flat(x) !== flat(prev)) || pool[0];
+      await noteAiPath(env, chatId, 'fallback');
       await replyTo(env, message, line);
       return res;
     }
     const brain = localBrain(question);
+    await noteAiPath(env, chatId, 'fallback');
     await replyTo(env, message, brain || fallbackLine());
     return res;
   }
   // سطر المراجع بيتشال قبل الإرسال، والكيانات بتتحفظ لبقية المحادثة
   const parsed = parseRefs(res.rawText || res.text);
   // ٢٠٢٦-١٢-٢٩ · لو الموديل رجّع سطر مراجع لوحده، الرد بيبقى فاضي وبيتبعت ولا حاجة — لازم رد بديل.
-  res.text = capWords(String(parsed.text || '').trim() || fallbackLine());
+  // 2026-12-31 · قرار main: ممنوع قطع الرد في نص الجملة. الرد بيتبعت كامل،
+  // والطويل بيتقسّم على رسالتين عند نهاية جملة (splitReply تحت).
+  res.text = String(parsed.text || '').trim() || fallbackLine();
   // 2026-12-31 · ممنوع نفس الرد مرتين ورا بعض في نفس المحادثة: محاولة تانية بتحذير صريح،
   // ولو رجع نفس الجملة بنغيّرها لرد محلي مختلف بدل ما نكررها.
   const prevReply = await lastAssistantText(env, chatId, user.id);
@@ -1940,11 +1989,12 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
     }).catch(() => ({ ok: false }));
     const alt = again?.ok ? String(parseRefs(again.rawText || again.text || '').text || '').trim() : '';
     if (alt && flat(alt) !== flat(prevReply)) {
-      res.text = capWords(alt);
+      res.text = alt;
     } else {
       const local = localBrain(question) || fallbackLine();
       res.text = flat(local) === flat(prevReply) ? `${local}\n(وقولي لو لسه مش واضح — أوضح أكتر.)` : local;
     }
+    await noteRepeatGuard(env, chatId);
   }
   const learned = parsed.refs.length ? parsed.refs : deriveRef(question, res.text);
   if (learned.length) await saveRefs(env, chatId, user.id, learned, question).catch(() => {});
@@ -1969,6 +2019,7 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
     const said = await sendVoiceText(env, chatId, res.text.slice(0, 280)).catch(() => false);
     if (said) return res;
   }
+  await noteAiPath(env, chatId, 'model');
   const parts = splitReply(res.text);
   await replyTo(env, message, parts[0]);
   for (const extra of parts.slice(1)) {
@@ -2070,6 +2121,16 @@ export async function handleAiGroup(env, message, { state = null } = {}) {
 export async function handleAiDm(env, message) {
   // 2026-12-29 · نفس القاعدة في الخاص: الاسم من الداتابيز مش من الموديل.
   if (await nameAnswer(env, message, String(messageText(message) || ''))) return true;
+  // 2026-12-31 · الهوية محلية قبل أي شرط — حتى لو مفيش مزوّد ذكاء شغال.
+  const idText = String(messageText(message) || '').trim();
+  if (isIdentityQuestion(idText)) {
+    const line = identityLine(message.chat?.type === 'private');
+    await noteAiPath(env, message.chat.id, 'identity');
+    await sendMessage(env, message.chat.id, line);
+    await remember(env, message.chat.id, message.from.id, 'user', idText).catch(() => {});
+    await remember(env, message.chat.id, message.from.id, 'assistant', line).catch(() => {});
+    return true;
+  }
   if (!aiReady(env)) return false;
   if (message.photo?.length) {
     await answerPhoto(env, message, String(message.caption || '').trim() || null);
@@ -2078,9 +2139,28 @@ export async function handleAiDm(env, message) {
   const text = String(messageText(message) || '').trim();
   if (!text || text.startsWith('/')) return false;
   if (text.length < 2) return false;
+  if (isIdentityQuestion(text)) {
+    const line = identityLine(message.chat?.type === 'private');
+    await noteAiPath(env, message.chat.id, 'identity');
+    await sendMessage(env, message.chat.id, line);
+    await remember(env, message.chat.id, message.from.id, 'user', text).catch(() => {});
+    await remember(env, message.chat.id, message.from.id, 'assistant', line).catch(() => {});
+    return true;
+  }
   const social = reactTo(text);
   if (social) {
-    await sendMessage(env, message.chat.id, social);
+    // 2026-12-31 · قرار main: الرد الجاهز ميتكررش — لو مطابق لآخر رد، بنختار غيره.
+    const last = await lastAssistantText(env, message.chat.id, message.from.id);
+    let out = social;
+    if (last && flat(out) === flat(last)) {
+      const pool = REACTIONS.flatMap((r) => r.replies).filter((x) => flat(x) !== flat(last));
+      out = pool[Math.floor(Math.random() * pool.length)] || out;
+      await noteRepeatGuard(env, message.chat.id);
+    }
+    await noteAiPath(env, message.chat.id, 'fallback');
+    await sendMessage(env, message.chat.id, out);
+    await remember(env, message.chat.id, message.from.id, 'user', text).catch(() => {});
+    await remember(env, message.chat.id, message.from.id, 'assistant', out).catch(() => {});
     return true;
   }
   const context = message.reply_to_message?.from?.is_bot ? String(message.reply_to_message.text || '').slice(0, 600) : '';
@@ -2105,7 +2185,6 @@ const REACTIONS = [
   { test: /^(احا|احه|اها|اوبا|يا نهار|يا ساتر|لا حول|بجد|بجد\؟|عادي|خخخ+|ههه+|ههههه+|😂+|🤣+)$/,
     replies: ['احا إيه يا عم 😄 خير؟', 'ههههه، إيه الضحكة دي؟', 'يا نهار، إيه اللي حصل؟ 😂', 'خير يا صاحبي، فيه حاجة؟'] },
   { test: /^(تمام|اوك|أوك|ماشي|حلو|طيب)$/, replies: ['تمام يا صاحبي.', 'ماشي، لو محتاج حاجة أنا هنا.'] },
-  { test: /^(سلام|السلام عليكم|هاي|هلا)$/, replies: ['وعليكم السلام، أهلاً بيك.', 'أهلاً يا صاحبي، نورت.'] },
   { test: /^(شكرا|شكرًا|متشكر|تسلم)$/, replies: ['العفو يا صاحبي.', 'على إيه، تحت أمرك.'] },
 ];
 
@@ -2117,6 +2196,7 @@ export async function handleReaction(env, message) {
   const hit = REACTIONS.find((r) => r.test.test(text));
   if (!hit) return false;
   const reply = hit.replies[Math.floor(Math.random() * hit.replies.length)];
+  await noteAiPath(env, message.chat.id, 'fallback');
   const chatId = message.chat.id;
   const extra = message.chat.type !== 'private' && message.message_id
     ? { reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true } }

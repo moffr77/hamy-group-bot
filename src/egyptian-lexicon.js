@@ -248,7 +248,7 @@ export function moodOf(text) {
 export function replyTo(text, roll = Math.random(), ctx = '') {
   if (needsSympathy(text)) return pickFrom(SYMPATHY);
   const { type } = detectIntent(text);
-  if (type === 'greeting') return pickFrom(HUMOR.greet);
+  // 2026-12-31 · قرار main: التحية بتروح للموديل، مفيش سطر جاهز يرد بدله.
   if (type === 'laughter') return pickFrom(HUMOR.laugh);
   const mood = moodOf(text);
   // سؤال جد من غير كلمة من المعجم: سيب الرد للذكاء الصناعي بدل جملة ملهاش معنى.
