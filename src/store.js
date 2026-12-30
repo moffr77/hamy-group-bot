@@ -270,10 +270,18 @@ export async function markSeen(env, key) {
 /** بينضّف مفاتيح الحالة القصيرة العمر من الكرون. مفاتيح اللوحة (panel:) مش بتتمسح. */
 export async function cleanupState(env, days = 2) {
   const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
-  return run(
+  await run(
     env,
     "DELETE FROM state WHERE updated_at < ? AND (key LIKE 'react:%' OR key LIKE 'once:%' OR key LIKE 'gate:%')",
     [cutoff],
+  ).catch(() => {});
+  // أصوات «كت» كانت بتتراكم للأبد: سطر لكل سؤال اتلعب في كل جروب. سبعة أيام كفاية،
+  // وبعدها لو حد صوّت على سؤال قديم بيتفتح له سطر جديد عادي.
+  const katCutoff = new Date(Date.now() - Math.max(days, 7) * 24 * 60 * 60 * 1000).toISOString();
+  return run(
+    env,
+    "DELETE FROM state WHERE updated_at < ? AND (key LIKE 'katv:%' OR key LIKE 'katm:%')",
+    [katCutoff],
   );
 }
 

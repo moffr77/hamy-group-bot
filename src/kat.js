@@ -2,8 +2,8 @@
 // 2026-12-30 · طلب محمد: «اقول كت يجيب اسئلة زي دي». مفيش أي نداء موديل هنا:
 // السؤال بيتجاب من البنك بالذاكرة، فالأمر ده من أسرع أوامر البوت.
 import { KAT } from './kat-data.js';
-import { answerCallback, sendMessage } from './tg.js';
-import { first, run } from './store.js';
+import { answerCallback, editMessage, sendMessage } from './tg.js';
+import { all, run } from './store.js';
 import { ar } from './voice.js';
 
 const LETTERS = ['أ', 'ب', 'ج', 'د'];
@@ -16,7 +16,7 @@ const itemAt = (id) => (Number.isInteger(id) && id >= 0 && id < KAT.length ? KAT
 
 /** السؤال + أربع اختيارات كأزرار. */
 export async function startKat(env, chatId, id = null) {
-  const idx = id === null ? KAT.indexOf(pickItem()) : id;
+  const idx = id === null ? Math.floor(Math.random() * KAT.length) : id;
   const item = itemAt(idx);
   if (!item) return sendMessage(env, chatId, 'مفيش سؤال دلوقتي — جرّب «كت» تاني.');
   const [q, options] = item;
@@ -38,7 +38,11 @@ export async function katCallback(env, cb, id, choice) {
   }
   const [q, options] = item;
   const key = `katv:${chatId}:${id}`;
-  const row = await first(env, 'SELECT value FROM state WHERE key = ?', [key]).catch(() => null);
+  const midKey = `katm:${chatId}:${id}`;
+  // سطرين في استعلام واحد: الأصوات + آيدي رسالة النتيجة اللي بنعدّلها.
+  const rows = await all(env, 'SELECT key, value FROM state WHERE key IN (?, ?)', [key, midKey]).catch(() => []);
+  const row = (rows || []).find((r) => r.key === key) || null;
+  const mid = Number((rows || []).find((r) => r.key === midKey)?.value) || null;
   let votes = { 0: [], 1: [], 2: [], 3: [] };
   try { if (row?.value) votes = { ...votes, ...JSON.parse(row.value) }; } catch { votes = { 0: [], 1: [], 2: [], 3: [] }; }
   for (const k of [0, 1, 2, 3]) if (!Array.isArray(votes[k])) votes[k] = [];
@@ -52,12 +56,25 @@ export async function katCallback(env, cb, id, choice) {
   const pct = (k) => (total ? Math.round((votes[k].length / total) * 100) : 0);
   const lines = options.map((opt, i) => `${i === idx ? '✅' : '▫️'} ${LETTERS[i]}) ${opt} — <b>${ar(pct(i))}٪</b>`);
   await answerCallback(env, cb.id, `اخترت: ${options[idx]}`);
-  return sendMessage(
-    env,
-    chatId,
-    `💬 <b>كت</b>\n\n${q}\n\n${lines.join('\n')}\n<i>${ar(total)} صوت</i>`,
-    { reply_markup: { inline_keyboard: [[{ text: '🔁 سؤال تاني', callback_data: 'kat:next:0' }]] } },
-  );
+  const text = `💬 <b>كت</b>\n\n${q}\n\n${lines.join('\n')}\n<i>${ar(total)} صوت</i>`;
+  const markup = { reply_markup: { inline_keyboard: [[{ text: '🔁 سؤال تاني', callback_data: 'kat:next:0' }]] } };
+  // 2026-12-30 · كان كل صوت بيبعت رسالة جديدة، فسؤال واحد عليه ١٠ مصوّتين = ١٠ رسايل
+  // في الجروب. بقى فيه رسالة نتيجة واحدة بتتعدّل مع كل صوت جديد (وبنسقط لبعت
+  // جديد لو التعديل فشل — الرسايل القديمة أوي أو اللي اتمسحت).
+  if (mid) {
+    const edited = await editMessage(env, chatId, mid, text, markup).catch(() => null);
+    if (edited?.ok) return edited;
+  }
+  const sentMsg = await sendMessage(env, chatId, text, markup);
+  const newMid = sentMsg?.result?.message_id;
+  if (newMid) {
+    await run(
+      env,
+      'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+      [midKey, String(newMid), new Date().toISOString()],
+    ).catch(() => {});
+  }
+  return sentMsg;
 }
 
 export async function katNext(env, cb) {

@@ -56,10 +56,25 @@ test('كت: صوت كل عضو واحد، وتغيير الاختيار بيمس
   await handleUpdate(env, cb(chat, P2, `kat:${qid}:0`));
   await handleUpdate(env, cb(chat, P3, `kat:${qid}:0`));
   await handleUpdate(env, cb(chat, P2, `kat:${qid}:1`));
-  const tally = sent(calls, 'sendMessage').filter((c) => textOf(c).includes('صوت')).pop();
-  assert.ok(tally, 'مفيش نتيجة تصويت');
+  // 2026-12-30 · النتيجة بقت رسالة واحدة بتتعدّل، مش رسالة لكل صوت.
+  const tally = sent(calls, 'editMessageText').filter((c) => textOf(c).includes('صوت')).pop();
+  assert.ok(tally, 'مفيش تعديل على رسالة التصويت');
   const body = textOf(tally);
   assert.match(body, /٢ صوت|2 صوت/, 'الصوتين محسوبين مرة واحدة لكل عضو: ' + body);
+});
+
+test('كت: عشرة أصوات = رسالة نتيجة واحدة، والباقي تعديل عليها', async () => {
+  const { env, chat, calls } = await fresh();
+  await handleUpdate(env, msg(chat, P2, 'كت'));
+  const first = sent(calls, 'sendMessage').filter((c) => textOf(c).includes('كت')).pop();
+  const qid = first.body.reply_markup.inline_keyboard[0][0].callback_data.split(':')[1];
+  const before = sent(calls, 'sendMessage').length;
+  for (let i = 0; i < 10; i++) await handleUpdate(env, cb(chat, 7000 + i, `kat:${qid}:${i % 4}`));
+  const newMsgs = sent(calls, 'sendMessage').slice(before).filter((c) => textOf(c).includes('صوت'));
+  assert.equal(newMsgs.length, 1, `النتيجة اتبعتت ${newMsgs.length} مرة بدل مرة واحدة`);
+  const edits = sent(calls, 'editMessageText').filter((c) => textOf(c).includes('صوت'));
+  assert.equal(edits.length, 9, `عدد التعديلات ${edits.length} بدل ٩`);
+  assert.match(textOf(edits[edits.length - 1]), /١٠ صوت|10 صوت/, 'العدد النهائي مش ١٠');
 });
 
 test('كت في الخاص: الاختيارات نص عادي من غير أزرار', async () => {
