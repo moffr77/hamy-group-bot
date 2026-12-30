@@ -162,7 +162,7 @@ test('زرار «📜 الهمسات» في الجروب: بيتبعت مرة و
 test('قايمة قراء الهمسات: يوسف وميسي، ومش أدمن', async () => {
   const { WHISPER_READER_IDS, canReadWhispers, isOwner } = await import('../src/owner.js');
   const { env } = makeEnv({ owner: OWNER });
-  assert.deepEqual([...WHISPER_READER_IDS].sort((a, b) => a - b), [8320831051, 8941035879]);
+  assert.deepEqual([...WHISPER_READER_IDS].sort((a, b) => a - b), [8320831051, 8782108716, 8941035879]);
   for (const id of WHISPER_READER_IDS) {
     assert.equal(canReadWhispers(env, id), true, 'مش قارئ همسات: ' + id);
     assert.equal(isOwner(env, id), false, 'بقى صاحب البوت: ' + id);
