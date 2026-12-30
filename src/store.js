@@ -603,6 +603,15 @@ export async function prefetchMessage(env, { chatId, userId, keys = [] } = {}) {
   });
 }
 
+/** نداء batch لاستعلامات مستقلة — بيتحسب في عدّاد D1 زي أي استعلام. */
+export async function batchRows(env, stmts) {
+  const t = Date.now();
+  const out = await env.DB.batch(stmts).catch(() => null);
+  dbTrace(env, Date.now() - t, `batch(${stmts.length})`);
+  dbHealth.ops += 1;
+  return out;
+}
+
 /** صفوف اتجابت في دفعة الرسالة (undefined = مش متجابين ⇒ اسأل عادي). */
 export function prefetchedRows(env, name) {
   const map = reqMap(env);

@@ -1,7 +1,7 @@
 // ملوك الكلام: أكتر اتنين اتكلموا بعد ٨ بالليل — بشرط إن الجروب كان فيه حركة
 // حقيقية (١٥٠ رسالة من ٨ أعضاء على الأقل)، وكارت بطل في الخاص لكل واحد فيهم.
 import { sendMessage } from './tg.js';
-import { all, first, run, getSettings } from './store.js';
+import { all, first, run, getSettings, batchRows } from './store.js';
 import { escapeHtml, memberCount, mention, messageCount } from './text.js';
 import { ar } from './voice.js';
 import { RULE } from './theme.js';
@@ -53,10 +53,10 @@ export function cairoDay(now = new Date()) {
 export async function kingsFor(env, chatId, since) {
   // 2026-12-30 · الاستعلامين مستقلين — نداء batch واحد بدل رحلتين (~٤٠ms على أتقل أمر).
   const [rows, total] = await (async () => {
-    const out = await env.DB.batch([
+    const out = await batchRows(env, [
       env.DB.prepare('SELECT user_id, COUNT(*) AS n FROM msg_log WHERE chat_id = ? AND at >= ? AND user_id IS NOT NULL GROUP BY user_id ORDER BY n DESC, user_id ASC LIMIT 5').bind(String(chatId), since),
       env.DB.prepare('SELECT COUNT(*) AS n, COUNT(DISTINCT user_id) AS m FROM msg_log WHERE chat_id = ? AND at >= ? AND user_id IS NOT NULL').bind(String(chatId), since),
-    ]).catch(() => null);
+    ]);
     if (!out) return [await q(env, 'SELECT user_id, COUNT(*) AS n FROM msg_log WHERE chat_id = ? AND at >= ? AND user_id IS NOT NULL GROUP BY user_id ORDER BY n DESC, user_id ASC LIMIT 5', [String(chatId), since]), await one(env, 'SELECT COUNT(*) AS n, COUNT(DISTINCT user_id) AS m FROM msg_log WHERE chat_id = ? AND at >= ? AND user_id IS NOT NULL', [String(chatId), since])];
     return [out[0]?.results || [], out[1]?.results?.[0] ?? null];
   })();
