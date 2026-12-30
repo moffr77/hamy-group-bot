@@ -53,3 +53,9 @@ test('القفل للي بدأ اللعبة بس', async () => {
   out = last(calls, before);
   assert.ok(!/القفل للي بدأ/.test(out), 'صاحب اللعبة ما قدرش يقفلها: ' + out);
 });
+
+test('كارت النجم: جروب مستثنى (رسايل قناة) مبيحاولش ينزّل فيه', async () => {
+  const { CARD_SKIP } = await import('../src/stars.js');
+  assert.ok(CARD_SKIP.has('-2073945976264'), 'جروب الكتب مش مستثنى');
+  assert.match(CARD_SKIP.get('-2073945976264'), /قناة/, 'السبب مش مكتوب');
+});

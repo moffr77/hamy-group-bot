@@ -286,6 +286,12 @@ export async function wikiPhoto(env, name) {
 }
 
 // أزرار الكارت: ليبلات حقيقية بدل ما الكارت ينزل من غير أي زرار مفهوم.
+// 2026-12-30 · جروبات مستثناة من كارت النجم: -2073945976264 هي رسايل مباشرة لقناة
+// (تيليجرام بيرفض أي إرسال فيها من غير topic)، ومحمد: مفيش حاجة في القنوات.
+export const CARD_SKIP = new Map([
+  ['-2073945976264', 'رسايل مباشرة لقناة — ممنوع الإرسال فيها'],
+]);
+
 const DROP_KEYBOARD = {
   inline_keyboard: [
     [
@@ -406,6 +412,10 @@ export async function cardsTick(env, { now = Date.now(), rng = Math.random, only
   );
   for (const row of due) {
     const chatId = Number(row.chat_id);
+    if (CARD_SKIP.has(String(chatId))) {
+      await setNextDrop(env, chatId, now + 365 * 24 * 3600 * 1000);
+      continue;
+    }
     // وقت إيقاف البوستات: جروب الاختبار بس هو اللي بياخد كروت.
     if (only && !only.has(String(chatId))) {
       await setNextDrop(env, chatId, now + 6 * 3600 * 1000);
