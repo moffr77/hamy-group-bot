@@ -116,7 +116,14 @@ export function makeEnv({ maxGroups = 70, owner = 1, admins = [], channel = null
       };
     }
     // تحميل ملف من تيليجرام (مانع الإباحي بيقرا بايتات الصورة)
-    const response = { ok: true, json: async () => ({ ok: true, result }) };
+    // 2026-12-30 · محاكاة فشل طريقة معيّنة: globalThis.__tgFailMethod + __tgFailReason.
+  if (globalThis.__tgFailMethod && method === globalThis.__tgFailMethod) {
+    return { ok: true, json: async () => ({ ok: false, error_code: 400, description: globalThis.__tgFailReason || 'Bad Request: CHAT_ADMIN_INVITE_REQUIRED' }) };
+  }
+  if (method === 'createChatInviteLink' && globalThis.__tgInvite) {
+    result = { invite_link: globalThis.__tgInvite };
+  }
+  const response = { ok: true, json: async () => ({ ok: true, result }) };
     response.arrayBuffer = async () => new Uint8Array([1, 2, 3]).buffer;
     return response;
   };

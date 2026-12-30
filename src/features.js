@@ -290,6 +290,19 @@ async function botCanRestrictRaw(env, chatId, needPromote = false) {
 
 /** إشعار الأدمن: خاص الأول، ولو البوت مش قادر يبعت خاص (العضو مفتحش محادثة معاه)
  * بيروح للجروب كرد على الأمر. ٢٠٢٦-١٢-٢٨ · «رفع مشرف @Yousefazb» ضاع لأن الخاص فشل. */
+/** لينك دعوة للجروب — عشان الأدمن يبعته للعضو اللي مش موجود. */
+async function inviteLinkFor(env, chatId) {
+  const made = await call(env, 'createChatInviteLink', { chat_id: chatId, member_limit: 1 }).catch(() => null);
+  if (made?.ok && made.result?.invite_link) return made.result.invite_link;
+  const exp = await call(env, 'exportChatInviteLink', { chat_id: chatId }).catch(() => null);
+  return exp?.ok ? exp.result : null;
+}
+
+async function chatTitleOf(env, chatId) {
+  const row = await first(env, 'SELECT title FROM groups WHERE chat_id = ?', [chatId]).catch(() => null);
+  return row?.title || '';
+}
+
 async function notifyAdmin(env, message, text) {
   const uid = message?.from?.id;
   if (uid) {
@@ -427,10 +440,14 @@ const PROMOTE_RIGHTS = {
 };
 
 /** يترجم خطأ تيليجرام لكلام يفهمه الأدمن. */
-function adminFail(action, name, res) {
+function adminFail(action, name, res, chatTitle = '') {
   const d = String(res?.error || '');
+  const where = chatTitle ? ` في «${chatTitle}»` : '';
   let why = d || 'مش عارف السبب';
-  if (/not enough rights|CHAT_ADMIN_REQUIRED|have no rights/i.test(d)) why = 'البوت نفسه مش أدمن كفاية — ارفعني مشرف بصلاحية «إضافة مشرفين».';
+  // 2026-12-30 · محمد: «رفع مشرف 9254597365» فشل بـCHAT_ADMIN_INVITE_REQUIRED وهو عضو —
+  // بس في جروب تاني. السبب الحقيقي إنه مش عضو في الجروب اللي الأمر اتكتب فيه.
+  if (/CHAT_ADMIN_INVITE_REQUIRED|USER_NOT_PARTICIPANT/i.test(d)) why = `${name} مش عضو${where} — تليجرام مش بيسمح يترفع مشرف قبل ما يدخل الجروب.`;
+  else if (/not enough rights|CHAT_ADMIN_REQUIRED|have no rights/i.test(d)) why = 'البوت نفسه مش أدمن كفاية — ارفعني مشرف بصلاحية «إضافة مشرفين».';
   else if (/user is an administrator|USER_ADMIN_INVALID/i.test(d)) why = 'ده أدمن أو أعلى مني، مش أقدر ألمسه.';
   else if (/participant_id_invalid|user not found|PARTICIPANT/i.test(d)) why = 'مش لاقي العضو ده في الجروب.';
   else if (/chat owner|CHAT_OWNER/i.test(d)) why = 'ده صاحب الجروب.';
@@ -1752,7 +1769,18 @@ export async function handleCommand(env, message, ctx) {
     await rememberUser(env, { id: target.id, username: target.username, first_name: target.first_name }, `cmd:${adminAction}`);
     const label = { mute: 'كتم', unmute: 'الغاء كتم', kick: 'طرد', ban: 'حظر', unban: 'الغاء حظر', promote: 'رفع مشرف', demote: 'تنزيل مشرف' }[adminAction];
     // فشل التنفيذ بيتبعت في الخاص لصاحب الأمر — الجروب مش مكانه.
-    if (!res?.ok) return notifyAdmin(env, message, adminFail(label, displayName(target), res));
+    if (!res?.ok) {
+      const title = await chatTitleOf(env, chatId);
+      const needsInvite = /CHAT_ADMIN_INVITE_REQUIRED|USER_NOT_PARTICIPANT/i.test(String(res?.error || ''));
+      if (needsInvite && adminAction === 'promote') {
+        const link = await inviteLinkFor(env, chatId);
+        const tail = link
+          ? `\n\nابعتله اللينك ده يدخل بيه، وبعدها ارفعه:\n${link}`
+          : '\n\nومقدرتش أعملك لينك — اتأكد إني أدمن وعندي صلاحية «دعوة أعضاء».';
+        return notifyAdmin(env, message, adminFail(label, displayName(target), res, title) + tail);
+      }
+      return notifyAdmin(env, message, adminFail(label, displayName(target), res, title));
+    }
     await run(env, 'INSERT INTO admin_log (chat_id, actor, action, target, at) VALUES (?, ?, ?, ?, ?)', [
       chatId, user.id, adminAction, target.id, new Date().toISOString(),
     ]).catch(() => {});
