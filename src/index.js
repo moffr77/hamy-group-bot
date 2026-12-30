@@ -1009,6 +1009,18 @@ export default {
         return new Response(JSON.stringify({ chat, as, data, out, state_before: before?.n ?? null }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-30 · كارت نجم في جروب واحد (لإعادة المحاولة بعد فشل).
+      if (url.searchParams.get('dropchat')) {
+        const chat = Number(url.searchParams.get('dropchat'));
+        const { startDrop } = await import('./stars.js');
+        const res = await startDrop(env, chat, { cardId: url.searchParams.get('card') || null }).catch((e) => ({ error: String(e).slice(0, 160) }));
+        if (res?.messageId) {
+          await env.DB.prepare('INSERT INTO config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+            .bind(`card:next:${chat}`, new Date(Date.now() + 12 * 3600 * 1000).toISOString()).run().catch(() => null);
+        }
+        return new Response(JSON.stringify({ chat, card: res?.card?.name || null, message_id: res?.messageId || null, error: res?.error || null }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-30 · نزّل كارت النجم في كل الجروبات النشطة (ما عدا المستثنى) وابدأ عدّاد ١٢ ساعة.
       if (url.searchParams.get('dropall')) {
         const skip = new Set(String(url.searchParams.get('skip') || '-1004316047539').split(',').map((x) => x.trim()).filter(Boolean));
