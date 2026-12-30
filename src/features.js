@@ -1806,7 +1806,7 @@ export async function handleCommand(env, message, ctx) {
   }
 
   // 2026-12-28 · «يوت <اسم أو لينك>» — شغال في الجروب وفي الخاص بنفس الكود.
-  if (/^(?:يوت|yoot|song)\s+\S/.test(messageText(message).trim())) {
+  if (/^(?:يوت|yoot|song)(?:\s+\S|$)/.test(messageText(message).trim())) {
     return handleSongCommand(env, message, chatId, user, ctx);
   }
 
@@ -2637,7 +2637,7 @@ export async function handlePrivate(env, message) {
   if (await voiceSwitch(env, userId, normalise(messageText(message)))) return { ok: true };
   if (await readAloud(env, message)) return { ok: true };
   // «يوت» في الخاص — كان بيروح للـAI ويرد «النت بيتنفس» بدل ما يجيب الأغنية.
-  if (/^(?:يوت|yoot|song)\s+\S/.test(messageText(message).trim())) {
+  if (/^(?:يوت|yoot|song)(?:\s+\S|$)/.test(messageText(message).trim())) {
     return handleSongCommand(env, message, userId, user);
   }
   const dmCalc = calcReply(messageText(message));

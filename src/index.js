@@ -809,7 +809,7 @@ export default {
       if (used >= 1500) return new Response(JSON.stringify({ ok: false, error: 'cap' }), { status: 429, headers: { 'content-type': 'application/json' } });
       await run(env, `INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, [dayKey, String(used + 1), new Date().toISOString()]).catch(() => {});
       // ٢٠٢٦-١٢-٢٩ · provider في البودي = نجرّب مزوّد واحد بس (تشخيص: مين شغال فعلًا).
-      const out = await probeModel(env, { text: String(body.text || '').slice(0, 400), provider: String(body.provider || ''), model: String(body.model || '') });
+      const out = await probeModel(env, { text: String(body.text || '').slice(0, 400), provider: String(body.provider || ''), model: String(body.model || ''), meta: String(body.meta || '') });
       return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json' } });
     }
 
