@@ -1181,6 +1181,34 @@ export default {
         return new Response(JSON.stringify({ chat: chatArg, message_id: Number(midArg), api: res }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-30 · ارفع فيديو من لينك مباشر على القناة (رفع multipart حقيقي، مش إرسال بلينك).
+      // vidurl=<chat>:<url مشفّر>&caption=..&expect=<بايت> — مقفول على قناة «حبر على ورق» بس.
+      if (url.searchParams.get('vidurl')) {
+        const CHANNEL = '-1005890976345';
+        const raw = String(url.searchParams.get('vidurl'));
+        const sep = raw.indexOf(':');
+        const chatArg = raw.slice(0, sep);
+        const target = decodeURIComponent(raw.slice(sep + 1));
+        if (chatArg !== CHANNEL) return new Response(JSON.stringify({ ok: false, error: 'only_channel' }), { status: 403, headers: { 'content-type': 'application/json' } });
+        const caption = String(url.searchParams.get('caption') || '').slice(0, 200);
+        const expect = Number(url.searchParams.get('expect') || 0);
+        const got = await fetch(target, { redirect: 'follow', headers: { 'user-agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(60000) }).catch((e) => ({ ok: false, status: 0, error: String(e).slice(0, 120) }));
+        if (!got || !got.ok) return new Response(JSON.stringify({ ok: false, step: 'download', status: got?.status || 0, error: got?.error || null }), { status: 200, headers: { 'content-type': 'application/json' } });
+        const ctype = String(got.headers.get('content-type') || '');
+        const buf = await got.arrayBuffer();
+        const bytes = buf.byteLength;
+        if (!/^video\//i.test(ctype)) return new Response(JSON.stringify({ ok: false, step: 'ctype', content_type: ctype, bytes }), { status: 200, headers: { 'content-type': 'application/json' } });
+        if (expect && bytes !== expect) return new Response(JSON.stringify({ ok: false, step: 'size', bytes, expect }), { status: 200, headers: { 'content-type': 'application/json' } });
+        if (bytes > 50 * 1024 * 1024) return new Response(JSON.stringify({ ok: false, step: 'too_big', bytes }), { status: 200, headers: { 'content-type': 'application/json' } });
+        const form = new FormData();
+        form.append('chat_id', chatArg);
+        form.append('video', new Blob([buf], { type: ctype || 'video/mp4' }), 'video.mp4');
+        if (caption) form.append('caption', caption);
+        form.append('supports_streaming', 'true');
+        const res = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendVideo`, { method: 'POST', body: form }).then((r) => r.json()).catch((e) => ({ ok: false, description: String(e).slice(0, 160) }));
+        return new Response(JSON.stringify({ ok: Boolean(res.ok), content_type: ctype, bytes, message_id: res.result?.message_id || null, file_id: res.result?.video?.file_id || null, duration: res.result?.video?.duration || null, description: res.description || null }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-29 · تشخيص: نبدأ علم دولة محددة في جروب الاختبار (اختبار الإجابات بالظبط).
       if (url.searchParams.get('flag')) {
         const TEST_CHAT = '-1005903404886';
