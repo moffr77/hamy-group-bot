@@ -51,14 +51,15 @@ export function cairoDay(now = new Date()) {
 
 /** مين اتكلم من الساعة ٨: العدد الكلي، عدد الأعضاء، وأول اتنين. */
 export async function kingsFor(env, chatId, since) {
-  const rows = await q(
-    env,
-    'SELECT user_id, COUNT(*) AS n FROM msg_log WHERE chat_id = ? AND at >= ? AND user_id IS NOT NULL GROUP BY user_id ORDER BY n DESC, user_id ASC LIMIT 5',
-    [String(chatId), since],
-  );
-  const total = await one(env, 'SELECT COUNT(*) AS n, COUNT(DISTINCT user_id) AS m FROM msg_log WHERE chat_id = ? AND at >= ? AND user_id IS NOT NULL', [
-    String(chatId), since,
-  ]);
+  // 2026-12-30 · الاستعلامين مستقلين — نداء batch واحد بدل رحلتين (~٤٠ms على أتقل أمر).
+  const [rows, total] = await (async () => {
+    const out = await env.DB.batch([
+      env.DB.prepare('SELECT user_id, COUNT(*) AS n FROM msg_log WHERE chat_id = ? AND at >= ? AND user_id IS NOT NULL GROUP BY user_id ORDER BY n DESC, user_id ASC LIMIT 5').bind(String(chatId), since),
+      env.DB.prepare('SELECT COUNT(*) AS n, COUNT(DISTINCT user_id) AS m FROM msg_log WHERE chat_id = ? AND at >= ? AND user_id IS NOT NULL').bind(String(chatId), since),
+    ]).catch(() => null);
+    if (!out) return [await q(env, 'SELECT user_id, COUNT(*) AS n FROM msg_log WHERE chat_id = ? AND at >= ? AND user_id IS NOT NULL GROUP BY user_id ORDER BY n DESC, user_id ASC LIMIT 5', [String(chatId), since]), await one(env, 'SELECT COUNT(*) AS n, COUNT(DISTINCT user_id) AS m FROM msg_log WHERE chat_id = ? AND at >= ? AND user_id IS NOT NULL', [String(chatId), since])];
+    return [out[0]?.results || [], out[1]?.results?.[0] ?? null];
+  })();
   return {
     top: rows.map((r) => ({ userId: Number(r.user_id), count: Number(r.n) || 0 })),
     messages: Number(total?.n) || 0,
