@@ -3,6 +3,7 @@
 // (والـCI والنشر بيقفوا عليه) وبيطبع أول أمثلة عشان الإصلاح يبقى واضح.
 import { BANK } from '../src/bank.js';
 import { KHYARAK } from '../src/khyarak-data.js';
+import { KAT } from '../src/kat-data.js';
 
 const ARABIC = /[\u0621-\u064A]/g;
 // تعبير رياضي برمز بين رقمين: ده اللي بيتقلب في العربي RTL لو اتبعت زي ما هو
@@ -120,6 +121,56 @@ const khyFailures = [];
   else {
     console.error(`❌ بوابات «لو خيروك»: ${khyFailures.length} بوابة فشلت — البنك ${all.length} سؤال`);
     for (const f of khyFailures) {
+      console.error(`\n- ${f.gate}: ${f.count} — ${f.hint}`);
+      for (const ex of f.examples || []) console.error(`    مثال: ${ex}`);
+    }
+    process.exit(1);
+  }
+}
+
+// ——— بوابات «كت»: ١٠٠٠٠ سؤال، أربع اختيارات، مفيش تكرار ولا توكن سايب.
+{
+  const failures2 = [];
+  const add = (gate, list, hint) => { if (list.length) failures2.push({ gate, count: list.length, hint, examples: list.slice(0, 3) }); };
+  const qs = KAT.map(([q]) => q);
+  add('كت: العدد ١٠٠٠٠', KAT.length === 10000 ? [] : [`العدد ${KAT.length}`], 'البنك لازم يبقى ١٠٠٠٠ سؤال');
+  add('كت: مفيش سؤال مكرر', qs.filter((q, i) => qs.indexOf(q) !== i), 'نفس نص السؤال مرتين');
+  add('كت: السؤال بينتهي بعلامة استفهام', qs.filter((q) => !/[؟?]\s*$/.test(String(q).trim())), 'ضيف «؟» في الآخر');
+  add('كت: طول السؤال معقول', qs.filter((q) => String(q).trim().length < 8 || String(q).trim().length > 200), 'أقل من ٨ أو أطول من ٢٠٠');
+  add('كت: مفيش توكن سايب', qs.filter((q) => /[{}]/.test(q)), 'توكن {S} أو {HA} فضل في النص');
+  add('كت: مفيش ماركاب', qs.filter((q) => /<[^>]+>|\*\*|__|\[[^\]]*\]\(/.test(q)), 'شيل الـHTML والماركداون');
+  add('كت: أربع اختيارات', KAT.filter(([, o]) => !Array.isArray(o) || o.length !== 4).map(([q]) => q), 'كل سؤال ٤ اختيارات');
+  add('كت: الاختيارات مختلفة', KAT.filter(([, o]) => new Set((o || []).map((x) => String(x).trim())).size !== 4).map(([q]) => q), 'اختيار مكرر جوه نفس السؤال');
+  add('كت: طول الاختيار معقول', KAT.filter(([, o]) => (o || []).some((x) => String(x).trim().length < 2 || String(x).trim().length > 40)).map(([q]) => q), 'اختيار أقل من حرفين أو أطول من ٤٠');
+  // تشابه: سؤالين بنفس الكلمات تقريبًا (Jaccard فوق ٨٥٪) — بنقارن جوه نفس الموضوع بس
+  // عشان المقارنة تفضل سريعة (كل موضوع ~٩٠ سؤال).
+  const norm = (t) => String(t).replace(/[^\u0621-\u064A0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const toks = (t) => new Set(norm(t).split(' ').filter((w) => w.length > 1));
+  const buckets = new Map();
+  for (const q of qs) {
+    const t = norm(q).split(' ');
+    const key = t[1] || t[0] || '';
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(q);
+  }
+  const close = [];
+  for (const list of buckets.values()) {
+    for (let i = 0; i < list.length; i++) {
+      const A = toks(list[i]);
+      for (let j = i + 1; j < list.length; j++) {
+        const B = toks(list[j]);
+        let inter = 0;
+        for (const w of A) if (B.has(w)) inter++;
+        const union = A.size + B.size - inter;
+        if (union && inter / union > 0.85) close.push(`${list[i]} ≈ ${list[j]}`);
+      }
+    }
+  }
+  add('كت: مفيش سؤالين متشابهين', close, 'سؤالين بنفس الكلمات تقريبًا');
+  if (!failures2.length) console.log(`✔ بوابات «كت» عدّت: ${KAT.length} سؤال، ${9} بوابات.`);
+  else {
+    console.error(`❌ بوابات «كت»: ${failures2.length} بوابة فشلت — البنك ${KAT.length} سؤال`);
+    for (const f of failures2) {
       console.error(`\n- ${f.gate}: ${f.count} — ${f.hint}`);
       for (const ex of f.examples || []) console.error(`    مثال: ${ex}`);
     }
