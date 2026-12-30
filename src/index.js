@@ -989,6 +989,17 @@ export default {
         return new Response(JSON.stringify({ ok: true, data, as, out }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-30 · إيه الرسالة المثبّتة حالياً في الجروب؟ (للتأكد إن الزرار اتثبت)
+      if (url.searchParams.get('pinned')) {
+        const chat = String(url.searchParams.get('pinned'));
+        const res = await call(env, 'getChat', { chat_id: chat }).catch((e) => ({ ok: false, error: String(e).slice(0, 80) }));
+        const p = res?.result?.pinned_message || null;
+        return new Response(JSON.stringify({
+          chat, ok: Boolean(res?.ok), pinned: Boolean(p),
+          message_id: p?.message_id || null, text: p?.text ? String(p.text).slice(0, 160) : null,
+        }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-30 · هل البوت أدمن في الجروب (قبل ما نبعت زرار بيتثبت)؟
       if (url.searchParams.get('adminof')) {
         const chat = String(url.searchParams.get('adminof'));

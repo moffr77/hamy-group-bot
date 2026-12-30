@@ -31,11 +31,11 @@ export async function ensureWhisperButton(env, chatId, userId) {
     reply_markup: { inline_keyboard: [whisperButtonRow()] },
   }).catch(() => null);
   const mid = sent?.result?.message_id;
-  if (mid) await pinMessage(env, chatId, mid, false).catch(() => null);
+  const pin = mid ? await pinMessage(env, chatId, mid, false).catch((e) => ({ ok: false, error: String(e).slice(0, 80) })) : null;
   await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [
     key, String(mid || 1), new Date().toISOString(),
   ]).catch(() => {});
-  return Boolean(mid);
+  return { ok: Boolean(mid), message_id: mid || null, pinned: Boolean(pin?.ok), pin_error: pin?.error || pin?.description || null };
 }
 
 function whenLabel(iso) {
