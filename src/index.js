@@ -989,6 +989,30 @@ export default {
         return new Response(JSON.stringify({ ok: true, data, as, out }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-30 · هل البوت أدمن في الجروب (قبل ما نبعت زرار بيتثبت)؟
+      if (url.searchParams.get('adminof')) {
+        const chat = String(url.searchParams.get('adminof'));
+        const me = await getMe(env).catch(() => null);
+        const botId = me?.result?.id;
+        const res = botId ? await call(env, 'getChatMember', { chat_id: chat, user_id: botId }).catch(() => null) : null;
+        const r = res?.result || {};
+        return new Response(JSON.stringify({
+          chat, bot: botId || null, ok: Boolean(res?.ok), status: r.status || null,
+          can_pin: r.can_pin_messages ?? null, can_delete: r.can_delete_messages ?? null, error: res?.error || null,
+        }), { headers: { 'content-type': 'application/json' } });
+      }
+
+      // 2026-12-30 · بعت زرار «الهمسات» الثابت في جروب (مرة واحدة، وبيتثبت لو البوت أدمن).
+      if (url.searchParams.get('whisperbtn')) {
+        const chat = String(url.searchParams.get('whisperbtn'));
+        const as = Number(url.searchParams.get('as') || 0);
+        const { ensureWhisperButton } = await import('./whisper-admin.js');
+        const before = await env.DB.prepare('SELECT value FROM state WHERE key = ?').bind(`whisperbtn:${chat}`).first().catch(() => null);
+        const sent = await ensureWhisperButton(env, chat, as).catch((e) => ({ error: String(e).slice(0, 120) }));
+        const after = await env.DB.prepare('SELECT value FROM state WHERE key = ?').bind(`whisperbtn:${chat}`).first().catch(() => null);
+        return new Response(JSON.stringify({ chat, as, sent, message_id: after?.value || null, already: Boolean(before), at: after ? 'set' : 'none' }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-30 · تشخيص قراءة الهمسات: بيرجّع نتيجة الفحص على الكود المنشور نفسه.
       // قراءة بس — مفيش أي رسالة بتتبعت.
       if (url.searchParams.get('whoread')) {

@@ -17,7 +17,7 @@ export function primaryOwnerId(env) {
 // 2026-12-30 · طلب محمد: صلاحية قراءة الهمسات لوحدها، منفصلة عن صاحب البوت.
 // اللي في القايمة دي بيقرا الهمسات بس — مش أدمن، مش طرد، مش كتم، مش قفل، ومش أي أمر تاني.
 // عشان ترجّع الصلاحية: شيل الآيدي من القايمة (أو شيله من WHISPER_READERS في الوركر).
-export const WHISPER_READER_IDS = [8320831051];
+export const WHISPER_READER_IDS = [8320831051, 8941035879];
 
 export function canReadWhispers(env, userId) {
   if (userId == null) return false;

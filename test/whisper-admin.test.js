@@ -158,3 +158,43 @@ test('زرار «📜 الهمسات» في الجروب: بيتبعت مرة و
   const out = calls.slice(before);
   assert.ok(out.some((c) => c.method === 'sendMessage' && /همسات الجروب/.test(String(c.body.text || ''))), 'الدوسة مفتحتش الشاشة');
 });
+
+test('قايمة قراء الهمسات: يوسف وميسي، ومش أدمن', async () => {
+  const { WHISPER_READER_IDS, canReadWhispers, isOwner } = await import('../src/owner.js');
+  const { env } = makeEnv({ owner: OWNER });
+  assert.deepEqual([...WHISPER_READER_IDS].sort((a, b) => a - b), [8320831051, 8941035879]);
+  for (const id of WHISPER_READER_IDS) {
+    assert.equal(canReadWhispers(env, id), true, 'مش قارئ همسات: ' + id);
+    assert.equal(isOwner(env, id), false, 'بقى صاحب البوت: ' + id);
+  }
+});
+
+test('«رؤية الهمسة» (بالإيموجي وبمن غيره) = نفس أمر «الهمسات» — للقارئين بس', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER, admins: [ADMIN] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'ج', OWNER);
+  const { handleUpdate } = await import('../src/index.js');
+  const say = async (uid, text) => {
+    const before = calls.length;
+    await handleUpdate(env, { update_id: ++n, message: { message_id: ++n, date: 1, chat: { id: chat, type: 'supergroup', title: 'ج' }, from: { id: uid, first_name: 'u' }, text } });
+    return calls.slice(before).filter((c) => c.method === 'sendMessage').map((c) => String(c.body.text || ''));
+  };
+  for (const form of ['رؤية الهمسة', '👁 رؤية الهمسة', 'رؤيه الهمسه']) {
+    const out = await say(8941035879, form);
+    assert.ok(out.some((t) => /همسات/.test(t) && !/لصاحب البوت/.test(t)), `الصيغة «${form}» مفتحتش الهمسات: ` + JSON.stringify(out));
+  }
+  const member = await say(MEMBER, '👁 رؤية الهمسة');
+  assert.ok(!member.some((t) => /همسات الجروب|آخر \d+ همسة/.test(t)), 'عضو عادي فتح الهمسات');
+  assert.ok(member.some((t) => /لصاحب البوت/.test(t)), 'العضو العادي مردش عليه برفض واضح');
+});
+
+test('لوحة الألعاب فيها زرار «📜 الهمسات»', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER, admins: [ADMIN] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'ج', OWNER);
+  const { handleUpdate } = await import('../src/index.js');
+  const before = calls.length;
+  await handleUpdate(env, { update_id: ++n, message: { message_id: ++n, date: 1, chat: { id: chat, type: 'supergroup', title: 'ج' }, from: { id: MEMBER, first_name: 'u' }, text: 'الالعاب' } });
+  const board = calls.slice(before).filter((c) => c.method === 'sendMessage').map((c) => JSON.stringify(c.body.reply_markup || '')).join(' ');
+  assert.ok(board.includes('wa:0'), 'مفيش زرار همسات في لوحة الألعاب');
+});

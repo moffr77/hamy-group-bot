@@ -950,13 +950,18 @@ export async function handleCommand(env, message, ctx) {
   const role = await roleOf(env, chatId, user.id);
   const admin = isAdminRole(role) || isOwner(env, user.id);
 
+  // 2026-12-30 · طلب محمد: «رؤية الهمسة» (زرار الكيبورد، بالإيموجي أو من غيره) = نفس أمر
+  // «الهمسات» بالظبط — نفس فحص canReadWhispers، في أي جروب.
+  const readRaw = raw.replace(/[^\u0621-\u064A\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  // بنطبّع الصيغ بنفس normalise عشان «رؤية» بتيجي «رويه» بعد التطبيع.
+  const isWhisperRead = ['الهمسات', 'همسات', 'كل الهمسات', 'عرض الهمسات', 'رؤية الهمسة', 'رؤيه الهمسه'].map(normalise).includes(readRaw);
   // ٢٠٢٦-١٢-٣٠ · صلاحية قراءة الهمسات بقت منفصلة (صاحب البوت + قايمة whisper_reader).
-  if (!canReadWhispers(env, user.id) && /^(?:الهمسات|همسات|كل الهمسات)$/.test(raw)) {
+  if (!canReadWhispers(env, user.id) && isWhisperRead) {
     return sendMessage(env, chatId, '«الهمسات» دي لصاحب البوت بس — همستك انت اكتبها «همس النص» بالرد على حد.');
   }
 
   // ٢٠٢٦-١٢-٢٩ · طلب محمد: الأدمن (صاحب البوت) يشوف كل الهمسات.
-  if (canReadWhispers(env, user.id) && /^(?:الهمسات|همسات|كل الهمسات)$/.test(raw)) {
+  if (canReadWhispers(env, user.id) && isWhisperRead) {
     // 2026-12-30 · أول مرة قارئ همسات يستخدم الأمر: زرار ثابت في الجروب يفتح الشاشة بدوسة.
     const { ensureWhisperButton } = await import('./whisper-admin.js');
     await ensureWhisperButton(env, chatId, user.id).catch(() => null);
@@ -1185,7 +1190,7 @@ export async function handleCommand(env, message, ctx) {
         body: ['اضغط اسم اللعبة وأنا أبدأ فورًا', 'أو اكتب اسمها: مشنقه · لودو · مافيا · كلمة السر'],
         foot: 'الألعاب في الخاص كمان، من غير جروب',
       }),
-      { reply_markup: { inline_keyboard: [...pairs(GAME_BUTTONS.map(([label, data]) => btn(label, data))), [btn('✖️ اقفل', 'x:close')]] } },
+      { reply_markup: { inline_keyboard: [...pairs(GAME_BUTTONS.map(([label, data]) => btn(label, data))), [btn('📜 الهمسات', 'wa:0'), btn('✖️ اقفل', 'x:close')]] } },
     );
   }
   if (['المشنقه', 'مشنقه', 'hangman'].includes(raw)) return startHangman(env, message, settings);
