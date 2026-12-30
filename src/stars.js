@@ -316,7 +316,8 @@ export async function startDrop(env, chatId, { cardId = null, now = Date.now(), 
   } else {
     sent = await sendMessage(env, chatId, dropText(chosen, 0), { reply_markup: DROP_KEYBOARD }).catch(() => null);
   }
-  if (!sent?.ok) return null;
+  // 2026-12-30 · سبب فشل الإرسال لازم يبان بدل ما الكارت يختفي في صمت.
+  if (!sent?.ok) return { error: String(sent?.error || sent?.description || 'send_failed'), card: chosen.name, photo: Boolean(photo) };
   const messageId = sent?.result?.message_id ?? null;
   const dropId = `d${now.toString(36)}${Math.floor(rng() * 1e6).toString(36)}`;
   await w(
