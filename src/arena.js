@@ -1374,7 +1374,12 @@ async function handleArenaMessageImpl(env, message) {
   if (!text) return false;
   const userId = message.from.id;
 
+  // 2026-12-30 · محمد: «محدش يقدر يقفل اللعبه الا اللي بدأها بس».
   if (text === 'الغاء' && state) {
+    if (state.host && Number(userId) !== Number(state.host)) {
+      await send(env, chatId, `القفل للي بدأ اللعبة بس (${mention(state.host, state.hostName || 'صاحبها')}).`);
+      return true;
+    }
     end(chatId);
     await send(env, chatId, LIVE.cancelled());
     return true;
@@ -2152,7 +2157,8 @@ async function ahkamMessage(env, message, state, text) {
     return joined.then(() => true);
   }
 
-  if (text === 'ابدا الحكم' || text === 'ابدأ الحكم') {
+  // 2026-12-30 · محمد: «نعم» نفس «ابدا الحكم» بالظبط — تختار اتنين عشوائي وتبدأ الجولة.
+  if (text === 'ابدا الحكم' || text === 'ابدأ الحكم' || text === 'نعم') {
     if (userId !== state.host) return send(env, chatId, 'اللي فتح اللعبة بس هو اللي يبدأ الحكم.').then(() => true);
     if (state.players.length < 2) return send(env, chatId, `محتاج لاعبين اتنين على الأقل — دلوقتي ${ar(state.players.length)}.`).then(() => true);
     const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
