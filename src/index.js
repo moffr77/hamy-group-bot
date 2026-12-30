@@ -806,8 +806,7 @@ export default {
       const dayKey = `aiprobe:${new Date().toISOString().slice(0, 10)}`;
       const usedRow = await first(env, 'SELECT value FROM state WHERE key = ?', [dayKey]).catch(() => null);
       const used = Number(usedRow?.value || 0);
-      // 2026-12-30 · رفع السقف لبناء بنك «كت» (main وافق على ~٤٠٠ نداء) — بعد البناء بيرجع ١٥٠٠.
-      if (used >= 6000) return new Response(JSON.stringify({ ok: false, error: 'cap' }), { status: 429, headers: { 'content-type': 'application/json' } });
+      if (used >= 1500) return new Response(JSON.stringify({ ok: false, error: 'cap' }), { status: 429, headers: { 'content-type': 'application/json' } });
       await run(env, `INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, [dayKey, String(used + 1), new Date().toISOString()]).catch(() => {});
       // ٢٠٢٦-١٢-٢٩ · provider في البودي = نجرّب مزوّد واحد بس (تشخيص: مين شغال فعلًا).
       // 2026-12-30 · mode=gen: كتابة أسئلة «كت» بالموديل (برومبت الكاتب مش برومبت البوت).

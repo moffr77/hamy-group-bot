@@ -3,6 +3,7 @@
 // (والـCI والنشر بيقفوا عليه) وبيطبع أول أمثلة عشان الإصلاح يبقى واضح.
 import { BANK } from '../src/bank.js';
 import { KHYARAK } from '../src/khyarak-data.js';
+import { KAT } from '../src/kat-data.js';
 
 const ARABIC = /[\u0621-\u064A]/g;
 // تعبير رياضي برمز بين رقمين: ده اللي بيتقلب في العربي RTL لو اتبعت زي ما هو
@@ -120,6 +121,52 @@ const khyFailures = [];
   else {
     console.error(`❌ بوابات «لو خيروك»: ${khyFailures.length} بوابة فشلت — البنك ${all.length} سؤال`);
     for (const f of khyFailures) {
+      console.error(`\n- ${f.gate}: ${f.count} — ${f.hint}`);
+      for (const ex of f.examples || []) console.error(`    مثال: ${ex}`);
+    }
+    process.exit(1);
+  }
+}
+
+// ——— بوابات «كت»: ١٠٠٠٠ سؤال، أربع اختيارات من نفس النوع، والسؤال عن القارئ مش معلومات عامة.
+{
+  const failures2 = [];
+  const add = (gate, list, hint) => { if (list.length) failures2.push({ gate, count: list.length, hint, examples: list.slice(0, 3) }); };
+  const qs = KAT.map(([q]) => String(q));
+  const LATIN = /[A-Za-z]{2,}/;
+  const NOT_READER = /(بيبيعها|بتبيعها|بيشتريه الناس|الناس بتحب|المصريين بيفضلوا|بيتقال|بيتوارث)/;
+  const TRIVIA = /(بيعيش في|بتعيش في|بيتغذى|بيتولد|بيغير لونه|بيسكن في|موطنه|بيتوزع في)/;
+  const KIND_WORDS = {
+    شخص: ['صلاح', 'ميسي', 'رونالدو', 'شوقي', 'المتنبي', 'جاهين', 'منير', 'دياب', 'فيروز', 'كلثوم', 'محفوظ', 'حكيم', 'زيدان', 'توفيق', 'شادي', 'أحمد', 'محمد', 'كريم', 'عمرو', 'هشام', 'ياسر', 'سارة', 'منى', 'نور', 'حسن', 'حسين', 'إبراهيم', 'مصطفى', 'محمود', 'رمضان', 'سعد', 'عادل', 'إمام', 'تريكة', 'مارادونا', 'نيمار', 'حمدي', 'أيمن', 'خالد', 'وليد', 'سمير', 'فؤاد', 'نبيل', 'ماجد', 'ليلى', 'هدى', 'سلمى', 'رانيا', 'دينا', 'ياسمين', 'شيماء', 'مريم'],
+    وقت: ['الصبح', 'الضهر', 'العصر', 'المغرب', 'بالليل', 'نص الليل', 'الفجر', 'الصيف', 'الشتا', 'الربيع', 'الخريف', 'السبت', 'الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'],
+    لون: ['أحمر', 'أزرق', 'أخضر', 'أصفر', 'أسود', 'أبيض', 'رمادي', 'بني', 'بيج', 'كحلي', 'موف', 'وردي', 'دهبي', 'فضي', 'برتقالي', 'تركواز', 'عنابي'],
+    رقم: ['واحد', 'اتنين', 'تلاتة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'تمانية', 'تسعة', 'عشرة'],
+  };
+  const bare = (t) => String(t).replace(/[^\u0621-\u064Aa-zA-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const kindOf = (opt) => {
+    const o = bare(opt);
+    for (const [kind, words] of Object.entries(KIND_WORDS)) if (words.some((w) => o.includes(w))) return kind;
+    return null;
+  };
+  add('كت: العدد ١٠٠٠٠', KAT.length === 10000 ? [] : [`العدد ${KAT.length}`], 'البنك لازم يبقى ١٠٠٠٠ سؤال');
+  add('كت: مفيش سؤال مكرر', qs.filter((q, i) => qs.indexOf(q) !== i), 'نفس نص السؤال مرتين');
+  add('كت: السؤال بينتهي بعلامة استفهام', qs.filter((q) => !/[؟?]\s*$/.test(q.trim())), 'ضيف «؟» في الآخر');
+  add('كت: طول السؤال معقول', qs.filter((q) => q.trim().length < 8 || q.trim().length > 200), 'أقل من ٨ أو أطول من ٢٠٠');
+  add('كت: مفيش ماركاب', qs.filter((q) => /<[^>]+>|\*\*|__|\[[^\]]*\]\(/.test(q)), 'شيل الـHTML والماركداون');
+  add('كت: أربع اختيارات', KAT.filter(([, o]) => !Array.isArray(o) || o.length !== 4).map(([q]) => q), 'كل سؤال ٤ اختيارات');
+  add('كت: الاختيارات مختلفة', KAT.filter(([, o]) => new Set((o || []).map((x) => String(x).trim())).size !== 4).map(([q]) => q), 'اختيار مكرر جوه نفس السؤال');
+  add('كت: طول الاختيار معقول', KAT.filter(([, o]) => (o || []).some((x) => String(x).trim().length < 2 || String(x).trim().length > 40)).map(([q]) => q), 'اختيار أقل من حرفين أو أطول من ٤٠');
+  add('كت: مفيش حروف لاتينية', KAT.filter(([q, o]) => LATIN.test(q) || (o || []).some((x) => LATIN.test(String(x)))).map(([q]) => q), 'اكتب الاسم بالعربي');
+  add('كت: السؤال عن القارئ مش عن محل أو ناس', qs.filter((q) => NOT_READER.test(q)), 'السؤال لازم يكون عن ذوق اللي بيقراه');
+  add('كت: مفيش سؤال معلومات عامة', qs.filter((q) => TRIVIA.test(q)), 'دي أسئلة معلومات مش ذوق');
+  add('كت: الاختيارات من نفس النوع', KAT.filter(([, o]) => {
+    const kinds = (o || []).map(kindOf).filter(Boolean);
+    return kinds.length >= 2 && new Set(kinds).size > 1;
+  }).map(([q]) => q), 'ممنوع خلط نوعين في نفس السؤال');
+  if (!failures2.length) console.log(`✔ بوابات «كت» عدّت: ${KAT.length} سؤال، 12 بوابة.`);
+  else {
+    console.error(`❌ بوابات «كت»: ${failures2.length} بوابة فشلت — البنك ${KAT.length} سؤال`);
+    for (const f of failures2) {
       console.error(`\n- ${f.gate}: ${f.count} — ${f.hint}`);
       for (const ex of f.examples || []) console.error(`    مثال: ${ex}`);
     }

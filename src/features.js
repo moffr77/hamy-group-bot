@@ -89,6 +89,7 @@ import { handleOrdersCommand } from './orders.js';
 import { CONFIRM_FROM, MAX_PURGE, purgeAll, purgeMessages } from './purge.js';
 import { newJob, resolveVideo, serviceDownload, writeRequest } from './audio.js';
 import { startKhyarak, khyarakCallback, khyarakNext } from './khyarak.js';
+import { startKat, katCallback, katNext, katPrivate } from './kat.js';
 import { CARD, PRIVATE_QUICK, addButton, backButton, editCard, groupsCard, sendCard } from './cards.js';
 import { startDots } from './dots.js';
 import { handleInfoQuiz, infoQuizCallback } from './infoquiz.js';
@@ -643,6 +644,11 @@ export async function handleCallback(env, cb, ctx) {
     return runPurge(env, chatId, Number(arg) || 0, user);
   }
 
+  if (data.startsWith('kat:')) {
+    const [, qid, choice] = data.split(':');
+    if (qid === 'next') return katNext(env, cb);
+    return katCallback(env, cb, qid, choice);
+  }
   if (data.startsWith('khy:')) {
     const [, qid, choice] = data.split(':');
     if (qid === 'next') return khyarakNext(env, cb);
@@ -1176,6 +1182,8 @@ export async function handleCommand(env, message, ctx) {
   if (['لودو', 'ludo'].includes(raw)) return startLudo(env, message, settings);
   if (['احكام', 'أحكام'].includes(raw)) return startAhkam(env, message, settings);
   if (['لو خيروك', 'لو خيرك', 'خيروك'].includes(raw)) return startKhyarak(env, chatId);
+  // 2026-12-30 · «كت»: سؤال خفيف بأربع اختيارات. مطابقة الكلمة بالظبط عشان «كتم» متتأثرش.
+  if (raw === 'كت') return startKat(env, chatId);
   if (['اكس او', 'إكس أو', 'xo'].includes(raw)) return startXo(env, message, settings);
   // تحدي عضوين بالرد على حد — إكس أو بين الاتنين على طول.
   if (raw === 'تحدي' && message.reply_to_message) return startXo(env, message, settings);
@@ -2636,6 +2644,7 @@ export async function handlePrivate(env, message) {
   if (await islamicCommand(env, userId, normalise(messageText(message)))) return { ok: true };
   if (await voiceSwitch(env, userId, normalise(messageText(message)))) return { ok: true };
   if (await readAloud(env, message)) return { ok: true };
+  if (dmRaw === 'كت') return katPrivate(env, userId);
   // «يوت» في الخاص — كان بيروح للـAI ويرد «النت بيتنفس» بدل ما يجيب الأغنية.
   if (/^(?:يوت|yoot|song)(?:\s+\S|$)/.test(messageText(message).trim())) {
     return handleSongCommand(env, message, userId, user);
