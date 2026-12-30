@@ -78,3 +78,36 @@ test('الصلاحية منفصلة: قارئ الهمسات مش صاحب ال�
   assert.equal(canReadWhispers(env, MEMBER), false, 'عضو عادي بقى قارئ همسات');
   assert.equal(canReadWhispers(env, OWNER), true, 'صاحب البوت لازم يفضل قارئ');
 });
+
+test('قارئ الهمسات: «الاعدادات» بتفتحله شاشة الهمسات مش اللوحة، والعضو العادي بيترفض', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER, admins: [ADMIN] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'ج', OWNER);
+  const { handleUpdate } = await import('../src/index.js');
+  const say = async (uid, text) => {
+    const before = calls.length;
+    await handleUpdate(env, { update_id: ++n, message: { message_id: ++n, date: 1, chat: { id: chat, type: 'supergroup', title: 'ج' }, from: { id: uid, first_name: 'u' }, text } });
+    return calls.slice(before).filter((c) => c.method === 'sendMessage').map((c) => String(c.body.text || ''));
+  };
+  const reader = await say(READER, 'الاعدادات');
+  assert.ok(reader.some((t) => /همسات الجروب/.test(t)), 'قارئ الهمسات ملقاش شاشة الهمسات من «الاعدادات»: ' + JSON.stringify(reader));
+  assert.ok(!reader.some((t) => /الترحيب|الهمسة شغالة|إعدادات الجروب/.test(t)), 'قارئ الهمسات شاف لوحة الإعدادات');
+  const member = await say(MEMBER, 'الاعدادات');
+  assert.ok(!member.some((t) => /همسات الجروب/.test(t)), 'عضو عادي شاف الهمسات');
+  assert.ok(member.length > 0, 'العضو العادي مردش عليه خالص');
+});
+
+test('زرار اللوحة (c:panel): قارئ الهمسات بيوصله الهمسات، والعضو بيترفض', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER, admins: [ADMIN] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'ج', OWNER);
+  const press = async (uid) => {
+    const before = calls.length;
+    await handleCallback(env, { id: 'z' + (++n), data: 'g:panel', from: { id: uid, first_name: 'u' }, message: { message_id: 5, chat: { id: chat, type: 'supergroup' } } });
+    return calls.slice(before);
+  };
+  const readerOut = await press(READER);
+  assert.ok(readerOut.some((c) => c.method === 'sendMessage' && /همسات الجروب/.test(String(c.body.text || ''))), 'قارئ الهمسات ملقاش الشاشة من الزرار');
+  const memberOut = await press(MEMBER);
+  assert.ok(!memberOut.some((c) => c.method === 'sendMessage' && /همسات الجروب/.test(String(c.body.text || ''))), 'عضو عادي شاف الشاشة من الزرار');
+});

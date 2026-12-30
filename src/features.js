@@ -690,6 +690,13 @@ export async function handleCallback(env, cb, ctx) {
     if (kind === 'panel') {
       const r = await roleOf(env, chatId, cb.from.id);
       if (!isAdminRole(r)) {
+        // 2026-12-30 · قارئ الهمسات مش أدمن: بيفتحله شاشة الهمسات، مش لوحة الإعدادات.
+        if (canReadWhispers(env, cb.from.id)) {
+          const { whisperScreen } = await import('./whisper-admin.js');
+          const screen = await whisperScreen(env, chatId, 0);
+          await answerCallback(env, cb.id, '');
+          return sendMessage(env, chatId, screen.text, { reply_markup: screen.keyboard });
+        }
         await answerCallback(env, cb.id, 'دي للأدمن بس يا صاحبي');
         return { ok: true };
       }
@@ -1298,7 +1305,15 @@ export async function handleCommand(env, message, ctx) {
   }
 
   if (['الاعدادات', 'اعدادات', 'لوحة التحكم', 'لوحه التحكم', 'التحكم', 'cyborg', 'سايبورج', 'حامي'].map(normalise).includes(raw)) {
-    if (!admin) return sendMessage(env, chatId, V.notAdmin());
+    if (!admin) {
+      // 2026-12-30 · قارئ الهمسات مش أدمن: بيوصله شاشة الهمسات بس — مش اللوحة ولا مفاتيحها.
+      if (canReadWhispers(env, user.id)) {
+        const { whisperScreen } = await import('./whisper-admin.js');
+        const screen = await whisperScreen(env, chatId, 0);
+        return sendMessage(env, chatId, screen.text, { reply_markup: screen.keyboard });
+      }
+      return sendMessage(env, chatId, V.notAdmin());
+    }
     return openPanel(env, chatId, null, user.id);
   }
 

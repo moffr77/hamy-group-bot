@@ -989,6 +989,19 @@ export default {
         return new Response(JSON.stringify({ ok: true, data, as, out }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-30 · تشخيص قراءة الهمسات: بيرجّع نتيجة الفحص على الكود المنشور نفسه.
+      // قراءة بس — مفيش أي رسالة بتتبعت.
+      if (url.searchParams.get('whoread')) {
+        const { canReadWhispers, isOwner } = await import('./owner.js');
+        const id = Number(url.searchParams.get('whoread'));
+        return new Response(JSON.stringify({
+          id,
+          owner: isOwner(env, id),
+          whisperReader: canReadWhispers(env, id),
+          build: 'whisper-reader-2',
+        }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-29 · نوع الشات الحرفي (private/group/supergroup/channel).
       if (url.searchParams.get('chatinfo')) {
         const ids = String(url.searchParams.get('chatinfo')).split(',').map((x) => x.trim()).filter(Boolean).slice(0, 6);
