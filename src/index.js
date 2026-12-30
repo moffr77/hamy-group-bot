@@ -113,6 +113,17 @@ async function onReaction(env, update) {
   return { ok: true };
 }
 
+// 2026-12-30 · محمد: «الأوامر بطيئة». الكتابات اللي الرد مش محتاج نتيجتها
+// (سجل الرسايل · عدّاد الأوامر) بتمشي بعد ما الرد يتبعت، مش قبله.
+// في الاختبارات مفيش ctx، فبترجع Promise عادي وبتتستنى زي الأول.
+function after(ctx, promise) {
+  if (ctx && typeof ctx.waitUntil === 'function') {
+    ctx.waitUntil(promise.catch(() => {}));
+    return null;
+  }
+  return promise;
+}
+
 function maybeTouch(env, chatId, user) {
   if (!user || user.is_bot) return;
   const key = `${chatId}:${user.id}`;
@@ -426,7 +437,8 @@ async function handleUpdateInner(env, update, ctx = null) {
 
   maybeTouch(env, chatId, user);
   // سجل آي دي الرسايل (من غير نص) — أساس أمر «مسح <رقم>».
-  await logMessage(env, chatId, message.message_id, user?.id, new Date().toISOString(), message.text || message.caption || '').catch(() => {});
+  const logged = after(ctx, logMessage(env, chatId, message.message_id, user?.id, new Date().toISOString(), message.text || message.caption || ''));
+  if (logged) await logged.catch(() => {});
 
   // 2026-12-30 · محمد: «الألعاب بطيئة» — كل استعلام D1 رحلة شبكة كاملة (الوركر في
   // منطقة والداتابيز في منطقة تانية)، فالاستعلامات المستقلة بتتنفذ مع بعض مش ورا بعض.
@@ -572,10 +584,16 @@ async function handleUpdateInner(env, update, ctx = null) {
   try {
     handled = await handleCommand(env, message, { state, settings, waitUntil: ctx?.waitUntil ? (p) => ctx.waitUntil(p) : null });
   } catch (e) {
-    if (cmdKey) await bumpCommand(env, cmdKey, false).catch(() => {});
+    if (cmdKey) {
+      const p = after(ctx, bumpCommand(env, cmdKey, false));
+      if (p) await p.catch(() => {});
+    }
     throw e;
   }
-  if (handled && cmdKey) await bumpCommand(env, cmdKey, true).catch(() => {});
+  if (handled && cmdKey) {
+    const p = after(ctx, bumpCommand(env, cmdKey, true));
+    if (p) await p.catch(() => {});
+  }
   if (handled) return { ok: true };
 
   // ٢٠٢٦-١٢-٢٩ · الأوامر الأول وبعدها ردود اللعبة: قبل كده كانت ألعاب الأرينا بتاكل
@@ -900,13 +918,17 @@ export default {
         env.__t0 = t0;
         env.__tSend = 0;
         env.__tPre = 0;
-        const out = await handleUpdate(env, { update_id: Date.now(), message: { message_id: Math.floor(Date.now() / 1000), date: Math.floor(Date.now() / 1000), chat: { id: Number(chat), type: 'supergroup', title: 'اختبار Cyborg' }, from: { id: Number(url.searchParams.get('as') || 1), first_name: 'Mohamed', is_bot: false }, text, ...replyTo } }).catch((e) => ({ error: String(e).slice(0, 120) }));
+        // 2026-12-30 · نفس ظرف الإنتاج: الكتابات المؤجلة بتمشي بعد الرد، فالقياس يبقى حقيقي.
+        env.__waits = [];
+        const diagCtx = { waitUntil: (pr) => { env.__waits.push(pr); } };
+        const out = await handleUpdateInner(env, { update_id: Date.now(), message: { message_id: Math.floor(Date.now() / 1000), date: Math.floor(Date.now() / 1000), chat: { id: Number(chat), type: 'supergroup', title: 'اختبار Cyborg' }, from: { id: Number(url.searchParams.get('as') || 1), first_name: 'Mohamed', is_bot: false }, text, ...replyTo } }, diagCtx).catch((e) => ({ error: String(e).slice(0, 120) }));
         // 2026-12-30 · قياس زمن المعالجة جوه الوركر (من غير شبكة) — محمد بيقول الألعاب بطيئة.
         // ms = كل شغل الوركر · ms_to_send = لحد ما الرد اتبعت لتيليجرام (اللي المستخدم بيحسه)
         const msToSend = env.__tSend ? env.__tSend - t0 : null;
         const msPre = env.__tPre ? env.__tPre - t0 : null;
         // 2026-12-30 · تفصيل التكلفة: كام نداء D1 (وزمنهم) وكام نداء تيليجرام (وزنهم).
         // ده اللي بيقولنا السرعة رايحة فين بدل التخمين.
+        const waits = (env.__waits || []).length;
         const db = { n: env.__dbN || 0, ms: env.__dbMs || 0, sql: env.__dbSql || [] };
         const tg = { n: env.__tgN || 0, ms: env.__tgMs || 0 };
         delete env.__t0;
@@ -917,7 +939,8 @@ export default {
         delete env.__tgN;
         delete env.__tgMs;
         delete env.__dbSql;
-        return new Response(JSON.stringify({ ok: true, text, ms: Date.now() - t0, ms_pre_send: msPre, ms_to_send: msToSend, db, tg, out }), { headers: { 'content-type': 'application/json' } });
+        delete env.__waits;
+        return new Response(JSON.stringify({ ok: true, text, ms: Date.now() - t0, ms_pre_send: msPre, ms_to_send: msToSend, db, tg, deferred: waits, out }), { headers: { 'content-type': 'application/json' } });
       }
       // 2026-12-29 · تشخيص: إيه اللي بيرجع من handleCommand مباشرة للأمر ده.
       if (url.searchParams.get('why')) {
