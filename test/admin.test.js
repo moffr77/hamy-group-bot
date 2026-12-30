@@ -94,10 +94,10 @@ test('قفل الجروب: العضو العادي بيتمنع والأدمن �
   await handleUpdate(env, msg(chat, MEMBER, 'السلام عليكم'));
   assert.ok(apiCalls(calls, b).includes('deleteMessage'), 'رسالة العضو اتمسحت');
 
-  // 2026-12-30 · القفل بقى يمسح كلام المشرفين كمان — صاحب البوت بس هو اللي بيكتب.
+  // 2026-12-31 · قرار main: القفل بيوقف غير المشرفين بس — المشرف بيكتب عادي.
   b = calls.length;
   await handleUpdate(env, msg(chat, ADMIN, 'كلام الأدمن'));
-  assert.ok(apiCalls(calls, b).includes('deleteMessage'), 'كلام الأدمن لازم يتمسح');
+  assert.ok(!apiCalls(calls, b).includes('deleteMessage'), 'كلام المشرف مايتسمحش');
 
   b = calls.length;
   await handleUpdate(env, msg(chat, OWNER, 'فتح الجروب'));

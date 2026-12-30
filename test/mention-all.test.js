@@ -88,7 +88,7 @@ test('429: بيرجع خطوة، بيستنى retry_after، وبيكمّل من 
 });
 
 // 2026-12-30 · القفل: يمسح كل حاجة ما عدا رسايل صاحب البوت بحسابه.
-test('القفل بيمسح رسايل المشرفين ووضع الإخفاء، ويسيب صاحب البوت بس', async () => {
+test('القفل بيمسح رسايل الأعضاء ووضع الإخفاء، ويسيب المشرفين وصاحب البوت', async () => {
   const { makeEnv: mk, uniqueChat: uc } = await import('./fake.js');
   const { registerGroup: reg, getSettings: gs, saveSettings: ss } = await import('../src/store.js');
   const { handleUpdate: hu } = await import('../src/index.js');
@@ -105,7 +105,7 @@ test('القفل بيمسح رسايل المشرفين ووضع الإخفاء�
     return box.calls.slice(before).filter((c) => c.method === 'deleteMessage').length;
   };
   assert.equal(await send(555, 'عضو عادي'), 1, 'رسالة العضو ماتمسحتش');
-  assert.equal(await send(ADMIN, 'كلام مشرف'), 1, 'رسالة المشرف ماتمسحتش');
+  assert.equal(await send(ADMIN, 'كلام مشرف'), 0, 'رسالة المشرف اتمسحت');
   assert.equal(await send(ANON, 'كلام بوضع الاخفاء'), 1, 'رسالة وضع الإخفاء ماتمسحتش');
   assert.equal(await send(OWNER, 'كلام محمد'), 0, 'رسالة صاحب البوت اتمسحت');
 });

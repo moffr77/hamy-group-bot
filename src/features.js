@@ -179,6 +179,22 @@ export async function roleOf(env, chatId, userId) {
   return role;
 }
 
+/**
+ * 2026-12-31 · قرار main: صلاحية العضو تتقرأ من تيليجرام وقت التنفيذ نفسه، مش من كاش
+ * ولا من جدول عندنا. مستخدمة في القفل والكتم والطرد والحظر — أي قرار بيمسّ حد.
+ */
+export async function liveRole(env, chatId, userId) {
+  if (!userId) return 'member';
+  if (isOwner(env, userId)) return 'creator';
+  const res = await getChatMember(env, chatId, userId).catch(() => null);
+  const status = res?.result?.status;
+  if (!res || !res.ok) return 'unknown';
+  if (status === 'creator') return 'creator';
+  if (status === 'administrator') return 'admin';
+  if (status === 'member') return 'member';
+  return 'other';
+}
+
 export function isAdminRole(role) {
   return role === 'creator' || role === 'admin';
 }
@@ -1776,6 +1792,16 @@ export async function handleCommand(env, message, ctx) {
       // لو فيه يوزرنيم صريح ومش لاقينه: بنقول لصاحب الأمر في الخاص بدل السكوت —
       // السكوت هنا بيخلي الأدمن يفتكر البوت باظ. الجروب نفسه مش بيشوف حاجة.
       return notifyAdmin(env, message, `مش لاقي <b>@${escapeHtml(asked)}</b> — اعملي رد على رسالة منه واكتب الأمر، أو ابعت الآيدي.`);
+    }
+    // 2026-12-31 · قرار main: ممنوع أي أمر تقييد على مشرف أو صاحب الجروب.
+    // الصلاحية من تيليجرام وقت التنفيذ، والرفض بيتقال صريح بدل ما ينفّذ بصمت.
+    if (['mute', 'kick', 'ban', 'demote'].includes(adminAction)) {
+      const targetRole = await liveRole(env, chatId, target.id).catch(() => 'unknown');
+      if (targetRole === 'creator' || targetRole === 'admin') {
+        const verb = { mute: 'كتم', kick: 'طرد', ban: 'حظر', demote: 'تنزيل' }[adminAction];
+        const rank = targetRole === 'creator' ? 'صاحب الجروب' : 'مشرف';
+        return sendMessage(env, chatId, `⛔ مفيش ${verb} على ${rank} — <b>${escapeHtml(displayName(target))}</b> ${rank} في «${escapeHtml(message.chat?.title || 'الجروب')}».\nلو لازم تنزّله من المشرفية، ده لصاحب البوت بس، وبعدها الأمر هينفّذ.`);
+      }
     }
     if (!(await botCanRestrict(env, chatId, adminAction === 'promote' || adminAction === 'demote'))) {
       return notifyAdmin(env, message, BOT_NOT_ADMIN);

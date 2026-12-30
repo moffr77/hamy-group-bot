@@ -479,14 +479,24 @@ async function handleUpdateInner(env, update, ctx = null) {
     // برومبت الهمسة المعلّق — كان استعلام لوحده بعد كل ده؛ بقى في نفس الدفعة.
     wpendKey ? first(env, 'SELECT value FROM state WHERE key = ?', [wpendKey]).catch(() => null) : Promise.resolve(null),
   ]);
+  // 2026-12-31 · صف كتم قديم على مشرف مينفعش يمسح رسايله — بنسأل تيليجرام قبل الحذف.
   if (muted && message.message_id) {
-    await deleteMessage(env, chatId, message.message_id);
-    return { ok: true };
+    const { liveRole, isAdminRole } = await import('./features.js');
+    const mutedRole = await liveRole(env, chatId, user.id).catch(() => 'unknown');
+    if (!isAdminRole(mutedRole)) {
+      await deleteMessage(env, chatId, message.message_id);
+      return { ok: true };
+    }
   }
 
   // 2026-12-30 · محمد: في الجروب المقفول يمسح كل حاجة — الأعضاء والمشرفين ورسايل
   // وضع الإخفاء (بتروح من GroupAnonymousBot) — واللي يفضل بس رسايله هو بحسابه.
   if (settings.locked && message.message_id && !isOwner(env, user?.id)) {
+    // 2026-12-31 · قرار main: القفل بيوقف غير المشرفين بس. المشرف وصاحب البوت بيكتبوا عادي،
+    // والصلاحية بتتقرأ من تيليجرام وقت الرسالة نفسها — مش من كاش ولا من جدول عندنا.
+    const { liveRole, isAdminRole } = await import('./features.js');
+    const lockRole = await liveRole(env, chatId, user?.id).catch(() => 'unknown');
+    if (isAdminRole(lockRole)) return { ok: true };
     await deleteMessage(env, chatId, message.message_id);
     // عدّاد بسيط: كام رسالة اتمسحت في وضع القفل.
     run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = CAST(state.value AS INTEGER) + 1, updated_at = excluded.updated_at', [
