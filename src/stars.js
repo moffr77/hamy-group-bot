@@ -224,8 +224,9 @@ async function setNextDrop(env, chatId, at) {
   await w(env, 'INSERT INTO config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [nextKey(chatId), iso(at)]);
 }
 
-function nextGap(rng = Math.random) {
-  return GAP_MIN + Math.floor(rng() * (GAP_MAX - GAP_MIN));
+// 2026-12-30 · محمد: كارت النجم كل ١٢ ساعة في كل جروب، كل جروب لوحده.
+function nextGap() {
+  return 12 * 60 * 60 * 1000;
 }
 
 /** ينزّل كارت دلوقتي. cardId للتجربة، وسيبها فاضية في الشغل العادي. */

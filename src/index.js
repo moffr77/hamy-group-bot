@@ -1009,6 +1009,23 @@ export default {
         return new Response(JSON.stringify({ chat, as, data, out, state_before: before?.n ?? null }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-30 · نزّل كارت النجم في كل الجروبات النشطة (ما عدا المستثنى) وابدأ عدّاد ١٢ ساعة.
+      if (url.searchParams.get('dropall')) {
+        const skip = new Set(String(url.searchParams.get('skip') || '-1004316047539').split(',').map((x) => x.trim()).filter(Boolean));
+        const { startDrop } = await import('./stars.js');
+        const rows = await env.DB.prepare('SELECT chat_id, title FROM groups WHERE active = 1 ORDER BY chat_id').all().catch(() => ({ results: [] }));
+        const out = [];
+        for (const row of rows.results || []) {
+          const chatId = String(row.chat_id);
+          if (skip.has(chatId)) { out.push({ chat: chatId, title: row.title, skipped: 'excluded' }); continue; }
+          const res = await startDrop(env, Number(chatId)).catch((e) => ({ error: String(e).slice(0, 120) }));
+          await env.DB.prepare('INSERT INTO config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+            .bind(`card:next:${chatId}`, new Date(Date.now() + 12 * 3600 * 1000).toISOString()).run().catch(() => null);
+          out.push({ chat: chatId, title: row.title, card: res?.card?.name || null, message_id: res?.messageId || null, error: res?.error || null, ok: Boolean(res?.messageId) });
+        }
+        return new Response(JSON.stringify({ results: out }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-30 · رد تيليجرام الحرفي عن عضو في جروب: member=<chat>:<user>
       if (url.searchParams.get('member')) {
         const [chat, user] = String(url.searchParams.get('member')).split(':');
