@@ -2,7 +2,7 @@
 // صفر صورة = صفر سؤال: لو مفيش صورة للاسم، بنجرّب غيره ومابنزلش سؤال بصور فاضية.
 import { isGameAttempt, looksLikeGuess } from './game-gate.js';
 import { sendMessage, sendPhoto } from './tg.js';
-import { first, run, addPoints } from './store.js';
+import { first, run, addPoints, prefetchedRow } from './store.js';
 import { displayName, escapeHtml, messageText } from './text.js';
 import { ar } from './voice.js';
 
@@ -65,7 +65,11 @@ export function nameMatches(guess, answer, forms = []) {
 }
 
 
-const active = (env, chatId) => first(env, 'SELECT * FROM celeb_games WHERE chat_id = ?', [String(chatId)]).catch(() => null);
+// 2026-12-30 · الصف بييجي في دفعة الرسالة — مفيش استعلام لوحده.
+const active = (env, chatId) => {
+  const cached = prefetchedRow(env, 'celeb');
+  return cached !== undefined ? Promise.resolve(cached) : first(env, 'SELECT * FROM celeb_games WHERE chat_id = ?', [String(chatId)]).catch(() => null);
+};
 const clear = (env, chatId) => run(env, 'DELETE FROM celeb_games WHERE chat_id = ?', [String(chatId)]).catch(() => false);
 
 export async function startCeleb(env, chatId, { rng = Math.random, index = null } = {}) {

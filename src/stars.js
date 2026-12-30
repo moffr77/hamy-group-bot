@@ -4,7 +4,7 @@
 // الرسالة بتفضل لغز: مفيش اسم في الكارت، بس التصنيف وعدد الحروف، وبعدها أول حرف
 // وآخر حرف. كده اللي يعرف النجم فعلاً هو اللي ياخده، مش اللي بيلقط كلام.
 import { sendMessage, editMessage, editCaption, sendPhoto, answerCallback } from './tg.js';
-import { all, first, run, getSettings } from './store.js';
+import { all, first, prefetchedRow, run, getSettings } from './store.js';
 import { displayName, escapeHtml, mention, menuKey, messageCount, messageText } from './text.js';
 import { ar } from './voice.js';
 import { RULE } from './theme.js';
@@ -197,6 +197,9 @@ function wonText(card, winner, { isNew, unique }) {
 // ---------------- التخزين ----------------
 
 async function activeDrop(env, chatId, now = Date.now()) {
+  // 2026-12-30 · الصف بييجي في دفعة الرسالة — مفيش استعلام لوحده.
+  const cached = prefetchedRow(env, 'drop');
+  if (cached !== undefined) return cached || null;
   const row = await one(
     env,
     'SELECT * FROM card_drops WHERE chat_id = ? AND closed_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1',

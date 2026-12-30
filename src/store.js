@@ -209,7 +209,27 @@ export async function all(env, sql, args = []) {
   }
 }
 
+// جداول الألعاب بتتقرا في دفعة الرسالة، فأي كتابة عليها لازم تلغي الصف المجهّز.
+const GAME_TABLES = [
+  ['celeb_games', 'celeb'],
+  ['riddle_games', 'riddle'],
+  ['deen_games', 'deen'],
+  ['card_drops', 'drop'],
+];
+
+function forgetGameRows(env, sql) {
+  if (!env || !env.__prefetched) return;
+  const text = String(sql);
+  for (const [table, name] of GAME_TABLES) {
+    if (text.includes(table)) {
+      forgetRow(env, name);
+      return;
+    }
+  }
+}
+
 export async function run(env, sql, args = []) {
+  forgetGameRows(env, sql);
   const t = Date.now();
   try {
     const res = await env.DB.prepare(sql).bind(...args).run();
@@ -552,6 +572,11 @@ export async function prefetchMessage(env, { chatId, userId, keys = [] } = {}) {
     add('replies-inline', 'SELECT keyword, text, label, url FROM inline_replies WHERE chat_id = ?', [chat]);
     add('replies-custom', 'SELECT keyword, user_id, text FROM custom_replies WHERE chat_id = ?', [chat]);
     add('keyboards', 'SELECT rows FROM keyboards WHERE chat_id = ?', [chat]);
+    // 2026-12-30 · كل لعبة كانت بتسأل عن صفها لوحدها (٤ رحلات لكل رسالة) — بقوا في الدفعة.
+    add('celeb', 'SELECT * FROM celeb_games WHERE chat_id = ?', [String(chat)]);
+    add('riddle', 'SELECT * FROM riddle_games WHERE chat_id = ?', [String(chat)]);
+    add('deen', 'SELECT * FROM deen_games WHERE chat_id = ?', [String(chat)]);
+    add('drop', 'SELECT * FROM card_drops WHERE chat_id = ? AND closed_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1', [String(chat), now]);
   }
   if (chat && uid) {
     add('mutes', 'SELECT mode, until FROM mutes WHERE chat_id = ? AND user_id = ?', [chat, uid]);
@@ -565,6 +590,7 @@ export async function prefetchMessage(env, { chatId, userId, keys = [] } = {}) {
   dbTrace(env, Date.now() - t, `batch(${items.length})`);
   if (!out || out.length !== items.length) return; // فشلت: كل جزء هيسأل لوحده
 
+  env.__prefetched = true;
   items.forEach((it, i) => {
     const results = out[i]?.results || [];
     if (it.name === 'state') {

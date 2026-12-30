@@ -2,7 +2,7 @@
 // مفيش مؤقت: كل مرة تبعت الكلمة بتجيب فزورة جديدة، وأول إجابة صح تاخد نقطة.
 // فرقنا عن دارك: الإجابة الغلط بنقولها «غلط» + الإجابة الصح (دارك كان بيسكت).
 import { sendMessage } from './tg.js';
-import { first, run, addPoints } from './store.js';
+import { first, prefetchedRow, run, addPoints } from './store.js';
 import { displayName, escapeHtml, messageText } from './text.js';
 import { normAnswer } from './deen.js';
 
@@ -95,7 +95,10 @@ export async function startLegz(env, chatId, { rng = Math.random } = {}) {
 
 
 // «لغز»: الإجابة لازم تكون رد على رسالة اللغز نفسها (مش أي رسالة).
-const active = (env, chatId) => first(env, 'SELECT * FROM riddle_games WHERE chat_id = ?', [String(chatId)]).catch(() => null);
+const active = (env, chatId) => {
+  const cached = prefetchedRow(env, 'riddle');
+  return cached !== undefined ? Promise.resolve(cached) : first(env, 'SELECT * FROM riddle_games WHERE chat_id = ?', [String(chatId)]).catch(() => null);
+};
 const clear = (env, chatId) => run(env, 'DELETE FROM riddle_games WHERE chat_id = ?', [String(chatId)]).catch(() => false);
 
 export async function startRiddle(env, chatId, { rng = Math.random } = {}) {

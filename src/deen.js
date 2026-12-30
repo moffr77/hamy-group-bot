@@ -1,7 +1,7 @@
 // لعبة «دين» — بنك أسئلة دارك الحقيقي (١٨ سؤال من اللعب الفعلي) بنفس شكل رسايله.
 // كل جولة رسالة جديدة، أول إجابة صح تاخد نقطة، والمؤقت ٥ دقايق بيتقفل أول رسالة جديدة في الجروب.
 import { sendMessage } from './tg.js';
-import { all, first, run, addPoints } from './store.js';
+import { all, first, prefetchedRow, run, addPoints } from './store.js';
 import { displayName, escapeHtml, menuKey, messageText } from './text.js';
 import { ar } from './voice.js';
 
@@ -54,6 +54,8 @@ export function normAnswer(text) {
 const questionOf = (row) => ({ q: row?.question, a: row?.answer });
 
 async function active(env, chatId) {
+  const cached = prefetchedRow(env, 'deen');
+  if (cached !== undefined) return cached;
   return first(env, 'SELECT * FROM deen_games WHERE chat_id = ?', [String(chatId)]).catch(() => null);
 }
 
