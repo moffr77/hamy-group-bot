@@ -929,7 +929,8 @@ export default {
         // 2026-12-30 · نفس ظرف الإنتاج: الكتابات المؤجلة بتمشي بعد الرد، فالقياس يبقى حقيقي.
         env.__waits = [];
         const diagCtx = { waitUntil: (pr) => { env.__waits.push(pr); } };
-        const { dbCountFinish: finishCount } = await import('./store.js');
+        const { dbCountReset: resetCount, dbCountFinish: finishCount } = await import('./store.js');
+        resetCount();
         let out;
         try {
           out = await handleUpdateInner(env, { update_id: Date.now(), message: { message_id: Math.floor(Date.now() / 1000), date: Math.floor(Date.now() / 1000), chat: { id: Number(chat), type: 'supergroup', title: 'اختبار Cyborg' }, from: { id: Number(url.searchParams.get('as') || 1), first_name: 'Mohamed', is_bot: false }, text, ...replyTo } }, diagCtx).catch((e) => ({ error: String(e).slice(0, 120) }));
