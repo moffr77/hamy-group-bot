@@ -2,7 +2,7 @@
 // القاموس: بنقبل الكلمة بس لو موجودة في القاموس ده — غير كده مابتتحسبش محاولة.
 import { isGameAttempt } from './game-gate.js';
 import { sendMessage, editMessage, answerCallback } from './tg.js';
-import { first, run, addPoints } from './store.js';
+import { first, forgetRow, prefetchedRow, run, addPoints } from './store.js';
 import { escapeHtml, messageText, normalise } from './text.js';
 import { WORDS_5 } from './wordle-dict.js';
 
@@ -120,7 +120,10 @@ const HOW = `كلمه اليوم — إزاي تلعب:\n${RULES}`;
 const key = (env, userId) => String(userId);
 
 async function loadState(env, userId, now = Date.now()) {
-  const row = await first(env, 'SELECT day, guesses, done FROM wordle_games WHERE user_id = ?', [key(env, userId)]).catch(() => null);
+  const cached = prefetchedRow(env, 'wordle');
+  const row = cached !== undefined
+    ? cached
+    : await first(env, 'SELECT day, guesses, done FROM wordle_games WHERE user_id = ?', [key(env, userId)]).catch(() => null);
   const day = dayIndex(now);
   const n = puzzleNo(now);
   if (row && Number(row.day) === day) {
@@ -130,6 +133,7 @@ async function loadState(env, userId, now = Date.now()) {
 }
 
 async function saveState(env, userId, state, now = Date.now()) {
+  forgetRow(env, 'wordle');
   await run(
     env,
     'INSERT INTO wordle_games (user_id, day, guesses, done, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET day = excluded.day, guesses = excluded.guesses, done = excluded.done, at = excluded.at',

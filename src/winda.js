@@ -4,7 +4,7 @@
 // مالوش علاقة بالمفاتيح القديمة)، وكل جدوله في schema.sql، وكل أمر بيرجع true
 // لو اتنفّذ عشان features.js مايكملش معالجة.
 import { sendMessage, sendPhoto, deleteMessage, editMessage, answerCallback, call, setKeyboardProvider } from './tg.js';
-import { all, first, run, saveSettings, findUserByName, defaultExtras } from './store.js';
+import { all, first, run, saveSettings, findUserByName, defaultExtras, forgetRow, prefetchedRow, prefetchedRows } from './store.js';
 import { displayName, escapeHtml, normalise, mention } from './text.js';
 import { ar } from './voice.js';
 import { RULE } from './theme.js';
@@ -87,8 +87,10 @@ const REPLY_TTL = 60 * 1000;
 // جروب لسه مفيهوش ردود: الكاش بيقعد ٥ ثواني بس.
 const REPLY_TTL_EMPTY = 5 * 1000;
 
-function dropReplyCache(chatId) {
+function dropReplyCache(env, chatId) {
   replyCache.delete(String(chatId));
+  // الدفعة ممكن تكون جابت جداول الردود قبل الكتابة — نلغيها.
+  for (const n of ['replies-special', 'replies-inline', 'replies-custom']) forgetRow(env, n);
 }
 
 async function replyTables(env, chatId) {
@@ -98,11 +100,19 @@ async function replyTables(env, chatId) {
     const empty = !hit.special.length && !hit.inline.length && !hit.custom.length;
     if (Date.now() - hit.at < (empty ? REPLY_TTL_EMPTY : REPLY_TTL)) return hit;
   }
-  const [special, inline, custom] = await Promise.all([
-    q(env, 'SELECT keyword, text FROM special_replies WHERE chat_id = ?', [chatId]),
-    q(env, 'SELECT keyword, text, label, url FROM inline_replies WHERE chat_id = ?', [chatId]),
-    q(env, 'SELECT keyword, user_id, text FROM custom_replies WHERE chat_id = ?', [chatId]),
-  ]);
+  // 2026-12-30 · لو الجداول التلاتة اتجابت في دفعة الرسالة، منسألش تاني.
+  const pre = {
+    special: prefetchedRows(env, 'replies-special'),
+    inline: prefetchedRows(env, 'replies-inline'),
+    custom: prefetchedRows(env, 'replies-custom'),
+  };
+  const [special, inline, custom] = pre.special && pre.inline && pre.custom
+    ? [pre.special, pre.inline, pre.custom]
+    : await Promise.all([
+      q(env, 'SELECT keyword, text FROM special_replies WHERE chat_id = ?', [chatId]),
+      q(env, 'SELECT keyword, text, label, url FROM inline_replies WHERE chat_id = ?', [chatId]),
+      q(env, 'SELECT keyword, user_id, text FROM custom_replies WHERE chat_id = ?', [chatId]),
+    ]);
   const value = { at: Date.now(), special, inline, custom };
   replyCache.set(key, value);
   if (replyCache.size > 500) replyCache.clear();
@@ -113,14 +123,16 @@ async function bannedWords(env, chatId, userId) {
   const key = `${chatId}:${userId}`;
   const hit = wordCache.get(key);
   if (hit && Date.now() - hit.at < WORDS_TTL) return hit.words;
-  const rows = await q(env, 'SELECT word FROM member_words WHERE chat_id = ? AND user_id = ?', [chatId, userId]);
+  const cached = prefetchedRows(env, 'words');
+  const rows = cached !== undefined ? cached : await q(env, 'SELECT word FROM member_words WHERE chat_id = ? AND user_id = ?', [chatId, userId]);
   const words = rows.map((r) => normalise(r.word)).filter(Boolean);
   wordCache.set(key, { words, at: Date.now() });
   if (wordCache.size > 4000) wordCache.clear();
   return words;
 }
 
-function forgetWords(chatId, userId) {
+function forgetWords(env, chatId, userId) {
+  forgetRow(env, 'words');
   wordCache.delete(`${chatId}:${userId}`);
 }
 
@@ -153,7 +165,7 @@ async function wordCommand(env, message, raw, admin) {
       return sendMessage(env, chatId, 'الصيغة: ردّ على رسالة العضو واكتب «منعه الكلمة» — أو «منعه @يوزر الكلمة».');
     }
     await w(env, 'INSERT OR REPLACE INTO member_words (chat_id, user_id, word, at) VALUES (?, ?, ?, ?)', [chatId, target.id, word, iso()]);
-    forgetWords(chatId, target.id);
+    forgetWords(env, chatId, target.id);
     return sendMessage(env, chatId, `🚫 <b>${escapeHtml(displayName(target))}</b> ممنوع من كلمة «${escapeHtml(word)}» — أي رسالة فيها الكلمة بتتمسح.`);
   }
 
@@ -165,7 +177,7 @@ async function wordCommand(env, message, raw, admin) {
     const word = normalise(rest.replace(/@[A-Za-z0-9_]{4,32}/, '').replace(/^\d{5,}\s*/, '').trim());
     if (word) await w(env, 'DELETE FROM member_words WHERE chat_id = ? AND user_id = ? AND word = ?', [chatId, target.id, word]);
     else await w(env, 'DELETE FROM member_words WHERE chat_id = ? AND user_id = ?', [chatId, target.id]);
-    forgetWords(chatId, target.id);
+    forgetWords(env, chatId, target.id);
     return sendMessage(env, chatId, `✅ ${word ? `شلت «${escapeHtml(word)}» من` : 'شلت كل الممنوعات عن'} <b>${escapeHtml(displayName(target))}</b>.`);
   }
 
@@ -510,7 +522,7 @@ async function replyCommand(env, message, raw, admin, settings) {
   }
   if (raw === 'حذف ردي') {
     await w(env, 'DELETE FROM custom_replies WHERE chat_id = ? AND user_id = ?', [chatId, user.id]);
-    dropReplyCache(chatId);
+    dropReplyCache(env, chatId);
     return sendMessage(env, chatId, '🗑 شلت ردك.');
   }
   if (raw === 'ردي') {
@@ -553,19 +565,19 @@ async function specialCommand(env, message, raw, admin) {
     if (parts.length < 2) return sendMessage(env, chatId, 'الصيغة: «اضف رد مميز الكلمة | الرد» — مثال: اضف رد مميز فيصل | تعال يا فيصل يتكلموا عنك');
     const [keyword, ...rest] = parts;
     await w(env, 'INSERT OR REPLACE INTO special_replies (chat_id, keyword, text, at) VALUES (?, ?, ?, ?)', [chatId, normalise(keyword), rest.join(' | ').slice(0, 500), iso()]);
-    dropReplyCache(chatId);
+    dropReplyCache(env, chatId);
     return sendMessage(env, chatId, `✅ الرد المميز على «${escapeHtml(keyword)}» اتضاف.`);
   }
   if (del) {
     if (!admin) return sendMessage(env, chatId, 'الأمر ده للمشرفين بس.');
     await w(env, 'DELETE FROM special_replies WHERE chat_id = ? AND keyword = ?', [chatId, normalise(del[1].trim())]);
-    dropReplyCache(chatId);
+    dropReplyCache(env, chatId);
     return sendMessage(env, chatId, '🗑 اتشال.');
   }
   if (['مسح الردود المميزه', 'مسح الردود المميزة'].includes(raw)) {
     if (!admin) return sendMessage(env, chatId, 'الأمر ده للمشرفين بس.');
     await w(env, 'DELETE FROM special_replies WHERE chat_id = ?', [chatId]);
-    dropReplyCache(chatId);
+    dropReplyCache(env, chatId);
     return sendMessage(env, chatId, '🗑 مسحت كل الردود المميزة.');
   }
   if (['الردود المميزه', 'الردود المميزة'].includes(raw)) {
@@ -594,13 +606,13 @@ async function inlineCommand(env, message, raw, admin) {
     await w(env, 'INSERT OR REPLACE INTO inline_replies (chat_id, keyword, text, label, url, at) VALUES (?, ?, ?, ?, ?, ?)', [
       chatId, normalise(keyword), messageText2.slice(0, 300), label.slice(0, 40), url.slice(0, 500), iso(),
     ]);
-    dropReplyCache(chatId);
+    dropReplyCache(env, chatId);
     return sendMessage(env, chatId, `✅ الرد الانلاين على «${escapeHtml(keyword)}» اتضاف بزرار «${escapeHtml(label)}».`);
   }
   if (del) {
     if (!admin) return sendMessage(env, chatId, 'الأمر ده للمشرفين بس.');
     await w(env, 'DELETE FROM inline_replies WHERE chat_id = ? AND keyword = ?', [chatId, normalise(del[1].trim())]);
-    dropReplyCache(chatId);
+    dropReplyCache(env, chatId);
     return sendMessage(env, chatId, '🗑 اتشال.');
   }
   if (['الردود الانلاين', 'الردود الانلاينيه'].includes(raw)) {
@@ -622,7 +634,7 @@ async function keyboardCommand(env, message, raw, admin) {
     if (!admin) return sendMessage(env, chatId, 'الأمر ده للمشرفين بس.');
     // '-' = الكيبورد الافتراضي مقفول في الجروب ده (مش بنمسح الصف عشان مايرجعش).
     await w(env, "INSERT OR REPLACE INTO keyboards (chat_id, rows, at) VALUES (?, '-', ?)", [chatId, iso()]);
-    dropKeyboard(chatId);
+    dropKeyboard(env, chatId);
     return sendMessage(env, chatId, '⌨️ شلت الكيبورد.', { reply_markup: { remove_keyboard: true } });
   }
   const add = raw.match(/^كيبورد\s+([\s\S]+)$/);
@@ -632,7 +644,7 @@ async function keyboardCommand(env, message, raw, admin) {
     if (!rows.length) return sendMessage(env, chatId, 'الصيغة: «كيبورد زر1 | زر2 | زر3»');
     const keyboard = rows.map((label) => [{ text: label.slice(0, 30) }]);
     await w(env, 'INSERT OR REPLACE INTO keyboards (chat_id, rows, at) VALUES (?, ?, ?)', [chatId, rows.join(' | '), iso()]);
-    dropKeyboard(chatId);
+    dropKeyboard(env, chatId);
     return sendMessage(env, chatId, '⌨️ الكيبورد اتظبط.', { reply_markup: { keyboard, resize_keyboard: true } });
   }
   return false;
@@ -666,7 +678,8 @@ async function genderCommand(env, message, raw) {
 const keyboardCache = new Map();
 const KEYBOARD_TTL = 60 * 1000;
 
-function dropKeyboard(chatId) {
+function dropKeyboard(env, chatId) {
+  forgetRow(env, 'keyboards');
   keyboardCache.delete(String(chatId));
 }
 
@@ -681,7 +694,8 @@ async function keyboardRows(env, chatId) {
   const key = String(chatId);
   const hit = keyboardCache.get(key);
   if (hit && Date.now() - hit.at < KEYBOARD_TTL) return hit.rows;
-  const row = await one(env, 'SELECT rows FROM keyboards WHERE chat_id = ?', [chatId]);
+  const pre = prefetchedRow(env, 'keyboards');
+  const row = pre !== undefined ? pre : await one(env, 'SELECT rows FROM keyboards WHERE chat_id = ?', [chatId]);
   let rows;
   if (row && String(row.rows) === '-') rows = null; // اتشال بطلب الأدمن
   else if (row?.rows) rows = String(row.rows).split('|').map((x) => x.trim()).filter(Boolean).slice(0, 4);
@@ -837,7 +851,7 @@ export async function handleExtrasMessage(env, message, settings) {
     await w(env, 'INSERT OR REPLACE INTO custom_replies (chat_id, keyword, user_id, text, at) VALUES (?, ?, ?, ?, ?)', [
       chatId, keyword, user.id, text.slice(0, 300), iso(),
     ]);
-    dropReplyCache(chatId);
+    dropReplyCache(env, chatId);
     await sendMessage(env, chatId, `✅ ردك اتسجل على كلمة «${escapeHtml(displayName(user))}».`);
     return true;
   }

@@ -65,6 +65,7 @@ export async function dropGame(env, chatId) {
 
 /** إضافة لاعب بذرّة واحدة: append في JSON جوه استعلام واحد، فضغطتين في نفس اللحظة مبيضيّعوش حد. */
 export async function appendPlayer(env, chatId, player) {
+  forgetRow(env, 'game'); // الصف اتغيّر: الكاش اللي اتجاب في الدفعة بقى قديم
   const row = await first(env, 'SELECT json FROM game_state WHERE chat_id = ?', [chatId]);
   if (!row) return false;
   let state;

@@ -83,7 +83,9 @@ export async function getSettings(env, chatId, now = Date.now()) {
 
   let stored = null;
   try {
-    const row = await first(env, 'SELECT json FROM settings WHERE chat_id = ?', [chatId]);
+    // 2026-12-30 · لو الصف اتجاب في دفعة الرسالة، منعملش استعلام تاني.
+    const cached = prefetchedRow(env, 'settings');
+    const row = cached !== undefined ? cached : await first(env, 'SELECT json FROM settings WHERE chat_id = ?', [chatId]);
     stored = row?.json ? JSON.parse(row.json) : null;
   } catch {
     stored = null; // storage failing must never break a group
@@ -95,6 +97,7 @@ export async function getSettings(env, chatId, now = Date.now()) {
 
 export async function saveSettings(env, chatId, settings) {
   cache.set(String(chatId), { value: settings, expires: Date.now() + CACHE_TTL_MS });
+  forgetRow(env, 'settings'); // الكتابة بعد الدفعة: الكاش القديم مايتقراش
   return run(
     env,
     `INSERT INTO settings (chat_id, json, updated_at) VALUES (?, ?, ?)
@@ -519,9 +522,72 @@ export async function prefetchRows(env, items) {
   });
 }
 
+/**
+ * 2026-12-30 · محمد: «عايز الأمر ينفذ في ربع ثانية». كل نداء D1 رحلة شبكة كاملة
+ * (~٤٠ms)، وكانت الرسالة العادية بتعمل ١١–٢٤ رحلة. الدالة دي بتجيب كل اللي
+ * الرسالة محتاجاه من الجداول في نداء batch واحد، وكل جزء بيقرا من الكاش.
+ * أي حاجة مش في الدفعة أو الدفعة فشلت بترجع undefined ⇒ الجزء بيسأل لوحده زي الأول.
+ */
+export async function prefetchMessage(env, { chatId, userId, keys = [] } = {}) {
+  const map = reqMap(env);
+  const stateKeys = [...new Set((keys || []).filter(Boolean))];
+  const items = [];
+  const add = (name, sql, params = []) => items.push({ name, sql, params });
+  // بنمرّر القيم زي ما هي (مش String) — نفس اللي كل الاستعلامات التانية بتعمله.
+  const chat = chatId || null;
+  const uid = userId || null;
+  const now = new Date().toISOString();
+
+  if (stateKeys.length) add('state', `SELECT key, value FROM state WHERE key IN (${stateKeys.map(() => '?').join(',')})`, stateKeys);
+  if (chat) {
+    add('settings', 'SELECT json FROM settings WHERE chat_id = ?', [chat]);
+    add('games', `SELECT (SELECT COUNT(*) FROM celeb_games WHERE chat_id = ?)
+          + (SELECT COUNT(*) FROM riddle_games WHERE chat_id = ?)
+          + (SELECT COUNT(*) FROM deen_games WHERE chat_id = ?)
+          + (SELECT COUNT(*) FROM card_drops WHERE chat_id = ? AND closed_at IS NULL AND expires_at > ?) AS n`,
+      // نفس اللي anyChatState بتعمله: الجداول دي بتتخزن بـString(chat_id).
+      [String(chat), String(chat), String(chat), String(chat), now]);
+    add('game', 'SELECT game, json, version, updated_at FROM game_state WHERE chat_id = ?', [chat]);
+    add('replies-special', 'SELECT keyword, text FROM special_replies WHERE chat_id = ?', [chat]);
+    add('replies-inline', 'SELECT keyword, text, label, url FROM inline_replies WHERE chat_id = ?', [chat]);
+    add('replies-custom', 'SELECT keyword, user_id, text FROM custom_replies WHERE chat_id = ?', [chat]);
+    add('keyboards', 'SELECT rows FROM keyboards WHERE chat_id = ?', [chat]);
+  }
+  if (chat && uid) {
+    add('mutes', 'SELECT mode, until FROM mutes WHERE chat_id = ? AND user_id = ?', [chat, uid]);
+    add('words', 'SELECT word FROM member_words WHERE chat_id = ? AND user_id = ?', [chat, uid]);
+  }
+  if (uid) add('wordle', 'SELECT day, guesses, done FROM wordle_games WHERE user_id = ?', [String(uid)]);
+  if (!items.length) return;
+
+  const t = Date.now();
+  const out = await env.DB.batch(items.map((it) => env.DB.prepare(it.sql).bind(...it.params))).catch(() => null);
+  dbTrace(env, Date.now() - t, `batch(${items.length})`);
+  if (!out || out.length !== items.length) return; // فشلت: كل جزء هيسأل لوحده
+
+  items.forEach((it, i) => {
+    const results = out[i]?.results || [];
+    if (it.name === 'state') {
+      const found = new Map(results.map((r) => [String(r.key), r.value]));
+      for (const k of stateKeys) if (!map.has(k)) map.set(k, found.has(k) ? found.get(k) : null);
+      return;
+    }
+    map.set(`row:${it.name}`, results[0] ?? null);
+    map.set(`rows:${it.name}`, results);
+  });
+}
+
+/** صفوف اتجابت في دفعة الرسالة (undefined = مش متجابين ⇒ اسأل عادي). */
+export function prefetchedRows(env, name) {
+  const map = reqMap(env);
+  return map.has(`rows:${name}`) ? map.get(`rows:${name}`) : undefined;
+}
+
 /** بيلغي صف مجهّز بعد كتابة — مفيش قراءة قديمة بعد الكتابة. */
 export function forgetRow(env, name) {
-  reqMap(env).delete(`row:${name}`);
+  const map = reqMap(env);
+  map.delete(`row:${name}`);
+  map.delete(`rows:${name}`);
 }
 
 /** صف اتجاب في الدفعة (أو null لو مش موجود/مش متجاب). */

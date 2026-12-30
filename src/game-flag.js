@@ -1,6 +1,6 @@
 // 2026-12-29 · مفتاح واحد: «فيه لعبة مفتوحة في الجروب ده؟» — عشان منسألش كل لعبة
 // عن حالتها في كل رسالة (كان ٢٧ استعلام D1 للرسالة العادية في جروب كبير).
-import { first, forgetState, run, stateValue } from './store.js';
+import { first, forgetState, prefetchedRow, run, stateValue } from './store.js';
 
 const TTL_MS = 30 * 60 * 1000;
 const key = (chatId) => `gameopen:${chatId}`;
@@ -30,7 +30,8 @@ export async function gameOpen(env, chatId) {
  */
 export async function anyChatState(env, chatId) {
   if (!chatId) return 0;
-  const row = await first(
+  const cached = prefetchedRow(env, 'games');
+  const row = cached !== undefined ? cached : await first(
     env,
     `SELECT (SELECT COUNT(*) FROM celeb_games WHERE chat_id = ?)
           + (SELECT COUNT(*) FROM riddle_games WHERE chat_id = ?)

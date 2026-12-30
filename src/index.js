@@ -43,7 +43,7 @@ import { zakhrafaCallback } from './zakhrafa.js';
 import { answerQuizText, handleArenaCallback, handleArenaMessage } from './arena.js';
 import { fastGameCallback, handleFastGames, ringCallback } from './fastgames.js';
 import { anyChatState } from './game-flag.js';
-import { forgetState, prefetchRows, prefetchState, stateValue } from './store.js';
+import { forgetState, prefetchMessage, stateValue } from './store.js';
 import { boardCallback, handleBoardGames } from './board.js';
 import { handleDeen, deenCallback } from './deen.js';
 import { handleRiddle, riddleCallback } from './riddle.js';
@@ -434,12 +434,18 @@ async function handleUpdateInner(env, update, ctx = null) {
   const wpendKey = user?.id ? `wpend:${chatId}:${user.id}` : null;
   // 2026-12-30 · محمد: كل استعلام رحلة شبكة — بنجيب مفاتيح state اللي الرسالة
   // محتاجاها في استعلام واحد بدل ما كل جزء يسأل لوحده.
-  await prefetchState(env, [
-    `mute:${chatId}`,
-    wpendKey,
-    user?.id ? `wprompt:${chatId}:${user.id}` : null,
-    `gameopen:${chatId}`,
-  ]).catch(() => {});
+  // 2026-12-30 · نداء D1 واحد للرسالة كلها: مفاتيح state + الإعدادات + الكتم +
+  // الألعاب + جداول الردود + الكلمات الممنوعة + الكيبورد + كلمه اليوم + حالة اللعبة.
+  await prefetchMessage(env, {
+    chatId,
+    userId: user?.id,
+    keys: [
+      `mute:${chatId}`,
+      wpendKey,
+      user?.id ? `wprompt:${chatId}:${user.id}` : null,
+      `gameopen:${chatId}`,
+    ],
+  }).catch(() => {});
   const [settings, muted, quizHit, anyState, whisperPend] = await Promise.all([
     getSettings(env, chatId),
     isMuted(env, chatId, user.id),
