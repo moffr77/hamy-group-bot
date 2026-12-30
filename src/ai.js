@@ -157,6 +157,30 @@ const GEN_PROMPT = `انت كاتب محتوى لمجموعة أسئلة ترف�
  *  هنا بنسأل بمخرَج كبير (٤٠٠٠ توكن) — برومبت البوت محدود بـ٦٠٠ عشان الرد يبقى سريع،
  *  وده كان بيخلّي الدفعة تطلع ٥ أسئلة بس. */
 async function genCall(env, messages) {
+  // 2026-12-30 · Groq الأول: مفاتيحه اليومية بتتصفّر ٠٠:٠٠ UTC ومخرجاته كبيرة،
+  // وopenrouter free عنده سقف ٥٠ طلب في اليوم.
+  const groqKeys = (await liveKeys(env, groqKeyList(env)).catch(() => [])).slice(0, 4);
+  for (const model of ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'allam-2-7b']) {
+    for (const [, key] of groqKeys) {
+      const t = timeoutSignal(60000);
+      try {
+        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+          body: JSON.stringify({ model, messages, temperature: 0.95, max_tokens: 4000 }),
+          signal: t.signal,
+        });
+        if (!res.ok) { await res.text().catch(() => ''); continue; }
+        const body = await res.json();
+        const text = body?.choices?.[0]?.message?.content || '';
+        if (text) return { ok: true, text, provider: `groq:${model}` };
+      } catch (e) {
+        // جرّب اللي بعده
+      } finally {
+        t.done();
+      }
+    }
+  }
   const models = env.OPENROUTER_MODEL ? [env.OPENROUTER_MODEL] : OPENROUTER_MODELS;
   let last = 'gen_failed';
   for (const model of models) {
