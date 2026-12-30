@@ -496,6 +496,12 @@ async function handleUpdateInner(env, update, ctx = null) {
     // والصلاحية بتتقرأ من تيليجرام وقت الرسالة نفسها — مش من كاش ولا من جدول عندنا.
     const { liveRole, isAdminRole } = await import('./features.js');
     const lockRole = await liveRole(env, chatId, user?.id).catch(() => 'unknown');
+    // 2026-12-31 · تسجيل أول قرار قفل حقيقي في كل جروب (مرة واحدة) — إثبات حي من غير أدوات.
+    run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO NOTHING', [
+      `locklog:${chatId}`,
+      JSON.stringify({ at: new Date().toISOString(), chat: chatId, user: user?.id || null, role: lockRole, action: isAdminRole(lockRole) ? 'kept' : 'deleted' }),
+      new Date().toISOString(),
+    ]).catch(() => null);
     if (isAdminRole(lockRole)) return { ok: true };
     await deleteMessage(env, chatId, message.message_id);
     // عدّاد بسيط: كام رسالة اتمسحت في وضع القفل.

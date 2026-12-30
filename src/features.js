@@ -1798,6 +1798,12 @@ export async function handleCommand(env, message, ctx) {
     if (['mute', 'kick', 'ban', 'demote'].includes(adminAction)) {
       const targetRole = await liveRole(env, chatId, target.id).catch(() => 'unknown');
       if (targetRole === 'creator' || targetRole === 'admin') {
+        // أول قرار كتم/تقييد حقيقي في الجروب بيتسجل مرة واحدة — إثبات حي لما يحصل.
+        run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO NOTHING', [
+          `mutelog:${chatId}`,
+          JSON.stringify({ at: new Date().toISOString(), chat: chatId, target: target.id, role: targetRole, action: `refused_${adminAction}`, by: user.id }),
+          new Date().toISOString(),
+        ]).catch(() => null);
         const verb = { mute: 'كتم', kick: 'طرد', ban: 'حظر', demote: 'تنزيل' }[adminAction];
         const rank = targetRole === 'creator' ? 'صاحب الجروب' : 'مشرف';
         return sendMessage(env, chatId, `⛔ مفيش ${verb} على ${rank} — <b>${escapeHtml(displayName(target))}</b> ${rank} في «${escapeHtml(message.chat?.title || 'الجروب')}».\nلو لازم تنزّله من المشرفية، ده لصاحب البوت بس، وبعدها الأمر هينفّذ.`);
