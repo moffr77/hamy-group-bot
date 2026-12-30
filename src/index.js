@@ -1172,6 +1172,15 @@ export default {
         return new Response(JSON.stringify({ chat: chatArg, message_id: Number(midArg), api: res }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-30 · مسح بوست من قناة «حبر على ورق» بالـid (مقفول على القناة بس).
+      if (url.searchParams.get('delc')) {
+        const CHANNEL = '-1005890976345';
+        const [chatArg, midArg] = String(url.searchParams.get('delc')).split(':');
+        if (String(chatArg) !== CHANNEL) return new Response(JSON.stringify({ ok: false, error: 'only_channel' }), { status: 403, headers: { 'content-type': 'application/json' } });
+        const res = await call(env, 'deleteMessage', { chat_id: Number(chatArg), message_id: Number(midArg) }).catch((e) => ({ ok: false, error: String(e).slice(0, 160) }));
+        return new Response(JSON.stringify({ chat: chatArg, message_id: Number(midArg), api: res }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-29 · تشخيص: نبدأ علم دولة محددة في جروب الاختبار (اختبار الإجابات بالظبط).
       if (url.searchParams.get('flag')) {
         const TEST_CHAT = '-1005903404886';
