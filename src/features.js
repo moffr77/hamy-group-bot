@@ -2444,7 +2444,12 @@ export async function openWhisper(env, cb, id) {
     await answerCallback(env, cb.id, 'الهمسة دي مش ليك');
     return { ok: true };
   }
-  const body = String(row.body || '');
+  const body = String(row.body || '').trim();
+  // 2026-12-31 · همسة بدأت وما اتكتبتش: العضو بيدوس «رؤية الهمسة» ومش بيلاقي حاجة («مش بتفتح»).
+  if (!body) {
+    await answerCallback(env, cb.id, 'الهمسة دي ما اتكتبتش — اللي بعتها بدأها ومسابها. قوله يبعتها تاني.', { show_alert: true });
+    return { ok: true };
+  }
   const fromName = String(row.from_name || row.from_id || 'حد');
   // 2026-12-29 · محمد: عدّاد القراءة بيتسجل لكل فتحة من المستهدف.
   if (isTarget) {

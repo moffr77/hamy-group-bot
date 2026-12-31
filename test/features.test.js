@@ -533,3 +533,18 @@ test('الهمسة المكتوبة في الجروب بتتمسح من الجر
   const inGroup = sent(after, 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat));
   assert.doesNotMatch(String(inGroup.at(-1).body.text), /كلام سري/, 'النص ظاهر في الجروب');
 });
+
+test('همسة فاضية بتقول للمستلم إنها ما اتكتبتش بدل بوب-أب فاضي', async () => {
+  const { env, calls, db } = makeEnv();
+  const chat = uniqueChat();
+  const settings = await getSettings(env, chat);
+  settings.whisper.enabled = true;
+  await startWhisper(env, msg(chat, OWNER, 'همسه', { reply_to_message: { from: { id: 900, first_name: 'سارة' } } }), settings);
+  const row = db.prepare('SELECT * FROM whispers').get();
+  const mark = calls.length;
+  const cb = { id: 'cb1', from: { id: 900 }, message: { chat: { id: chat }, message_id: 5 } };
+  await openWhisper(env, cb, row.id);
+  const answers = sent(calls.slice(mark), 'answerCallbackQuery');
+  assert.equal(answers.length, 1);
+  assert.match(String(answers[0].body.text || ''), /ما اتكتبتش/);
+});
