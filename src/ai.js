@@ -1757,6 +1757,19 @@ export function botComplaint(env, text) {
   ]);
 }
 
+// 2026-12-31 · «ضحكني بحاجة» كان بيرد «ههههه، خفة دم والله» — ده رد على ضحكة،
+// مش نكتة. طلب النكتة بقى بياخد نكتة حقيقية من البنك المحلي فورًا.
+const JOKE_RE = /(نكته|نكتة|ضحكني|ضحكنى|فرفشني|هزر معايا|قولي حاجه تضحك|قولي حاجة تضحك|قولى حاجه تضحك)/;
+
+/** طلب نكتة صريح؟ نرجّع نكتة من البنك، وإلا فاضي. */
+export function jokeRequest(text) {
+  const t = String(text || '').trim();
+  if (!t || t.length > 120) return '';
+  const norm = t.replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+  if (!JOKE_RE.test(norm)) return '';
+  return pick(JOKES);
+}
+
 const FACTUAL = /(مين|كام|فين|امتى|عاصمه|عدد|تاريخ|مساحه)\s*[؟?]*$/;
 
 /** سؤال حساس؟ نرد رد محايد قصير بدل ما الموديل يفتح مواضيع. */
@@ -1941,6 +1954,12 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
 
   // أمر/زرار/اسم قسم؟ مش سؤال للـAI — ميتكلمش خالص
   if (isMenuCommand(question)) return { ok: false, error: 'menu' };
+  const joke = jokeRequest(question);
+  if (joke) {
+    await replyTo(env, message, joke);
+    await remember(env, chatId, user.id, 'assistant', joke).catch(() => {});
+    return { ok: true, text: joke, provider: 'local' };
+  }
   const complaint = botComplaint(env, question);
   if (complaint) {
     await replyTo(env, message, complaint);
