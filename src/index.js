@@ -701,7 +701,9 @@ async function handleUpdateInner(env, update, ctx = null) {
     await autoVoice(env, message).catch(() => {});
   }
   if (await handleMemoryCommand(env, message)) return { ok: true };
-  if (talk && (await handleAiGroup(env, message, { state }))) return { ok: true };
+  // 2026-12-31 · قرار محمد: الذكاء شغال في الجروبات لما حد ينادي البوت بالاسم بس
+  // (سايبورغ · cyborg · يا بوت). النداء نفسه هو البوابة، مش مفتاح كلام الجروبات.
+  if (await handleAiGroup(env, message, { state })) return { ok: true };
   return { ok: true };
 }
 

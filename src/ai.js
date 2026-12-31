@@ -2109,7 +2109,9 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   // 2026-12-31 · الكاش كان بيرجّع نفس الإجابة حرفيًا لنفس السؤال في الخاص (اتشاف في اللوج:
   // «قولي حاجة تحمسني النهاردة» رجّعت نفس الفقرة ٣ مرات). الكاش للجروبات بس، الخاص محادثة حقيقية.
   const generic = isGroup && !refsBlock.resolved && String(question).trim().length >= 8;
-  const work = Promise.race([askAi(env, { text: asked, context: fullContext, meta: REF_META, cache: generic, until: Date.now() + 10500, maxProviders: 2 }), deadline]);
+  // 2026-12-31 · رد الجروب أقصر من الخاص: جروب ١٦٠٠ عضو، والرد الطويل سبام.
+  const replyCap = message.chat?.type === 'private' ? undefined : 260;
+  const work = Promise.race([askAi(env, { text: asked, context: fullContext, meta: REF_META, cache: generic, until: Date.now() + 10500, maxProviders: 2, maxChars: replyCap }), deadline]);
   // 2026-12-31 · مفيش «سيبني أفكر» خلاص: مبنبعتش حاجة ونستنى الرد، ولو عدّى المهلة
   // بنقول الحقيقة في سطر واحد بدل ما نسيب العضو معلّق.
   const res = await work;
@@ -2228,6 +2230,8 @@ function normaliseAsk(text) {
 export function groupQuestion(env, message) {
   const raw = String(message.text || message.caption || '').trim();
   if (!raw) return null;
+  // 2026-12-31 · مفيش رد على رسايل البوتات ولا على رسايلنا.
+  if (message.from?.is_bot) return null;
   const botName = String(env.BOT_USERNAME || 'HamyGroupBot');
   const norm = normaliseAsk(raw).replace(/^\//, '');
   const mention = new RegExp(`@${botName}`, 'i');

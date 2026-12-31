@@ -26,12 +26,22 @@ test('الافتراضي: مفتاح كلام الجروبات مقفول', asyn
   assert.equal(await aiGroupsOn(env), false);
 });
 
-test('سؤال للبوت في الجروب (بمنشن) ⇒ صفر رد', async () => {
+// 2026-12-31 · قرار محمد: الذكاء في الجروبات شغال بالنداء بالاسم بس.
+test('النداء بالاسم في الجروب ⇒ رد من الموديل', async () => {
   const { env, calls, chat } = await scene();
-  for (const line of ['اسأل 2 زايد 2 كام', '@HamyGroupBot اسأل 2 زايد 2 كام', 'يا بوت اشرحلي الحاجة دي']) {
+  for (const line of ['يا بوت اشرحلي الحاجة دي', 'سايبورغ ايه الاخبار', 'cyborg اشرحلي', '@HamyGroupBot اسأل 2 زايد 2 كام']) {
     const b = calls.length;
     await handleUpdate(env, group(chat, line));
-    assert.equal(groupMsgs(calls.slice(b), chat).length, 0, `ردّ على «${line}»`);
+    assert.ok(groupMsgs(calls.slice(b), chat).length >= 1, `مردش على النداء «${line}»`);
+  }
+});
+
+test('اسم البوت وسط كلام عادي ⇒ صفر رد', async () => {
+  const { env, calls, chat } = await scene();
+  for (const line of ['انا شفت سايبورغ في فيلم امبارح', 'الاستاذ قال لنا عن سايبورغ والروبوتات', 'الجروب ده فيه سايبورغ كتير']) {
+    const b = calls.length;
+    await handleUpdate(env, group(chat, line));
+    assert.equal(groupMsgs(calls.slice(b), chat).length, 0, `ردّ على «${line}» من غير نداء`);
   }
 });
 
