@@ -1206,7 +1206,16 @@ export async function askAi(env, { text, context = '', maxChars = null, meta = '
 
   for (const name of chain) {
     if (until && Date.now() > until) { errors.push('budget'); break; }
-    const res = await CALLERS[name](env, messages, until ? { until } : {});
+    let res = await CALLERS[name](env, messages, until ? { until } : {});
+    // 2026-12-31 · قرار main: محاولة تانية واحدة بس، وبعد ٤٠٠ms، ولو الخطأ شبكة
+    // (`_failed` مش 429). التقطّع العابر (زي ١١:١٠م في الجروب الحقيقي) بيروح في ثانية.
+    // مش بنزود عن كده: لو التانية فشلت، السلسلة تكمّل والرد الاحتياطي هو اللي بيظهر.
+    if (!res.ok && /_failed\b/.test(res.error || '') && (!until || Date.now() + 600 < until)) {
+      await new Promise((r) => setTimeout(r, 400));
+      const second = await CALLERS[name](env, messages, until ? { until } : {}).catch(() => ({ ok: false, error: res.error }));
+      if (second?.ok) res = second;
+      else res = { ...second, retried: true };
+    }
     stat(name, Boolean(res.ok), res.error);
     if (res.ok) {
       const clean = cleanAiText(res.text, maxChars || (isPractical(text) ? 1200 : MAX_CHARS));
