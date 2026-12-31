@@ -125,6 +125,12 @@ export async function handleRiddle(env, message) {
   if (!chatId || !user || user.is_bot || !text) return false;
   const row = await active(env, chatId);
   if (!row) return false;
+  // 2026-12-31 · «الغاء» بتقفل اللعبة زي ما البوت بيقول، مش تتقرا إجابة غلط.
+  if (normAnswer(text) === 'الغاء') {
+    await clear(env, chatId);
+    await sendMessage(env, chatId, 'تمام، قفلت اللعبة.');
+    return true;
+  }
   // التشابه: لازم يبعت نفس الإيموجي حرفيًا.
   if (Number(row.idx) >= 300) {
     const sent = [...text].filter((ch) => /\p{Extended_Pictographic}/u.test(ch)).join('');

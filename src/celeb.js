@@ -113,6 +113,12 @@ export async function handleCeleb(env, message, { now = Date.now() } = {}) {
   if (!chatId || !user || user.is_bot || !text) return false;
   const row = await active(env, chatId);
   if (!row) return false;
+  // 2026-12-31 · «الغاء» هي طريقة القفل اللي البوت نفسه بيعلمها للأعضاء — كانت بتتحسب إجابة.
+  if (text.replace(/[إأآ]/g, 'ا').replace(/[ةه]/g, 'ه').trim() === 'الغاء') {
+    await clear(env, chatId);
+    await sendMessage(env, chatId, 'تمام، قفلت لعبة المشاهير.');
+    return true;
+  }
   // 2026-12-29 · محمد: الكلام العادي («هههههه 😂») مكانش لازم ياخد «غلط» ويكشف الاسم.
   const deliberate = isGameAttempt(message) || looksLikeGuess(text);
   if (!deliberate) return false;
