@@ -611,9 +611,10 @@ async function handleUpdateInner(env, update, ctx = null) {
   // لعبة «دين»: الإجابة بتتكتب نص عادي — لازم نتشيك قبل الألعاب والـAI.
   // 2026-12-29 · استعلام واحد بدل أربعة (اتنفذ فوق بالتوازي مع الباقي).
   if (anyState) {
-    if (!adminWhileGame && (await handleCeleb(env, message))) return { ok: true };
-    if (!adminWhileGame && (await handleRiddle(env, message))) return { ok: true };
-    if (!adminWhileGame && (await handleDeen(env, message))) return { ok: true };
+    // 2026-12-31 · أمر مسجّل وقت لعبة مفتوحة مش إجابة — الأوامر بتتنفذ واللعبة تفضل زي ما هي.
+    if (!adminWhileGame && !readOnly && (await handleCeleb(env, message))) return { ok: true };
+    if (!adminWhileGame && !readOnly && (await handleRiddle(env, message))) return { ok: true };
+    if (!adminWhileGame && !readOnly && (await handleDeen(env, message))) return { ok: true };
   }
   if (await handleFileMessage(env, message, { settings })) return { ok: true };
   // كارت نجم نازل؟ أول واحد يكتب اسمه ياخده — قبل الأوامر وقبل الـAI.
