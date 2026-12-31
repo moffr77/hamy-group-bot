@@ -847,16 +847,30 @@ async function callGeminiStream(env, messages, { onDelta = null, until = 0 } = {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${key}`;
     const at = timeoutSignal(9000);
     try {
-      const res = await fetch(url, {
+      const streamBody = (withThinking) => JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents,
+        generationConfig: withThinking
+          ? { temperature: 0.65, maxOutputTokens: 800, thinkingConfig: { thinkingBudget: 0 } }
+          : { temperature: 0.65, maxOutputTokens: 800 },
+      });
+      let res = await fetch(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: system }] },
-          contents,
-          generationConfig: { temperature: 0.65, maxOutputTokens: 800, thinkingConfig: { thinkingBudget: 0 } },
-        }),
+        body: streamBody(true),
         signal: at.signal,
       });
+      // 2026-12-31 · 400 INVALID_ARGUMENT = الموديل بيرفض thinkingConfig في الستريم
+      // (زي gemma في المسار العادي). بنعيد من غيره بدل ما نرميه.
+      if (res.status === 400) {
+        const retry = await fetch(url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: streamBody(false),
+          signal: at.signal,
+        }).catch(() => null);
+        if (retry?.ok) res = retry;
+      }
       if (!res.ok || !res.body) {
         detail = { model, key: kid, status: res.status, has_body: Boolean(res.body), body: String(await res.text().catch(() => '')).slice(0, 600) };
         // 429/403 على الستريم = المفتاح ده مش صالح للستريم دلوقتي؛ نبرّده ونكمّل على اللي بعده.
