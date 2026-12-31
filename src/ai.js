@@ -1456,6 +1456,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // 2026-12-28 · محمد شاف رد فيه «البضان» طالع من الموديل — الفلتر كان على الجاهز بس.
 const SEXUAL = ['بضان', 'شرموط', 'عرص', 'خول', 'قحبة', 'طيز', 'نيك', 'زب', 'كس'];
 const BAD_REPLY = [...new Set([...NEVER_SAY, ...SEXUAL])];
+// 2026-12-31 · البحث كان بـincludes، فـ«كس» جوه «وتكسر» كان بيرمي إجابة سليمة.
+// الكلمات بقت بكلمة كاملة بحدود عربية.
+const AR_BOUND = '[\u0621-\u064A]';
+const BAD_REPLY_RE = new RegExp(
+  `(?<!${AR_BOUND})(?:${BAD_REPLY.map((w) => String(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?!${AR_BOUND})`,
+  'i',
+);
 
 /** بيرجّع النص لو نضيف وقصير ومفهوم، وإلا null. */
 // 2026-12-29 · ردود فاضية مرفوضة.
@@ -1467,7 +1474,7 @@ export function sanitizeReply(text) {
   const raw = String(text || '').trim();
   if (!raw) return null;
   const flat = raw.replace(/[إأآ]/g, 'ا');
-  if (BAD_REPLY.some((w) => flat.includes(w))) return null;
+  if (BAD_REPLY_RE.test(flat)) return null;
   if (EMPTY_REPLIES.test(raw)) return null;
   // 2026-12-31 · الموديل كان بيرد بوصف للسياق («فهمت إن آخر كلامك…») بدل ما يجاوب.
   if (META_ECHO.test(raw)) return null;
