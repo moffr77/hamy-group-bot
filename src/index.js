@@ -1414,12 +1414,15 @@ export default {
           return realFetch(input, init);
         };
         let err = null;
+        // علامة التشخيص: منع تسجيل الرسايل المزيفة في جداول الإنتاج.
+        env.__diag = true;
         try {
           await handleUpdate(env, {
             update_id: Date.now(),
             message: { message_id: Math.floor(Date.now() / 1000), date: Math.floor(Date.now() / 1000), chat: { id: as, type: 'private', first_name: 'تجربة' }, from: { id: as, first_name: 'محمد', is_bot: false }, text },
           });
         } catch (e) { err = String(e).slice(0, 200); }
+        delete env.__diag;
         globalThis.fetch = realFetch;
         return new Response(JSON.stringify({ text, error: err, replies: out.filter((x) => x.method === 'sendMessage' || x.method === 'sendPhoto').map((x) => x.text) }), { headers: { 'content-type': 'application/json' } });
       }

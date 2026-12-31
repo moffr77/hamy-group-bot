@@ -19,6 +19,9 @@ export const TEXT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 /** بيسجل رسالة شافها البوت في جروب — آي دي ووقت، ونص لمدة ٧ أيام. */
 export async function logMessage(env, chatId, messageId, userId, at = new Date().toISOString(), text = '') {
   if (!messageId) return false;
+  // 2026-12-31 · رسايل مسار التشخيص (pgrp) بأرقام مزيفة كانت بتتسجل في msg_log/msg_text
+  // وتلوّث سجل المسح الحقيقي (٦٧١ صف اتمسحوا). التشخيص ميسجّلش في جداول الإنتاج.
+  if (env.__diag) return false;
   const body = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 500);
   if (body) {
     await run(
