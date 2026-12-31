@@ -297,6 +297,18 @@ CREATE TABLE IF NOT EXISTS welcome_log (
 CREATE INDEX IF NOT EXISTS welcome_log_chat ON welcome_log (chat_id, at);
 
 -- طابور النشر على القناة: القرار من السجل مش من الذاكرة، فإعادة التشغيل مش بتنشر مرتين.
+-- 2026-12-31 · قرار main: أي تغيير على مفاتيح التشغيل (زي autopost:paused) بيتسجل
+-- مين/إمتى/القيمة القديمة والجديدة. مفتاح وقف النشر أسبوع من غير ما حد يعرف.
+CREATE TABLE IF NOT EXISTS config_audit (
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  key       TEXT NOT NULL,
+  old_value TEXT,
+  new_value TEXT,
+  actor     TEXT,
+  at        TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS config_audit_key ON config_audit (key, id);
+
 CREATE TABLE IF NOT EXISTS posts (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   chat_id    TEXT NOT NULL,

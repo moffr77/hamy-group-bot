@@ -700,6 +700,15 @@ export async function userNamesFor(env, userId) {
 // ٢٠٢٦-١٢-٢٩ · مفتاح إيقاف كل البوستات التلقائية (نجم · ألعاب · أسئلة · تذكيرات · كأس · ألقاب).
 // الافتراضي = مقفول. محمد قال: «متبعتش في الكبير حاجه دلوقتي».
 // يترجع بـ: config key 'autopost:paused' = '0'.
+/** تغيير مفتاح في config مع تسجيل مين/إمتى/قبل/بعد. */
+export async function setConfigAudited(env, key, value, actor = 'unknown') {
+  const oldRow = await first(env, 'SELECT value FROM config WHERE key = ?', [key]).catch(() => null);
+  const oldValue = oldRow ? String(oldRow.value) : null;
+  await run(env, 'INSERT INTO config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [key, String(value)]).catch(() => null);
+  await run(env, 'INSERT INTO config_audit (key, old_value, new_value, actor, at) VALUES (?, ?, ?, ?, ?)', [key, oldValue, String(value), String(actor).slice(0, 120), new Date().toISOString()]).catch(() => null);
+  return { key, oldValue, newValue: String(value) };
+}
+
 export async function autoPostPaused(env) {
   const row = await first(env, "SELECT value FROM config WHERE key = 'autopost:paused'").catch(() => null);
   if (!row) return true; // مفيش صف = مقفول

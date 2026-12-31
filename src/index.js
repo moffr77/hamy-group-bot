@@ -1,7 +1,7 @@
 // Cyborg — بوت جروبات مستقل: Worker منفصل، توكن منفصل، تخزين منفصل.
 import { isMutedChat } from './mute.js';
 import { call, setWebhook, getWebhookInfo, getMe, sendMessage, sendPhoto, leaveChat, deleteMessage, answerCallback, editMessage } from './tg.js';
-import { budget, first, all, getSettings, registerGroup, deactivateGroup, touchMember, rememberUser, addPoints, run, dbStatus, seenRecently, markSeen, cleanupState, noteHandlerError, bumpCommand, commandStats, autoPostPaused, AUTO_POST_ALLOW } from './store.js';
+import { budget, first, all, getSettings, registerGroup, deactivateGroup, touchMember, rememberUser, addPoints, run, dbStatus, seenRecently, markSeen, cleanupState, noteHandlerError, bumpCommand, commandStats, autoPostPaused, setConfigAudited, AUTO_POST_ALLOW } from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
 import { displayName, escapeHtml, floodKey, messageText, normalise } from './text.js';
 import { sendMainCard, sendWelcome } from './features.js';
@@ -960,6 +960,14 @@ export default {
         return new Response(JSON.stringify({ chat_id: chatId, ok: Boolean(out?.ok) }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-31 · سجل تغييرات مفاتيح التشغيل: ?audit=autopost
+      if (url.searchParams.get('audit')) {
+        const key = String(url.searchParams.get('audit')) === '1' ? 'autopost:paused' : String(url.searchParams.get('audit'));
+        const rows = await all(env, 'SELECT old_value, new_value, actor, at FROM config_audit WHERE key = ? ORDER BY id DESC LIMIT 20', [key]).catch(() => []);
+        const blocked = await first(env, "SELECT value FROM state WHERE key = 'autopost:blocked:last'").catch(() => null);
+        return new Response(JSON.stringify({ key, count: rows.length, rows, blocked: blocked ? JSON.parse(String(blocked.value)) : null }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-31 · بروفة ستريم: بترجّع نص خطأ جوجل كامل عشان نعرف سبب 429.
       if (url.searchParams.get('streamtest')) {
         const { streamProbe } = await import('./ai.js');
@@ -1529,11 +1537,15 @@ export default {
       // ٢٠٢٦-١٢-٢٩ · مفتاح البوستات التلقائية: ?autopost=off | on | status
       if (url.searchParams.get('autopost')) {
         const v = String(url.searchParams.get('autopost'));
+        let change = null;
         if (v === 'off' || v === 'on') {
-          await run(env, "INSERT INTO config (key, value) VALUES ('autopost:paused', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [v === 'off' ? '1' : '0']).catch(() => null);
+          // 2026-12-31 · كل تغيير بيتسجل: مين (by) ومن أي IP، والقيمة القديمة والجديدة.
+          const actor = `diag:${url.searchParams.get('by') || 'unknown'}@${request.headers.get('cf-connecting-ip') || 'no-ip'}`;
+          change = await setConfigAudited(env, 'autopost:paused', v === 'off' ? '1' : '0', actor).catch(() => null);
         }
         const pausedNow = await autoPostPaused(env).catch(() => true);
-        return new Response(JSON.stringify({ paused: pausedNow }), { headers: { 'content-type': 'application/json' } });
+        const lastChange = await first(env, 'SELECT old_value, new_value, actor, at FROM config_audit WHERE key = ? ORDER BY id DESC LIMIT 1', ['autopost:paused']).catch(() => null);
+        return new Response(JSON.stringify({ paused: pausedNow, change, last_change: lastChange || null }), { headers: { 'content-type': 'application/json' } });
       }
 
       // ٢٠٢٦-١٢-٢٩ · زرار «افتح التطبيق» في بروفايل البوت (OPEN APP) — من غير BotFather.
@@ -1680,6 +1692,14 @@ export default {
     // (زي السؤال التلقائي اللي نزل مرتين في نفس الدقيقة).
     if (event.cron === '* * * * *') {
       const paused = await autoPostPaused(env).catch(() => true);
+      // 2026-12-31 · النشر متوقف وفيه بوستات فات معادها؟ بنسجلها — عشان الوقفة
+      // تبان في رقم بدل ما نكتشفها بعد يومين إن القناة ساكتة.
+      if (paused) {
+        const dueRow = await first(env, "SELECT COUNT(*) AS n, MIN(due_at) AS oldest FROM posts WHERE sent_at IS NULL AND error IS NULL AND due_at <= ?", [new Date().toISOString()]).catch(() => null);
+        if (Number(dueRow?.n || 0) > 0) {
+          ctx.waitUntil(run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', ['autopost:blocked:last', JSON.stringify({ at: new Date().toISOString(), due: Number(dueRow.n), oldest: dueRow.oldest || null }), new Date().toISOString()]).catch(() => null));
+        }
+      }
       // وقت الإيقاف: بنقفل الألعاب/الأسئلة المنتهية بس، ومفيش أي بوست جديد.
       ctx.waitUntil(cronTask(env, 'quiz_timeout', import('./autoquiz.js').then((m) => m.closeExpiredCards(env))));
       ctx.waitUntil(cronTask(env, 'game_timeout', import('./gamestate.js').then((m) => m.gameTimeout(env))));
