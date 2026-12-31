@@ -2915,8 +2915,16 @@ export async function readAloud(env, message) {
 export async function handleSongCommand(env, message, chatId, user, ctx) {
   const q = String(messageText(message) || '').trim().replace(/^(?:يوت|yoot|song)\s+/i, '').trim().slice(0, 120);
   if (!q) return sendMessage(env, chatId, 'اكتب اسم الأغنية بعد «يوت» — مثال: يوت بهجت صابر');
+  // 2026-12-31 · main: «يوت» لازم يطمّن العضو فورًا. البحث نفسه بياخد لحد ٦ ثواني
+  // من الوركر، فالسطر بيتشال قبل البحث مش بعده، ولو مفيش نتيجة بنستبدله برسالة واضحة.
+  const holder = await sendMessage(env, chatId, pick(AUDIO_LINES.fast)(escapeHtml(q))).catch(() => null);
+  const holderId = holder?.result?.message_id || null;
   const found = await resolveVideo(q).catch(() => null);
-  if (!found) return sendMessage(env, chatId, pick(AUDIO_LINES.notFound)(escapeHtml(q)));
+  if (!found) {
+    const miss = pick(AUDIO_LINES.notFound)(escapeHtml(q));
+    if (holderId) return editMessage(env, chatId, holderId, miss).catch(() => sendMessage(env, chatId, miss));
+    return sendMessage(env, chatId, miss);
+  }
   if (env.AUDIO_SERVICE_URL) {
     const fast = serviceDownload(env, { query: q, url: found.url, chatId, replyToMessageId: message.message_id })
       .then(async (res) => {
@@ -2928,7 +2936,7 @@ export async function handleSongCommand(env, message, chatId, user, ctx) {
       .catch(() => null);
     if (ctx?.waitUntil) ctx.waitUntil(fast);
     else await fast;
-    return sendMessage(env, chatId, pick(AUDIO_LINES.fast)(escapeHtml(q)));
+    return { ok: true };
   }
   const id = await newJob(env, { chatId, userId: user.id, query: q });
   const wrote = await writeRequest(env, id, { id, url: found.url, query: q, chat_id: chatId });

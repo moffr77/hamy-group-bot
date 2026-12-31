@@ -12,6 +12,8 @@ let n = 0;
 const dm = (text) => ({ message_id: ++n, date: 1, chat: { id: OWNER, type: 'private' }, from: { id: OWNER, first_name: 'محمد' }, text });
 
 const songLines = new Set([
+  // 2026-12-31 · السطر بقى بيطلع فورًا قبل البحث، ولو مفيش نتيجة بيستبدله بـnotFound.
+  ...AUDIO_LINES.fast.map((f) => f('اختبار')),
   ...AUDIO_LINES.notFound.map((f) => f('اختبار')),
   ...AUDIO_LINES.queued.map((f) => f('اختبار')),
   ...AUDIO_LINES.broken.map((f) => f()),
