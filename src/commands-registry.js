@@ -55,11 +55,13 @@ export function isSilentCommand(tokens) {
 export function commandAtStart(tokens) {
   if (!tokens.length) return null;
   const first = tokens[0];
-  const one = REGISTRY.get(first);
-  if (one) return one;
-  // أوامر من كلمتين: «كلمه اليوم» · «توب الفلوس» · «ذاكر 50»…
+  // 2026-12-31 · الأطول الأول: «توب الفلوس» كان بيتقري «توب» ويسيب الأمر الحقيقي،
+  // و«صح ولا غلط» (٣ كلمات) مكانش بيتعرف خالص.
+  const three = tokens.length > 2 ? REGISTRY.get(`${first} ${tokens[1]} ${tokens[2]}`) : null;
+  if (three) return three;
   const two = tokens.length > 1 ? REGISTRY.get(`${first} ${tokens[1]}`) : null;
-  return two || null;
+  if (two) return two;
+  return REGISTRY.get(first) || null;
 }
 
 /** هل فيه أمر مسجّل ظاهر في وسط الجملة (مش في البداية)؟ */
@@ -86,7 +88,9 @@ export function commandAllowed(tokens, aimed) {
   if (start) {
     if (start.trailing) return true;
     // أمر مبياخدش كلام بعده: لازم تكون الرسالة هي الأمر نفسه (بعد شيل علامات الترقيم).
-    return tokens.length <= 2 && !REGISTRY.get(tokens.slice(2).join(' '));
+    const len = String(start.text).split(' ').length;
+    // نفس السلوك القديم (كلمة زيادة مسموحة للأمر القصير) + مساحة لأوامر الـ٣ كلمات.
+    return tokens.length <= Math.max(2, len) && !REGISTRY.get(tokens.slice(len).join(' '));
   }
   // مفيش أمر في البداية: لو فيه أمر جوه الجملة ⇒ سكوت.
   return !commandInMiddle(tokens);
