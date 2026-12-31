@@ -960,6 +960,13 @@ export default {
         return new Response(JSON.stringify({ chat_id: chatId, ok: Boolean(out?.ok) }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-31 · بروفة ستريم: بترجّع نص خطأ جوجل كامل عشان نعرف سبب 429.
+      if (url.searchParams.get('streamtest')) {
+        const { streamProbe } = await import('./ai.js');
+        const out = await streamProbe(env, String(url.searchParams.get('streamtest')));
+        return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-31 · تشخيص الذاكرة الطويلة: بيلخّص من الأرشيف ويرجّع النتيجة الحرفية.
       if (url.searchParams.get('memsum')) {
         const userId = Number(url.searchParams.get('memsum'));

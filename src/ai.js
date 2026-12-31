@@ -858,7 +858,7 @@ async function callGeminiStream(env, messages, { onDelta = null, until = 0 } = {
         signal: at.signal,
       });
       if (!res.ok || !res.body) {
-        detail = { model, key: kid, status: res.status, has_body: Boolean(res.body), body: String(await res.text().catch(() => '')).slice(0, 220) };
+        detail = { model, key: kid, status: res.status, has_body: Boolean(res.body), body: String(await res.text().catch(() => '')).slice(0, 600) };
         // 429/403 على الستريم = المفتاح ده مش صالح للستريم دلوقتي؛ نبرّده ونكمّل على اللي بعده.
         if (res.status === 429 || res.status === 403 || res.status === 401) coolKey(kid, 5 * 60 * 1000);
         at.done();
@@ -907,6 +907,17 @@ async function callGeminiStream(env, messages, { onDelta = null, until = 0 } = {
   }
   }
   return { ok: false, error: 'stream_failed', detail };
+}
+
+/** بروفة ستريم من التشخيص: بترجّع سبب الفشل الحرفي كامل. */
+export async function streamProbe(env, text) {
+  const messages = [
+    { role: 'system', content: 'انت مساعد بيتكلم مصري.' },
+    { role: 'user', content: String(text || 'قول كلمة تمام').slice(0, 200) },
+  ];
+  const t0 = Date.now();
+  const out = await callGeminiStream(env, messages, { until: Date.now() + 12000 }).catch((e) => ({ ok: false, error: String(e).slice(0, 120) }));
+  return { ms: Date.now() - t0, ok: Boolean(out?.ok), text: String(out?.text || '').slice(0, 120), error: out?.error || null, detail: out?.detail || null };
 }
 
 async function callGemini(env, messages, opts = {}) {
