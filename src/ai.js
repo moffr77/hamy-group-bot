@@ -1492,6 +1492,16 @@ export function sanitizeReply(text) {
 // fallback بسأل سؤال محدد — مفيش «قول» ولا «أنا هنا» من غير محتوى.
 const DULL_REPLY = 'مش فاهم قصدك — تقصد تسألني سؤال، ولا هزار؟';
 
+// 2026-12-31 · لو الموديل قطع في نص الجملة (سقف التوكنات)، بنقصّ لآخر جملة كاملة.
+function trimToSentence(text) {
+  const t = String(text || '').trim();
+  if (!t) return t;
+  if (/[.!?؟…»)\]]$/.test(t)) return t;
+  const cut = Math.max(t.lastIndexOf('.'), t.lastIndexOf('؟'), t.lastIndexOf('!'), t.lastIndexOf('…'), t.lastIndexOf('\n'));
+  if (cut > 40) return t.slice(0, cut + 1).trim();
+  return t;
+}
+
 async function replyTo(env, message, text, opts = {}) {
   // الرد الجاهز أولًا لو المولّد وقع في الفلتر — البوت بيسكت أحسن ما يقول كلام مكسور.
   // رسايل البوت الثابتة (استنى/مفيش نت) مش مولّدة، فمش بتعدي على الفلتر.
@@ -2094,6 +2104,7 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
     const said = await sendVoiceText(env, chatId, res.text.slice(0, 280)).catch(() => false);
     if (said) return res;
   }
+  res.text = trimToSentence(res.text);
   await noteAiPath(env, chatId, 'model');
   let parts = splitReply(res.text);
   let sent = await replyTo(env, message, parts[0], { strict: true }).catch((e) => ({ ok: false, error: String(e).slice(0, 80) }));
