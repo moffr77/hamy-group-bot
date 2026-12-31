@@ -1952,8 +1952,14 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
     return { ok: false, error: 'rate' };
   }
 
-  // أمر/زرار/اسم قسم؟ مش سؤال للـAI — ميتكلمش خالص
-  if (isMenuCommand(question)) return { ok: false, error: 'menu' };
+  // أمر/زرار/اسم قسم؟ مش سؤال للـAI — ميتكلمش خالص.
+  // 2026-12-31 · بس لو الرسالة مش بادئة بأمر مسجّل، محدش هيرد عليها: «يا بوت عايز اعرف القوانين»
+  // كانت بتسكت في الجروب لأن isMenuCommand بيشوف «القوانين» في الآخر، ومعالج الأوامر مش بيشتغل.
+  if (isMenuCommand(question)) {
+    const { commandAtStart } = await import('./commands-registry.js');
+    const tokens = String(question || '').trim().split(/\s+/).filter(Boolean);
+    if (commandAtStart(tokens)) return { ok: false, error: 'menu' };
+  }
   const joke = jokeRequest(question);
   if (joke) {
     await replyTo(env, message, joke);
