@@ -511,3 +511,25 @@ test('إحصائيات الجروب: بترد بكارت فيه أكتر الأ�
   assert.ok(after.length > 0, 'مفيش رد على احصائيات: ' + JSON.stringify(after.map((c) => c.method)) + ' || ' + JSON.stringify(calls.slice(-3).map((c) => c.method)));
   assert.match(out, /[اإ]حصائيات|الأعضاء|رسايل|نشاط|نقط/i, 'الرد: ' + out.slice(0, 200));
 });
+
+test('الهمسة المكتوبة في الجروب بتتمسح من الجروب فورًا', async () => {
+  const { env, calls } = makeEnv();
+  const chat = uniqueChat();
+  const settings = await getSettings(env, chat);
+  settings.whisper.enabled = true;
+
+  const mark = calls.length;
+  const card = await startWhisper(
+    env,
+    msg(chat, OWNER, 'همس كلام سري', { reply_to_message: { from: { id: 900, first_name: 'سارة' } } }),
+    settings,
+  );
+  assert.equal(card.ok, true);
+  const after = calls.slice(mark);
+  const deletes = sent(after, 'deleteMessage');
+  assert.equal(deletes.length, 1, 'رسالة العضو اللي فيها النص لازم تتمسح');
+  assert.equal(Number(deletes[0].body.chat_id), Number(chat));
+  assert.equal(Number(deletes[0].body.message_id), 5);
+  const inGroup = sent(after, 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat));
+  assert.doesNotMatch(String(inGroup.at(-1).body.text), /كلام سري/, 'النص ظاهر في الجروب');
+});

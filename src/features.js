@@ -2316,6 +2316,16 @@ export async function beginWhisper(env, message, settings) {
   }
   {
     const row = { id, chat_id: chatId, from_id: message.from.id, to_id: target.id, body: inline, to_name: name, from_name: displayName(message.from) };
+    // 2026-12-31 · «همس النص» معناها إن النص مكتوب في الجروب نفسه — لو مااتمسحش، الجروب كله شافه
+    // (عضو قال حرفيًا «يابني جميع الجروب شاف»). بنمسح رسالة المُرسل فورًا، ولو مقدرناش ننبهه في الخاص.
+    const gone = await deleteMessage(env, chatId, message.message_id).catch(() => ({ ok: false }));
+    if (!gone?.ok) {
+      await sendMessage(
+        env,
+        message.from.id,
+        '⚠️ النص اللي كتبته فضل ظاهر في الجروب — امسحه بنفسك. وفي المرة الجاية اكتب «همس» لوحدها من غير النص، وأنا هطلبه منك في الخاص.',
+      ).catch(() => null);
+    }
     return deliverWhisper(env, row);
   }
   // 2026-12-28 · بدل ما نبعته للخاص: force_reply في نفس الجروب — تليجرام بيفتح
