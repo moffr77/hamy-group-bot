@@ -31,7 +31,8 @@ export async function noteAiPath(env, chatId, path, reason) {
 
 // 2026-12-31 · قرار main: السكوت الكامل في الجروب بيخلّي البوت يبان ميت.
 // سطر فشل قصير بحد أقصى مرة كل ١٠ دقايق لكل جروب.
-export const GROUP_FAIL_LINE = 'معلش، مش قادر أرد دلوقتي — جرّب تاني بعد شوية.';
+// 2026-12-31 · قرار main: العضو مياخدش «سطر خطأ» — خليه يحس إن البوت مشغول مش بايظ.
+export const GROUP_FAIL_LINE = 'معلش، أنا مزنوق شوية دلوقتي 🙏 ابعتلي تاني بعد شوية صغيرة.';
 const GROUP_FAIL_GAP_MS = 10 * 60 * 1000;
 
 export async function maybeGroupFailureLine(env, message, res) {
@@ -392,11 +393,22 @@ function stat(name, ok, error = '') {
   if (PROVIDER_STATS.size > 20) PROVIDER_STATS.clear();
 }
 
+// 2026-12-31 · قرار main: التبريد بيفرّق بين نوعين.
+//  - ميت خالص (401/404/مفتاح مش موجود/رد مش JSON): تبريد طويل جدًا (٣٠ يوم).
+//  - حصة خلصت (429 / quota / daily free): ٢٤ ساعة وبيرجع لوحده بكرة.
+//  - أي فشل تاني (شبكة): ٣ دقايق.
+const COOLDOWN_DEAD_MS = 30 * 24 * 60 * 60 * 1000;
+const COOLDOWN_QUOTA_MS = 24 * 60 * 60 * 1000;
+
+export function cooldownMsFor(error = '') {
+  const e = String(error || '');
+  if (/_(401|403|404)$/.test(e) || /_(no_key)$/.test(e) || /Unexpected token|not valid JSON/i.test(e)) return COOLDOWN_DEAD_MS;
+  if (/_429$/.test(e) || /quota|daily free|rate limit|too many requests/i.test(e)) return COOLDOWN_QUOTA_MS;
+  return COOLDOWN_BUSY_MS;
+}
+
 function cool(name, error = '') {
-  // فشل صلب (مفتاح مرفوض/مش موجود) = ساعات؛ حصة أو فشل شبكة = ٣ دقايق.
-  const hard = /_(401|403)$/.test(error) || /_(no_key)$/.test(error);
-  const ms = hard ? COOLDOWN_BAD_KEY_MS : COOLDOWN_BUSY_MS;
-  COOLDOWN.set(name, Date.now() + ms);
+  COOLDOWN.set(name, Date.now() + cooldownMsFor(error));
   if (COOLDOWN.size > 20) COOLDOWN.clear();
 }
 
@@ -1228,8 +1240,10 @@ export async function askAi(env, { text, context = '', maxChars = null, meta = '
     // 2026-12-31 · وكمان أي مزوّد بيرجع فشل صلب (404 / رد مش JSON / مفتاح مش موجود):
     // GitHub Models بيرد «OK» نص عادي (مش API) وpollinations بيرد 404 — كل رد كان
     // بيضيع ~٠.٨ ثانية عليهم قبل ما السلسلة تكمل. بنبرّدهم بدل ما نضربهم كل مرة.
-    if (/_(429|401|403|404)$/.test(res.error || '')) cool(name, res.error);
-    else if (/_(no_key)$/.test(res.error || '') || /Unexpected token|not valid JSON/i.test(res.error || '')) cool(name, res.error);
+    if (/_(429|401|403|404)$/.test(res.error || '')
+      || /_(no_key)$/.test(res.error || '')
+      || /Unexpected token|not valid JSON/i.test(res.error || '')
+      || /quota|daily free|rate limit|too many requests/i.test(res.error || '')) cool(name, res.error);
   }
   return { ok: false, error: errors.join(',') || 'all_failed' };
 }
