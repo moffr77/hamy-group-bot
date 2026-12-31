@@ -2029,6 +2029,9 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   const user = message.from || {};
   const chatId = message.chat.id;
 
+  // 2026-12-31 · «بيكتب…» قبل أي حاجة — حتى قبل فحص الحد، عشان الإحساس يبقى فوري.
+  await call(env, 'sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => {});
+
   if (!(await aiRateOk(env, user.id))) {
     await replyTo(env, message, BUSY_TEXT);
     return { ok: false, error: 'rate' };
