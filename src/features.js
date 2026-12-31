@@ -982,7 +982,10 @@ export async function handleCommand(env, message, ctx) {
     if (['بوت', 'bot', 'cyborg', 'سايبورغ', 'سايبروج', 'يا'].includes(tokens[0]) && tokens.length > 1) tokens = tokens.slice(1);
     // أوامر الإدارة ليها مُطابِق خاص — بنسيبها له بدل ما السجل يمنعها.
     const adminMatched = matchAdminCommand(normalise(said));
-    if (!commandAllowed(tokens, aimed) && !adminMatched) return false;
+    // 2026-12-31 · «يوت طاهر القلب نقي ذاكر لله» كان بيتمنع لأن «ذاكر» أمر مسجّل
+    // جوّه اسم الأغنية. أوامر البحث (يوت/اغنيه/فيديو) ليها الأولوية على الفحص ده.
+    const isMediaQuery = /^(?:يوت|yoot|song|اغنيه|اغنية|أغنية|فيديو|بحث|اسم)\s+\S/i.test(said);
+    if (!isMediaQuery && !commandAllowed(tokens, aimed) && !adminMatched) return false;
   }
 
   const settings = await getSettings(env, chatId);
