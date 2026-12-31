@@ -1397,6 +1397,7 @@ export default {
         const rtuid = Number(url.searchParams.get('rtuid') || 0);
         const realFetch = globalThis.fetch;
         const out = [];
+        const t0 = Date.now();
         globalThis.fetch = async (input, init) => {
           const u = typeof input === 'string' ? input : String(input?.url || '');
           const res = await realFetch(input, init);
@@ -1407,7 +1408,7 @@ export default {
             const copy = res.clone();
             let payload = null;
             try { payload = await copy.json(); } catch { payload = null; }
-            out.push({ method, chat_id: body?.chat_id ?? null, message_id: body?.message_id ?? null, text: body?.text || body?.caption || null, ok: Boolean(payload?.ok), description: payload?.description || null, result_id: payload?.result?.message_id ?? null });
+            out.push({ at_ms: Date.now() - t0, method, chat_id: body?.chat_id ?? null, message_id: body?.message_id ?? null, text: body?.text || body?.caption || null, ok: Boolean(payload?.ok), description: payload?.description || null, result_id: payload?.result?.message_id ?? null });
           }
           return res;
         };
@@ -1426,7 +1427,7 @@ export default {
           });
         } catch (e) { err = String(e).slice(0, 200); }
         globalThis.fetch = realFetch;
-        return new Response(JSON.stringify({ text, chat, mid, error: err, calls: out }), { headers: { 'content-type': 'application/json' } });
+        return new Response(JSON.stringify({ text, chat, mid, error: err, total_ms: Date.now() - t0, calls: out }), { headers: { 'content-type': 'application/json' } });
       }
 
       // 2026-12-29 · قراءة مفاتيح state ببادئة (تشخيص): ?st=wtok:

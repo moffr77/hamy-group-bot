@@ -1,6 +1,6 @@
 // الذكاء الصناعي: مدخل مستقل عن الأزرار والألعاب.
 // المزوّدين كلهم free tier: Groq (سر) ← Gemini (سر) ← Workers AI (مربوط بالحساب، من غير مفتاح).
-import { call, deleteMessage, sendMessage } from './tg.js';
+import { call, deleteMessage, editMessage, sendMessage } from './tg.js';
 import { all, first, run } from './store.js';
 import { primaryOwnerId } from './owner.js';
 import { rankOf } from './extra.js';
@@ -772,6 +772,74 @@ export function cleanModelText(raw) {
     return pick.replace(/^["'«»\s*-]+|["'«»\s]+$/g, '').slice(0, 300);
   }
   return txt.slice(0, 300);
+}
+
+/**
+ * 2026-12-31 · قرار main: الإحساس بالسرعة. بنقرا رد جيمين وهو بيتولد (SSE)
+ * وبنحدّث الرسالة في الجروب/الخاص كل ما ييجي نص جديد.
+ * بيرجّع { ok, text } بالنص الكامل، أو { ok:false } لو الستريم مش متاح.
+ */
+async function callGeminiStream(env, messages, { onDelta = null, until = 0 } = {}) {
+  const keys = await liveKeys(env, geminiKeyList(env));
+  if (!keys.length) return { ok: false, error: 'no_keys' };
+  const system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
+  const contents = messages
+    .filter((m) => m.role !== 'system')
+    .map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
+  const model = (env.GEMINI_MODEL ? [env.GEMINI_MODEL] : GEMINI_MODELS)[0];
+  for (const [kid, key] of keys.slice(0, 2)) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${key}`;
+    const at = timeoutSignal(9000);
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents,
+          generationConfig: { temperature: 0.65, maxOutputTokens: 800, thinkingConfig: { thinkingBudget: 0 } },
+        }),
+        signal: at.signal,
+      });
+      if (!res.ok || !res.body) {
+        at.done();
+        continue;
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      let text = '';
+      for (;;) {
+        if (until && Date.now() > until) break;
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        let nl;
+        while ((nl = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, nl).trim();
+          buf = buf.slice(nl + 1);
+          if (!line.startsWith('data:')) continue;
+          const payload = line.slice(5).trim();
+          if (!payload || payload === '[DONE]') continue;
+          try {
+            const j = JSON.parse(payload);
+            const part = j?.candidates?.[0]?.content?.parts?.map((x) => x.text || '').join('') || '';
+            if (part) {
+              text += part;
+              if (onDelta) await onDelta(text).catch(() => null);
+            }
+          } catch { /* جزء بايظ = نتخطاه */ }
+        }
+      }
+      at.done();
+      if (text.trim()) return { ok: true, text: text.trim(), model };
+      continue;
+    } catch {
+      at.done();
+      continue;
+    }
+  }
+  return { ok: false, error: 'stream_failed' };
 }
 
 async function callGemini(env, messages, opts = {}) {
@@ -1998,6 +2066,7 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
     return { ok: true, text: refuse, provider: 'guard' };
   }
 
+  // 2026-12-31 · قرار main: الإحساس بالسرعة — «بيكتب…» بيظهر فورًا قبل أي شغل.
   await call(env, 'sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => {});
 
   // سياق: الملخص + آخر 10 رسايل + معلومة من ويكيبيديا لو السؤال واقعي
@@ -2111,7 +2180,44 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   const generic = isGroup && !refsBlock.resolved && String(question).trim().length >= 8;
   // 2026-12-31 · رد الجروب أقصر من الخاص: جروب ١٦٠٠ عضو، والرد الطويل سبام.
   const replyCap = message.chat?.type === 'private' ? undefined : 260;
-  const work = Promise.race([askAi(env, { text: asked, context: fullContext, meta: REF_META, cache: generic, until: Date.now() + 10500, maxProviders: 2, maxChars: replyCap }), deadline]);
+
+  // 2026-12-31 · قرار main: الرد يظهر وهو بيتكتب. بنقرا الستريم ونعدّل الرسالة
+  // كل ١.٢ ثانية بحد أقصى ٤ تعديلات، وبعد كده الرد النهائي بيكمّل في نفس الرسالة.
+  let streamed = null;
+  let streamedId = null;
+  let lastEditAt = 0;
+  let edits = 0;
+  const streamStart = Date.now();
+  const onDelta = async (partial) => {
+    const shown = trimToSentence(stripRefs(partial)).slice(0, replyCap || 900);
+    if (!shown) return;
+    if (!streamedId) {
+      const sentMsg = await sendMessage(env, chatId, escapeHtml(shown)).catch(() => null);
+      if (sentMsg?.ok) {
+        streamedId = sentMsg.result?.message_id || null;
+        lastEditAt = Date.now();
+        await noteAiPath(env, chatId, 'stream');
+      }
+      return;
+    }
+    if (edits >= 4) return;
+    if (Date.now() - lastEditAt < 1200) return;
+    const edited = await editMessage(env, chatId, streamedId, escapeHtml(shown)).catch(() => null);
+    if (edited?.ok) {
+      lastEditAt = Date.now();
+      edits += 1;
+    }
+  };
+  if (!refsBlock.resolved) {
+    const st = await callGeminiStream(env, messagesFor(asked, fullContext, REF_META), { onDelta, until: Date.now() + 9000 }).catch(() => ({ ok: false }));
+    if (st?.ok && String(st.text || '').trim()) {
+      streamed = st.text;
+      await noteAiPath(env, chatId, 'streamdone');
+    }
+  }
+  const work = streamed
+    ? Promise.resolve({ ok: true, text: streamed, provider: 'gemini', model: GEMINI_MODELS[0] })
+    : Promise.race([askAi(env, { text: asked, context: fullContext, meta: REF_META, cache: generic, until: Date.now() + 10500, maxProviders: 2, maxChars: replyCap }), deadline]);
   // 2026-12-31 · مفيش «سيبني أفكر» خلاص: مبنبعتش حاجة ونستنى الرد، ولو عدّى المهلة
   // بنقول الحقيقة في سطر واحد بدل ما نسيب العضو معلّق.
   const res = await work;
@@ -2186,6 +2292,15 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   res.text = trimToSentence(res.text);
   await noteAiPath(env, chatId, 'model');
   let parts = splitReply(res.text);
+  // 2026-12-31 · لو الرد اتكتب في الرسالة اللي بتتحدّث، بنقفلها بالنص النهائي بدل رسالة تانية.
+  if (streamedId) {
+    const finalText = escapeHtml(res.text);
+    const done = await editMessage(env, chatId, streamedId, finalText).catch(() => null);
+    if (done?.ok) {
+      for (const extra of parts.slice(1)) await sendMessage(env, chatId, escapeHtml(extra)).catch(() => null);
+      return res;
+    }
+  }
   let sent = await replyTo(env, message, parts[0], { strict: true }).catch((e) => ({ ok: false, error: String(e).slice(0, 80) }));
   // 2026-12-31 · قرار main: الرد المرفوض يتحوّل لإجابة حقيقية، مش سطر هزار.
   // replyTo بيقول «مرفوض»، وهنا بنعمل محاولة واحدة من غير سياق جوّه نفس الميزانية.
