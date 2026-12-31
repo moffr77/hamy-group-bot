@@ -1710,6 +1710,14 @@ export async function trimChat(env, chatId, userId) {
 }
 
 async function remember(env, chatId, userId, role, text, name = '') {
+  // 2026-12-31 · طلب محمد: أرشيف دائم لكل عضو — مفيش حذف خالص، حتى لو ai_chat اتقص.
+  await run(env, 'INSERT INTO member_archive (user_id, chat_id, role, text, ts) VALUES (?, ?, ?, ?, ?)', [
+    userId,
+    chatId,
+    role,
+    String(text).slice(0, 2000),
+    new Date().toISOString(),
+  ]).catch(() => {});
   await run(env, 'INSERT INTO ai_chat (chat_id, user_id, role, text, ts) VALUES (?, ?, ?, ?, ?)', [
     chatId,
     userId,
@@ -2069,9 +2077,6 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
     return { ok: true, text: refuse, provider: 'guard' };
   }
 
-  // 2026-12-31 · قرار main: الإحساس بالسرعة — «بيكتب…» بيظهر فورًا قبل أي شغل.
-  await call(env, 'sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => {});
-
   // سياق: الملخص + آخر 10 رسايل + معلومة من ويكيبيديا لو السؤال واقعي
   const mem = await memoryOf(env, chatId, user.id).catch(() => ({ summary: '' }));
   const profile = await profileOf(env, user.id).catch(() => '');
@@ -2282,8 +2287,13 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
       }
     }
   }
-  await summarizeIfNeeded(env, chatId, user.id).catch(() => {});
-  await trimChat(env, chatId, user.id).catch(() => {});
+  // 2026-12-31 · طلب محمد: الملخصات والتنظيف بره مسار الرد — متبطّأش الرد ولا تكلّف وقت المستخدم.
+  const bg = Promise.all([
+    summarizeIfNeeded(env, chatId, user.id).catch(() => null),
+    trimChat(env, chatId, user.id).catch(() => null),
+  ]);
+  if (typeof env.__waitUntil === 'function') env.__waitUntil(bg);
+  else await bg;
 
   // رد طويل؟ نكمّله في رسالة تانية بدل ما يتقص
   // طلب رد صوتي؟
@@ -2299,7 +2309,9 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   if (streamedId) {
     const finalText = escapeHtml(res.text);
     const done = await editMessage(env, chatId, streamedId, finalText).catch(() => null);
-    if (done?.ok) {
+    // «message is not modified» = النص اللي اتكتب خلاص هو النهائي، مش خطأ.
+    const same = /not modified/i.test(String(done?.description || ''));
+    if (done?.ok || same) {
       for (const extra of parts.slice(1)) await sendMessage(env, chatId, escapeHtml(extra)).catch(() => null);
       return res;
     }

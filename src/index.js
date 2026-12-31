@@ -161,6 +161,8 @@ export async function handleUpdate(env, update, ctx = null) {
   // 2026-12-29 · عدّاد استعلامات D1 لكل رسالة (بيظهر في /health).
   const { dbCountReset, dbCountFinish } = await import('./store.js');
   dbCountReset();
+  // 2026-12-31 · المهام الخلفية (تلخيص الذاكرة) بتتم بعد الرد، مش في مساره.
+  if (ctx && typeof ctx.waitUntil === 'function') env.__waitUntil = ctx.waitUntil.bind(ctx);
   try {
     return await handleUpdateInner(env, update, ctx);
   } finally {

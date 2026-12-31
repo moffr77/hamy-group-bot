@@ -703,3 +703,15 @@ CREATE TABLE IF NOT EXISTS radio (
   ayah    INTEGER NOT NULL DEFAULT 1,
   at      TEXT NOT NULL
 );
+
+-- 2026-12-31 · طلب محمد: ذاكرة طويلة لكل عضو، مفيش حذف.
+-- أرشيف كامل لكل رسالة بين العضو والبوت (منفصل عن ai_chat اللي بيتقص للسرعة).
+CREATE TABLE IF NOT EXISTS member_archive (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  chat_id INTEGER NOT NULL,
+  role    TEXT NOT NULL,
+  text    TEXT NOT NULL,
+  ts      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS member_archive_user ON member_archive (user_id, id);
