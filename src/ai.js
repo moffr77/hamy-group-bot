@@ -839,7 +839,9 @@ async function callGeminiStream(env, messages, { onDelta = null, until = 0 } = {
   // 2026-12-31 · سبب فشل الستريم كان مجهول («stream_failed» بس). بنسجل الحالة والنص الحرفي
   // عشان نعرف ليه أول نص ظاهر بييجي بعد ٩-١١ ثانية بدل ٣.
   let detail = null;
-  for (const [kid, key] of keys.slice(0, 2)) {
+  // 2026-12-31 · الستريم كان بيجرب مفتاحين بس، ولو الاتنين 429 بيرجع فاضي فيسيب
+  // العضو يستنى السلسلة العادية ٩-١١ ثانية. بنجرب ٤ مفاتيح، والمفتاح اللي 429 بيتعمله تبريد.
+  for (const [kid, key] of keys.slice(0, 4)) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${key}`;
     const at = timeoutSignal(9000);
     try {
@@ -854,7 +856,9 @@ async function callGeminiStream(env, messages, { onDelta = null, until = 0 } = {
         signal: at.signal,
       });
       if (!res.ok || !res.body) {
-        detail = { model, status: res.status, has_body: Boolean(res.body), body: String(await res.text().catch(() => '')).slice(0, 220) };
+        detail = { model, key: kid, status: res.status, has_body: Boolean(res.body), body: String(await res.text().catch(() => '')).slice(0, 220) };
+        // 429/403 على الستريم = المفتاح ده مش صالح للستريم دلوقتي؛ نبرّده ونكمّل على اللي بعده.
+        if (res.status === 429 || res.status === 403 || res.status === 401) coolKey(kid, 5 * 60 * 1000);
         at.done();
         continue;
       }
