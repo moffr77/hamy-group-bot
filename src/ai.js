@@ -1479,6 +1479,8 @@ export function sanitizeReply(text) {
   if (EMPTY_REPLIES.test(raw)) return null;
   // 2026-12-31 · الموديل كان بيرد بوصف للسياق («فهمت إن آخر كلامك…») بدل ما يجاوب.
   if (META_ECHO.test(raw)) return null;
+  // 2026-12-31 · أوامر مخترعة: «@whisper يوزرنيم» — مفيش بوت بالاسم ده.
+  if (/@(whisper|همسه|همسة|bot_\w+|game_\w+)\b/i.test(raw)) return null;
   // 2026-12-31 · كان الحد ٢٠ كلمة، فأي رد حقيقي من موديل قوي (Gemini) كان بيترمي
   // والرد يطلع سكوت. الطول مش علامة على رد مكسور — splitReply بيقسّم الطويل.
   if (raw.split(/\s+/).filter(Boolean).length > 220) return null;
@@ -1770,6 +1772,18 @@ export function jokeRequest(text) {
   return pick(JOKES);
 }
 
+// 2026-12-31 · «ازاي ابعت همسة» كان بيرد بأمر مخترع («@whisper يوزرنيم»). الخطوات الحقيقية
+// موجودة في الكود، فبقت محلية: مفيش أمر باليوزرنيم خالص.
+const WHISPER_HOWTO = /(ازاي|إزاي|كيف|طريقه|طريقة).{0,20}(همس|همسه|همسة)|(همس|همسه|همسة).{0,20}(ازاي|إزاي|كيف)/;
+
+export function whisperHowTo(text) {
+  const t = String(text || '').trim();
+  if (!t || t.length > 120) return '';
+  const norm = t.replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي');
+  if (!WHISPER_HOWTO.test(norm)) return '';
+  return 'في الجروب: ردّ على رسالة الشخص واكتب «همس» — هيوصلك سطر في الخاص تكتب فيه الهمسة، وصاحبك بيدوس «👁 رؤية الهمسة» ويشوفها لوحده. مفيش أمر باليوزرنيم.';
+}
+
 const FACTUAL = /(مين|كام|فين|امتى|عاصمه|عدد|تاريخ|مساحه)\s*[؟?]*$/;
 
 /** سؤال حساس؟ نرد رد محايد قصير بدل ما الموديل يفتح مواضيع. */
@@ -1959,6 +1973,12 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
     const { commandAtStart } = await import('./commands-registry.js');
     const tokens = String(question || '').trim().split(/\s+/).filter(Boolean);
     if (commandAtStart(tokens)) return { ok: false, error: 'menu' };
+  }
+  const howto = whisperHowTo(question);
+  if (howto) {
+    await replyTo(env, message, howto);
+    await remember(env, chatId, user.id, 'assistant', howto).catch(() => null);
+    return { ok: true, text: howto, provider: 'local' };
   }
   const joke = jokeRequest(question);
   if (joke) {
