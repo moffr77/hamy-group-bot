@@ -1701,7 +1701,11 @@ export async function recentTurns(env, chatId, userId, limit = WINDOW_MESSAGES) 
 /** حقائق طويلة المدى عن العضو (بتفضل بين المحادثات). */
 export async function profileOf(env, userId) {
   const row = await first(env, 'SELECT facts FROM ai_profile WHERE user_id = ?', [userId]);
-  return row?.facts || '';
+  const blob = row?.facts || '';
+  // 2026-12-31 · الحقائق الجديدة في جدول؛ القديمة في نص — بنقرا الاتنين.
+  const table = await factsOf(env, userId).catch(() => '');
+  if (!table) return blob;
+  return [blob, table].filter(Boolean).join('\n').slice(0, 2000);
 }
 
 async function updateProfile(env, userId, transcript, current) {
@@ -1746,6 +1750,67 @@ export async function personCard(env, chatId, user) {
 export async function memoryOf(env, chatId, userId) {
   const row = await first(env, 'SELECT summary, summarized_upto FROM ai_memory WHERE chat_id = ? AND user_id = ?', [chatId, userId]);
   return { summary: row?.summary || '', summarizedUpto: row?.summarized_upto || 0 };
+}
+
+// 2026-12-31 · قرار main: الذاكرة الطويلة تتبني من الأرشيف الدائم (`member_archive`)،
+// مش من `ai_chat` اللي بيتقص. والحقائق تتحفظ في جدول `member_facts` مش في نص واحد.
+
+/** حقائق العضو من الجدول (سطور «- حقيقة»). */
+export async function factsOf(env, userId) {
+  const rows = await all(env, 'SELECT fact FROM member_facts WHERE user_id = ? ORDER BY id ASC LIMIT 40', [userId]).catch(() => []);
+  return rows.map((r) => `- ${r.fact}`).join('\n');
+}
+
+/** بيستخرج حقائق دائمة من نص محادثة ويحطها في الجدول (من غير تكرار). */
+export async function extractFacts(env, userId, transcript, source = 'archive') {
+  if (!transcript || transcript.length < 40) return 0;
+  const known = await factsOf(env, userId);
+  const ask = await askAi(env, {
+    text: `استخرج من الكلام ده حقائق دائمة عن الشخص نفسه فقط: شغله أو دراسته، مكانه، اهتماماته، أهدافه، مواعيد مهمة قالها، أو أي حاجة قالها عن حياته. ممنوع تكتب اسمه. سيب أي كلام عابر أو أسئلة عامة أو هزار. اكتب كل حقيقة في سطر يبدأ بشرطة، ولو مفيش حاجة جديدة اكتب "مفيش".\n\nحقائق معروفة قبل كده (متكررهاش):\n${known || 'مفيش'}\n\nالكلام:\n${transcript.slice(0, 3000)}`,
+    cache: false,
+    maxProviders: 1,
+    until: Date.now() + 8000,
+  }).catch(() => ({ ok: false }));
+  if (!ask?.ok) return 0;
+  const lines = String(ask.text || '')
+    .split('\n')
+    .map((l) => l.replace(/^\s*[-•*]\s*/, '').trim())
+    .filter((l) => l && l !== 'مفيش' && l.length >= 6 && l.length <= 200);
+  let added = 0;
+  for (const fact of lines.slice(0, 8)) {
+    const res = await run(env, 'INSERT OR IGNORE INTO member_facts (user_id, fact, source, ts) VALUES (?, ?, ?, ?)', [userId, fact, source, new Date().toISOString()]).catch(() => null);
+    if (res?.meta?.changes) added += 1;
+  }
+  return added;
+}
+
+/** يبني/يحدّث ملخص العضو من الأرشيف الدائم — مش من آخر ٣٠ رسالة. */
+export async function summarizeArchive(env, chatId, userId, { force = false } = {}) {
+  const key = `memarch:${chatId}:${userId}`;
+  const row = await first(env, 'SELECT value FROM state WHERE key = ?', [key]).catch(() => null);
+  const upto = Number(row?.value || 0);
+  const rows = await all(env, 'SELECT id, role, text FROM member_archive WHERE user_id = ? AND chat_id = ? AND id > ? ORDER BY id ASC LIMIT 200', [userId, chatId, upto]).catch(() => []);
+  if (!force && rows.length < SUMMARY_EVERY) return { summarized: false, pending: rows.length };
+  if (!rows.length) return { summarized: false, pending: 0 };
+  const transcript = rows.map((r) => `${r.role === 'user' ? 'المستخدم' : 'البوت'}: ${String(r.text).slice(0, 400)}`).join('\n');
+  const mem = await memoryOf(env, chatId, userId);
+  const ask = await askAi(env, {
+    text: `لخّص الكلام ده بين البوت والشخص في ٣ لـ٥ سطور قصيرة: مين الشخص، إيه اللي بيتكلم فيه، وإيه اللي اتفقوا عليه. متكتبش مقدمات.\n\nالملخص القديم:\n${mem.summary || 'مفيش'}\n\nالكلام الجديد:\n${transcript.slice(0, 6000)}`,
+    cache: false,
+    maxProviders: 1,
+    until: Date.now() + 9000,
+  }).catch(() => ({ ok: false }));
+  if (!ask?.ok || !String(ask.text || '').trim()) return { summarized: false, pending: rows.length, error: 'ai_failed' };
+  const lastId = rows[rows.length - 1].id;
+  await run(
+    env,
+    'INSERT INTO ai_memory (chat_id, user_id, summary, summarized_upto, updated_at) VALUES (?, ?, ?, ?, ?) ' +
+      'ON CONFLICT(chat_id, user_id) DO UPDATE SET summary = excluded.summary, summarized_upto = excluded.summarized_upto, updated_at = excluded.updated_at',
+    [chatId, userId, String(ask.text).slice(0, 900), lastId, new Date().toISOString()],
+  );
+  await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [key, String(lastId), new Date().toISOString()]).catch(() => null);
+  const facts = await extractFacts(env, userId, transcript, 'archive').catch(() => 0);
+  return { summarized: true, rows: rows.length, facts, summary: ask.text };
 }
 
 /** بيلخّص أقدم الرسايل اللي لسه مش في الملخص، ويحتفظ بآخر 30 بس. */
@@ -2443,6 +2508,8 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   // 2026-12-31 · طلب محمد: الملخصات والتنظيف بره مسار الرد — متبطّأش الرد ولا تكلّف وقت المستخدم.
   const bg = Promise.all([
     summarizeIfNeeded(env, chatId, user.id).catch(() => null),
+    // الذاكرة الطويلة من الأرشيف — بعد كل رد، وبتشتغل بس لما يبقى فيه ٢٠ رسالة جديدة.
+    summarizeArchive(env, chatId, user.id).catch(() => null),
     trimChat(env, chatId, user.id).catch(() => null),
   ]);
   if (typeof env.__waitUntil === 'function') env.__waitUntil(bg);

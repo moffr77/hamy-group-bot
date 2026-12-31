@@ -191,6 +191,17 @@ CREATE TABLE IF NOT EXISTS ai_chat (
 CREATE INDEX IF NOT EXISTS ai_chat_conv ON ai_chat (chat_id, user_id, id);
 
 -- ملخص ذاكرة الـAI لكل محادثة
+-- 2026-12-31 · حقائق العضو في جدول مش في نص واحد: كل حقيقة سطر، ومفيش تكرار.
+CREATE TABLE IF NOT EXISTS member_facts (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  fact    TEXT NOT NULL,
+  source  TEXT NOT NULL DEFAULT 'archive',
+  ts      TEXT NOT NULL,
+  UNIQUE (user_id, fact)
+);
+CREATE INDEX IF NOT EXISTS member_facts_user ON member_facts (user_id, id);
+
 CREATE TABLE IF NOT EXISTS ai_memory (
   chat_id         INTEGER NOT NULL,
   user_id         INTEGER NOT NULL,
