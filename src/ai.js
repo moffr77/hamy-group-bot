@@ -858,8 +858,9 @@ async function callGeminiStream(env, messages, { onDelta = null, until = 0 } = {
       const decoder = new TextDecoder();
       let buf = '';
       let text = '';
+      let cut = false;
       for (;;) {
-        if (until && Date.now() > until) break;
+        if (until && Date.now() > until) { cut = true; break; }
         const { value, done } = await reader.read();
         if (done) break;
         buf += decoder.decode(value, { stream: true });
@@ -881,8 +882,13 @@ async function callGeminiStream(env, messages, { onDelta = null, until = 0 } = {
         }
       }
       at.done();
-      if (text.trim()) return { ok: true, text: text.trim(), model };
-      continue;
+      const trimmed = text.trim();
+      if (!trimmed) continue;
+      // 2026-12-31 · ستريم اتقطع بالمهلة = مش رد. «أسر» طلعت للعضو كرد نهائي قبل كده
+      // لأن أي نص جزئي كان بيتقبل. بنقبل الجزء بس لو جملة كاملة أو طويل كفاية.
+      const complete = /[.!؟?…\n]\s*$/.test(trimmed) || trimmed.length >= 120;
+      if (cut && !complete) return { ok: false, error: 'stream_cut', partial: trimmed };
+      return { ok: true, text: trimmed, model };
     } catch {
       at.done();
       continue;
@@ -2286,7 +2292,9 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   let lastEditAt = 0;
   let edits = 0;
   const streamStart = Date.now();
+  let firstDeltaAt = 0;
   const onDelta = async (partial) => {
+    if (!firstDeltaAt) firstDeltaAt = Date.now();
     const shown = trimToSentence(stripRefs(partial)).slice(0, replyCap || 900);
     if (!shown) return;
     if (!streamedId) {
@@ -2313,7 +2321,18 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
       await noteAiPath(env, chatId, 'streamdone');
     } else if (st?.error) {
       await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
-        [`aistream:last:${chatId}`, JSON.stringify({ at: new Date().toISOString(), error: String(st.error) }), new Date().toISOString()]).catch(() => null);
+        [`aistream:last:${chatId}`, JSON.stringify({ at: new Date().toISOString(), error: String(st.error), partial: String(st.partial || '').slice(0, 60), first_ms: firstDeltaAt ? firstDeltaAt - streamStart : null }), new Date().toISOString()]).catch(() => null);
+      // جزء مقطوع اتشال قبل كده: بنمسحه عشان العضو ميشوفش «أسر» كرد نهائي، والسلسلة تكمّل.
+      if (st.error === 'stream_cut' && streamedId) {
+        await deleteMessage(env, chatId, streamedId).catch(() => null);
+        streamedId = null;
+        await noteAiPath(env, chatId, 'streamcut');
+      }
+    }
+    // أول نص ظاهر: رقم بنقيس بيه تحسين الستريم بدل الإحساس.
+    if (firstDeltaAt) {
+      await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+        [`aistream:first:${chatId}`, JSON.stringify({ at: new Date().toISOString(), ms: firstDeltaAt - streamStart, done: Boolean(streamed) }), new Date().toISOString()]).catch(() => null);
     }
   }
   const work = streamed
