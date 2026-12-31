@@ -934,6 +934,11 @@ export async function streamProbe(env, text) {
   return { ms: Date.now() - t0, ok: Boolean(out?.ok), text: String(out?.text || '').slice(0, 120), error: out?.error || null, detail: out?.detail || null };
 }
 
+// 2026-12-31 · زي Groq: حد الموديل بيتحسب للموديل مش للمفتاح. flash-preview بيرجع
+// 429 لكل المفاتيح، فكل رد كان بيحرق محاولة عليه الأول (٤.٥ ثانية في القياس)
+// قبل ما يوصل لموديل شغال. بنبرّده ١٠ دقايق لو كل مفاتيحه 429.
+const GEM_MODEL_COOL = new Map();
+
 async function callGemini(env, messages, opts = {}) {
   let last = 'gemini_failed';
   const system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
@@ -944,7 +949,11 @@ async function callGemini(env, messages, opts = {}) {
   const gkeys = opts?.keys || (await liveKeys(env, geminiKeyList(env)));
   for (const model of models) {
   if (opts.until && Date.now() > opts.until) { last = 'gemini_budget'; break; }
+  if ((GEM_MODEL_COOL.get(model) || 0) > Date.now()) { last = 'gemini_429'; continue; }
+  let triedKeys = 0;
+  let limitedKeys = 0;
   for (const [kid, key] of gkeys) {
+  triedKeys += 1;
   if (opts.until && Date.now() > opts.until) { last = 'gemini_budget'; break; }
   // 2026-12-31 · Gemini بياخد ٤-٦ ثواني على الرد العادي، فمهلة ٤.٥ ثانية كانت بتقطعه
   // والبوت يرد بجملة من البنك مكان إجابة حقيقية. ٨ ثواني حد أقصى للمحاولة.
@@ -1007,6 +1016,7 @@ async function callGemini(env, messages, opts = {}) {
       // كوتة اليوم الحقيقية بتيجي 403 أو برسالة فيها per day / daily limit.
       if (res.status === 429) {
         coolKey(kid, 90 * 1000);
+        limitedKeys += 1;
       } else if (res.status === 403) {
         const detail = await res.text().catch(() => '');
         if (/per day|daily|quota/i.test(detail)) await markKeyDead(env, kid, 'gemini_403');
@@ -1025,6 +1035,7 @@ async function callGemini(env, messages, opts = {}) {
     t.done();
   }
   }
+  if (triedKeys && limitedKeys === triedKeys) GEM_MODEL_COOL.set(model, Date.now() + 10 * 60 * 1000);
   }
   return { ok: false, error: last || 'gemini_no_model' };
 }
