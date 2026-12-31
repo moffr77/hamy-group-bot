@@ -20,10 +20,33 @@ const flat = (t) => String(t || '')
 
 // عدّاد: كام مرة اشتغل حارس التكرار (إجمالي + لكل شات) — عشان نقدر نقول للناس رقم.
 // 2026-12-31 · قرار main: كل رسالة خاصة بتتسجل مين رد عليها — موديل / هوية / بديل.
-export async function noteAiPath(env, chatId, path) {
+// 2026-12-31 · قرار main: أي مسار بيرجع «fallback» لازم يقول سببه. قبل كده كان
+// aipath=fallback بيتكتب حتى في ردود محلية مقصودة، فمفيش طريقة نعرف إن كان فشل حقيقي.
+export async function noteAiPath(env, chatId, path, reason) {
   const now = new Date().toISOString();
   await run(env, "INSERT INTO state (key, value, updated_at) VALUES (?, '1', ?) ON CONFLICT(key) DO UPDATE SET value = CAST(state.value AS INTEGER) + 1, updated_at = excluded.updated_at", [`aipath:${path}`, now]).catch(() => null);
-  await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [`aipath:last:${chatId}`, JSON.stringify({ path, at: now }), now]).catch(() => null);
+  const body = reason ? { path, at: now, reason: String(reason).slice(0, 80) } : { path, at: now };
+  await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [`aipath:last:${chatId}`, JSON.stringify(body), now]).catch(() => null);
+}
+
+// 2026-12-31 · قرار main: السكوت الكامل في الجروب بيخلّي البوت يبان ميت.
+// سطر فشل قصير بحد أقصى مرة كل ١٠ دقايق لكل جروب.
+export const GROUP_FAIL_LINE = 'معلش، مش قادر أرد دلوقتي — جرّب تاني بعد شوية.';
+const GROUP_FAIL_GAP_MS = 10 * 60 * 1000;
+
+export async function maybeGroupFailureLine(env, message, res) {
+  const chatId = message?.chat?.id;
+  if (!chatId) return false;
+  const key = `aifail:line:${chatId}`;
+  const row = await first(env, 'SELECT value FROM state WHERE key = ?', [key]).catch(() => null);
+  const last = Number(row?.value || 0);
+  const now = Date.now();
+  if (last && now - last < GROUP_FAIL_GAP_MS) return false;
+  const sent = await replyTo(env, message, GROUP_FAIL_LINE).catch(() => null);
+  if (!sent || sent.ok === false) return false;
+  await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [key, String(now), new Date(now).toISOString()]).catch(() => null);
+  await run(env, "INSERT INTO state (key, value, updated_at) VALUES (?, '1', ?) ON CONFLICT(key) DO UPDATE SET value = CAST(state.value AS INTEGER) + 1, updated_at = excluded.updated_at", [`aifail:shown:${chatId}`, new Date(now).toISOString()]).catch(() => null);
+  return true;
 }
 
 async function noteRepeatGuard(env, chatId) {
@@ -2263,8 +2286,13 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
     // 2026-12-31 · أثر الخطأ الحقيقي: أي فشل بيتسجل بنصه عشان يبقى فيه سبب مش تخمين.
     await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
       [`aierr:last:${chatId}`, JSON.stringify({ at: new Date().toISOString(), error: String(res.error || ''), tried: res.tried || null, streamed: Boolean(streamed) }), new Date().toISOString()]).catch(() => null);
-    // 2026-12-31 · قرار main: في الجروب الفشل = سكوت. السطر الاحتياطي للخاص بس.
-    if (message.chat?.type !== 'private') return res;
+    // 2026-12-31 · قرار main (محدّث): في الجروب مفيش سكوت كامل — سطر فشل قصير
+    // بحد أقصى مرة كل ١٠ دقايق، عشان البوت ميبانش ميت.
+    if (message.chat?.type !== 'private') {
+      const shown = await maybeGroupFailureLine(env, message, res);
+      await noteAiPath(env, chatId, 'fallback', shown ? `group-fail:${res.error || 'unknown'}` : `group-silent:${res.error || 'unknown'}`);
+      return res;
+    }
     // ٢٠٢٦-١٢-٢٨ · مفيش سكوت على سؤال موجّه: المهلة ليها رد، والفشل ليه رد.
     if (res.error === 'deadline') {
       const prev = await lastAssistantText(env, chatId, user.id);
@@ -2274,12 +2302,12 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
         'الرد اتأخر عليّا المرة دي. ابعت تاني وأنا هحاول.',
       ];
       const line = pool.find((x) => flat(x) !== flat(prev)) || pool[0];
-      await noteAiPath(env, chatId, 'fallback');
+      await noteAiPath(env, chatId, 'fallback', 'private-deadline');
       await replyTo(env, message, line);
       return res;
     }
     const brain = localBrain(question);
-    await noteAiPath(env, chatId, 'fallback');
+    await noteAiPath(env, chatId, 'fallback', `private-fail:${res.error || 'unknown'}`);
     await replyTo(env, message, brain || fallbackLine());
     return res;
   }
@@ -2370,7 +2398,7 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   if (!sent || sent.rejected || sent.silent || sent.ok === false) {
     const line = localBrain(question) || fallbackLine() || DULL_REPLY;
     await sendMessage(env, chatId, escapeHtml(line)).catch(() => null);
-    await noteAiPath(env, chatId, 'fallback');
+    await noteAiPath(env, chatId, 'fallback', 'private-no-send');
   }
   for (const extra of parts.slice(1)) {
     await sendMessage(env, chatId, escapeHtml(extra)).catch(() => null);
@@ -2524,7 +2552,7 @@ export async function handleAiDm(env, message) {
       out = pool[Math.floor(Math.random() * pool.length)] || out;
       await noteRepeatGuard(env, message.chat.id);
     }
-    await noteAiPath(env, message.chat.id, 'fallback');
+    await noteAiPath(env, message.chat.id, 'fallback', 'social-reaction');
     await sendMessage(env, message.chat.id, out);
     await remember(env, message.chat.id, message.from.id, 'user', text).catch(() => {});
     await remember(env, message.chat.id, message.from.id, 'assistant', out).catch(() => {});
@@ -2563,7 +2591,7 @@ export async function handleReaction(env, message) {
   const hit = REACTIONS.find((r) => r.test.test(text));
   if (!hit) return false;
   const reply = hit.replies[Math.floor(Math.random() * hit.replies.length)];
-  await noteAiPath(env, message.chat.id, 'fallback');
+  await noteAiPath(env, message.chat.id, 'fallback', 'local-reaction');
   const chatId = message.chat.id;
   const extra = message.chat.type !== 'private' && message.message_id
     ? { reply_parameters: { message_id: message.message_id, allow_sending_without_reply: true } }

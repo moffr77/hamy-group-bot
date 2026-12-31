@@ -64,12 +64,17 @@ export function commandAtStart(tokens) {
   return REGISTRY.get(first) || null;
 }
 
+// 2026-12-31 · كلمات شائعة مسجّلة كأوامر بكلمة واحدة (قرار main): «ذاكر» جوه اسم أغنية
+// كان بيمنع أمر «يوت» كله. الكلمات دي بتشتغل أمر بس لو هي الرسالة لوحدها،
+// ومبتوقفش أي جملة فيها بحث أو سؤال.
+export const WEAK_COMMANDS = new Set(['ذاكر', 'كلمه', 'فزوره', 'مين', 'توب', 'لغز', 'المشنقه']);
+
 /** هل فيه أمر مسجّل ظاهر في وسط الجملة (مش في البداية)؟ */
 export function commandInMiddle(tokens) {
   if (tokens.length < 2) return null;
   for (let i = 1; i < tokens.length; i += 1) {
     const one = REGISTRY.get(tokens[i]);
-    if (one) return one;
+    if (one && !WEAK_COMMANDS.has(tokens[i])) return one;
     if (i + 1 < tokens.length) {
       const two = REGISTRY.get(`${tokens[i]} ${tokens[i + 1]}`);
       if (two) return two;
