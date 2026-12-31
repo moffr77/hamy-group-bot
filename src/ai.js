@@ -782,7 +782,9 @@ async function callGemini(env, messages, opts = {}) {
   const gkeys = opts?.keys || (await liveKeys(env, geminiKeyList(env)));
   for (const model of models) {
   for (const [kid, key] of gkeys) {
-  const t = timeoutSignal(4500);
+  // 2026-12-31 · Gemini بياخد ٤-٦ ثواني على الرد العادي، فمهلة ٤.٥ ثانية كانت بتقطعه
+  // والبوت يرد بجملة من البنك مكان إجابة حقيقية. ٨ ثواني حد أقصى للمحاولة.
+  const t = timeoutSignal(8000);
   try {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
     const payload = {
@@ -799,7 +801,7 @@ async function callGemini(env, messages, opts = {}) {
     // كل محاولة ليها مهلتها: مهلة واحدة مشتركة كانت بتخلي المحاولة التانية
     // تاكل وقت الأولى والتالتة تتقطع، فالموديل يبان فاشل وهو سليم.
     const post = (body) => {
-      const at = timeoutSignal(4500);
+      const at = timeoutSignal(8000);
       return fetch(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
