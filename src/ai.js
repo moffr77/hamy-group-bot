@@ -1839,6 +1839,22 @@ export function botComplaint(env, text) {
 // مش نكتة. طلب النكتة بقى بياخد نكتة حقيقية من البنك المحلي فورًا.
 const JOKE_RE = /(نكته|نكتة|ضحكني|ضحكنى|فرفشني|هزر معايا|قولي حاجه تضحك|قولي حاجة تضحك|قولى حاجه تضحك)/;
 
+// 2026-12-31 · استفزاز صريح («Fuck you» وأخواتها) مش سؤال — ليه رد قصير مختلف،
+// مش سطر «اسألني عن الجروب والألعاب».
+const ABUSE_RE = /(fuck\s*you|f+u+c+k|shit|bitch|asshole|كس امك|كس اختك|يلعن|قذر|حقير|يا حيوان|غبي)/i;
+
+/** استفزاز؟ رد قصير حاسم من غير ما نجرح. */
+export function abuseReply(text) {
+  const t = String(text || '').trim();
+  if (!t || t.length > 80) return '';
+  if (!ABUSE_RE.test(t)) return '';
+  return pick([
+    'مش هرد على الكلام ده. لو عندك سؤال أنا موجود.',
+    'سبها في نفسك أحسن. تحب أساعدك في حاجة؟',
+    'الكلام ده مش هيوصلك لحاجة. أنا هنا لو محتاج مساعدة.',
+  ]);
+}
+
 /** طلب نكتة صريح؟ نرجّع نكتة من البنك، وإلا فاضي. */
 export function jokeRequest(text) {
   const t = String(text || '').trim();
@@ -2059,6 +2075,12 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
     await remember(env, chatId, user.id, 'assistant', howto).catch(() => null);
     return { ok: true, text: howto, provider: 'local' };
   }
+  const abuse = abuseReply(question);
+  if (abuse) {
+    await replyTo(env, message, abuse);
+    await remember(env, chatId, user.id, 'assistant', abuse).catch(() => null);
+    return { ok: true, text: abuse, provider: 'local' };
+  }
   const joke = jokeRequest(question);
   if (joke) {
     await replyTo(env, message, joke);
@@ -2225,6 +2247,9 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
     if (st?.ok && String(st.text || '').trim()) {
       streamed = st.text;
       await noteAiPath(env, chatId, 'streamdone');
+    } else if (st?.error) {
+      await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+        [`aistream:last:${chatId}`, JSON.stringify({ at: new Date().toISOString(), error: String(st.error) }), new Date().toISOString()]).catch(() => null);
     }
   }
   const work = streamed
@@ -2235,6 +2260,11 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   const res = await work;
 
   if (!res.ok) {
+    // 2026-12-31 · أثر الخطأ الحقيقي: أي فشل بيتسجل بنصه عشان يبقى فيه سبب مش تخمين.
+    await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+      [`aierr:last:${chatId}`, JSON.stringify({ at: new Date().toISOString(), error: String(res.error || ''), tried: res.tried || null, streamed: Boolean(streamed) }), new Date().toISOString()]).catch(() => null);
+    // 2026-12-31 · قرار main: في الجروب الفشل = سكوت. السطر الاحتياطي للخاص بس.
+    if (message.chat?.type !== 'private') return res;
     // ٢٠٢٦-١٢-٢٨ · مفيش سكوت على سؤال موجّه: المهلة ليها رد، والفشل ليه رد.
     if (res.error === 'deadline') {
       const prev = await lastAssistantText(env, chatId, user.id);

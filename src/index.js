@@ -670,8 +670,11 @@ async function handleUpdateInner(env, update, ctx = null) {
   // مش أمر معروف، ومش شكلها إجابة قصيرة ⇒ مفيش داعي نسأل كل لعبة عن حالتها.
   {
     const said = String(message.text || message.caption || '');
+    // 2026-12-31 · «سايبورغ» لوحدها كانت مش «موجهة للبوت» (الشرط كان عايز كلمة بعدها)
+    // فالمسار كان بيرجع بدري من غير رد.
     const addressed = /@[A-Za-z0-9_]*bot\b/i.test(said) || Boolean(message.reply_to_message?.from?.is_bot)
-      || /^\s*(?:يا\s+)?(?:بوت|bot|سايبورغ|سايبروج|cyborg)\s+\S/i.test(said);
+      || /^\s*(?:يا\s+)?(?:بوت|bot|سايبورغ|سايبروج|cyborg)\s+\S/i.test(said)
+      || /^\s*(?:يا\s+)?(?:بوت|bot|سايبورغ|سايبروج|cyborg)\s*[!؟?.…]*\s*$/i.test(said);
     const { isKnownCommand } = await import('./features.js');
     const { looksLikeGuess } = await import('./game-gate.js');
     const asks = /^\s*(?:\/)?\s*(?:اسال|اسأل|اشرح|اشرحلي|فسر|يعني ايه|ايه معنى)/i.test(said);
