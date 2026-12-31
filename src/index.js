@@ -602,7 +602,12 @@ async function handleUpdateInner(env, update, ctx = null) {
   // 2026-12-27 · أوامر القراءة بتعدّي حتى في نص لعبة (توب/نقاطي/توب عام/جروباتي).
   // المنع بيتسيب للأوامر اللي بتفتح لعبة جديدة.
   const READ_ONLY_WHILE_GAME = ['التوب', 'توب', 'توب عام', 'التوب العام', 'توب الاسبوع', 'نقاطي', 'نقطي', 'معلوماتي', 'جروباتي'];
-  const readOnly = READ_ONLY_WHILE_GAME.includes(normalise(messageText(message)).trim());
+  // 2026-12-31 · أي أمر مسجّل (غير أوامر الألعاب) بيعدّي وقت اللعبة: «كلمه اليوم» اتقرأ
+  // كإجابة على فزورة مفتوحة وطلع «غلط — الإجابة الصح: الكتاب».
+  const { commandAtStart } = await import('./commands-registry.js');
+  const cmdHit = commandAtStart(normalise(messageText(message)).trim().split(/\s+/).slice(0, 2));
+  const readOnly = READ_ONLY_WHILE_GAME.includes(normalise(messageText(message)).trim())
+    || Boolean(cmdHit && cmdHit.kind !== 'game');
   // لعبة «دين»: الإجابة بتتكتب نص عادي — لازم نتشيك قبل الألعاب والـAI.
   // 2026-12-29 · استعلام واحد بدل أربعة (اتنفذ فوق بالتوازي مع الباقي).
   if (anyState) {
