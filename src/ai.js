@@ -836,6 +836,9 @@ async function callGeminiStream(env, messages, { onDelta = null, until = 0 } = {
     .filter((m) => m.role !== 'system')
     .map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
   const model = (env.GEMINI_MODEL ? [env.GEMINI_MODEL] : GEMINI_MODELS)[0];
+  // 2026-12-31 · سبب فشل الستريم كان مجهول («stream_failed» بس). بنسجل الحالة والنص الحرفي
+  // عشان نعرف ليه أول نص ظاهر بييجي بعد ٩-١١ ثانية بدل ٣.
+  let detail = null;
   for (const [kid, key] of keys.slice(0, 2)) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${key}`;
     const at = timeoutSignal(9000);
@@ -851,6 +854,7 @@ async function callGeminiStream(env, messages, { onDelta = null, until = 0 } = {
         signal: at.signal,
       });
       if (!res.ok || !res.body) {
+        detail = { model, status: res.status, has_body: Boolean(res.body), body: String(await res.text().catch(() => '')).slice(0, 220) };
         at.done();
         continue;
       }
@@ -889,12 +893,13 @@ async function callGeminiStream(env, messages, { onDelta = null, until = 0 } = {
       const complete = /[.!؟?…\n]\s*$/.test(trimmed) || trimmed.length >= 120;
       if (cut && !complete) return { ok: false, error: 'stream_cut', partial: trimmed };
       return { ok: true, text: trimmed, model };
-    } catch {
+    } catch (e) {
+      detail = { model, error: String((e && e.message) || e).slice(0, 160) };
       at.done();
       continue;
     }
   }
-  return { ok: false, error: 'stream_failed' };
+  return { ok: false, error: 'stream_failed', detail };
 }
 
 async function callGemini(env, messages, opts = {}) {
@@ -2321,7 +2326,7 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
       await noteAiPath(env, chatId, 'streamdone');
     } else if (st?.error) {
       await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
-        [`aistream:last:${chatId}`, JSON.stringify({ at: new Date().toISOString(), error: String(st.error), partial: String(st.partial || '').slice(0, 60), first_ms: firstDeltaAt ? firstDeltaAt - streamStart : null }), new Date().toISOString()]).catch(() => null);
+        [`aistream:last:${chatId}`, JSON.stringify({ at: new Date().toISOString(), error: String(st.error), detail: st.detail || null, partial: String(st.partial || '').slice(0, 60), first_ms: firstDeltaAt ? firstDeltaAt - streamStart : null, waited_ms: Date.now() - streamStart }), new Date().toISOString()]).catch(() => null);
       // جزء مقطوع اتشال قبل كده: بنمسحه عشان العضو ميشوفش «أسر» كرد نهائي، والسلسلة تكمّل.
       if (st.error === 'stream_cut' && streamedId) {
         await deleteMessage(env, chatId, streamedId).catch(() => null);
