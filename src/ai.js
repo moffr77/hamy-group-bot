@@ -1790,7 +1790,18 @@ export async function summarizeArchive(env, chatId, userId, { force = false } = 
   const row = await first(env, 'SELECT value FROM state WHERE key = ?', [key]).catch(() => null);
   const upto = Number(row?.value || 0);
   const rows = await all(env, 'SELECT id, role, text FROM member_archive WHERE user_id = ? AND chat_id = ? AND id > ? ORDER BY id ASC LIMIT 200', [userId, chatId, upto]).catch(() => []);
-  if (!force && rows.length < SUMMARY_EVERY) return { summarized: false, pending: rows.length };
+  if (!force && rows.length < SUMMARY_EVERY) {
+    // 2026-12-31 · ترحيل مرة واحدة: لو العضو عنده ملخص قديم ومفيش حقائق في الجدول،
+    // بنستخرج الحقائق من الملخص نفسه بدل ما يستنى ٢٠ رسالة جديدة.
+    const doneKey = `memfacts:${chatId}:${userId}`;
+    const doneRow = await first(env, 'SELECT value FROM state WHERE key = ?', [doneKey]).catch(() => null);
+    if (!doneRow) {
+      const mem = await memoryOf(env, chatId, userId);
+      if (mem.summary) await extractFacts(env, userId, mem.summary, 'summary').catch(() => 0);
+      await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [doneKey, '1', new Date().toISOString()]).catch(() => null);
+    }
+    return { summarized: false, pending: rows.length };
+  }
   if (!rows.length) return { summarized: false, pending: 0 };
   const transcript = rows.map((r) => `${r.role === 'user' ? 'المستخدم' : 'البوت'}: ${String(r.text).slice(0, 400)}`).join('\n');
   const mem = await memoryOf(env, chatId, userId);
