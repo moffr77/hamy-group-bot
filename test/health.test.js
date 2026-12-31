@@ -236,3 +236,13 @@ test('/health بيطلّع عدّادات مسار الرد (موديل/هوية
   assert.equal(body.ai_paths.identity, 2);
   assert.equal(body.ai_paths.fallback, 0);
 });
+
+test('/health بيقول ميعاد البوست الجاي', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const { env } = makeEnv();
+  const later = new Date(Date.now() + 3600 * 1000).toISOString();
+  await run(env, "INSERT INTO posts (chat_id, body, key, due_at, created_at) VALUES ('-1005890976345','','next-1',?,?)", [later, new Date().toISOString()]);
+  const res = await worker.fetch(new Request('https://bot.test/health'), env, {});
+  const body = await res.json();
+  assert.equal(body.posts.next, later, 'ميعاد البوست الجاي ظاهر');
+});
