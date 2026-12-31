@@ -1041,6 +1041,14 @@ export default {
         const msPre = env.__tPre ? env.__tPre - t0 : null;
         // 2026-12-30 · تفصيل التكلفة: كام نداء D1 (وزمنهم) وكام نداء تيليجرام (وزنهم).
         // ده اللي بيقولنا السرعة رايحة فين بدل التخمين.
+        // 2026-12-31 · ?awaitbg=1: بنستنى شغل الخلفية (تلخيص/ذاكرة) بدل ما نعدّه بس،
+        // عشان نقدر نتحقق إن الذاكرة الطويلة بتتكتب فعلًا. بسقف ٢٠ ثانية.
+        if (url.searchParams.get('awaitbg') && (env.__waits || []).length) {
+          await Promise.race([
+            Promise.allSettled(env.__waits),
+            new Promise((r) => setTimeout(r, 20000)),
+          ]);
+        }
         const waits = (env.__waits || []).length;
         const db = { n: env.__dbN || 0, ms: env.__dbMs || 0, sql: env.__dbSql || [] };
         const tg = { n: env.__tgN || 0, ms: env.__tgMs || 0 };
