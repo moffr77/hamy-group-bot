@@ -1174,6 +1174,19 @@ export async function askAi(env, { text, context = '', maxChars = null, meta = '
   return { ok: false, error: errors.join(',') || 'all_failed' };
 }
 
+// 2026-12-31 · قرار main: عدّاد لكل مزوّد — مين رد، كام مرة، متوسط الزمن.
+export async function noteAiStats(env, { provider, ok, ms }) {
+  const name = String(provider || 'unknown').slice(0, 60);
+  const took = Math.max(0, Math.min(120000, Math.round(Number(ms) || 0)));
+  await run(env, 'INSERT INTO ai_stats (provider, ok, ms, ts) VALUES (?, ?, ?, ?)', [name, ok ? 1 : 0, took, new Date().toISOString()]).catch(() => null);
+}
+
+/** إحصائيات المزوّدين لآخر عدد ساعات (تشخيص). */
+export async function aiStats(env, hours = 24) {
+  const since = new Date(Date.now() - Math.max(1, Number(hours) || 24) * 3600 * 1000).toISOString();
+  return all(env, 'SELECT provider, COUNT(*) AS n, SUM(ok) AS ok_n, AVG(ms) AS avg_ms, MAX(ms) AS max_ms FROM ai_stats WHERE ts >= ? GROUP BY provider ORDER BY n DESC', [since]).catch(() => []);
+}
+
 /** حد أقصى للرسائل في الدقيقة لكل عضو. */
 export async function aiRateOk(env, userId, limit = LIMIT_PER_MINUTE) {
   const since = new Date(Date.now() - 60 * 1000).toISOString();
@@ -2101,6 +2114,8 @@ async function memberStatsLine(env, userId) {
 async function answerQuestion(env, message, question, { context = '' } = {}) {
   const user = message.from || {};
   const chatId = message.chat.id;
+  // بداية العدّاد — بيتسجل مع كل رد في ai_stats (مزوّد + زمن).
+  const answerStartedAt = Date.now();
 
   // 2026-12-31 · «بيكتب…» قبل أي حاجة — حتى قبل فحص الحد، عشان الإحساس يبقى فوري.
   await call(env, 'sendChatAction', { chat_id: chatId, action: 'typing' }).catch(() => {});
@@ -2307,6 +2322,8 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   // 2026-12-31 · مفيش «سيبني أفكر» خلاص: مبنبعتش حاجة ونستنى الرد، ولو عدّى المهلة
   // بنقول الحقيقة في سطر واحد بدل ما نسيب العضو معلّق.
   const res = await work;
+  // 2026-12-31 · كل رد (نجح أو فشل) بيتسجل بمزوّده وزمنه — الرقم اللي بنجاوب بيه على أي شكوى.
+  if (answerStartedAt) await noteAiStats(env, { provider: res.provider || (res.ok ? 'unknown' : `fail:${res.error || 'unknown'}`), ok: Boolean(res.ok), ms: Date.now() - answerStartedAt });
 
   if (!res.ok) {
     // 2026-12-31 · أثر الخطأ الحقيقي: أي فشل بيتسجل بنصه عشان يبقى فيه سبب مش تخمين.
@@ -2593,6 +2610,9 @@ export async function handleAiDm(env, message) {
 export async function cleanupAiUsage(env) {
   const iso = new Date(Date.now() - 60 * 60 * 1000).toISOString();
   await run(env, 'DELETE FROM ai_usage WHERE ts < ?', [iso]);
+  // إحصائيات المزوّدين بتتحفظ ٣٠ يوم — عشان نقدر نقارن جودة الأسبوع باللي قبله.
+  const statsOld = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  await run(env, 'DELETE FROM ai_stats WHERE ts < ?', [statsOld]).catch(() => null);
   const old = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
   await run(env, 'DELETE FROM ai_chat WHERE ts < ?', [old]);
   await run(env, 'DELETE FROM ai_memory WHERE updated_at < ?', [new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()]);

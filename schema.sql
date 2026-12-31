@@ -168,6 +168,17 @@ CREATE TABLE IF NOT EXISTS ai_usage (
 );
 CREATE INDEX IF NOT EXISTS ai_usage_user_ts ON ai_usage (user_id, ts);
 
+-- 2026-12-31 · قرار main: رقم لكل مزوّد (مين رد، كام مرة، متوسط الزمن).
+-- من غير الرقم ده أي شكوى جودة بعد كده مش هنعرف نجاوب عليها.
+CREATE TABLE IF NOT EXISTS ai_stats (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  provider TEXT NOT NULL,
+  ok       INTEGER NOT NULL,
+  ms       INTEGER NOT NULL,
+  ts       TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ai_stats_ts ON ai_stats (ts);
+
 -- سياق المحادثة مع الـAI
 CREATE TABLE IF NOT EXISTS ai_chat (
   id      INTEGER PRIMARY KEY AUTOINCREMENT,

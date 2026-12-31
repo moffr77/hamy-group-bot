@@ -960,6 +960,14 @@ export default {
         return new Response(JSON.stringify({ chat_id: chatId, ok: Boolean(out?.ok) }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-31 · عدّاد المزوّدين: مين رد، كام مرة، متوسط الزمن — ?aistats=24
+      if (url.searchParams.get('aistats')) {
+        const hours = Number(url.searchParams.get('aistats')) || 24;
+        const { aiStats } = await import('./ai.js');
+        const rows = await aiStats(env, hours);
+        return new Response(JSON.stringify({ hours, count: rows.length, rows }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-29 · تشخيص Groq: الحالة والنص الحرفي من /v1/models لكل مفتاح (من غير المفتاح نفسه).
       if (url.searchParams.get('groq')) {
         const keys = [
