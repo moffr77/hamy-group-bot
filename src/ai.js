@@ -393,7 +393,9 @@ function stat(name, ok, error = '') {
 }
 
 function cool(name, error = '') {
-  const ms = /_(401|403)$/.test(error) ? COOLDOWN_BAD_KEY_MS : COOLDOWN_BUSY_MS;
+  // فشل صلب (مفتاح مرفوض/مش موجود) = ساعات؛ حصة أو فشل شبكة = ٣ دقايق.
+  const hard = /_(401|403)$/.test(error) || /_(no_key)$/.test(error);
+  const ms = hard ? COOLDOWN_BAD_KEY_MS : COOLDOWN_BUSY_MS;
   COOLDOWN.set(name, Date.now() + ms);
   if (COOLDOWN.size > 20) COOLDOWN.clear();
 }
@@ -1222,8 +1224,12 @@ export async function askAi(env, { text, context = '', maxChars = null, meta = '
       return { ok: true, text: stripRefs(clean), rawText: clean, provider: name };
     }
     errors.push(res.error);
-    // حصة خلصت أو مفتاح مرفوض: منجربوش تاني لمدة ساعة.
-    if (/_(429|401|403)$/.test(res.error || '')) cool(name, res.error);
+    // حصة خلصت أو مفتاح مرفوض: منجربوش تاني لمدة قصيرة/طويلة.
+    // 2026-12-31 · وكمان أي مزوّد بيرجع فشل صلب (404 / رد مش JSON / مفتاح مش موجود):
+    // GitHub Models بيرد «OK» نص عادي (مش API) وpollinations بيرد 404 — كل رد كان
+    // بيضيع ~٠.٨ ثانية عليهم قبل ما السلسلة تكمل. بنبرّدهم بدل ما نضربهم كل مرة.
+    if (/_(429|401|403|404)$/.test(res.error || '')) cool(name, res.error);
+    else if (/_(no_key)$/.test(res.error || '') || /Unexpected token|not valid JSON/i.test(res.error || '')) cool(name, res.error);
   }
   return { ok: false, error: errors.join(',') || 'all_failed' };
 }
