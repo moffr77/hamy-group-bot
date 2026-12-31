@@ -1369,6 +1369,51 @@ export default {
         return new Response(JSON.stringify({ text, error: err, replies: out.filter((x) => x.method === 'sendMessage' || x.method === 'sendPhoto').map((x) => x.text) }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-31 · اختبار حقيقي في جروب الاختبار بس: ?pgrp=<نص>&as=<id>&mid=<id>&rtmid=<id>&rtuid=<id>
+      // بيمشي مسار الجروب الحقيقي، وبيرجّع كل نداءات تيليجرام ونتيجتها (من غير ما يبعت لأي جروب حقيقي).
+      if (url.searchParams.get('pgrp')) {
+        const TEST_CHAT = '-1005903404886';
+        const chat = String(url.searchParams.get('chat') || TEST_CHAT);
+        if (chat !== TEST_CHAT) return new Response(JSON.stringify({ ok: false, error: 'only_test_chat' }), { status: 403, headers: { 'content-type': 'application/json' } });
+        const text = String(url.searchParams.get('pgrp')).slice(0, 400);
+        const as = Number(url.searchParams.get('as') || 8368500979);
+        const mid = Number(url.searchParams.get('mid') || Math.floor(Date.now() / 1000));
+        const rtmid = Number(url.searchParams.get('rtmid') || 0);
+        const rtuid = Number(url.searchParams.get('rtuid') || 0);
+        const realFetch = globalThis.fetch;
+        const out = [];
+        globalThis.fetch = async (input, init) => {
+          const u = typeof input === 'string' ? input : String(input?.url || '');
+          const res = await realFetch(input, init);
+          if (u.includes('api.telegram.org')) {
+            const method = u.split('/').pop().split('?')[0];
+            let body = null;
+            try { body = init?.body ? JSON.parse(String(init.body)) : null; } catch { body = null; }
+            const copy = res.clone();
+            let payload = null;
+            try { payload = await copy.json(); } catch { payload = null; }
+            out.push({ method, chat_id: body?.chat_id ?? null, message_id: body?.message_id ?? null, text: body?.text || body?.caption || null, ok: Boolean(payload?.ok), description: payload?.description || null, result_id: payload?.result?.message_id ?? null });
+          }
+          return res;
+        };
+        let err = null;
+        try {
+          await handleUpdate(env, {
+            update_id: Date.now(),
+            message: {
+              message_id: mid,
+              date: Math.floor(Date.now() / 1000),
+              chat: { id: Number(chat), type: 'supergroup', title: 'اختبار Cyborg' },
+              from: { id: as, first_name: 'محمد', is_bot: false },
+              text,
+              ...(rtmid && rtuid ? { reply_to_message: { message_id: rtmid, from: { id: rtuid, first_name: 'سارة', is_bot: false }, text: 'رسالة قديمة' } } : {}),
+            },
+          });
+        } catch (e) { err = String(e).slice(0, 200); }
+        globalThis.fetch = realFetch;
+        return new Response(JSON.stringify({ text, chat, mid, error: err, calls: out }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-29 · قراءة مفاتيح state ببادئة (تشخيص): ?st=wtok:
       if (url.searchParams.get('st')) {
         const prefix = String(url.searchParams.get('st')).slice(0, 40);
