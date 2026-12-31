@@ -2270,6 +2270,20 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
     return { ok: true, text: refuse, provider: 'guard' };
   }
 
+  // 2026-12-31 · سطر الانتظار بقى بيطلع قبل قراءات السياق (كان بعدها = ٢.٢ ثانية).
+  // كل مسار بيرجع من هنا بقى بيشيله، عشان ميفضلش «ثانية…» معلّق.
+  const holderSent = await sendMessage(env, chatId, 'ثانية…').catch(() => null);
+  const holderId = holderSent?.ok ? (holderSent.result?.message_id || null) : null;
+  const dropHolder = async () => { if (holderId) await deleteMessage(env, chatId, holderId).catch(() => null); };
+  // رد محلي سريع: بنكتبه في نفس رسالة الانتظار بدل ما نبعت رسالة تانية.
+  const answerLocally = async (text) => {
+    if (holderId) {
+      const done = await editMessage(env, chatId, holderId, escapeHtml(text)).catch(() => null);
+      if (done?.ok) return done;
+    }
+    return replyTo(env, message, text);
+  };
+
   // سياق: الملخص + آخر 10 رسايل + معلومة من ويكيبيديا لو السؤال واقعي
   // 2026-12-31 · كل القراءات مع بعض: كانت ورا بعض (٤ رحلات D1 متتالية = ثانية كاملة
   // قبل ما الستريم يبدأ). دلوقتي رحلة واحدة.
@@ -2287,21 +2301,21 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   const sure = refsBlock.resolved ? '' : localAnswer(question);
   // 2026-12-31 · قرار main: «انت مين؟» و«مين عملك؟» ميتعلّقوش بالموديل أبدًا.
   if (isCapabilityQuestion(question)) {
-    await replyTo(env, message, CAPABILITIES);
+    await answerLocally(CAPABILITIES);
     await remember(env, chatId, user.id, 'user', question).catch(() => {});
     await remember(env, chatId, user.id, 'assistant', CAPABILITIES).catch(() => {});
     return { ok: true, text: CAPABILITIES, provider: 'local' };
   }
   if (isIdentityQuestion(question)) {
     const line = identityLine(message.chat?.type === 'private');
-    await replyTo(env, message, line);
+    await answerLocally(line);
     await remember(env, chatId, user.id, 'user', question).catch(() => {});
     await remember(env, chatId, user.id, 'assistant', line).catch(() => {});
     return { ok: true, text: line, provider: 'local' };
   }
 
   if (sure) {
-    await replyTo(env, message, sure);
+    await answerLocally(sure);
     await remember(env, chatId, user.id, 'user', question).catch(() => {});
     await remember(env, chatId, user.id, 'assistant', sure).catch(() => {});
     return { ok: true, text: sure, provider: 'local' };
@@ -2310,7 +2324,7 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   // كلام قصير/نكتة/لغز؟ من غير نت خالص — إلا لو الرسالة فيها ضمير وليه مرجع
   const local = refsBlock.resolved ? null : localBrain(question);
   if (local && String(question).trim().length <= 25) {
-    await replyTo(env, message, local);
+    await answerLocally(local);
     await remember(env, chatId, user.id, 'user', question).catch(() => {});
     await remember(env, chatId, user.id, 'assistant', local).catch(() => {});
     return { ok: true, text: local, provider: 'local' };
@@ -2389,11 +2403,8 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   // 2026-12-31 · قرار main: الرد يظهر وهو بيتكتب. بنقرا الستريم ونعدّل الرسالة
   // كل ١.٢ ثانية بحد أقصى ٤ تعديلات، وبعد كده الرد النهائي بيكمّل في نفس الرسالة.
   let streamed = null;
-  // 2026-12-31 · قرار main: العضو يشوف حاجة في أقل من ثانية مهما حصل. بنبعت سطر فوري
-  // والرد النهائي بيعدّل نفس الرسالة — سواء الستريم اشتغل ولا لأ.
-  const holderSent = await sendMessage(env, chatId, 'ثانية…').catch(() => null);
-  let streamedId = holderSent?.ok ? (holderSent.result?.message_id || null) : null;
-  const holderId = streamedId;
+  // نفس رسالة الانتظار اللي اتبعتت فوق هي اللي الرد النهائي بيعدّلها.
+  let streamedId = holderId;
   let lastEditAt = 0;
   let edits = 0;
   const streamStart = Date.now();
