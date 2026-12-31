@@ -1456,6 +1456,7 @@ export default {
           return res;
         };
         let err = null;
+        env.__diag = true;
         try {
           await handleUpdate(env, {
             update_id: Date.now(),
@@ -1469,6 +1470,7 @@ export default {
             },
           });
         } catch (e) { err = String(e).slice(0, 200); }
+        delete env.__diag;
         globalThis.fetch = realFetch;
         return new Response(JSON.stringify({ text, chat, mid, error: err, total_ms: Date.now() - t0, calls: out }), { headers: { 'content-type': 'application/json' } });
       }
