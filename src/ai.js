@@ -1456,7 +1456,9 @@ export function sanitizeReply(text) {
   const flat = raw.replace(/[إأآ]/g, 'ا');
   if (BAD_REPLY.some((w) => flat.includes(w))) return null;
   if (EMPTY_REPLIES.test(raw)) return null;
-  if (raw.split(/\s+/).filter(Boolean).length > 20) return null;
+  // 2026-12-31 · كان الحد ٢٠ كلمة، فأي رد حقيقي من موديل قوي (Gemini) كان بيترمي
+  // والرد يطلع سكوت. الطول مش علامة على رد مكسور — splitReply بيقسّم الطويل.
+  if (raw.split(/\s+/).filter(Boolean).length > 220) return null;
   if ((raw.match(/["'«»“”]/g) || []).length >= 3) return null;
   // توكنات الموديل المسرّبة زي <|constrain|> أو <|im_start|>
   if (/<\|[^>]*\|>/.test(raw)) return null;
@@ -2055,9 +2057,16 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   }
   await noteAiPath(env, chatId, 'model');
   const parts = splitReply(res.text);
-  await replyTo(env, message, parts[0]);
+  const sent = await replyTo(env, message, parts[0]).catch((e) => ({ ok: false, error: String(e).slice(0, 80) }));
+  // 2026-12-31 · قرار main: ممنوع أي مسار في الخاص ينتهي من غير رسالة واحدة على الأقل.
+  // فلتر الرد ممكن يرفض النص (أو lexReply يرجّع null) — ساعتها بنبعت سطر بديل مضمون.
+  if (!sent || sent.silent || sent.ok === false) {
+    const line = localBrain(question) || fallbackLine() || DULL_REPLY;
+    await sendMessage(env, chatId, escapeHtml(line)).catch(() => null);
+    await noteAiPath(env, chatId, 'fallback');
+  }
   for (const extra of parts.slice(1)) {
-    await sendMessage(env, chatId, escapeHtml(extra));
+    await sendMessage(env, chatId, escapeHtml(extra)).catch(() => null);
   }
   return res;
 }
