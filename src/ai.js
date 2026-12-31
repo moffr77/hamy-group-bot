@@ -2078,11 +2078,16 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   }
 
   // سياق: الملخص + آخر 10 رسايل + معلومة من ويكيبيديا لو السؤال واقعي
-  const mem = await memoryOf(env, chatId, user.id).catch(() => ({ summary: '' }));
-  const profile = await profileOf(env, user.id).catch(() => '');
-  const person = await personCard(env, chatId, user).catch(() => '');
+  // 2026-12-31 · كل القراءات مع بعض: كانت ورا بعض (٤ رحلات D1 متتالية = ثانية كاملة
+  // قبل ما الستريم يبدأ). دلوقتي رحلة واحدة.
+  const [mem, profile, person, refs, stats] = await Promise.all([
+    memoryOf(env, chatId, user.id).catch(() => ({ summary: '' })),
+    profileOf(env, user.id).catch(() => ''),
+    personCard(env, chatId, user).catch(() => ''),
+    refRows(env, chatId, user.id).catch(() => []),
+    memberStatsLine(env, user.id).catch(() => ''),
+  ]);
   // خيط المحادثة: كيانات آخر الأدوار + حل الضمائر قبل أي حاجة
-  const refs = await refRows(env, chatId, user.id).catch(() => []);
   const refsBlock = refBlock(refs, question);
 
   // إجابة مضمونة محليًا (حساب/وقت/تاريخ) — من غير أي نداء
@@ -2141,7 +2146,6 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   }
   // 2026-12-29 · طلب محمد: أي رد محادثي لازم يبقى عارف مين اللي بيكلمه (اسم · نقط · ترتيب)
   // وممنوع يسأله عن اسمه — الاسم موجود في الداتابيز.
-  const stats = await memberStatsLine(env, user.id).catch(() => '');
   if (stats) ctxParts.push(`المتحدث الحالي: ${user.first_name || 'عضو'} — ${stats}. متسألوش عن اسمه أبدًا، نادِه باسمه.`);
   const mine = await memberHistory(env, chatId, user.id).catch(() => '');
   if (mine) ctxParts.push(`آخر ٢٠ رسالة من اللي بيكلمك (سياقه الشخصي، استخدمها لو سأل عن حاجة قالها قبل كده):\n${mine}`);
