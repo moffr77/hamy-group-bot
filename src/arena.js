@@ -1523,16 +1523,9 @@ async function handleArenaMessageImpl(env, message) {
   if (addressed) return false;
   // 2026-12-29 · محمد: الكلام العادي في جروب فيه لعبة ميتنكّدش عليه. التنكيت بس لو
   // الرسالة شكلها محاولة إجابة (قصيرة) وبحد أقصى مرة كل ٩٠ ثانية للجروب.
-  const words = said.trim().split(/\s+/).filter(Boolean);
-  const looksLikeGuess = said.length <= 25 && words.length <= 3 && !/[؟?]/.test(said);
-  const gapKey = String(chatId);
-  const nowMs = Date.now();
-  if (looksLikeGuess && (NUDGE_GAP.get(gapKey) || 0) < nowMs) {
-    NUDGE_GAP.set(gapKey, nowMs + 90_000);
-    if (NUDGE_GAP.size > 2000) NUDGE_GAP.clear();
-    await send(env, chatId, NUDGE.useButtons());
-  }
-  return true;
+  // 2026-12-31 · قرار main: معالج اللعبة ميردش على كلام مش إجابة. التنكيت ده كان بيرد
+  // «مش فاهم 🙈…» على أي رسالة قصيرة في جروب فيه لعبة («شلونك») — بقى سكوت.
+  return false;
 }
 
 /** أوامر بتعدي من اللعبة للقايمة. */
