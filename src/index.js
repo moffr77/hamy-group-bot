@@ -1449,6 +1449,31 @@ export default {
         return new Response(JSON.stringify({ count: list.length, msgs: list.slice(-20).map((m) => m.t) }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-31 · تشخيص «يوت»: البحث + خدمة Railway بنفس مسار الأمر، وبيرجع نص الرد
+      // الحرفي وزمنه. مقفول على جروب الاختبار — مفيش رسالة بتوصل لجروب حقيقي من هنا.
+      if (url.searchParams.get('audiotest')) {
+        const q = String(url.searchParams.get('audiotest')).slice(0, 120);
+        const { serviceDownload } = await import('./audio.js');
+        const t0 = Date.now();
+        const found = await resolveVideo(q).catch((e) => ({ error: String(e).slice(0, 160) }));
+        const tResolve = Date.now() - t0;
+        let service = null;
+        if (found && found.url) {
+          const t1 = Date.now();
+          service = await serviceDownload(env, { query: q, url: found.url, chatId: '-1005903404886', replyToMessageId: null, attempts: 1 })
+            .catch((e) => ({ ok: false, error: 'throw:' + String(e).slice(0, 160) }));
+          service = { ...service, ms: Date.now() - t1 };
+        }
+        return new Response(JSON.stringify({
+          query: q,
+          service_url: String(env.AUDIO_SERVICE_URL || ''),
+          found,
+          resolve_ms: tResolve,
+          service,
+          total_ms: Date.now() - t0,
+        }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // ٢٠٢٦-١٢-٢٩ · تشخيص صورة اللاعب: اللينك اللي طلع من ويكيبيديا، ورد تيليجرام عليه.
       if (url.searchParams.get('psend')) {
         const name = String(url.searchParams.get('psend'));
