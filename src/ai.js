@@ -2386,6 +2386,9 @@ export function groupQuestion(env, message) {
   }
   // ٢٠٢٦-١٢-٢٨ · «يا بوت <أي كلام>» = سؤال موجّه للبوت. قبل كده كان لازم كلمة
   // «اسأل» أو منشن، فأسئلة كتير كانت بتسكت.
+  // 2026-12-31 · اسم البوت لوحده («سايبورغ» · «يا بوت» · «cyborg») = نداء برضه.
+  const bare = raw.match(/^\s*\/?\s*(?:يا\s+)?(?:بوت|bot|سايبورغ|سايبروج|cyborg)\s*[!؟?.…]*\s*$/i);
+  if (bare) return { question: '', needsText: true, bare: true };
   const wake = raw.match(/^\s*\/?\s*(?:يا\s+)?(?:بوت|bot|سايبورغ|سايبروج|cyborg)\s+([\s\S]+)$/i);
   if (wake && wake[1].trim()) return { question: wake[1].trim() };
   if (mention.test(raw)) {
@@ -2425,7 +2428,12 @@ export async function handleAiGroup(env, message, { state = null } = {}) {
   const hit = groupQuestion(env, message);
   if (!hit) return false;
   if (hit.needsText || !hit.question) {
-    await sendMessage(env, message.chat.id, 'اكتب سؤالك بعد كلمة «اسأل» وأنا أجاوبك على طول.');
+    // نداء بالاسم لوحده: رد قصير طبيعي. «اسأل» لوحدها: تعليمات.
+    const name = String(message.from?.first_name || '').trim();
+    const line = hit.bare
+      ? (name ? `أيوه يا ${name}؟ اسألني أي حاجة.` : 'أيوه؟ اسألني أي حاجة.')
+      : 'اكتب سؤالك بعد كلمة «اسأل» وأنا أجاوبك على طول.';
+    await sendMessage(env, message.chat.id, escapeHtml(line));
     return true;
   }
   // الكلام الاجتماعي (تحية، شتيمة، زهق، طلب نقط) بيرد عليه القالب المضمون
