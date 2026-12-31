@@ -1490,7 +1490,12 @@ async function replyTo(env, message, text, opts = {}) {
   // 2026-12-31 · حزام أمان أخير: أي أثر لسطر [[REF]] بيتشال قبل الإرسال، حتى لو جاي من مسار تاني.
   let clean = (fixed ? String(text) : sanitizeReply(stripRefs(text)));
   // 2026-12-31 · strict = بلّغ المستدعي إن الرد اترفض بدل ما تستبدله بسطر من البنك في صمت.
-  if (!clean && opts.strict) return { ok: false, rejected: true };
+  if (!clean && opts.strict) {
+    // أثر تشخيصي: آخر نص اترفض وليه — من غير ما يطلع لأي حد.
+    await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+      ['reject:last', JSON.stringify({ at: new Date().toISOString(), text: String(text || '').slice(0, 300) }), new Date().toISOString()]).catch(() => null);
+    return { ok: false, rejected: true };
+  }
   if (!clean) {
     // سياق العضو (آخر رسالتين) بيدخل في صياغة الرد — ومفيش سياق ⇒ سكوت.
     let ctx = await memberHistory(env, message.chat.id, message.from?.id, 2).catch(() => '');
@@ -2087,8 +2092,8 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   // replyTo بيقول «مرفوض»، وهنا بنعمل محاولة واحدة من غير سياق جوّه نفس الميزانية.
   if (sent?.rejected) {
     const left = 11500 - (Date.now() - startedAt);
-    if (left > 2500) {
-      const plain = await askAi(env, { text: francoToArabic(question), context: '', meta: '', cache: false, until: Date.now() + Math.min(left - 1200, 6000), maxProviders: 1 }).catch(() => ({ ok: false }));
+    if (left > 1200) {
+      const plain = await askAi(env, { text: francoToArabic(question), context: '', meta: '', cache: false, until: Date.now() + Math.max(1200, Math.min(left - 600, 6000)), maxProviders: 1 }).catch(() => ({ ok: false }));
       const alt = plain?.ok ? String(parseRefs(plain.rawText || plain.text || '').text || '').trim() : '';
       if (alt && sanitizeReply(alt)) {
         await noteAiPath(env, chatId, 'retry');
