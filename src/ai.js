@@ -1809,7 +1809,20 @@ export async function summarizeArchive(env, chatId, userId, { force = false } = 
     [chatId, userId, String(ask.text).slice(0, 900), lastId, new Date().toISOString()],
   );
   await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [key, String(lastId), new Date().toISOString()]).catch(() => null);
-  const facts = await extractFacts(env, userId, transcript, 'archive').catch(() => 0);
+  let facts = await extractFacts(env, userId, transcript, 'archive').catch(() => 0);
+  // 2026-12-31 · لو نداء استخراج الحقائق فشل، بنحفظ سطور الملخص اللي بشكل «- حقيقة»
+  // بدل ما العضو يفضل من غير أي حقيقة محفوظة.
+  if (!facts) {
+    const bullets = String(ask.text || '')
+      .split('\n')
+      .map((l) => l.replace(/^\s*[-•*]\s*/, '').trim())
+      .filter((l) => l && l.length >= 8 && l.length <= 200 && !/^مفيش$/.test(l))
+      .slice(0, 5);
+    for (const fact of bullets) {
+      const ins = await run(env, 'INSERT OR IGNORE INTO member_facts (user_id, fact, source, ts) VALUES (?, ?, ?, ?)', [userId, fact, 'summary', new Date().toISOString()]).catch(() => null);
+      if (ins?.meta?.changes) facts += 1;
+    }
+  }
   return { summarized: true, rows: rows.length, facts, summary: ask.text };
 }
 
