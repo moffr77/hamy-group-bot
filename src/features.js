@@ -1158,7 +1158,8 @@ export async function handleCommand(env, message, ctx) {
   // «بوت» لوحدها = نداء مش أمر: رد قصير ودود ومفيش أي تنفيذ.
   if (isWakeOnly(messageText(message))) {
     // 2026-12-29 · طلب محمد: مفيش رد في الجروب من غير منشن أو رد على رسالة البوت.
-    if (message.chat?.type !== 'private' && !addressedToBot(message)) return { ok: true };
+    // 2026-12-31 · بس «سايبورغ» لوحدها بقت نداء للذكاء — منرجّعش «اتعاملت» عشان المسار يكمّل.
+    if (message.chat?.type !== 'private' && !addressedToBot(message)) return false;
     // ٢٠٢٦-١٢-٢٨ · مفيش رد فاضي («أنا سامعك، قول»). الرد لازم يقول حاجة.
     return sendMessage(env, chatId, pick([
       'معاك يا معلم — اكتب الأمر اللي عايزه أو اسألني سؤال.',
