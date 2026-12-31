@@ -122,7 +122,8 @@ test('«اسأل» لوحدها بتطلب السؤال', async () => {
 test('السؤال في الجروب بيتبعت للـAI والرد بيرجع من غير رموز', async () => {
   const { env, calls, chat } = await scene('**الجاوب** هو 4 🎉');
   await handleUpdate(env, msg(chat, MEMBER, 'اسأل 2 زايد 2 كام'));
-  const out = textOf(sent(calls, 'sendMessage').at(-1));
+  // 2026-12-31 · الرد بقى بيعدّل رسالة الانتظار («ثانية…») بدل ما يبعت رسالة تانية.
+  const out = [...sent(calls, 'sendMessage'), ...sent(calls, 'editMessageText')].map(textOf).at(-1);
   assert.match(out, /الجاوب/);
   assert.equal(out.includes('*'), false);
   assert.ok(sent(calls, 'sendChatAction').length >= 1);
@@ -131,7 +132,7 @@ test('السؤال في الجروب بيتبعت للـAI والرد بيرجع
 test('الخاص: أي رسالة حرة بتروح للـAI', async () => {
   const { env, calls } = await scene('أهلاً يا محمد، تحت أمرك.');
   await handleUpdate(env, dm(MEMBER, 'عايز أعرف أحسن طريقة أتعلم بيها برمجة'));
-  const out = textOf(sent(calls, 'sendMessage').at(-1));
+  const out = [...sent(calls, 'sendMessage'), ...sent(calls, 'editMessageText')].map(textOf).at(-1);
   assert.match(out, /تحت أمرك/);
 });
 

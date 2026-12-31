@@ -49,7 +49,8 @@ test('الخاص زي ما هو: الرد من الموديل شغال', async (
   const { env, calls } = await scene();
   const b = calls.length;
   await handleUpdate(env, dm('عايز أتعلم برمجة منين'));
-  const out = sent(calls.slice(b), 'sendMessage').map(textOf).join(' | ');
+  // 2026-12-31 · الرد النهائي بقى بيعدّل رسالة الانتظار، فبنجمع الاتنين.
+  const out = [...sent(calls.slice(b), 'sendMessage'), ...sent(calls.slice(b), 'editMessageText')].map(textOf).join(' | ');
   assert.match(out, /رد من الموديل|تحت أمرك|برمجة/);
 });
 

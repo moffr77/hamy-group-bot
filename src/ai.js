@@ -835,13 +835,15 @@ async function callGeminiStream(env, messages, { onDelta = null, until = 0 } = {
   const contents = messages
     .filter((m) => m.role !== 'system')
     .map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
-  const model = (env.GEMINI_MODEL ? [env.GEMINI_MODEL] : GEMINI_MODELS)[0];
   // 2026-12-31 · سبب فشل الستريم كان مجهول («stream_failed» بس). بنسجل الحالة والنص الحرفي
   // عشان نعرف ليه أول نص ظاهر بييجي بعد ٩-١١ ثانية بدل ٣.
   let detail = null;
-  // 2026-12-31 · الستريم كان بيجرب مفتاحين بس، ولو الاتنين 429 بيرجع فاضي فيسيب
-  // العضو يستنى السلسلة العادية ٩-١١ ثانية. بنجرب ٤ مفاتيح، والمفتاح اللي 429 بيتعمله تبريد.
+  // 2026-12-31 · flash-preview بيرجع 429 على الستريم لكل المفاتيح، فبنجرب الموديل التاني
+  // (flash-lite) كتحسين. و٤ مفاتيح بدل ٢، والمفتاح اللي 429 بيتعمله تبريد.
+  const streamModels = (env.GEMINI_MODEL ? [env.GEMINI_MODEL] : GEMINI_MODELS).slice(0, 2);
+  for (const model of streamModels) {
   for (const [kid, key] of keys.slice(0, 4)) {
+    if (until && Date.now() > until) return { ok: false, error: 'stream_budget', detail };
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${key}`;
     const at = timeoutSignal(9000);
     try {
@@ -902,6 +904,7 @@ async function callGeminiStream(env, messages, { onDelta = null, until = 0 } = {
       at.done();
       continue;
     }
+  }
   }
   return { ok: false, error: 'stream_failed', detail };
 }
@@ -2297,7 +2300,11 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   // 2026-12-31 · قرار main: الرد يظهر وهو بيتكتب. بنقرا الستريم ونعدّل الرسالة
   // كل ١.٢ ثانية بحد أقصى ٤ تعديلات، وبعد كده الرد النهائي بيكمّل في نفس الرسالة.
   let streamed = null;
-  let streamedId = null;
+  // 2026-12-31 · قرار main: العضو يشوف حاجة في أقل من ثانية مهما حصل. بنبعت سطر فوري
+  // والرد النهائي بيعدّل نفس الرسالة — سواء الستريم اشتغل ولا لأ.
+  const holderSent = await sendMessage(env, chatId, 'ثانية…').catch(() => null);
+  let streamedId = holderSent?.ok ? (holderSent.result?.message_id || null) : null;
+  const holderId = streamedId;
   let lastEditAt = 0;
   let edits = 0;
   const streamStart = Date.now();
@@ -2315,6 +2322,7 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
       }
       return;
     }
+    if (!edits && !lastEditAt) { await noteAiPath(env, chatId, 'stream'); }
     if (edits >= 4) return;
     if (Date.now() - lastEditAt < 1200) return;
     const edited = await editMessage(env, chatId, streamedId, escapeHtml(shown)).catch(() => null);
@@ -2354,6 +2362,14 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   if (answerStartedAt) await noteAiStats(env, { provider: res.provider || (res.ok ? 'unknown' : `fail:${res.error || 'unknown'}`), ok: Boolean(res.ok), ms: Date.now() - answerStartedAt });
 
   if (!res.ok) {
+    // المهلة عدّت: نسجل الحالة الحقيقية (مين كان بيحاول، وكام ثانية فعليًا).
+    if (res.error === 'deadline') {
+      await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+        [`aideadline:last:${chatId}`, JSON.stringify({ at: new Date().toISOString(), ms: Date.now() - startedAt, streamed: Boolean(streamed) }), new Date().toISOString()]).catch(() => null);
+      await noteAiStats(env, { provider: 'deadline', ok: false, ms: Date.now() - startedAt });
+    }
+    // سطر الانتظار ميتسابش معلّق: بيتشال، ورسالة الفشل (لو هتتبعت) هي اللي تظهر.
+    if (holderId) await deleteMessage(env, chatId, holderId).catch(() => null);
     // 2026-12-31 · أثر الخطأ الحقيقي: أي فشل بيتسجل بنصه عشان يبقى فيه سبب مش تخمين.
     await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
       [`aierr:last:${chatId}`, JSON.stringify({ at: new Date().toISOString(), error: String(res.error || ''), tried: res.tried || null, streamed: Boolean(streamed) }), new Date().toISOString()]).catch(() => null);
@@ -2392,11 +2408,15 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   // ولو رجع نفس الجملة بنغيّرها لرد محلي مختلف بدل ما نكررها.
   const prevReply = await lastAssistantText(env, chatId, user.id);
   if (prevReply && flat(res.text) === flat(prevReply)) {
+    // 2026-12-31 · المحاولة التانية دي كانت من غير أي مهلة، وهي اللي طلّعت رد
+    // بعد ١٥.٩ ثانية والمهلة ١١.٥ — بقت محدودة بـ٣ ثواني.
     const again = await askAi(env, {
       text: `${asked}\n\n(ردك السابق على رسالة قريبة كان: «${prevReply}». ممنوع تكرره أو تعيد صياغته بكلماته — قول حاجة مختلفة تمامًا.)`,
       context: fullContext,
       meta: REF_META,
       cache: false,
+      until: Date.now() + 3000,
+      maxProviders: 1,
     }).catch(() => ({ ok: false }));
     const alt = again?.ok ? String(parseRefs(again.rawText || again.text || '').text || '').trim() : '';
     if (alt && flat(alt) !== flat(prevReply)) {
