@@ -1700,14 +1700,18 @@ export function isMenuCommand(text) {
 }
 
 // مواضيع مش بنخش فيها: سياسة، طوايف، جنس، شتيمة شخصية
-const SENSITIVE = /(سياس|رئيس |حكوم|جيش|عسكر|انتخاب|حزب|برلمان|انقلاب|ديكتاتور|طائف|مذهب|سني|شيع|اقباط|كنيس|جنس|عاهر|شرموط|عرص)/i;
+// 2026-12-31 · الحدود مهمة: «سني» كانت بتتقري جوه «تحمسني» فالبوت يرفض سؤال عادي.
+const AR_L = '[\u0621-\u064A]';
+const SENSITIVE = new RegExp(`(?<!${AR_L})(?:ال)?(?:سياس|حكوم|انتخاب|عسكر|برلمان|انقلاب|ديكتاتور|طائف|مذهب|اقباط|كنيس|عاهر|شرموط)`, 'i');
+// كلمات قصيرة بتتشابه مع كلام عادي (سنين، تشييع، جيشي) — لازم تكون كلمة كاملة.
+const SENSITIVE_EXACT = new RegExp(`(?<!${AR_L})(?:ال)?(?:رئيس|جيش|حزب|سني|شيع|جنس|عرص)(?!${AR_L})`, 'i');
 // سؤال حقيقة مباشر قصير (مين/كام/فين/امتى/عاصمة) — بنجاوب عليه
 const FACTUAL = /(مين|كام|فين|امتى|عاصمه|عدد|تاريخ|مساحه)\s*[؟?]*$/;
 
 /** سؤال حساس؟ نرد رد محايد قصير بدل ما الموديل يفتح مواضيع. */
 export function sensitiveRefusal(text) {
   const t = String(text || '').trim();
-  if (!SENSITIVE.test(t)) return '';
+  if (!SENSITIVE.test(t) && !SENSITIVE_EXACT.test(t)) return '';
   if (FACTUAL.test(t) && t.split(/\s+/).length <= 6) return '';
   return 'مش بحب أدخل في المواضيع دي 😅 اسألني في حاجة تانية.';
 }
@@ -1995,6 +1999,7 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   // ٢٠٢٦-١٢-٢٨ · ٦ ثواني حد أقصى، وبعدها رد بديل — مفيش سكوت في سؤال موجّه للبوت.
   // 2026-12-31 · مهلة المستدعي ١١.٥ ثانية، والسلسلة بتوقف نفسها عند ١٠.٥ — يعني المهلة
   // حزام أمان مش اللي بيقطع الرد. مزوّدين اتنين بس (Gemini ثم Groq) ومن غير أي محاولة تالتة.
+  const startedAt = Date.now();
   const deadline = new Promise((resolve) => setTimeout(() => resolve({ ok: false, error: 'deadline' }), 11500));
   // سؤال عام ومتكرر (مش متابعة كلام)؟ نسمح بالكاش عشان نداءات المزوّدين تقل
   const generic = !refsBlock.resolved && String(question).trim().length >= 8;
@@ -2030,6 +2035,19 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   res.text = String(parsed.text || '').trim() || fallbackLine();
   // 2026-12-31 · ممنوع نفس الرد مرتين ورا بعض في نفس المحادثة: محاولة تانية بتحذير صريح،
   // ولو رجع نفس الجملة بنغيّرها لرد محلي مختلف بدل ما نكررها.
+  // 2026-12-31 · رد اترفض (وصف سياق أو فلتر)؟ محاولة واحدة من غير سياق جوّه نفس الميزانية،
+  // عشان الرد يبقى إجابة حقيقية بدل ما يتحول لسطر هزار من البنك.
+  if (!sanitizeReply(res.text)) {
+    const left = 11500 - (Date.now() - startedAt);
+    if (left > 2500) {
+      const plain = await askAi(env, { text: francoToArabic(question), context: '', meta: '', cache: false, until: Date.now() + Math.min(left - 1200, 6000), maxProviders: 1 }).catch(() => ({ ok: false }));
+      const alt = plain?.ok ? String(parseRefs(plain.rawText || plain.text || '').text || '').trim() : '';
+      if (alt && sanitizeReply(alt)) {
+        res.text = alt;
+        await noteAiPath(env, chatId, 'retry');
+      }
+    }
+  }
   const prevReply = await lastAssistantText(env, chatId, user.id);
   if (prevReply && flat(res.text) === flat(prevReply)) {
     const again = await askAi(env, {
