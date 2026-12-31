@@ -2413,6 +2413,8 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
     if (!firstDeltaAt) firstDeltaAt = Date.now();
     const shown = trimToSentence(stripRefs(partial)).slice(0, replyCap || 900);
     if (!shown) return;
+    // 2026-12-31 · «أ» حرف واحد ظهر كأول نص للعضو. أول تعديل مبيحصلش قبل ٨ حروف.
+    if (!edits && shown.trim().length < 8) return;
     if (!streamedId) {
       const sentMsg = await sendMessage(env, chatId, escapeHtml(shown)).catch(() => null);
       if (sentMsg?.ok) {
