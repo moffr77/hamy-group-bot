@@ -1735,6 +1735,28 @@ const SENSITIVE = new RegExp(`(?<!${AR_L})(?:ال)?(?:سياس|حكوم|انتخ
 // كلمات قصيرة بتتشابه مع كلام عادي (سنين، تشييع، جيشي) — لازم تكون كلمة كاملة.
 const SENSITIVE_EXACT = new RegExp(`(?<!${AR_L})(?:ال)?(?:رئيس|جيش|حزب|سني|شيع|جنس|عرص)(?!${AR_L})`, 'i');
 // سؤال حقيقة مباشر قصير (مين/كام/فين/امتى/عاصمة) — بنجاوب عليه
+// 2026-12-31 · شكوى من البوت نفسه مش هزار: «يابني البوت ده تعبان» كان بياخد رد مزاج
+// («أنا شغال تمام، قول لي إيه المشكلة») أو نكتة. الرد بقى سطر واحد صريح بيسأل عن اللي حصل.
+const BOT_WORD = /(بوت|بوتك|سايبروج|سايبورغ|cyborg)/i;
+const WEAK_WORD = /(تعبان|تعبانه|وحش|وحشه|فاشل|بايظ|مش شغال|مش بيشتغل|مش بترد|مش بيرد|مش بيفهم|مش فاهم حاجه|باين عليه|عبيط|غبي)/i;
+
+/** شكوى من البوت؟ نرجّع سطر صريح بيسأل عن التفصيل، وإلا فاضي. */
+export function botComplaint(env, text) {
+  const t = String(text || '').trim();
+  if (!t || t.length > 160) return '';
+  const norm = t.replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+  if (!WEAK_WORD.test(norm)) return '';
+  // لازم الكلام يكون عن البوت: كلمة بوت، أو «انت» في أول الجملة.
+  // \b مش بيشتغل مع الحروف العربية في JS — بنستخدم حد حرف عربي.
+  const aboutBot = BOT_WORD.test(norm) || /(?:^|[^\u0621-\u064A])(?:انت|انتي)(?![\u0621-\u064A])/.test(norm);
+  if (!aboutBot) return '';
+  return pick([
+    'معلش. قول لي بالظبط إيه اللي حصل: أمر مردش، ولا رد غلط، ولا زرار مش بيفتح؟ واكتبه وأنا أظبطه.',
+    'حقك عليّا. إيه اللي مش مظبوط بالظبط — أمر ولا رد ولا زرار؟ اكتبه بالتفصيل وأنا أشوفه.',
+    'تمام، ده مش المفروض يحصل. اكتب لي الأمر أو الرد اللي ضايقك وأنا أصلّحه.',
+  ]);
+}
+
 const FACTUAL = /(مين|كام|فين|امتى|عاصمه|عدد|تاريخ|مساحه)\s*[؟?]*$/;
 
 /** سؤال حساس؟ نرد رد محايد قصير بدل ما الموديل يفتح مواضيع. */
@@ -1919,6 +1941,12 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
 
   // أمر/زرار/اسم قسم؟ مش سؤال للـAI — ميتكلمش خالص
   if (isMenuCommand(question)) return { ok: false, error: 'menu' };
+  const complaint = botComplaint(env, question);
+  if (complaint) {
+    await replyTo(env, message, complaint);
+    await remember(env, chatId, user.id, 'assistant', complaint).catch(() => {});
+    return { ok: true, text: complaint, provider: 'local' };
+  }
   const refuse = sensitiveRefusal(question);
   if (refuse) {
     await replyTo(env, message, refuse);
