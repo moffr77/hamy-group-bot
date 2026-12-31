@@ -606,15 +606,19 @@ async function handleUpdateInner(env, update, ctx = null) {
   // كإجابة على فزورة مفتوحة وطلع «غلط — الإجابة الصح: الكتاب».
   const { commandAtStart } = await import('./commands-registry.js');
   const cmdHit = commandAtStart(normalise(messageText(message)).trim().split(/\s+/).slice(0, 2));
+  // 2026-12-31 · نداء البوت بالاسم بياخد الأولوية على إجابات الألعاب: «يا سايبورغ ...»
+  // كانت بتتحسب إجابة على لعبة مفتوحة.
+  const { groupQuestion } = await import('./ai.js');
+  const called = Boolean(groupQuestion(env, message));
   const readOnly = READ_ONLY_WHILE_GAME.includes(normalise(messageText(message)).trim())
     || Boolean(cmdHit);
   // لعبة «دين»: الإجابة بتتكتب نص عادي — لازم نتشيك قبل الألعاب والـAI.
   // 2026-12-29 · استعلام واحد بدل أربعة (اتنفذ فوق بالتوازي مع الباقي).
   if (anyState) {
     // 2026-12-31 · أمر مسجّل وقت لعبة مفتوحة مش إجابة — الأوامر بتتنفذ واللعبة تفضل زي ما هي.
-    if (!adminWhileGame && !readOnly && (await handleCeleb(env, message))) return { ok: true };
-    if (!adminWhileGame && !readOnly && (await handleRiddle(env, message))) return { ok: true };
-    if (!adminWhileGame && !readOnly && (await handleDeen(env, message))) return { ok: true };
+    if (!adminWhileGame && !readOnly && !called && (await handleCeleb(env, message))) return { ok: true };
+    if (!adminWhileGame && !readOnly && !called && (await handleRiddle(env, message))) return { ok: true };
+    if (!adminWhileGame && !readOnly && !called && (await handleDeen(env, message))) return { ok: true };
   }
   if (await handleFileMessage(env, message, { settings })) return { ok: true };
   // كارت نجم نازل؟ أول واحد يكتب اسمه ياخده — قبل الأوامر وقبل الـAI.
