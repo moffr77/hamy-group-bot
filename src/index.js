@@ -960,6 +960,18 @@ export default {
         return new Response(JSON.stringify({ chat_id: chatId, ok: Boolean(out?.ok) }), { headers: { 'content-type': 'application/json' } });
       }
 
+      // 2026-12-31 · تشخيص الذاكرة الطويلة: بيلخّص من الأرشيف ويرجّع النتيجة الحرفية.
+      if (url.searchParams.get('memsum')) {
+        const userId = Number(url.searchParams.get('memsum'));
+        const chatId = Number(url.searchParams.get('chat') || -1005903404886);
+        const { summarizeArchive, memoryOf, factsOf } = await import('./ai.js');
+        const t0 = Date.now();
+        const res = await summarizeArchive(env, chatId, userId, { force: true }).catch((e) => ({ error: String(e).slice(0, 200) }));
+        const mem = await memoryOf(env, chatId, userId).catch(() => ({}));
+        const facts = await factsOf(env, userId).catch(() => '');
+        return new Response(JSON.stringify({ ms: Date.now() - t0, res, summary: String(mem?.summary || '').slice(0, 200), facts }), { headers: { 'content-type': 'application/json' } });
+      }
+
       // 2026-12-31 · عدّاد المزوّدين: مين رد، كام مرة، متوسط الزمن — ?aistats=24
       if (url.searchParams.get('aistats')) {
         const hours = Number(url.searchParams.get('aistats')) || 24;
