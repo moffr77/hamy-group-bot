@@ -448,8 +448,9 @@ function messagesFor(text, context, meta = '') {
   const system = meta ? `${SYSTEM_PROMPT}\n\n${meta}` : SYSTEM_PROMPT;
   const messages = [{ role: 'system', content: system }, ...FEWSHOT]; // مسار الاختبار بس
   if (context) {
-    messages.push({ role: 'user', content: `(سياق من المحادثة قبل السؤال ده — للاستخدام بس، متكرروش ومتقولش إنك بتقراه):\n${String(context).slice(0, 4000)}` });
-    messages.push({ role: 'assistant', content: 'تمام، فهمت السياق.' });
+    // 2026-12-31 · الصيغة القديمة كانت بتخلي الموديل يوصف السياق بدل ما يجاوب.
+    messages.push({ role: 'user', content: String(context).slice(0, 4000) });
+    messages.push({ role: 'assistant', content: 'تمام.' });
   }
   messages.push({ role: 'user', content: String(text).slice(0, 2000) });
   return messages;
@@ -579,6 +580,7 @@ async function callGroq(env, messages, opts = {}) {
   const keys = (await liveKeys(env, groqKeyList(env))).slice(0, 2);
   let last = 'groq_failed';
   for (const model of models) {
+    if (opts.until && Date.now() > opts.until) { last = 'groq_budget'; break; }
     for (const [gid, key] of keys) {
       const t = timeoutSignal(4000); // سريع: لو ضرب 429 نروح لمزوّد تاني بدل ما نحرق مهلة الرد
       try {
@@ -781,7 +783,9 @@ async function callGemini(env, messages, opts = {}) {
   const models = env.GEMINI_MODEL ? [env.GEMINI_MODEL] : GEMINI_MODELS;
   const gkeys = opts?.keys || (await liveKeys(env, geminiKeyList(env)));
   for (const model of models) {
+  if (opts.until && Date.now() > opts.until) { last = 'gemini_budget'; break; }
   for (const [kid, key] of gkeys) {
+  if (opts.until && Date.now() > opts.until) { last = 'gemini_budget'; break; }
   // 2026-12-31 · Gemini بياخد ٤-٦ ثواني على الرد العادي، فمهلة ٤.٥ ثانية كانت بتقطعه
   // والبوت يرد بجملة من البنك مكان إجابة حقيقية. ٨ ثواني حد أقصى للمحاولة.
   const t = timeoutSignal(8000);
@@ -990,8 +994,11 @@ function cacheKey(text) {
 }
 
 /** ردود متكررة (تحية/نكتة/مين انت) من الكاش عشان الكوتة متتصرفش. */
-export async function askAi(env, { text, context = '', maxChars = null, meta = '', cache = false } = {}) {
-  const chain = providerChain(env);
+export async function askAi(env, { text, context = '', maxChars = null, meta = '', cache = false, until = 0, maxProviders = 0 } = {}) {
+  // 2026-12-31 · ميزانية وقت واحدة: السلسلة بتوقف نفسها قبل مهلة المستدعي،
+  // فمفيش محاولة بتتقطع في نصها ومفيش مهلة بتسبق السلسلة.
+  let chain = providerChain(env);
+  if (maxProviders > 0) chain = chain.slice(0, maxProviders);
   if (!chain.length) return { ok: false, error: 'off' };
 
   // كاش: أسئلة قصيرة من غير سياق — بنرد من الذاكرة لو لسه طازة
@@ -1012,7 +1019,8 @@ export async function askAi(env, { text, context = '', maxChars = null, meta = '
   const latinQuestion = !franco && mostly('latin', text) > 0.7;
 
   for (const name of chain) {
-    const res = await CALLERS[name](env, messages);
+    if (until && Date.now() > until) { errors.push('budget'); break; }
+    const res = await CALLERS[name](env, messages, until ? { until } : {});
     stat(name, Boolean(res.ok), res.error);
     if (res.ok) {
       const clean = cleanAiText(res.text, maxChars || (isPractical(text) ? 1200 : MAX_CHARS));
@@ -1449,6 +1457,8 @@ const BAD_REPLY = [...new Set([...NEVER_SAY, ...SEXUAL])];
 /** بيرجّع النص لو نضيف وقصير ومفهوم، وإلا null. */
 // 2026-12-29 · ردود فاضية مرفوضة.
 const EMPTY_REPLIES = /^(تحت أمرك|عايز (ايه|إيه) بالظبط|ايوا يعني|أيوا يعني|تمام|ماشي|اوك|أوك|حاضر)[.!؟\s]*$/i;
+// ردود بتتكلم عن السياق نفسه بدل ما تجاوب — مرفوضة.
+const META_ECHO = /(آخر كلامك|آخر رسايل|آخر رسائل|فهمت إن آخر|السياق|أرد عليه ولا أساعدك|الرسالة اللي بيتكلم عنها|سياق من المحادثة)/i;
 
 export function sanitizeReply(text) {
   const raw = String(text || '').trim();
@@ -1456,6 +1466,8 @@ export function sanitizeReply(text) {
   const flat = raw.replace(/[إأآ]/g, 'ا');
   if (BAD_REPLY.some((w) => flat.includes(w))) return null;
   if (EMPTY_REPLIES.test(raw)) return null;
+  // 2026-12-31 · الموديل كان بيرد بوصف للسياق («فهمت إن آخر كلامك…») بدل ما يجاوب.
+  if (META_ECHO.test(raw)) return null;
   // 2026-12-31 · كان الحد ٢٠ كلمة، فأي رد حقيقي من موديل قوي (Gemini) كان بيترمي
   // والرد يطلع سكوت. الطول مش علامة على رد مكسور — splitReply بيقسّم الطويل.
   if (raw.split(/\s+/).filter(Boolean).length > 220) return null;
@@ -1971,7 +1983,7 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   if (context) ctxParts.push(`المستخدم بيرد على رسالتك السابقة: ${context}`);
   if (history.length) ctxParts.push(`آخر رسايل الجروب (الاسم: الكلام) — استخدمها لو السؤال محتاج سياق، ومتكررهاش:\n${history.join('\n')}`);
   if (privateTurns.length) {
-    ctxParts.push(`آخر رسايل المحادثة دي (هو وانت) — دي اللي قلته انت بنفسك، وممنوع تكرر أي رد منها:\n${privateTurns.map((t) => `${t.role === 'user' ? 'هو' : 'انت'}: ${t.text}`).join('\n')}`);
+    ctxParts.push(privateTurns.map((t) => `${t.role === 'user' ? 'محمد' : 'Cyborg'}: ${t.text}`).join('\n'));
   }
   const fullContext = ctxParts.join('\n\n');
 
@@ -1981,10 +1993,12 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
     ? `${francoToArabic(question)}\n\n(الرسالة دي بتسأل عن: ${refsBlock.resolved}${refsBlock.note ? ` — ${refsBlock.note}` : ''}. رد عنه هو بالتحديد، وابتدئ باسمه، ومتسألوش مين.)`
     : francoToArabic(question);
   // ٢٠٢٦-١٢-٢٨ · ٦ ثواني حد أقصى، وبعدها رد بديل — مفيش سكوت في سؤال موجّه للبوت.
-  const deadline = new Promise((resolve) => setTimeout(() => resolve({ ok: false, error: 'deadline' }), 9000));
+  // 2026-12-31 · مهلة المستدعي ١١.٥ ثانية، والسلسلة بتوقف نفسها عند ١٠.٥ — يعني المهلة
+  // حزام أمان مش اللي بيقطع الرد. مزوّدين اتنين بس (Gemini ثم Groq) ومن غير أي محاولة تالتة.
+  const deadline = new Promise((resolve) => setTimeout(() => resolve({ ok: false, error: 'deadline' }), 11500));
   // سؤال عام ومتكرر (مش متابعة كلام)؟ نسمح بالكاش عشان نداءات المزوّدين تقل
   const generic = !refsBlock.resolved && String(question).trim().length >= 8;
-  const work = Promise.race([askAi(env, { text: asked, context: fullContext, meta: REF_META, cache: generic }), deadline]);
+  const work = Promise.race([askAi(env, { text: asked, context: fullContext, meta: REF_META, cache: generic, until: Date.now() + 10500, maxProviders: 2 }), deadline]);
   // 2026-12-31 · مفيش «سيبني أفكر» خلاص: مبنبعتش حاجة ونستنى الرد، ولو عدّى المهلة
   // بنقول الحقيقة في سطر واحد بدل ما نسيب العضو معلّق.
   const res = await work;
