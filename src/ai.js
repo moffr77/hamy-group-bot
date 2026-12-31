@@ -331,7 +331,8 @@ const MAX_CHARS = 700;
 // سلسلة المزوّدين: أول واحد متاح بيبدأ، ولو وقع بنكمّل على اللي بعده في نفس الرسالة.
 // github: النقطة العامة بترجّع "OK" نص بدل JSON دلوقتي، فمتأخرة لحد ما نتحقق منها. mistral: 402 عايز اشتراك
 // 2026-12-29 · طلب محمد: Groq الأول (مفاتيحه شغالة وردوده أقوى)، وجيميني احتياطي فوري.
-const PROVIDER_ORDER = ['groq', 'gemini', 'nvidia', 'openrouter', 'cerebras', 'github', 'workers']; // workers آخر حل بس: موديله بيرجّع حروف أجنبية وسط العربي // pollinations: حد مجاني لكل شبكة (45 ثانية) فمش مفيد كاحتياطي
+// 2026-12-31 · محمد: الموديل هو الضعف الحقيقي، فالمحادثة بقت على Gemini وGroq احتياطي فوري.
+const PROVIDER_ORDER = ['gemini', 'groq', 'nvidia', 'openrouter', 'cerebras', 'github', 'workers']; // workers آخر حل بس: موديله بيرجّع حروف أجنبية وسط العربي // pollinations: حد مجاني لكل شبكة (45 ثانية) فمش مفيد كاحتياطي
 
 const COOLDOWN = new Map(); // مزوّد -> وقت انتهاء التخطي
 const COOLDOWN_BUSY_MS = 3 * 60 * 1000;   // حصة خلصت: 3 دقايق ويرجع
@@ -461,7 +462,11 @@ function messagesFor(text, context, meta = '') {
 // ٢٠٢٦-١٢-٢٩ · lite الأول: هو الوحيد اللي بيرد على المفاتيح الجديدة (flash-latest كوتته ٢٠ طلب/يوم وخلصت).
 // كل محاولة فاشلة بتاكل جزء من الثانية، فترتيب الموديلات = سرعة رد البوت.
 // ٢٠٢٦-١٢-٢٩ · lite أساسي (٥٠٠ RPD) · gemma-4 احتياطي ضخم (١٤٤٠٠ RPD) · 3.1-lite (٥٠٠) · 3.8-flash (٢٠)
-const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemma-4-31b-it', 'gemini-3.1-flash-lite', 'gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-2.5-pro'];
+// 2026-12-31 · محمد: المحادثة على Gemini، وGroq احتياطي.
+// ترتيب الموديلات من الاختبار الحقيقي على المفاتيح (١٢ استدعاء فعلي):
+// 3-flash-preview بيرد بأقرب نبرة مصرية · 3.5-flash-lite و3.1-flash-lite شغالين كاحتياطي.
+// gemini-2.5-pro وgemini-flash-latest وgemma-4-31b-it بيرجّعوا 404/فشل على المفاتيح دي — اتشالوا.
+const GEMINI_MODELS = ['gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 
 /** مفاتيح Gemini بالترتيب — كل مشروع ليه كوتة لوحده. */
 function geminiKeyList(env) {
