@@ -607,7 +607,7 @@ async function handleUpdateInner(env, update, ctx = null) {
   const { commandAtStart } = await import('./commands-registry.js');
   const cmdHit = commandAtStart(normalise(messageText(message)).trim().split(/\s+/).slice(0, 2));
   const readOnly = READ_ONLY_WHILE_GAME.includes(normalise(messageText(message)).trim())
-    || Boolean(cmdHit && cmdHit.kind !== 'game');
+    || Boolean(cmdHit);
   // لعبة «دين»: الإجابة بتتكتب نص عادي — لازم نتشيك قبل الألعاب والـAI.
   // 2026-12-29 · استعلام واحد بدل أربعة (اتنفذ فوق بالتوازي مع الباقي).
   if (anyState) {
