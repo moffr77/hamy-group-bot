@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { makeEnv, uniqueChat } from './fake.js';
 import { registerGroup } from '../src/store.js';
 import { handleUpdate } from '../src/index.js';
+import { setAiGroups } from '../src/ai-switch.js';
 
 const OWNER = 1, MEMBER = 21;
 let n = 0;
@@ -32,11 +33,19 @@ test('«ازيك يا بوت» من غير منشن ⇒ صفر', async () => {
   assert.equal(replies(calls.slice(before), chat).length, 0, 'ردّ على الاسم من غير منشن');
 });
 
-test('«@HamyGroupBot ازيك» ⇒ رد', async () => {
+test('«@HamyGroupBot ازيك» ⇒ رد لو كلام الجروبات مفتوح', async () => {
   const { env, calls, chat } = await scene();
+  await setAiGroups(env, true);
   const before = calls.length;
   await say(env, chat, '@HamyGroupBot ازيك');
   assert.ok(replies(calls.slice(before), chat).length >= 1, 'مردش على المنشن');
+});
+
+test('كلام الجروبات مقفول ⇒ ولا رد على المنشن', async () => {
+  const { env, calls, chat } = await scene();
+  const before = calls.length;
+  await say(env, chat, '@HamyGroupBot ازيك');
+  assert.equal(replies(calls.slice(before), chat).length, 0, 'رد والكلام مقفول');
 });
 
 test('الجروب المكتوم ⇒ صفر في الحالتين', async () => {

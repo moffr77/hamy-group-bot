@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { makeEnv, uniqueChat, sent, textOf } from './fake.js';
 import { handleUpdate } from '../src/index.js';
 import { registerGroup } from '../src/store.js';
+import { setAiGroups } from '../src/ai-switch.js';
 import { JOKES, STORIES, HELLO, INTRO } from '../src/requests.js';
 
 const OWNER = 1;
@@ -13,10 +14,12 @@ const msg = (chat, from, text) => ({
   message: { message_id: ++n, date: 1, chat: { id: chat, type: 'supergroup', title: 'احا' }, from: { id: from, first_name: 'عضو' + from }, text },
 });
 
-async function setup() {
+async function setup(talk = true) {
   const box = makeEnv({ owner: OWNER, admins: [] });
   const chat = uniqueChat();
   await registerGroup(box.env, chat, 'احا', OWNER);
+  // 2026-12-31 · قرار main: الردود الثابتة في الجروبات بقت جوّه مفتاح كلام الجروبات.
+  if (talk) await setAiGroups(box.env, true);
   return { ...box, chat };
 }
 
@@ -107,4 +110,13 @@ test('«قولها فويس» = فويس، والطلب العادي = نص', as
   await handleUpdate(env, msg(chat, 71, '@HamyGroupBot قولي نكتة'));
   assert.equal(sent(calls.slice(b), 'sendMessage').length, 1);
   assert.deepEqual(sent(calls.slice(b), 'sendAudio'), []);
+});
+
+test('مفتاح كلام الجروبات مقفول ⇒ مفيش رد ثابت خالص', async () => {
+  for (const text of ['@HamyGroupBot قولي نكتة', '@HamyGroupBot مين انت', '@HamyGroupBot ازيك']) {
+    const { env, chat, calls } = await setup(false);
+    const b = calls.length;
+    await handleUpdate(env, msg(chat, 71, text));
+    assert.equal(sent(calls.slice(b), 'sendMessage').length, 0, `رد على «${text}» والجروبات مقفولة`);
+  }
 });

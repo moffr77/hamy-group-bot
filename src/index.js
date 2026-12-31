@@ -625,9 +625,12 @@ async function handleUpdateInner(env, update, ctx = null) {
     .slice(0, 2)
     .join(' ')
     .slice(0, 40);
-  // 2026-12-28 · طلب موجّه للبوت («قولي نكتة»، «مين انت») قبل مسار الأوامر:
-  // ده طلب مش أمر، والبوت اللي يسكت على طلب يبقى بارد بشكل غلط.
-  if (await handleBotRequest(env, message)) return { ok: true };
+  // 2026-12-28 · طلب موجّه للبوت («قولي نكتة»، «مين انت») قبل مسار الأوامر.
+  // 2026-12-31 · محمد/main: في الجروبات البوت مبيتكلمش خالص — أمر أو لعبة أو إجراء إشراف بس.
+  // الردود الثابتة (سلام · تعريف · نكتة · حكاية · «قول يا معلم») بقت جوّه نفس مفتاح الجروبات.
+  if (message.chat?.type === 'private' || (await aiGroupsOn(env))) {
+    if (await handleBotRequest(env, message)) return { ok: true };
+  }
 
   // ردود الأعضاء والردود المميزة والانلاين ومنعه: قبل الأوامر وقبل الـAI.
   if (await handleExtrasMessage(env, message, settings)) return { ok: true };
