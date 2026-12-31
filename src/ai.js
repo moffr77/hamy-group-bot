@@ -39,6 +39,27 @@ export function identityLine(isPrivate) {
     : 'أنا Cyborg — بوت على تيليجرام بيرد بالذكاء الاصطناعي، وعنده أوامر وألعاب وإدارة جروبات. اتعمل بواسطة صاحب البوت.';
 }
 
+// 2026-12-31 · محمد: «تعرف تعمل ايه» لازم يترد من لستة القدرات الحقيقية، مش نكتة من الموديل.
+export const CAPABILITIES = `أنا Cyborg. اللي شغال عندي دلوقتي:
+🎮 ألعاب: كت · لو خيروك · فزوره · كلمه اليوم · المشنقه · المليون · تحدي المعلومات · صح ولا غلط · المربعات · سلم وتعبان · لغز · معاني · مشاهير · الختمه
+🧩 عام: القايمه (كل الأوامر) · توب · فلوسي · راتب · تحويل · نقاطي · مستواي · اسمي ايه · مذاكرتي · ذاكرتك · تسبيح · اذاعه القران
+🧠 ذكاء: اقرا لي · ابحث · تصويت · كويز
+وأي سؤال تسألني إياه في الخاص برد عليه.
+🛠 للمشرفين: كتم · طرد · حظر · انذار · مسح · تثبيت · منشن الكل · تقرير · المكتومين · التحذيرات · الاعدادات
+اكتب «القايمه» تشوف كل حاجة بالتفصيل.`;
+
+const CAPABILITY_RE = /^(تعرف تعمل ايه|بتعرف تعمل ايه|تعرف تعمل ايه يا بوت|تقدر تعمل ايه|بتقدر تعمل ايه|ايه اللي بتعرفه|بتعرف ايه|قدراتك|امكانياتك|مميزاتك|بتعمل ايه|what can you do|help|المساعده)$/;
+
+export function isCapabilityQuestion(text) {
+  return CAPABILITY_RE.test(flat(String(text || '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/[ةه]/g, 'ه')
+    .replace(/[ىي]/g, 'ي')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^بقولك\s+/, '')));
+}
+
 const IDENTITY_RE = /^(انت مين|مين انت|مين حضرتك|who are you|مين عملك|مين اللي عملك|مين اللي عاملك|مين اللي سواك|مين اللي عملتك|مين مبرمجك|مين اللي برمجك|مين المطور|مين صاحب البوت|مين اللي عامله|مين اللي عمل البوت)$/;
 
 export function isIdentityQuestion(text) {
@@ -1862,6 +1883,12 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   // إجابة مضمونة محليًا (حساب/وقت/تاريخ) — من غير أي نداء
   const sure = refsBlock.resolved ? '' : localAnswer(question);
   // 2026-12-31 · قرار main: «انت مين؟» و«مين عملك؟» ميتعلّقوش بالموديل أبدًا.
+  if (isCapabilityQuestion(question)) {
+    await replyTo(env, message, CAPABILITIES);
+    await remember(env, chatId, user.id, 'user', question).catch(() => {});
+    await remember(env, chatId, user.id, 'assistant', CAPABILITIES).catch(() => {});
+    return { ok: true, text: CAPABILITIES, provider: 'local' };
+  }
   if (isIdentityQuestion(question)) {
     const line = identityLine(message.chat?.type === 'private');
     await replyTo(env, message, line);
@@ -2123,6 +2150,13 @@ export async function handleAiDm(env, message) {
   if (await nameAnswer(env, message, String(messageText(message) || ''))) return true;
   // 2026-12-31 · الهوية محلية قبل أي شرط — حتى لو مفيش مزوّد ذكاء شغال.
   const idText = String(messageText(message) || '').trim();
+  if (isCapabilityQuestion(idText)) {
+    await noteAiPath(env, message.chat.id, 'identity');
+    await sendMessage(env, message.chat.id, CAPABILITIES);
+    await remember(env, message.chat.id, message.from.id, 'user', idText).catch(() => {});
+    await remember(env, message.chat.id, message.from.id, 'assistant', CAPABILITIES).catch(() => {});
+    return true;
+  }
   if (isIdentityQuestion(idText)) {
     const line = identityLine(message.chat?.type === 'private');
     await noteAiPath(env, message.chat.id, 'identity');

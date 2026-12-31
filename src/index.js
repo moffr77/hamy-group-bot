@@ -410,7 +410,13 @@ async function handleUpdateInner(env, update, ctx = null) {
   {
     const ident = String(message.text || '').trim();
     if (ident && !message.from?.is_bot) {
-      const { isIdentityQuestion, identityLine } = await import('./ai.js');
+      const { isIdentityQuestion, identityLine, isCapabilityQuestion, CAPABILITIES } = await import('./ai.js');
+      if (isCapabilityQuestion(ident)) {
+        const { noteAiPath } = await import('./ai.js');
+        await noteAiPath(env, message.chat.id, 'identity').catch(() => null);
+        await sendMessage(env, message.chat.id, CAPABILITIES);
+        return { ok: true };
+      }
       if (isIdentityQuestion(ident)) {
         const { noteAiPath } = await import('./ai.js');
         await noteAiPath(env, message.chat.id, 'identity').catch(() => null);

@@ -41,3 +41,22 @@ test('رسالة تحية في الخاص بتوصل لنداء الموديل �
   }
   assert.ok(seen.length >= 1, 'مفيش أي نداء للموديل على رسالة تحية');
 });
+
+test('«تعرف تعمل ايه» بيترد محليًا من لستة القدرات', async () => {
+  const { isCapabilityQuestion, CAPABILITIES } = await import('../src/ai.js');
+  assert.ok(isCapabilityQuestion('بقولك تعرف تعمل ايه'));
+  assert.ok(isCapabilityQuestion('إيه اللي بتعرفه'));
+  assert.match(CAPABILITIES, /كت/);
+  assert.match(CAPABILITIES, /كتم/);
+});
+
+test('كل أمر مكتوب في لستة القدرات موجود فعلًا في سجل الأوامر', async () => {
+  const { CAPABILITIES } = await import('../src/ai.js');
+  const { REGISTRY } = await import('../src/commands-registry.js');
+  const norm = (t) => String(t).replace(/[أإآ]/g, 'ا').replace(/[ةه]/g, 'ه').replace(/[ىي]/g, 'ي').replace(/\s+/g, ' ').trim();
+  const have = new Set([...REGISTRY.keys()].map(norm));
+  const lines = CAPABILITIES.split('\n').filter((l) => /[🎮🧩🧠🛠]/.test(l));
+  const words = lines.flatMap((l) => l.replace(/^[^:]+:/, '').split('·')).map((s) => s.replace(/\([^)]*\)/g, '').trim()).filter(Boolean);
+  const missing = words.filter((w) => !have.has(norm(w)));
+  assert.deepEqual(missing, [], `أوامر مكتوبة ومش موجودة: ${missing.join(' · ')}`);
+});
