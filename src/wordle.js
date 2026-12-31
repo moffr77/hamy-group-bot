@@ -123,13 +123,13 @@ async function loadState(env, userId, now = Date.now()) {
   const cached = prefetchedRow(env, 'wordle');
   const row = cached !== undefined
     ? cached
-    : await first(env, 'SELECT day, guesses, done FROM wordle_games WHERE user_id = ?', [key(env, userId)]).catch(() => null);
+    : await first(env, 'SELECT day, guesses, done, at FROM wordle_games WHERE user_id = ?', [key(env, userId)]).catch(() => null);
   const day = dayIndex(now);
   const n = puzzleNo(now);
   if (row && Number(row.day) === day) {
-    return { n, answer: wordOfDay(now), guesses: JSON.parse(row.guesses || '[]'), done: row.done || '', active: true };
+    return { n, answer: wordOfDay(now), guesses: JSON.parse(row.guesses || '[]'), done: row.done || '', active: true, at: row.at || '' };
   }
-  return { n, answer: wordOfDay(now), guesses: [], done: '', active: false };
+  return { n, answer: wordOfDay(now), guesses: [], done: '', active: false, at: '' };
 }
 
 async function saveState(env, userId, state, now = Date.now()) {
@@ -141,11 +141,27 @@ async function saveState(env, userId, state, now = Date.now()) {
   ).catch(() => false);
 }
 
+// 2026-12-31 · اللعبة بقت مربوطة بالشات: مفيش لعبة مفتوحة في الشات = مفيش رد من معالجها.
+const openKey = (chatId) => `wordle:open:${chatId}`;
+const OPEN_TTL_MS = 10 * 60 * 1000;
+
+async function wordleOpenHere(env, chatId) {
+  const row = await first(env, 'SELECT value FROM state WHERE key = ?', [openKey(chatId)]).catch(() => null);
+  const at = Date.parse(String(row?.value || ''));
+  return Number.isFinite(at) && Date.now() - at < OPEN_TTL_MS;
+}
+
+async function touchWordleOpen(env, chatId) {
+  const now = new Date().toISOString();
+  await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [openKey(chatId), now, now]).catch(() => null);
+}
+
 export async function startWordle(env, chatId, user) {
   // 2026-12-29 · مفتاح «فيه لعبة مفتوحة» عشان منسألش كل لعبة في كل رسالة.
   await import('./game-flag.js').then((m) => m.markGameOpen(env, chatId)).catch(() => null);
   const state = await loadState(env, user.id);
   if (!state.active) await saveState(env, user.id, state);
+  await touchWordleOpen(env, chatId);
   const sent = await sendMessage(env, chatId, wordleCard(state), { reply_markup: buttons() });
   return sent;
 }
@@ -159,6 +175,12 @@ export async function handleWordle(env, message) {
   const state = await loadState(env, user.id);
   if (!state.active || state.done) return false;
   if (['كلمه اليوم', 'كلمة اليوم', 'ووردل', 'wordle'].includes(normalise(text))) return false;
+  // 2026-12-31 · نداء البوت مش محاولة في اللعبة — بيتساب للذكاء.
+  if (/^\s*(?:يا\s+)?(?:بوت|bot|سايبورغ|سايبروج|cyborg)\b/i.test(text)) return false;
+  // 2026-12-31 · «شلونك» بقت محاولة في لعبة مش مفتوحة أصلًا. المعالج بقى بيتنفذ
+  // بس لو فيه لعبة مفتوحة في الشات ده وخلال ١٠ دقايق.
+  if (!(await wordleOpenHere(env, chatId))) return false;
+  await touchWordleOpen(env, chatId);
   const word = norm(text);
   // 2026-12-29 · محمد: «هههههه 😂» مكانش لازم ياخد رد «مش في القاموس».
   // المحاولة بترد بس لو: رد على البوت · منشن · «يا بوت + كلام» · أو كلمة واحدة بطول اللعبة (٥ حروف أو «ال»+٥).
