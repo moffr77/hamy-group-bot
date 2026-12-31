@@ -962,7 +962,8 @@ export default {
 
       // 2026-12-31 · سجل تغييرات مفاتيح التشغيل: ?audit=autopost
       if (url.searchParams.get('audit')) {
-        const key = String(url.searchParams.get('audit')) === '1' ? 'autopost:paused' : String(url.searchParams.get('audit'));
+        const raw = String(url.searchParams.get('audit'));
+        const key = raw === '1' || raw === 'autopost' ? 'autopost:paused' : raw;
         const rows = await all(env, 'SELECT old_value, new_value, actor, at FROM config_audit WHERE key = ? ORDER BY id DESC LIMIT 20', [key]).catch(() => []);
         const blocked = await first(env, "SELECT value FROM state WHERE key = 'autopost:blocked:last'").catch(() => null);
         return new Response(JSON.stringify({ key, count: rows.length, rows, blocked: blocked ? JSON.parse(String(blocked.value)) : null }), { headers: { 'content-type': 'application/json' } });
