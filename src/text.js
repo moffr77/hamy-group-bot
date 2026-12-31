@@ -145,6 +145,8 @@ export function stripRefs(text) {
   if (!/\[\[REF:/i.test(s)) return s;
   return s
     .replace(/\[\[REF:[\s\S]*?\]\]/gi, '')
+    // 2026-12-31 · الرد بيتقطع على سقف التوكنات قبل ما يقفل ]] فالسطر كان بيطلع للعضو.
+    .replace(/\[\[REF:[\s\S]*$/i, '')
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();

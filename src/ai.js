@@ -1472,7 +1472,8 @@ async function replyTo(env, message, text) {
   // الرد الجاهز أولًا لو المولّد وقع في الفلتر — البوت بيسكت أحسن ما يقول كلام مكسور.
   // رسايل البوت الثابتة (استنى/مفيش نت) مش مولّدة، فمش بتعدي على الفلتر.
   const fixed = text === BUSY_TEXT || text === FAIL_TEXT;
-  let clean = (fixed ? String(text) : sanitizeReply(text));
+  // 2026-12-31 · حزام أمان أخير: أي أثر لسطر [[REF]] بيتشال قبل الإرسال، حتى لو جاي من مسار تاني.
+  let clean = (fixed ? String(text) : sanitizeReply(stripRefs(text)));
   if (!clean) {
     // سياق العضو (آخر رسالتين) بيدخل في صياغة الرد — ومفيش سياق ⇒ سكوت.
     let ctx = await memberHistory(env, message.chat.id, message.from?.id, 2).catch(() => '');
