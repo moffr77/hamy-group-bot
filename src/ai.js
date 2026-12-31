@@ -2031,7 +2031,9 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   const startedAt = Date.now();
   const deadline = new Promise((resolve) => setTimeout(() => resolve({ ok: false, error: 'deadline' }), 11500));
   // سؤال عام ومتكرر (مش متابعة كلام)؟ نسمح بالكاش عشان نداءات المزوّدين تقل
-  const generic = !refsBlock.resolved && String(question).trim().length >= 8;
+  // 2026-12-31 · الكاش كان بيرجّع نفس الإجابة حرفيًا لنفس السؤال في الخاص (اتشاف في اللوج:
+  // «قولي حاجة تحمسني النهاردة» رجّعت نفس الفقرة ٣ مرات). الكاش للجروبات بس، الخاص محادثة حقيقية.
+  const generic = isGroup && !refsBlock.resolved && String(question).trim().length >= 8;
   const work = Promise.race([askAi(env, { text: asked, context: fullContext, meta: REF_META, cache: generic, until: Date.now() + 10500, maxProviders: 2 }), deadline]);
   // 2026-12-31 · مفيش «سيبني أفكر» خلاص: مبنبعتش حاجة ونستنى الرد، ولو عدّى المهلة
   // بنقول الحقيقة في سطر واحد بدل ما نسيب العضو معلّق.
