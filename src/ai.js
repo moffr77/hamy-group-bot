@@ -798,7 +798,8 @@ async function callGemini(env, messages, opts = {}) {
       // («self-correction:»، «(silence)»). بنقفل التفكير وبناخد ٧٠٠ توكن.
       generationConfig: {
         temperature: 0.65,
-        maxOutputTokens: 700,
+        // 2026-12-31 · ٧٠٠ كان بيقطع الإجابة في نص الجملة — ٨٠٠ بيسيب مساحة للجملة الأخيرة.
+        maxOutputTokens: 800,
         thinkingConfig: { thinkingBudget: 0 },
       },
     };
@@ -1481,7 +1482,8 @@ export function sanitizeReply(text) {
   // 2026-12-31 · كان الحد ٢٠ كلمة، فأي رد حقيقي من موديل قوي (Gemini) كان بيترمي
   // والرد يطلع سكوت. الطول مش علامة على رد مكسور — splitReply بيقسّم الطويل.
   if (raw.split(/\s+/).filter(Boolean).length > 220) return null;
-  if ((raw.match(/["'«»“”]/g) || []).length >= 3) return null;
+  // 2026-12-31 · كان ٣، فأي إجابة فيها كلمتين بين علامات تنصيص كانت بتترمي.
+  if ((raw.match(/["'«»“”]/g) || []).length >= 8) return null;
   // توكنات الموديل المسرّبة زي <|constrain|> أو <|im_start|>
   if (/<\|[^>]*\|>/.test(raw)) return null;
   return raw;
