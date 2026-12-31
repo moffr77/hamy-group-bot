@@ -579,6 +579,26 @@ const GROQ_MODELS = [
 // عشان مايحرقش مهلة الرد في كل رسالة.
 const BAD_GROQ_KEYS = new Set();
 
+// 2026-12-31 · حد Groq اليومي (RPD) لكل موديل، مش لكل مفتاح. قبل كده أول 429 يومي
+// على gpt-oss-120b كان بيعلم المفتاح كله «مستهلك لآخر اليوم»، فالمفتاح يموت
+// وqwen اللي لسه فيه كوتة ميتجربش — وده اللي خلّى Groq واقف لحد ١ يناير.
+const MODEL_DEAD = new Map(); // `${gid}|${model}` → وقت انتهاء التهدئة (ms)
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function modelCooling(gid, model) {
+  const until = MODEL_DEAD.get(`${gid}|${model}`);
+  return Boolean(until && until > Date.now());
+}
+
+function coolModel(gid, model) {
+  MODEL_DEAD.set(`${gid}|${model}`, Date.now() + DAY_MS);
+}
+
+/** كل موديلات المفتاح ده في تهدئة يومية؟ ساعتها بس المفتاح نفسه ميت. */
+function allModelsDead(gid, models) {
+  return models.length > 0 && models.every((m) => modelCooling(gid, m));
+}
+
 function groqKeyList(env) {
   return [
     ['groq:1', env.GROQ_API_KEY],
@@ -605,6 +625,7 @@ async function callGroq(env, messages, opts = {}) {
   for (const model of models) {
     if (opts.until && Date.now() > opts.until) { last = 'groq_budget'; break; }
     for (const [gid, key] of keys) {
+      if (modelCooling(gid, model)) { last = 'groq_daily'; continue; }
       const t = timeoutSignal(4000); // سريع: لو ضرب 429 نروح لمزوّد تاني بدل ما نحرق مهلة الرد
       try {
         const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -626,7 +647,12 @@ async function callGroq(env, messages, opts = {}) {
             // تهدئة قصيرة بدل تعليم المفتاح مستهلك لآخر اليوم
             coolKey(gid, 90 * 1000);
             const detail = await res.text().catch(() => '');
-            if (/per day|daily/i.test(detail)) await markKeyDead(env, gid, 'groq_daily');
+            if (/per day|daily/i.test(detail)) {
+              // الحد اليومي على الموديل ده بس — نكمّل على الموديل التاني بنفس المفتاح،
+              // والمفتاح كله ميت بس لو كل موديلاته خلصت.
+              coolModel(gid, model);
+              if (allModelsDead(gid, models)) await markKeyDead(env, gid, 'groq_daily');
+            }
           }
           last = `groq_${res.status}`;
           continue;
