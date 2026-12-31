@@ -687,7 +687,7 @@ async function handleUpdateInner(env, update, ctx = null) {
     }
   }
   if (await handleWordle(env, message)) return { ok: true };
-  if (!adminWhileGame && !readOnly && (await handleArenaMessage(env, message))) return { ok: true };
+  if (!adminWhileGame && !readOnly && !called && (await handleArenaMessage(env, message))) return { ok: true };
 
   // رسالة عادية (مش أمر): نقط XP بسقف يومي وكولداون، وإشعار ترقية مرة واحدة.
   awardMessageXp(env, chatId, user, settings)
