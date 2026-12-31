@@ -1343,8 +1343,11 @@ export function localAnswer(text, now = new Date()) {
     }
   }
 
+  // 2026-12-31 · لازم نية حقيقية: «الوقت» جوه جملة عادية مش سؤال عن الساعة.
+  const TIME_Q = /^(الساعه|الساعه كام|الساعه دلوقتي|كام الساعه|كام دلوقتي|الوقت|الوقت كام|ايه الوقت|الوقت ايه)\s*[؟?!.]*$/;
+  const DATE_Q = /^(النهارده|النهارده كام|النهارده تاريخ كام|تاريخ النهارده|تاريخ اليوم|التاريخ|التاريخ ايه|ايه التاريخ|اليوم كام|كام النهارده|اليوم ايه|ايه اليوم|احنا في يوم ايه|انهي يوم)\s*[؟?!.]*$/;
   // الوقت
-  if (/(الساعه|الوقت|كام دلوقتي)/.test(t) && !/مذاكره|مشوار/.test(t)) {
+  if (TIME_Q.test(t) && !/مذاكره|مشوار/.test(t)) {
     const cairo = new Date(now.toLocaleString('en-US', { timeZone: 'Africa/Cairo' }));
     const h = cairo.getHours();
     const m = String(cairo.getMinutes()).padStart(2, '0');
@@ -1354,7 +1357,7 @@ export function localAnswer(text, now = new Date()) {
   }
 
   // التاريخ واليوم
-  if (/(النهارده|تاريخ|اليوم كام|كام النهارده)/.test(t) && !/مذاكره/.test(t)) {
+  if (DATE_Q.test(t) && !/مذاكره/.test(t)) {
     const cairo = new Date(now.toLocaleString('en-US', { timeZone: 'Africa/Cairo' }));
     const d = cairo.getDate();
     const mo = cairo.getMonth() + 1;
@@ -1480,12 +1483,14 @@ export function sanitizeReply(text) {
 // fallback بسأل سؤال محدد — مفيش «قول» ولا «أنا هنا» من غير محتوى.
 const DULL_REPLY = 'مش فاهم قصدك — تقصد تسألني سؤال، ولا هزار؟';
 
-async function replyTo(env, message, text) {
+async function replyTo(env, message, text, opts = {}) {
   // الرد الجاهز أولًا لو المولّد وقع في الفلتر — البوت بيسكت أحسن ما يقول كلام مكسور.
   // رسايل البوت الثابتة (استنى/مفيش نت) مش مولّدة، فمش بتعدي على الفلتر.
   const fixed = text === BUSY_TEXT || text === FAIL_TEXT;
   // 2026-12-31 · حزام أمان أخير: أي أثر لسطر [[REF]] بيتشال قبل الإرسال، حتى لو جاي من مسار تاني.
   let clean = (fixed ? String(text) : sanitizeReply(stripRefs(text)));
+  // 2026-12-31 · strict = بلّغ المستدعي إن الرد اترفض بدل ما تستبدله بسطر من البنك في صمت.
+  if (!clean && opts.strict) return { ok: false, rejected: true };
   if (!clean) {
     // سياق العضو (آخر رسالتين) بيدخل في صياغة الرد — ومفيش سياق ⇒ سكوت.
     let ctx = await memberHistory(env, message.chat.id, message.from?.id, 2).catch(() => '');
@@ -2035,19 +2040,6 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   res.text = String(parsed.text || '').trim() || fallbackLine();
   // 2026-12-31 · ممنوع نفس الرد مرتين ورا بعض في نفس المحادثة: محاولة تانية بتحذير صريح،
   // ولو رجع نفس الجملة بنغيّرها لرد محلي مختلف بدل ما نكررها.
-  // 2026-12-31 · رد اترفض (وصف سياق أو فلتر)؟ محاولة واحدة من غير سياق جوّه نفس الميزانية،
-  // عشان الرد يبقى إجابة حقيقية بدل ما يتحول لسطر هزار من البنك.
-  if (!sanitizeReply(res.text)) {
-    const left = 11500 - (Date.now() - startedAt);
-    if (left > 2500) {
-      const plain = await askAi(env, { text: francoToArabic(question), context: '', meta: '', cache: false, until: Date.now() + Math.min(left - 1200, 6000), maxProviders: 1 }).catch(() => ({ ok: false }));
-      const alt = plain?.ok ? String(parseRefs(plain.rawText || plain.text || '').text || '').trim() : '';
-      if (alt && sanitizeReply(alt)) {
-        res.text = alt;
-        await noteAiPath(env, chatId, 'retry');
-      }
-    }
-  }
   const prevReply = await lastAssistantText(env, chatId, user.id);
   if (prevReply && flat(res.text) === flat(prevReply)) {
     const again = await askAi(env, {
@@ -2089,11 +2081,25 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
     if (said) return res;
   }
   await noteAiPath(env, chatId, 'model');
-  const parts = splitReply(res.text);
-  const sent = await replyTo(env, message, parts[0]).catch((e) => ({ ok: false, error: String(e).slice(0, 80) }));
-  // 2026-12-31 · قرار main: ممنوع أي مسار في الخاص ينتهي من غير رسالة واحدة على الأقل.
-  // فلتر الرد ممكن يرفض النص (أو lexReply يرجّع null) — ساعتها بنبعت سطر بديل مضمون.
-  if (!sent || sent.silent || sent.ok === false) {
+  let parts = splitReply(res.text);
+  let sent = await replyTo(env, message, parts[0], { strict: true }).catch((e) => ({ ok: false, error: String(e).slice(0, 80) }));
+  // 2026-12-31 · قرار main: الرد المرفوض يتحوّل لإجابة حقيقية، مش سطر هزار.
+  // replyTo بيقول «مرفوض»، وهنا بنعمل محاولة واحدة من غير سياق جوّه نفس الميزانية.
+  if (sent?.rejected) {
+    const left = 11500 - (Date.now() - startedAt);
+    if (left > 2500) {
+      const plain = await askAi(env, { text: francoToArabic(question), context: '', meta: '', cache: false, until: Date.now() + Math.min(left - 1200, 6000), maxProviders: 1 }).catch(() => ({ ok: false }));
+      const alt = plain?.ok ? String(parseRefs(plain.rawText || plain.text || '').text || '').trim() : '';
+      if (alt && sanitizeReply(alt)) {
+        await noteAiPath(env, chatId, 'retry');
+        res.text = alt;
+        parts = splitReply(alt);
+        sent = await replyTo(env, message, alt, { strict: true }).catch(() => ({ ok: false }));
+      }
+    }
+  }
+  // ممنوع أي مسار في الخاص ينتهي من غير رسالة واحدة على الأقل.
+  if (!sent || sent.rejected || sent.silent || sent.ok === false) {
     const line = localBrain(question) || fallbackLine() || DULL_REPLY;
     await sendMessage(env, chatId, escapeHtml(line)).catch(() => null);
     await noteAiPath(env, chatId, 'fallback');
