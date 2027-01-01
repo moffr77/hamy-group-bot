@@ -246,3 +246,31 @@ test('/health بيقول ميعاد البوست الجاي', async () => {
   const body = await res.json();
   assert.equal(body.posts.next, later, 'ميعاد البوست الجاي ظاهر');
 });
+
+// ---------- ٢ يناير: «مش قادر أقرا» ≠ «كله تمام» ----------
+// الداتابيز بترفض القراية (حد القراءات اليومي) — و/health كان بيرجّع ok:true وwarn:[]
+// لأن كل قراية فاشلة بترجع null بهدوء، والكرون بيبان ok:null مش false.
+test('الداتابيز بترفض القراية: /health مش بيقول تمام', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const { env } = makeEnv();
+  env.DB = {
+    prepare() {
+      throw new Error("D1_ERROR: Your account has exceeded D1's free tier daily row read limit.");
+    },
+  };
+  const body = await (await worker.fetch(new Request('https://bot.test/health'), env, {})).json();
+  assert.equal(body.ok, false, 'قراية مرفوضة = الفحص مش سليم');
+  assert.ok(body.warn.includes('db_read'), 'التحذير بيقول إن القراية هي المشكلة');
+  assert.ok(body.db.read_errors > 0, 'عدد القرايات الفاشلة ظاهر');
+  assert.match(body.db.last_error, /row read limit/);
+});
+
+test('داتابيز سليمة: مفيش تحذير قراية وread_errors صفر', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const { env } = makeEnv();
+  const body = await (await worker.fetch(new Request('https://bot.test/health'), env, {})).json();
+  assert.equal(body.ok, true);
+  assert.equal(body.db.read_errors, 0);
+  assert.ok(!body.warn.includes('db_read'));
+  assert.ok(body.db.ops > 3, 'الفحص بيعدّ كل عملياته مش أول واحدة بس');
+});

@@ -1,7 +1,7 @@
 // Cyborg — بوت جروبات مستقل: Worker منفصل، توكن منفصل، تخزين منفصل.
 import { isMutedChat } from './mute.js';
 import { call, setWebhook, getWebhookInfo, getMe, sendMessage, sendPhoto, leaveChat, deleteMessage, answerCallback, editMessage } from './tg.js';
-import { budget, first, all, getSettings, registerGroup, deactivateGroup, touchMember, rememberUser, addPoints, run, dbStatus, rowsToday, seenRecently, markSeen, cleanupState, noteHandlerError, bumpCommand, commandStats, autoPostPaused, setConfigAudited, AUTO_POST_ALLOW } from './store.js';
+import { budget, first, all, getSettings, registerGroup, deactivateGroup, touchMember, rememberUser, addPoints, run, dbStatus, dbHealth, rowsToday, seenRecently, markSeen, cleanupState, noteHandlerError, bumpCommand, commandStats, autoPostPaused, setConfigAudited, AUTO_POST_ALLOW } from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
 import { displayName, escapeHtml, floodKey, messageText, normalise } from './text.js';
 import { sendMainCard, sendWelcome } from './features.js';
@@ -802,6 +802,13 @@ export default {
 
     if (url.pathname === '/health') {
       const me = await getMe(env);
+      // 2027-01-02 · الفحص ده كان بيقول «سليم» والبوت ميّت: كل قراءة فاشلة هنا
+      // بترجع null أو [] بهدوء، فالكرون بيبان `ok:null` (مش false)، والطابور بيبان
+      // أصفار، والحالة العامة true. في ١ يناير الداتابيز رفضت القراءة ساعات والفحص
+      // كان تمام. من هنا: أي فشل قراءة أثناء الفحص نفسه بيتحسب ويطلع في warn
+      // وبيخلي ok=false — «مش قادر أقرا» ≠ «كله تمام».
+      const errsAtStart = dbHealth.errors;
+      let rowsLive = null;
       const { dbPerMessage } = await import('./store.js');
       const dbPerMessageStats = { last: dbPerMessage.samples.at(-1) ?? 0, avg: dbPerMessage.avg, max: dbPerMessage.max };
       // صحة الداتابيز: عدد العمليات، وعدد الأخطاء، وآخر خطأ في الأيزوليت ده،
@@ -809,13 +816,10 @@ export default {
       let stored = null;
       const row = await first(env, "SELECT value FROM config WHERE key = 'db_last_error'");
       try { stored = row?.value ? JSON.parse(row.value) : null; } catch { stored = null; }
-      const db = dbStatus();
       // 2027-01-01 · استهلاك قراءات D1 النهاردة — عشان الحد يبان قبل ما نوصل له.
       const rows = await rowsToday(env).catch(() => null);
       if (rows) {
-        db.rows_today = rows.live;
-        db.rows_limit = rows.limit;
-        db.rows_pct = Math.round((rows.live / rows.limit) * 1000) / 10;
+        rowsLive = rows;
       }
       // نبض الكرون: الـscheduled بيسجّل وقته في D1، وهنا بنقيسه. لو التريجر اتشال
       // أو الكرون وقف، البوت كان بيقول "سليم" وهو مش بيشتغل خالص.
@@ -889,7 +893,19 @@ export default {
       } catch {
         aiPaths = { model: 0, identity: 0, fallback: 0 };
       }
+      // 2027-01-02 · اللقطة بتاخد بعد القرايات كلها، مش قبلها. قبل كده كانت بتتاخد
+      // بعد أول قراية بس، فـerrors كان دايمًا ٠ حتى لو باقي الفحص كله فشل.
+      const db = dbStatus();
+      db.read_errors = Math.max(0, dbHealth.errors - errsAtStart);
+      if (rowsLive) {
+        db.rows_today = rowsLive.live;
+        db.rows_limit = rowsLive.limit;
+        db.rows_pct = Math.round((rowsLive.live / rowsLive.limit) * 1000) / 10;
+      }
       const warn = [];
+      // الداتابيز رفضت قراية أثناء الفحص: النبض والطابور والأرقام كلها مش معروفة،
+      // و«مش معروف» مش «تمام». التحذير ده بيطلع الأول عشان يفسّر الباقي.
+      if (db.read_errors > 0) warn.push('db_read');
       if (!me.ok) warn.push('telegram');
       if (recentHandlerError) warn.push('handler_error');
       if (webhook.matches === false) warn.push('webhook_url');
@@ -901,7 +917,7 @@ export default {
       if (posts.due > 0) warn.push(`posts_due:${posts.due}`);
       if (posts.failed > 0) warn.push(`posts_failed:${posts.failed}`);
       return Response.json({
-        ok: Boolean(me.ok),
+        ok: Boolean(me.ok) && db.read_errors === 0,
         bot: me.result?.username || null,
         storage: Boolean(env.DB),
         ai: aiProvider(env) || 'off',
