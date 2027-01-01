@@ -1769,6 +1769,10 @@ async function replyTo(env, message, text, opts = {}) {
 const KEEP_MESSAGES = 400;  // بنحتفظ بكل حاجة عمليًا (سقف أمان بس)
 const WINDOW_MESSAGES = 30; // اللي بتتبعت للموديل كنص كامل
 const SUMMARY_EVERY = 20;   // نلخّص كل 20 رسالة
+// 2027-01-01 · بذر ملف العضو: أقل عدد رسايل، وبعدها كل ١٠ رسايل بس
+// (عشان اللي مفيش عنه حقائق ميتحسبلوش موديل في كل رسالة).
+const PROFILE_SEED_MIN = 3;
+const PROFILE_SEED_EVERY = 10;
 
 /** آخر رسايل المحادثة (الأحدث في الآخر). */
 export async function recentTurns(env, chatId, userId, limit = WINDOW_MESSAGES) {
@@ -1790,8 +1794,7 @@ export async function profileOf(env, userId) {
   return [blob, table].filter(Boolean).join('\n').slice(0, 2000);
 }
 
-async function updateProfile(env, userId, transcript, current) {
-  const ask = await askAi(env, {
+async function updateProfile(env, userId, transcript, current) {  const ask = await askAi(env, {
     text: `استخرج من المحادثة دي حقائق دائمة عن الشخص نفسه فقط (شغله أو دراسته، مكانه، اهتماماته، أهدافه، أي حاجة قالها عن حياته). ممنوع تكتب اسمه — الاسم بييجي من تيليجرام مش من هنا. سيب أي كلام عابر أو أسئلة عامة. اكتبها سطور قصيرة تبدأ بشرطة، ولو مفيش حاجة جديدة اكتب "مفيش".\n\nحقائق معروفة قبل كده:\n${current || 'مفيش'}\n\nالمحادثة:\n${transcript}`,
   });
   if (!ask.ok) return current;
@@ -1803,6 +1806,33 @@ async function updateProfile(env, userId, transcript, current) {
     [userId, text.slice(0, 1200), new Date().toISOString()],
   );
   return text;
+}
+
+/**
+ * بذر ملف العضو من أول ١٢ رسالة — بيتنادى في الخلفية بس.
+ * 2027-01-01 · كان بيتنادى جوه مسار الرد، فالعضو الجديد كان بيستنى موديل زيادة قبل رده.
+ * وكمان لو الموديل مالقيش حقائق، كان بيتكرر في **كل** رسالة؛ بقى مرة كل ١٠ رسايل.
+ * بيرجع عدد الرسايل اللي اتبذر عندها، أو ٠ لو ماعملش حاجة.
+ */
+export async function seedProfileIfNeeded(env, chatId, userId) {
+  const key = `profseed:${chatId}:${userId}`;
+  const seeded = await first(env, 'SELECT value FROM state WHERE key = ?', [key]).catch(() => null);
+  const lastAt = Number(seeded?.value || 0);
+  const count = await first(env, 'SELECT COUNT(*) AS n FROM ai_chat WHERE chat_id = ? AND user_id = ?', [chatId, userId]).catch(() => null);
+  const n = Number(count?.n || 0);
+  if (n < PROFILE_SEED_MIN) return 0;
+  // أول بذر بيحصل عند ٣ رسايل؛ وبعد كده كل ١٠ رسايل بس.
+  if (lastAt && n < lastAt + PROFILE_SEED_EVERY) return 0;
+  const rows = await all(env, 'SELECT role, text FROM ai_chat WHERE chat_id = ? AND user_id = ? ORDER BY id ASC LIMIT 12', [chatId, userId]).catch(() => []);
+  if (!rows.length) return 0;
+  const tr = rows.map((r) => `${r.role === 'user' ? 'المستخدم' : 'البوت'}: ${r.text}`).join('\n');
+  await updateProfile(env, userId, tr, '').catch(() => {});
+  await run(
+    env,
+    'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+    [key, String(n), new Date().toISOString()],
+  ).catch(() => null);
+  return n;
 }
 
 /** كارت الشخص: مين اللي بيتكلم، ووزنه في الجروب. */
@@ -2622,23 +2652,17 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   const learned = parsed.refs.length ? parsed.refs : deriveRef(question, res.text);
   if (learned.length) await saveRefs(env, chatId, user.id, learned, question).catch(() => {});
   await remember(env, chatId, user.id, 'assistant', res.text).catch(() => {});
-  if (!profile) {
-    const count = await first(env, 'SELECT COUNT(*) AS n FROM ai_chat WHERE chat_id = ? AND user_id = ?', [chatId, user.id]).catch(() => null);
-    if ((count?.n || 0) >= 3) {
-      const rows = await all(env, 'SELECT role, text FROM ai_chat WHERE chat_id = ? AND user_id = ? ORDER BY id ASC LIMIT 12', [chatId, user.id]).catch(() => []);
-      if (rows.length) {
-        const tr = rows.map((r) => `${r.role === 'user' ? 'المستخدم' : 'البوت'}: ${r.text}`).join('\n');
-        await updateProfile(env, user.id, tr, '').catch(() => {});
-      }
-    }
-  }
+  // 2027-01-01 · بذر ملف العضو (أول ١٢ رسالة) كان بيتنادى **جوه** مسار الرد: كل عضو
+  // ملفه لسه فاضي كان بيستنى موديل زيادة قبل ما يشوف أي رد. بقى في الخلفية.
   // 2026-12-31 · طلب محمد: الملخصات والتنظيف بره مسار الرد — متبطّأش الرد ولا تكلّف وقت المستخدم.
-  const bg = Promise.all([
+  const bgJobs = [
     summarizeIfNeeded(env, chatId, user.id).catch(() => null),
     // الذاكرة الطويلة من الأرشيف — بعد كل رد، وبتشتغل بس لما يبقى فيه ٢٠ رسالة جديدة.
     summarizeArchive(env, chatId, user.id).catch(() => null),
     trimChat(env, chatId, user.id).catch(() => null),
-  ]);
+  ];
+  if (!profile) bgJobs.push(seedProfileIfNeeded(env, chatId, user.id).catch(() => null));
+  const bg = Promise.all(bgJobs);
   if (typeof env.__waitUntil === 'function') env.__waitUntil(bg);
   else await bg;
 
