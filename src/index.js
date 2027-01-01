@@ -607,8 +607,10 @@ async function handleUpdateInner(env, update, ctx = null) {
   const READ_ONLY_WHILE_GAME = ['التوب', 'توب', 'توب عام', 'التوب العام', 'توب الاسبوع', 'نقاطي', 'نقطي', 'معلوماتي', 'جروباتي'];
   // 2026-12-31 · أي أمر مسجّل (غير أوامر الألعاب) بيعدّي وقت اللعبة: «كلمه اليوم» اتقرأ
   // كإجابة على فزورة مفتوحة وطلع «غلط — الإجابة الصح: الكتاب».
+  // 2027-01-01 · كان بياخد أول كلمتين بس، فأوامر الـ٣ كلمات («صح ولا غلط»، «تحدي المعلومات»،
+  // «توب الفلوس») مكانتش بتتعرف وقت لعبة مفتوحة وبتتحسب إجابة غلط. بقيت ٣.
   const { commandAtStart } = await import('./commands-registry.js');
-  const cmdHit = commandAtStart(normalise(messageText(message)).trim().split(/\s+/).slice(0, 2));
+  const cmdHit = commandAtStart(normalise(messageText(message)).trim().split(/\s+/).slice(0, 3));
   // 2026-12-31 · نداء البوت بالاسم بياخد الأولوية على إجابات الألعاب: «يا سايبورغ ...»
   // كانت بتتحسب إجابة على لعبة مفتوحة.
   const { groupQuestion } = await import('./ai.js');
