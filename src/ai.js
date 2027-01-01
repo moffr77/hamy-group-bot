@@ -1273,10 +1273,12 @@ export async function askAi(env, { text, context = '', maxChars = null, meta = '
 }
 
 // 2026-12-31 · قرار main: عدّاد لكل مزوّد — مين رد، كام مرة، متوسط الزمن.
-export async function noteAiStats(env, { provider, ok, ms }) {
+export async function noteAiStats(env, { provider, ok, ms, chatId = null, userId = null }) {
   const name = String(provider || 'unknown').slice(0, 60);
   const took = Math.max(0, Math.min(120000, Math.round(Number(ms) || 0)));
-  await run(env, 'INSERT INTO ai_stats (provider, ok, ms, ts) VALUES (?, ?, ?, ?)', [name, ok ? 1 : 0, took, new Date().toISOString()]).catch(() => null);
+  // 2026-12-31 · بنسجل الشات والعضو كمان — عشان نقدر نقول «كام عضو اتأثر» بالرقم
+  // بدل ما نستنتج من الأرشيف.
+  await run(env, 'INSERT INTO ai_stats (provider, ok, ms, ts, chat_id, user_id) VALUES (?, ?, ?, ?, ?, ?)', [name, ok ? 1 : 0, took, new Date().toISOString(), chatId ?? null, userId ?? null]).catch(() => null);
 }
 
 /** إحصائيات المزوّدين لآخر عدد ساعات (تشخيص). */
@@ -2549,7 +2551,7 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
   // بنقول الحقيقة في سطر واحد بدل ما نسيب العضو معلّق.
   const res = await work;
   // 2026-12-31 · كل رد (نجح أو فشل) بيتسجل بمزوّده وزمنه — الرقم اللي بنجاوب بيه على أي شكوى.
-  if (answerStartedAt) await noteAiStats(env, { provider: res.provider || (res.ok ? 'unknown' : `fail:${res.error || 'unknown'}`), ok: Boolean(res.ok), ms: Date.now() - answerStartedAt });
+  if (answerStartedAt) await noteAiStats(env, { provider: res.provider || (res.ok ? 'unknown' : `fail:${res.error || 'unknown'}`), ok: Boolean(res.ok), ms: Date.now() - answerStartedAt, chatId, userId: user.id });
 
   if (!res.ok) {
     // المهلة عدّت: نسجل الحالة الحقيقية (مين كان بيحاول، وكام ثانية فعليًا).

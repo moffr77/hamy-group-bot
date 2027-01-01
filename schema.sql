@@ -175,7 +175,9 @@ CREATE TABLE IF NOT EXISTS ai_stats (
   provider TEXT NOT NULL,
   ok       INTEGER NOT NULL,
   ms       INTEGER NOT NULL,
-  ts       TEXT NOT NULL
+  ts       TEXT NOT NULL,
+  chat_id  INTEGER,
+  user_id  INTEGER
 );
 CREATE INDEX IF NOT EXISTS ai_stats_ts ON ai_stats (ts);
 
