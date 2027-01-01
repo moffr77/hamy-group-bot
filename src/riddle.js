@@ -49,6 +49,11 @@ export async function startSimilar(env, chatId, { rng = Math.random } = {}) {
     'INSERT OR REPLACE INTO riddle_games (chat_id, idx, q, a, at, message_id) VALUES (?, ?, ?, ?, ?, ?)',
     [String(chatId), 300 + i, emoji, emoji, new Date().toISOString(), null],
   ).catch(() => false);
+  // 2027-01-01 · الإجابة هنا إيموجي، وفيه فلتر أول بييرمي رسايل الإيموجي في الجروبات.
+  // العلم ده بيخلي الفلتر يسيبها تعدّي للعبة (١٥ دقيقة أو لحد ما اللعبة تقفل).
+  await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [
+    `egame:${chatId}`, JSON.stringify({ a: emoji, exp: Date.now() + 15 * 60 * 1000 }), new Date().toISOString(),
+  ]).catch(() => false);
   return { i, emoji };
 }
 
