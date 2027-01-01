@@ -1212,7 +1212,10 @@ export async function askAi(env, { text, context = '', maxChars = null, meta = '
     // مش بنزود عن كده: لو التانية فشلت، السلسلة تكمّل والرد الاحتياطي هو اللي بيظهر.
     if (!res.ok && /_failed\b/.test(res.error || '') && (!until || Date.now() + 600 < until)) {
       await new Promise((r) => setTimeout(r, 400));
+      const t2 = Date.now();
       const second = await CALLERS[name](env, messages, until ? { until } : {}).catch(() => ({ ok: false, error: res.error }));
+      // رقم للقياس: المحاولة التانية بتنجح قد إيه — عشان نعرف قيمتها مش نحس بيها.
+      await noteAiStats(env, { provider: second?.ok ? `retry-ok:${name}` : `retry-fail:${name}`, ok: Boolean(second?.ok), ms: Date.now() - t2 }).catch(() => null);
       if (second?.ok) res = second;
       else res = { ...second, retried: true };
     }
