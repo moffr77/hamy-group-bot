@@ -906,6 +906,10 @@ export default {
       // الداتابيز رفضت قراية أثناء الفحص: النبض والطابور والأرقام كلها مش معروفة،
       // و«مش معروف» مش «تمام». التحذير ده بيطلع الأول عشان يفسّر الباقي.
       if (db.read_errors > 0) warn.push('db_read');
+      // 2027-01-02 · تحذير بدري قبل حد القراءات. ١ يناير وصلنا ٥.٨ مليون صف
+      // ومحدش عرف غير لما القراية اتقفلت خالص. من ٩٠٪ بتبان في نفس الـwarn
+      // اللي بيتشاف كل دورة، مش في رقم بيتفسّر.
+      if (Number(db.rows_pct) >= 90) warn.push(`rows_pct:${db.rows_pct}`);
       if (!me.ok) warn.push('telegram');
       if (recentHandlerError) warn.push('handler_error');
       if (webhook.matches === false) warn.push('webhook_url');

@@ -274,3 +274,25 @@ test('داتابيز سليمة: مفيش تحذير قراية وread_errors ص
   assert.ok(!body.warn.includes('db_read'));
   assert.ok(body.db.ops > 3, 'الفحص بيعدّ كل عملياته مش أول واحدة بس');
 });
+
+// ---------- تحذير بدري قبل حد قراءات D1 ----------
+// ١ يناير وصلنا ٥.٨ مليون من ٥ مليون ومحدش عرف غير لما القراية اتقفلت.
+test('قراءات النهاردة عدّت ٩٠٪: /health بيحذّر قبل ما الحد يقفل الداتابيز', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const { env } = makeEnv();
+  const key = `dbrows:${new Date().toISOString().slice(0, 10)}`;
+  await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?)', [key, '4700000', new Date().toISOString()]);
+  const body = await (await worker.fetch(new Request('https://bot.test/health'), env, {})).json();
+  assert.equal(body.db.rows_pct, 94);
+  assert.ok(body.warn.includes('rows_pct:94'), 'التحذير ظاهر في warn');
+});
+
+test('قراءات عادية: مفيش تحذير قراءات', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const { env } = makeEnv();
+  const key = `dbrows:${new Date().toISOString().slice(0, 10)}`;
+  await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?)', [key, '1200000', new Date().toISOString()]);
+  const body = await (await worker.fetch(new Request('https://bot.test/health'), env, {})).json();
+  assert.equal(body.db.rows_pct, 24);
+  assert.ok(!body.warn.some((w) => String(w).startsWith('rows_pct')));
+});
