@@ -320,7 +320,14 @@ export async function handleBankCommand(env, message, ctx = {}) {
   const raw = String(ctx?.raw || '').trim();
   const amountMatch = raw.match(AMOUNT_CMD);
   const bareTransfer = /^(تحويل|بقشيش|شيك)$/.test(raw);
-  if (!BANK_COMMANDS.includes(raw) && !amountMatch && !bareTransfer) return false;
+  // 2027-01-01 · «تحويل 10 لـ 123» أو أي صيغة مش نظيفة كانت بتسكت خالص: المطابقة
+  // بتطلب «تحويل <رقم>» بالحرف، والباقي بيرجع false فمفيش أي رد. أي رسالة بتبدأ
+  // بأمر تحويل وفيها رقم/@/«لـ» بتاخد الشكل الصح — والكلام العادي اللي بيبدأ بـ«تحويل» بيسكت زي ما هو.
+  const transferish = /^(تحويل|بقشيش|شيك)(\s|$)/.test(raw);
+  if (!BANK_COMMANDS.includes(raw) && !amountMatch && !bareTransfer) {
+    if (!transferish || !/[\d٠-٩]|@/.test(raw)) return false;
+    return sendMessage(env, message.chat.id, 'اكتب المبلغ كده: «تحويل 500» — واعمل رد على رسالة اللي هتحوّل له (أو «بقشيش 100»).');
+  }
   const chatId = message.chat.id;
   const user = message.from || {};
   if (message.chat.type === 'private' || Number(chatId) > 0) {
