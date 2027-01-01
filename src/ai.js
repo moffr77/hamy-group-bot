@@ -958,6 +958,7 @@ export async function streamProbe(env, text) {
 // 429 لكل المفاتيح، فكل رد كان بيحرق محاولة عليه الأول (٤.٥ ثانية في القياس)
 // قبل ما يوصل لموديل شغال. بنبرّده ١٠ دقايق لو كل مفاتيحه 429.
 const GEM_MODEL_COOL = new Map();
+let LAST_GOOD_GEMINI = null;
 
 async function callGemini(env, messages, opts = {}) {
   let last = 'gemini_failed';
@@ -965,7 +966,12 @@ async function callGemini(env, messages, opts = {}) {
   const contents = messages
     .filter((m) => m.role !== 'system')
     .map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
-  const models = env.GEMINI_MODEL ? [env.GEMINI_MODEL] : GEMINI_MODELS;
+  // 2026-12-31 · الموديل اللي نجح آخر مرة بيبدأ الأول — بدل ما كل رد يبدأ بموديل
+  // حصته خلصت (flash-preview) ويضيع وقت في 429. لو نجح تاني بيفضل الأول، ولو فشل بيرجع للترتيب.
+  const baseModels = env.GEMINI_MODEL ? [env.GEMINI_MODEL] : GEMINI_MODELS;
+  const models = LAST_GOOD_GEMINI && baseModels.includes(LAST_GOOD_GEMINI)
+    ? [LAST_GOOD_GEMINI, ...baseModels.filter((m) => m !== LAST_GOOD_GEMINI)]
+    : baseModels;
   const gkeys = opts?.keys || (await liveKeys(env, geminiKeyList(env)));
   for (const model of models) {
   if (opts.until && Date.now() > opts.until) { last = 'gemini_budget'; break; }
@@ -1047,7 +1053,7 @@ async function callGemini(env, messages, opts = {}) {
     const raw = body?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
     // لو لسه فيه أثر تفكير، بناخد آخر سطر نضيف عربي
     const text = cleanModelText(raw);
-    if (text) return { ok: true, text, model };
+    if (text) { LAST_GOOD_GEMINI = model; return { ok: true, text, model }; }
     last = 'gemini_empty';
   } catch (e) {
     last = 'gemini_failed';
