@@ -58,3 +58,18 @@ test('مشرف في الجروب: رسالته متتمسحش برضه', async (
   await say(env, chat, 'كلام فيه كلمه زي حقير', 777);
   assert.equal(sent(calls, 'deleteMessage').length, 0, 'اتمسحت رسالة مشرف');
 });
+
+test('حماية التعديل مش بتمسح رسالة صاحب البوت', async () => {
+  const { env, calls } = makeEnv({ owner: OWNER, admins: [] });
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'جروب', OWNER);
+  const { saveSettings, getSettings, defaultExtras } = await import('../src/store.js');
+  const s = await getSettings(env, chat);
+  s.extras = { ...(s.extras || {}), edit_guard: { enabled: true, owner_notice: false } };
+  await saveSettings(env, chat, s);
+  const { onEdit } = await import('../src/winda.js');
+  const edited = { message_id: 55, date: 1, chat: { id: chat, type: 'supergroup' }, from: { id: OWNER, first_name: 'محمد' }, text: 'شوف اللينك ده https://example.com', edit_date: 2 };
+  const handled = await onEdit(env, edited, await getSettings(env, chat));
+  assert.equal(handled, false, 'اتعاملت معاها كأنها مخالفة');
+  assert.equal(sent(calls, 'deleteMessage').length, 0, 'اتمسحت رسالة المالك');
+});

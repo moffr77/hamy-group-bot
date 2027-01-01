@@ -515,7 +515,7 @@ async function handleUpdateInner(env, update, ctx = null) {
     wpendKey ? first(env, 'SELECT value FROM state WHERE key = ?', [wpendKey]).catch(() => null) : Promise.resolve(null),
   ]);
   // 2026-12-31 · صف كتم قديم على مشرف مينفعش يمسح رسايله — بنسأل تيليجرام قبل الحذف.
-  if (muted && message.message_id) {
+  if (muted && message.message_id && !isOwner(env, user?.id)) {
     const { liveRole, isAdminRole } = await import('./features.js');
     const mutedRole = await liveRole(env, chatId, user.id).catch(() => 'unknown');
     if (!isAdminRole(mutedRole)) {

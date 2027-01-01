@@ -8,6 +8,7 @@ import { all, first, run, saveSettings, findUserByName, defaultExtras, forgetRow
 import { displayName, escapeHtml, normalise, mention } from './text.js';
 import { ar } from './voice.js';
 import { RULE } from './theme.js';
+import { isOwner } from './owner.js';
 
 const iso = () => new Date().toISOString();
 const q = (env, sql, p = []) => all(env, sql, p).catch(() => []);
@@ -56,6 +57,8 @@ const LINK_RE = /https?:\/\/|t\.me\/|www\./i;
 export async function onEdit(env, message, settings) {
   const extras = extrasOf(settings);
   if (!extras.edit_guard.enabled) return false;
+  // 2027-01-01 · الحماية ممنوعة تيجي على صاحب البوت (شكوى محمد في «Out of Office»).
+  if (isOwner(env, message.from?.id)) return false;
   const chatId = message.chat.id;
   const hasMedia = Boolean(message.photo || message.video || message.document || message.animation || message.audio || message.voice);
   const hasLink = LINK_RE.test(message.text || message.caption || '');
@@ -408,6 +411,8 @@ export async function pornGuard(env, message, settings) {
   const cfg = extras.porn || {};
   if (!cfg.enabled) return false;
   if (!message.photo?.length || message.from?.is_bot) return false;
+  // 2027-01-01 · نفس القاعدة: مانع الإباحي مش بيمسح صورة صاحب البوت.
+  if (isOwner(env, message.from?.id)) return false;
   const chatId = message.chat.id;
   const bad = await looksNsfw(env, message);
   if (!bad) return false;
@@ -857,7 +862,7 @@ export async function handleExtrasMessage(env, message, settings) {
   }
 
   // منعه: كلمة ممنوعة على العضو ده
-  const banned = await bannedWordHit(env, chatId, user, text);
+  const banned = isOwner(env, user?.id) ? null : await bannedWordHit(env, chatId, user, text);
   if (banned) {
     await deleteMessage(env, chatId, message.message_id).catch(() => {});
     await sendMessage(env, chatId, `🚫 ${mention(user.id, displayName(user))}، الكلمة دي ممنوعة عليك هنا.`).catch(() => {});
