@@ -564,15 +564,34 @@ async function handleUpdateInner(env, update, ctx = null) {
   }
   const violations = violationsFor(message, settings, { flood: flooding });
   if (violations.length) {
-    const violation = violations[0];
-    // عقوبة التكرار من الإعدادات، والباقي على penalty العام.
-    const effective = violation.type === 'flood' && floodCfg.action ? { ...settings, penalty: floodCfg.action } : settings;
-    const steps = await punish(env, message, effective, violation, { actor: user.id });
-    await announce(env, chatId, violationNote(violation, user, settings));
-    if (steps && ['mute', 'kick', 'ban'].includes(String(steps.kind || steps.action || ''))) {
-      await warnVoice(env, chatId).catch(() => {});
+    // 2027-01-01 · شكوى محمد في «Out of Office»: رسالته اتمسحت. القفل فوق بيستثني
+    // صاحب البوت والمشرفين، لكن **العقوبة** (كلمة ممنوعة · لينك · تكرار · ميديا)
+    // مكانتش بتستثني حد — فبتنمسح رسالته زي أي عضو. القاعدة بقت: العقوبة متاخدش
+    // صاحب البوت أبدًا، ولا المشرف (نفس قاعدة القفل).
+    const owner = isOwner(env, user?.id);
+    let adminHere = false;
+    if (!owner) {
+      const { liveRole, isAdminRole } = await import('./features.js');
+      adminHere = isAdminRole(await liveRole(env, chatId, user?.id).catch(() => 'unknown'));
     }
-    return { ok: true, steps };
+    if (owner || adminHere) {
+      // بنسجّل الاستثناء عشان يبان في التشخيص إن العقوبة اتخطّت ومين اتخطّت له.
+      run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [
+        `pardon:${chatId}`,
+        JSON.stringify({ at: new Date().toISOString(), user: user?.id || null, owner, admin: adminHere, type: violations[0].type }),
+        new Date().toISOString(),
+      ]).catch(() => null);
+    } else {
+      const violation = violations[0];
+      // عقوبة التكرار من الإعدادات، والباقي على penalty العام.
+      const effective = violation.type === 'flood' && floodCfg.action ? { ...settings, penalty: floodCfg.action } : settings;
+      const steps = await punish(env, message, effective, violation, { actor: user.id });
+      await announce(env, chatId, violationNote(violation, user, settings));
+      if (steps && ['mute', 'kick', 'ban'].includes(String(steps.kind || steps.action || ''))) {
+        await warnVoice(env, chatId).catch(() => {});
+      }
+      return { ok: true, steps };
+    }
   }
 
   if (state.degraded) {

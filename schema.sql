@@ -757,3 +757,7 @@ CREATE INDEX IF NOT EXISTS member_archive_user ON member_archive (user_id, id);
 CREATE INDEX IF NOT EXISTS msg_log_at ON msg_log(at);
 CREATE INDEX IF NOT EXISTS msg_text_at ON msg_text(at);
 CREATE INDEX IF NOT EXISTS whispers_created ON whispers(created_at);
+-- 2027-01-01 · الكرون بيسأل «فيه رسالة في آخر ساعة؟» لكل جروب كل دقيقة، والفهرس
+-- الموجود (chat_id, message_id) بيخلي الاستعلام يلف على كل رسايل الجروب. الفهرس
+-- المركّب ده بيخليه بحث مباشر.
+CREATE INDEX IF NOT EXISTS msg_log_chat_at ON msg_log(chat_id, at);
