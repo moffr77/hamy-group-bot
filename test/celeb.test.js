@@ -17,25 +17,28 @@ async function scene() {
 }
 const lastText = (calls) => String(calls.filter((c) => c.method === 'sendMessage').at(-1)?.body?.text || '');
 
-test('مشاهير: بينزل بكارت التلميح مش صورة', async () => {
+test('مشاهير: بينزل بصورة حقيقية + القواعد', async () => {
   const { env, calls, chat } = await scene();
   const res = await startCeleb(env, chat, { rng: () => 0 });
   assert.equal(res.started, true);
-  const text = lastText(calls);
-  assert.match(text, /مشاهير · 1 من 32/);
-  assert.match(text, /الملك المصري/, 'التلميح نفسه');
-  assert.match(text, /1\. اقرأ التلميح/);
-  assert.equal(calls.filter((c) => c.method === 'sendPhoto').length, 0, 'مفيش صور');
+  // 2027-01-01 · دفعة ويندا: اللعبة بقت بصورة حقيقية (ويكيبيديا) والتلميح بيبقى للاحتياط.
+  const photo = calls.filter((c) => c.method === 'sendPhoto').at(-1);
+  assert.ok(photo, 'مفيش صورة اتبعتت');
+  const cap = String(photo.body.caption || '');
+  assert.match(cap, /مشاهير · 1 من \d+/);
+  assert.match(cap, /مين المشهور/, `الكابشن: ${cap.slice(0, 60)}`);
+  assert.match(cap, /1\. بص على الصورة/);
 });
 
 test('مشاهير: الاسم الصح بيدي نقطة', async () => {
   const { env, calls, db, chat } = await scene();
   const res = await startCeleb(env, chat, { rng: () => 0 });
   assert.equal(await handleCeleb(env, msg(chat, 11, res.name)), true);
-  const all = calls.filter((c) => c.method === 'sendMessage').map((c) => String(c.body.text)).join(' | ');
+  const all = calls.filter((c) => ['sendMessage', 'sendPhoto'].includes(c.method))
+    .map((c) => String(c.body.text || c.body.caption || '')).join(' | ');
   assert.match(all, /اجابه صح/);
-  // والجولة بتكمّل لوحدها بتلميح جديد
-  assert.match(all, /مشاهير · 2 من 32/);
+  // والجولة بتكمّل لوحدها بجولة جديدة
+  assert.match(all, /مشاهير · 2 من \d+/);
   assert.equal(Number(db.prepare('SELECT points FROM members WHERE chat_id = ? AND user_id = 11').get(String(chat))?.points), 1);
 });
 
