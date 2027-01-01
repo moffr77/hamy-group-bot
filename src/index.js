@@ -55,6 +55,7 @@ import {
   handleCommand,
   onJoinRequest,
   onNewMembers,
+  sweepWhisperPrompts,
 } from './features.js';
 
 /** بيسجل كل عضو جديد واللي اتبعتله — عدّاد تشخيص عشان نعرف البوت رحّب بمين فعلًا. */
@@ -1712,6 +1713,9 @@ export default {
       ctx.waitUntil(cronTask(env, 'radio', import('./radio.js').then((m) => m.radioTick(env))));
       ctx.waitUntil(cronTask(env, 'audio', pollAudioJobs(env)));
       // 2026-12-29 · مسح برومبتات الهمسة من الجروبات بعد دقيقة.
+      // 2027-01-01 · الدالة كانت موجودة ومفيش حد بيناديها — السطر اتشال من الكرون
+      // والكومنت فضل، فبرومبت «🔒 همسة لـ …» كان بيفضل في الجروب للأبد.
+      ctx.waitUntil(cronTask(env, 'whisper_prompt', sweepWhisperPrompts(env)));
 
       // 2026-12-30 · «منشن الكل» بقى في كرون الدقيقة: ١٠ رسايل/دقيقة في الأول وبيزيد
       // لحد ٢٠ — على كرون الـ١٠ دقايق كان ١٥٧٣ عضو هياخدوا ~٢٠ دقيقة.

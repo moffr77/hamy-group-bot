@@ -2411,6 +2411,9 @@ function safeJson(v) {
 }
 
 // 2026-12-29 · طلب محمد: برومبت الهمسة (force_reply) في الجروب بيتمسح بعد دقيقة.
+// 2027-01-01 · الدالة كانت مش بتتنادى خالص (السطر اتشال من الكرون والكومنت فضل)،
+// وبرومبت الهمسة نفسه (اللي بيتشال لما العضو يدوس الزرار) كان بيفضل في الجروب للأبد
+// لو العضو مداسش. بقي الاتنين هنا: رسايل مؤقتة + برومبتات توكنها خلص.
 export async function sweepWhisperPrompts(env, now = Date.now()) {
   const rows = await all(env, "SELECT key, value FROM state WHERE key LIKE 'wdel:%' LIMIT 50").catch(() => []);
   let removed = 0;
@@ -2423,7 +2426,23 @@ export async function sweepWhisperPrompts(env, now = Date.now()) {
     await run(env, 'DELETE FROM state WHERE key = ?', [row.key]).catch(() => null);
     if (res?.ok) removed += 1;
   }
-  return { tried: rows.length, removed };
+  // برومبت الهمسة: التوكن بيخلص بعد ١٠ دقايق — لو العضو مداسش الزرار، الرسالة بتتشال هنا.
+  let prompts = 0;
+  const toks = await all(env, "SELECT key, value FROM state WHERE key LIKE 'wtok:%' LIMIT 50").catch(() => []);
+  for (const row of toks) {
+    const info = safeJson(row.value);
+    if (!info) {
+      await run(env, 'DELETE FROM state WHERE key = ?', [row.key]).catch(() => null);
+      continue;
+    }
+    if (Number(info.exp) > now) continue;
+    if (info.mid) {
+      const gone = await deleteMessage(env, info.chat, info.mid).catch(() => ({ ok: false }));
+      if (gone?.ok) prompts += 1;
+    }
+    await run(env, 'DELETE FROM state WHERE key = ?', [row.key]).catch(() => null);
+  }
+  return { tried: rows.length, removed, prompts };
 }
 
 export async function whisperShortcut(env, message, settings) {
