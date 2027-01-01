@@ -406,10 +406,17 @@ export async function cardsTick(env, { now = Date.now(), rng = Math.random, only
   }
 
   // ٢) كروت جديدة: الجروبات اللي موعدها جه — ٤ في الدقيقة بحد أقصى.
+  // 2027-01-01 · قراءة واحدة بدل قراءة لكل جروب: الإعدادات جاية مع نفس الاستعلام،
+  // والجروبات الساكنة (مفيش رسالة في آخر ساعة) بتتخطى — كانت بتدفع قراءة كل دقيقة.
+  const idleCutoff = iso(now - 60 * 60 * 1000);
   const due = await q(
     env,
-    "SELECT g.chat_id AS chat_id FROM groups g LEFT JOIN config c ON c.key = 'card:next:' || g.chat_id WHERE g.active = 1 AND (c.value IS NULL OR c.value <= ?) LIMIT 4",
-    [iso(now)],
+    "SELECT g.chat_id AS chat_id, s.json AS json FROM groups g " +
+      "LEFT JOIN config c ON c.key = 'card:next:' || g.chat_id " +
+      "LEFT JOIN settings s ON s.chat_id = g.chat_id " +
+      'WHERE g.active = 1 AND (c.value IS NULL OR c.value <= ?) ' +
+      'AND EXISTS (SELECT 1 FROM msg_log m WHERE m.chat_id = g.chat_id AND m.at >= ?) LIMIT 4',
+    [iso(now), idleCutoff],
   );
   for (const row of due) {
     const chatId = Number(row.chat_id);
@@ -422,7 +429,9 @@ export async function cardsTick(env, { now = Date.now(), rng = Math.random, only
       await setNextDrop(env, chatId, now + 6 * 3600 * 1000);
       continue;
     }
-    const settings = await getSettings(env, chatId).catch(() => null);
+    let settings = null;
+    try { settings = row.json ? JSON.parse(row.json) : null; } catch { settings = null; }
+    if (settings === null) settings = await getSettings(env, chatId).catch(() => null);
     if (!settings?.games?.enabled) {
       // الألعاب مقفولة: منسيبش الجروب في الطابور كل دقيقة.
       await setNextDrop(env, chatId, now + 6 * 3600 * 1000);

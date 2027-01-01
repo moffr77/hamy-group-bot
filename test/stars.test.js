@@ -51,7 +51,15 @@ async function scene() {
   const { env, calls, db } = makeEnv({ owner: OWNER, admins: [] });
   const chat = uniqueChat();
   await registerGroup(env, chat, 'احا', OWNER);
+  await markActive(env, chat);
   return { env, calls, db, chat };
+}
+
+// 2027-01-01 · الكرون بقى بيتخطى الجروبات الساكنة (مفيش رسالة في آخر ساعة)،
+// فالتستات لازم تسجّل رسالة — زي أي جروب فيه كلام فعلًا.
+async function markActive(env, chat) {
+  const { run } = await import('../src/store.js');
+  await run(env, 'INSERT INTO msg_log (chat_id, message_id, user_id, at) VALUES (?, ?, ?, ?)', [String(chat), 1, 4242, new Date().toISOString()]);
 }
 
 const SALAH = 'c01'; // محمد صلاح — اسطوري
@@ -327,6 +335,7 @@ test('الكرون بينزّل ٤ كروت في الدقيقة بحد أقصى'
   for (let i = 0; i < 6; i += 1) {
     const chat = uniqueChat();
     await registerGroup(env, chat, 'ج' + i, OWNER);
+    await markActive(env, chat);
     chats.push(chat);
   }
   await cardsTick(env, { now: Date.now() });

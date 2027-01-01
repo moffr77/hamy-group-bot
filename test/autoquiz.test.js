@@ -8,6 +8,12 @@ import { pickQuestion, questionCard } from '../src/autoquiz.js';
 
 const OWNER = 1;
 
+async function makeActive(env, chat) {
+  const { run } = await import('../src/store.js');
+  await run(env, 'INSERT INTO msg_log (chat_id, message_id, user_id, at) VALUES (?, ?, ?, ?)', [String(chat), 1, 4242, new Date().toISOString()]);
+}
+
+
 test('اختيار السؤال: ٤ اختيارات مختلفة والصح واحد منهم', () => {
   for (let seed = 0; seed < 25; seed += 1) {
     const q = pickQuestion(seed);
@@ -71,6 +77,7 @@ test('السؤال التلقائي: بيتبعت للجروب النشط ومب
   const { env, calls } = makeEnv({ owner: OWNER });
   const chat = uniqueChat();
   await registerGroup(env, chat, 'احا', OWNER);
+  await makeActive(env, chat);
   const { runAutoQuiz, toggleAutoQuiz } = await import('../src/autoquiz.js');
   const before = sent(calls, 'sendMessage').length;
   await runAutoQuiz(env);

@@ -199,10 +199,21 @@ export async function runAutoQuiz(env) {
   ).catch(() => null);
   if (claim && claim.meta && claim.meta.changes === 0) return 0;
   if (!claim) return 0;
-  const groups = await all(env, 'SELECT chat_id FROM groups WHERE active = 1 LIMIT 20');
+  // 2027-01-01 · قراءة واحدة بدل قراءة لكل جروب: الإعدادات جاية مع نفس الاستعلام،
+  // والجروب الساكن (مفيش رسالة في آخر ساعة) بيتخطى — كان بيدفع قراءة كل ١٠ دقايق على الفاضي.
+  const idleCutoff = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const groups = await all(
+    env,
+    'SELECT g.chat_id AS chat_id, s.json AS json FROM groups g ' +
+      'LEFT JOIN settings s ON s.chat_id = g.chat_id ' +
+      'WHERE g.active = 1 ' +
+      'AND EXISTS (SELECT 1 FROM msg_log m WHERE m.chat_id = g.chat_id AND m.at >= ?) LIMIT 20',
+    [idleCutoff],
+  );
   let sent = 0;
   for (const g of groups) {
-    const settings = await getSettings(env, g.chat_id);
+    let settings = null;
+    try { settings = g.json ? JSON.parse(g.json) : null; } catch { settings = null; }
     if (settings?.autoQuiz?.enabled === false) continue;
     const res = await postQuestion(env, g.chat_id, { auto: true }).catch(() => null);
     if (res?.ok) sent += 1;
