@@ -188,9 +188,17 @@ export async function answerQuestion(env, cb, chosen, correct) {
 /** السؤال التلقائي: جروب نشط + الإعداد مفتوح. */
 export async function runAutoQuiz(env) {
   // حارس ضد التكرار: لو سؤال نزل خلال آخر ٩ دقايق، مفيش سؤال جديد.
-  const last = await first(env, "SELECT value FROM config WHERE key = 'autoquiz:last'").catch(() => null);
-  if (last?.value && Date.now() - Date.parse(last.value) < 9 * 60 * 1000) return 0;
-  await run(env, "INSERT INTO config (key, value) VALUES ('autoquiz:last', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [new Date().toISOString()]).catch(() => {});
+  // 2027-01-01 · الحجز بقى **ذرّي**: القراءة والكتابة في جملة واحدة، عشان استدعاءين
+  // في نفس اللحظة (زى البلوك المكرر في الكرون) ميعملوش سؤالين في الجروب.
+  // meta.changes = 0 يعني حد تاني حجز الدورة دي، فنسكت.
+  const claim = await run(
+    env,
+    "INSERT INTO config (key, value) VALUES ('autoquiz:last', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value " +
+      'WHERE julianday(config.value) IS NULL OR julianday(excluded.value) - julianday(config.value) >= 0.00625',
+    [new Date().toISOString()],
+  ).catch(() => null);
+  if (claim && claim.meta && claim.meta.changes === 0) return 0;
+  if (!claim) return 0;
   const groups = await all(env, 'SELECT chat_id FROM groups WHERE active = 1 LIMIT 20');
   let sent = 0;
   for (const g of groups) {

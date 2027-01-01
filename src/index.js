@@ -1747,19 +1747,13 @@ export default {
         ctx.waitUntil(cronTask(env, 'autoquiz', import('./autoquiz.js').then((m) => m.runAutoQuiz(env))));
       }
     }
+    // 2027-01-01 · البلوك ده كان متكرر حرفيًا تحت (cup/kings/titles/challenge/autoquiz)،
+    // فكل مهمة كانت بتتنفذ مرتين في نفس الدقيقة — والسؤال التلقائي كان بينزل سؤالين
+    // في نفس الثانية في الجروب. اتشال التكرار، والمرة الواحدة بس هي اللي باقية.
     ctx.waitUntil(cronTask(env, 'games', expireGames(env)));
     ctx.waitUntil(cronTask(env, 'game_log', expireGameLog(env)));
     // 2026-12-29: all auto-posting is gated behind the same pause switch.
     // تذكير الصلاة مش بوست تلقائي: مقفول لكل جروب افتراضيًا، وبس الأدمن بيشغّله لجروبه.
     ctx.waitUntil(cronTask(env, 'salah', import('./salah-reminder.js').then((m) => m.runSalahReminder(env))));
-    if (!paused5) {
-      ctx.waitUntil(cronTask(env, 'cup', cupTick(env)));
-      ctx.waitUntil(cronTask(env, 'kings', kingsTick(env)));
-      ctx.waitUntil(cronTask(env, 'titles', titlesTick(env)));
-      ctx.waitUntil(cronTask(env, 'challenge', import('./challenge.js').then((m) => m.challengeTick(env))));
-      if (when.getUTCMinutes() % 10 === 0) {
-        ctx.waitUntil(cronTask(env, 'autoquiz', import('./autoquiz.js').then((m) => m.runAutoQuiz(env))));
-      }
-    }
   },
 };
