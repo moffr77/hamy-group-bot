@@ -4,6 +4,7 @@
 import { all, first, run } from './store.js';
 import { deleteMessages } from './tg.js';
 import { cairoDayHour } from './memberstats.js';
+import { BOT_LOG_TTL_MS } from './botlog.js';
 
 export const WINDOW_MS = 48 * 60 * 60 * 1000;
 // 2026-12-29 · محمد: نحتفظ بآي دي الرسايل ٧ أيام مش ٤٨ ساعة — عشان نعرف آي دي
@@ -52,6 +53,13 @@ export async function pruneLog(env, now = new Date()) {
   const cutoff = new Date(now.getTime() - ID_RETENTION_MS).toISOString();
   const textCutoff = new Date(now.getTime() - TEXT_TTL_MS).toISOString();
   await run(env, 'DELETE FROM msg_text WHERE at < ?', [textCutoff]).catch(() => false);
+  // 2027-01-01 · سطور سجل رسايل البوت (`botmsg:<chat>:<id>`) كانت بتتراكم للأبد —
+  // ١١٨٢ سطر في ٤ أيام ومحدش بيمسحها غير أمر «مسح». تيليجرام مش بيسمح بمسح رسالة
+  // أقدم من ٤٨ ساعة أصلًا، فالسطر الأقدم من كده مالوش أي لازمة.
+  const botCutoff = new Date(now.getTime() - BOT_LOG_TTL_MS).toISOString();
+  await run(env, "DELETE FROM state WHERE key LIKE 'botmsg:%' AND updated_at < ?", [botCutoff]).catch(() => false);
+  // نفس الحكاية للهمسات: `trimWhispers` موجودة ومحدش بيناديها، فالجدول بيكبر للأبد.
+  await run(env, 'DELETE FROM whispers WHERE created_at < ?', [new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString()]).catch(() => false);
   return run(env, 'DELETE FROM msg_log WHERE at < ?', [cutoff]).catch(() => false);
 }
 
