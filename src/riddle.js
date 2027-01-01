@@ -99,7 +99,11 @@ const active = (env, chatId) => {
   const cached = prefetchedRow(env, 'riddle');
   return cached !== undefined ? Promise.resolve(cached) : first(env, 'SELECT * FROM riddle_games WHERE chat_id = ?', [String(chatId)]).catch(() => null);
 };
-const clear = (env, chatId) => run(env, 'DELETE FROM riddle_games WHERE chat_id = ?', [String(chatId)]).catch(() => false);
+const clear = (env, chatId) => Promise.all([
+  run(env, 'DELETE FROM riddle_games WHERE chat_id = ?', [String(chatId)]).catch(() => false),
+  // 2027-01-01 · علم لعبة «التشابه» بيتشال مع اللعبة — عليه بيعتمد إن الإيموجي يعدّي الفلتر.
+  run(env, 'DELETE FROM state WHERE key = ?', [`egame:${chatId}`]).catch(() => false),
+]).then(() => true);
 
 export async function startRiddle(env, chatId, { rng = Math.random } = {}) {
   await clear(env, chatId);
@@ -113,6 +117,13 @@ export async function startRiddle(env, chatId, { rng = Math.random } = {}) {
   const kb = VIDEO.has(idx)
     ? { inline_keyboard: [[{ text: 'الشرح بالفيديو', callback_data: `rd:v:${idx}` }]] }
     : undefined;
+  // 2027-01-01 · لعبة «التشابه» إجابتها إيموجي، ورسالة إيموجي بس بتتشال من الفلتر الأول.
+  // بنسجل إن اللعبة دي مفتوحة (١٥ دقيقة) عشان الفلتر يسيب الإيموجي يعدّي للعبة.
+  if (idx >= 300) {
+    await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', [
+      `egame:${chatId}`, JSON.stringify({ a: String(a), exp: Date.now() + 15 * 60 * 1000 }), new Date().toISOString(),
+    ]).catch(() => false);
+  }
   await sendMessage(env, chatId, `اسرع واحد يحل الفزوره » ${escapeHtml(q)}`, kb ? { reply_markup: kb } : {});
   return { idx, q };
 }

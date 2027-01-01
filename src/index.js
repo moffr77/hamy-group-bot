@@ -174,11 +174,22 @@ export async function handleUpdate(env, update, ctx = null) {
 async function handleUpdateInner(env, update, ctx = null) {
 
   // 2026-12-29 · فلتر رخيص أول حاجة: رسالة من غير أي حرف/رقم (إيموجي أو علامات بس).
+  // 2027-01-01 · لعبة «التشابه» إجابتها إيموجي — الفلتر ده كان بيبلعها قبل أي لعبة،
+  // فاللعبة كانت مستحيل تتكسب في الجروب. بنسيب الإيموجي يعدّي بس لو فيه لعبة تشابه مفتوحة.
   {
     const m = update.message || update.edited_message;
     const txt = String(m?.text || m?.caption || '');
     const repliedToBot = Boolean(m?.reply_to_message?.from?.is_bot);
-    if (m && m.chat && m.chat.type !== 'private' && !repliedToBot && txt && !/[\u0621-\u064Aa-zA-Z0-9]/.test(txt)) return { ok: true };
+    const noLetters = Boolean(m && m.chat && m.chat.type !== 'private' && !repliedToBot && txt && !/[\u0621-\u064Aa-zA-Z0-9]/.test(txt));
+    if (noLetters) {
+      let emojiGame = false;
+      try {
+        const raw = await stateValue(env, `egame:${m.chat.id}`);
+        const parsed = raw ? JSON.parse(raw) : null;
+        emojiGame = Boolean(parsed && Number(parsed.exp) > Date.now());
+      } catch { emojiGame = false; }
+      if (!emojiGame) return { ok: true };
+    }
   }
 
   // 2026-12-30 · نداء D1 واحد للرسالة كلها بيتعمل بدري، قبل فحص كتم الجروب —
