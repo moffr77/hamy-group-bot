@@ -340,6 +340,11 @@ CREATE TABLE IF NOT EXISTS msg_log (
   PRIMARY KEY (chat_id, message_id)
 );
 CREATE INDEX IF NOT EXISTS msg_log_chat ON msg_log(chat_id, message_id DESC);
+-- 2027-01-01 · التنضيف بيمسح بـ`at < ?` كل ١٠ دقايق، ومكانش فيه فهرس على `at`
+-- فكل تنضيف كان بيقرا الجدول كله. الحد المجاني ٥ مليون صف/يوم ووصلناه مرة.
+CREATE INDEX IF NOT EXISTS msg_log_at ON msg_log(at);
+CREATE INDEX IF NOT EXISTS msg_text_at ON msg_text(at);
+CREATE INDEX IF NOT EXISTS whispers_created ON whispers(created_at);
 
 -- طلبات «يوت»: الحالة في الداتابيز، والملف في الريبو هو اللي بيشغّل الـworkflow.
 CREATE TABLE IF NOT EXISTS audio_jobs (
