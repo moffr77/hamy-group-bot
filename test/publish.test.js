@@ -107,3 +107,41 @@ test('بعد الإرسال، due_at بيرجع لميعاده الأصلي وا
   assert.ok(row.sent_at, 'وقت البعت متسجل');
   assert.ok(row.message_id, 'message_id متسجل');
 });
+
+// ---------- ٢ يناير: البوست اللي فات وقته مايتنشرش متأخر ----------
+// القراءة اتقفلت ٧:٥٦م وبوست ٩:٣٠م فضل في الطابور؛ من غير الحد ده كان هيطلع ٢ص.
+test('بوست متأخر ٤ ساعات: بيتقفل بسببه ومش بيتنشر', async () => {
+  const { env, calls } = makeEnv({ owner: 1 });
+  const late = new Date(Date.now() - 4 * 3600 * 1000).toISOString();
+  await enqueuePost(env, 'بوست فات وقته', late);
+
+  const res = await sendDue(env);
+  assert.equal(res.length, 1);
+  assert.equal(res[0].ok, false);
+  assert.equal(res[0].skipped, true);
+  assert.match(res[0].error, /^late: 2[34]\d min/);
+  assert.equal(calls.filter((c) => c.method === 'sendMessage').length, 0, 'مفيش رسالة اتبعتت');
+
+  const row = await first(env, 'SELECT sent_at, error FROM posts WHERE id = ?', [res[0].id]);
+  assert.equal(row.sent_at, null);
+  assert.match(row.error, /^late:/, 'السبب متسجل — مش سكوت');
+});
+
+test('متأخر ساعة إلا ربع: لسه بيتنشر', async () => {
+  const { env, calls } = makeEnv({ owner: 1 });
+  const late = new Date(Date.now() - 45 * 60 * 1000).toISOString();
+  await enqueuePost(env, 'متأخر شوية بس مقبول', late);
+  const res = await sendDue(env);
+  assert.equal(res[0].ok, true);
+  assert.equal(calls.filter((c) => c.method === 'sendMessage').length, 1);
+});
+
+test('حد التأخير من config بيتغيّر', async () => {
+  const { env, calls } = makeEnv({ owner: 1 });
+  await run(env, "INSERT INTO config (key, value) VALUES ('post_max_late_minutes','180') ON CONFLICT(key) DO UPDATE SET value='180'");
+  const late = new Date(Date.now() - 2 * 3600 * 1000).toISOString();
+  await enqueuePost(env, 'متأخر ساعتين والحد ١٨٠', late);
+  const res = await sendDue(env);
+  assert.equal(res[0].ok, true, 'الحد ١٨٠ دقيقة فساعتين لسه مقبول');
+  assert.equal(calls.filter((c) => c.method === 'sendMessage').length, 1);
+});

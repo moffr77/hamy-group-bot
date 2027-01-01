@@ -36,12 +36,33 @@ export async function duePosts(env, now = new Date()) {
   );
 }
 
+// 2027-01-02 · بوست اتأخر ساعات مايتنشرش متأخر. في ١ يناير القراءة اتقفلت ٧:٥٦م
+// وبوست ٩:٣٠م فضل في الطابور، وأول ما القراءة ترجع كان هيطلع ٢ص — بوست قرآن
+// الساعة ٢ الفجر على قناة ميعادها ٧:٣٠ و٩:٣٠. الحد من `post_max_late_minutes`
+// في config (افتراضي ٦٠ دقيقة)؛ اللي يعديه بيتقفل بسبب ظاهر في /health، مش يتنشر.
+const LATE_LIMIT_MINUTES = 60;
+
+async function lateLimitMinutes(env) {
+  const row = await first(env, "SELECT value FROM config WHERE key = 'post_max_late_minutes'").catch(() => null);
+  const n = Number(row?.value);
+  return Number.isFinite(n) && n > 0 ? n : LATE_LIMIT_MINUTES;
+}
+
 /** بيبعت اللي ميعاده جه. بيرجع [{id, ok, message_id, error}]. */
 export async function sendDue(env, now = new Date()) {
   const rows = await duePosts(env, now);
   const out = [];
   const nowIso = now.toISOString();
+  const lateLimit = rows.length ? await lateLimitMinutes(env) : LATE_LIMIT_MINUTES;
   for (const row of rows) {
+    // متأخر أوي = فات وقته. يتقفل بسببه، ومايتنشرش في وقت غلط.
+    const lateMin = Math.round((now.getTime() - Date.parse(row.due_at)) / 60000);
+    if (Number.isFinite(lateMin) && lateMin > lateLimit) {
+      const reason = `late: ${lateMin} min (حد ${lateLimit})`;
+      await run(env, 'UPDATE posts SET error = ? WHERE id = ? AND sent_at IS NULL AND error IS NULL', [reason, row.id]);
+      out.push({ id: row.id, ok: false, error: reason, skipped: true });
+      continue;
+    }
     // استلام ذري: أول عملية بس هي اللي بتغيّر due_at، فلو الكرون اشتغل مرتين في نفس
     // الدقيقة (تريجر الدقيقة + تريجر العشر دقايق) البوست مش بيتبعت مرتين.
     const claimUntil = new Date(now.getTime() + 5 * 60 * 1000).toISOString();
