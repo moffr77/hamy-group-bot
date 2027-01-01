@@ -8,7 +8,7 @@ import { escapeHtml, messageText, stripRefs } from './text.js';
 import { wantsVoice } from './tts.js';
 import { JOKES, RIDDLES, STREET, BAIT, OCCASION } from './humor-bank.js';
 import { reactTo } from './persona.js';
-import { replyTo as lexReply, needsSympathy, NEVER_SAY } from './egyptian-lexicon.js';
+import { replyTo as lexReply, needsSympathy, NEVER_SAY, moodOf } from './egyptian-lexicon.js';
 
 // 2026-12-31 · محمد (شكوى الخاص): ممنوع نفس الرد مرتين ورا بعض، وممنوع «سيبني أفكر» يعلّق.
 // flat = مقارنة «متطابقة» بعد شيل الترقيم والإيموجي (قرار main: التشابه القريب كمان).
@@ -2337,6 +2337,14 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
     await replyTo(env, message, joke);
     await remember(env, chatId, user.id, 'assistant', joke).catch(() => {});
     return { ok: true, text: joke, provider: 'local' };
+  }
+  // 2026-12-31 · شتيمة على شكل البوت أو عليه هو مش «شكوى» — كان بيرد «حقك عليّا،
+  // إيه اللي مش مظبوط؟» على «انت شكلك وحش». الشتيمة ليها رد بارد من المعجم.
+  const mocked = moodOf(question) === 'mock' ? lexReply(question, Math.random(), '') : '';
+  if (mocked) {
+    await replyTo(env, message, mocked);
+    await remember(env, chatId, user.id, 'assistant', mocked).catch(() => {});
+    return { ok: true, text: mocked, provider: 'local' };
   }
   const complaint = botComplaint(env, question);
   if (complaint) {
