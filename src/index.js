@@ -1,7 +1,7 @@
 // Cyborg — بوت جروبات مستقل: Worker منفصل، توكن منفصل، تخزين منفصل.
 import { isMutedChat } from './mute.js';
 import { call, setWebhook, getWebhookInfo, getMe, sendMessage, sendPhoto, leaveChat, deleteMessage, answerCallback, editMessage } from './tg.js';
-import { budget, first, all, getSettings, registerGroup, deactivateGroup, touchMember, rememberUser, addPoints, run, dbStatus, seenRecently, markSeen, cleanupState, noteHandlerError, bumpCommand, commandStats, autoPostPaused, setConfigAudited, AUTO_POST_ALLOW } from './store.js';
+import { budget, first, all, getSettings, registerGroup, deactivateGroup, touchMember, rememberUser, addPoints, run, dbStatus, rowsToday, seenRecently, markSeen, cleanupState, noteHandlerError, bumpCommand, commandStats, autoPostPaused, setConfigAudited, AUTO_POST_ALLOW } from './store.js';
 import { isFlooding, isMuted, punish, violationNote, violationsFor, announce } from './protect.js';
 import { displayName, escapeHtml, floodKey, messageText, normalise } from './text.js';
 import { sendMainCard, sendWelcome } from './features.js';
@@ -791,6 +791,13 @@ export default {
       const row = await first(env, "SELECT value FROM config WHERE key = 'db_last_error'");
       try { stored = row?.value ? JSON.parse(row.value) : null; } catch { stored = null; }
       const db = dbStatus();
+      // 2027-01-01 · استهلاك قراءات D1 النهاردة — عشان الحد يبان قبل ما نوصل له.
+      const rows = await rowsToday(env).catch(() => null);
+      if (rows) {
+        db.rows_today = rows.live;
+        db.rows_limit = rows.limit;
+        db.rows_pct = Math.round((rows.live / rows.limit) * 1000) / 10;
+      }
       // نبض الكرون: الـscheduled بيسجّل وقته في D1، وهنا بنقيسه. لو التريجر اتشال
       // أو الكرون وقف، البوت كان بيقول "سليم" وهو مش بيشتغل خالص.
       const beat = await first(env, "SELECT value FROM config WHERE key = 'cron:last'");
@@ -801,7 +808,7 @@ export default {
       // المهام اللي جوه الدورة: كل واحدة ليها آخر نتيجة، والفاشلة بتفضل باينة لحد ما تنجح.
       let tasks = {};
       try {
-        const rows = await all(env, "SELECT key, value FROM config WHERE key LIKE 'cron:task:%'");
+        const rows = await all(env, "SELECT key, value FROM config WHERE key >= 'cron:task:' AND key < 'cron:task;'");
         for (const r of rows || []) {
           const name = String(r.key).slice('cron:task:'.length);
           try {

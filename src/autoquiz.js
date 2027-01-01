@@ -90,7 +90,7 @@ export async function postQuestion(env, chatId, { auto = false } = {}) {
 /** ضغطة الزرار: حكم صريح كرسالة في الشات + نقط لو صح (التوست لوحده كان بيضيع). */
 /** بيقفل الأسئلة اللي وقتها خلص من غير إجابة صح، ويكتب الإجابة الصح. */
 export async function closeExpiredCards(env, now = Date.now()) {
-  const rows = await all(env, "SELECT key, value FROM state WHERE key LIKE 'card:%'").catch(() => []);
+  const rows = await all(env, "SELECT key, value FROM state WHERE key >= 'card:' AND key < 'card;'").catch(() => []);
   let closedCount = 0;
   for (const row of rows) {
     let card = null;

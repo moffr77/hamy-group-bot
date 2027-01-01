@@ -2133,7 +2133,7 @@ export async function drainTagQueue(env) {
   // 2026-12-30 · محمد: عايز المنشن في ثانية. بنبعت على دفعات متوازية (٨ في نفس اللحظة)،
   // ونزوّد الدفعة مع كل دورة نضيفة لحد ٢٠. أول 429 = نصّف الدفعة، استنى retry_after بالظبط،
   // وكمّل من نفس المكان (الطابور في D1 مش بيتمسح غير بعد نجاح الإرسال).
-  const jobs = await all(env, "SELECT key, value FROM state WHERE key LIKE 'tagjob:%' LIMIT 5", []).catch(() => []);
+  const jobs = await all(env, "SELECT key, value FROM state WHERE key >= 'tagjob:' AND key < 'tagjob;' LIMIT 5", []).catch(() => []);
   const jobByChat = new Map();
   for (const j of jobs) {
     try { jobByChat.set(String(j.key).slice(7), JSON.parse(j.value)); } catch { /* سطر بايظ */ }
@@ -2415,7 +2415,7 @@ function safeJson(v) {
 // وبرومبت الهمسة نفسه (اللي بيتشال لما العضو يدوس الزرار) كان بيفضل في الجروب للأبد
 // لو العضو مداسش. بقي الاتنين هنا: رسايل مؤقتة + برومبتات توكنها خلص.
 export async function sweepWhisperPrompts(env, now = Date.now()) {
-  const rows = await all(env, "SELECT key, value FROM state WHERE key LIKE 'wdel:%' LIMIT 50").catch(() => []);
+  const rows = await all(env, "SELECT key, value FROM state WHERE key >= 'wdel:' AND key < 'wdel;' LIMIT 50").catch(() => []);
   let removed = 0;
   for (const row of rows) {
     if (Number(row.value) > now) continue;
@@ -2428,7 +2428,7 @@ export async function sweepWhisperPrompts(env, now = Date.now()) {
   }
   // برومبت الهمسة: التوكن بيخلص بعد ١٠ دقايق — لو العضو مداسش الزرار، الرسالة بتتشال هنا.
   let prompts = 0;
-  const toks = await all(env, "SELECT key, value FROM state WHERE key LIKE 'wtok:%' LIMIT 50").catch(() => []);
+  const toks = await all(env, "SELECT key, value FROM state WHERE key >= 'wtok:' AND key < 'wtok;' LIMIT 50").catch(() => []);
   for (const row of toks) {
     const info = safeJson(row.value);
     if (!info) {

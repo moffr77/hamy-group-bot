@@ -183,13 +183,45 @@ function dbTrace(env, ms, sql) {
   }
 }
 
+// 2027-01-01 · عدّاد قراءات D1 لليوم. الحد المجاني ٥ مليون صف/يوم، ووصلناه مرة
+// ووقّف البوت كله. العدّاد بيجمع meta.rows_read من كل استعلام وبيتخزن في state
+// كتابة واحدة كل دقيقة بالكتير — و/health بيقراه عشان الحد يبان قبل الوصول له.
+const ROWS_LIMIT = 5_000_000;
+let rowsDelta = 0;
+let rowsFlushedAt = 0;
+
+function meterRows(env, res) {
+  const n = Number(res?.meta?.rows_read);
+  if (!Number.isFinite(n) || n <= 0) return;
+  rowsDelta += n;
+  if (!env || Date.now() - rowsFlushedAt < 60_000) return;
+  rowsFlushedAt = Date.now();
+  const delta = rowsDelta;
+  rowsDelta = 0;
+  const key = `dbrows:${new Date().toISOString().slice(0, 10)}`;
+  env.DB.prepare("INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = CAST(state.value AS INTEGER) + ?, updated_at = excluded.updated_at")
+    .bind(key, String(delta), new Date().toISOString(), delta)
+    .run()
+    .catch(() => null);
+}
+
+/** قراءات النهاردة (المخزّنة + اللي لسه مااتكتبش من الأيزوليت ده). */
+export async function rowsToday(env) {
+  const key = `dbrows:${new Date().toISOString().slice(0, 10)}`;
+  const row = await first(env, 'SELECT value FROM state WHERE key = ?', [key]).catch(() => null);
+  const stored = Number(row?.value) || 0;
+  return { stored, live: stored + rowsDelta, limit: ROWS_LIMIT };
+}
+
 export async function first(env, sql, args = []) {
   const t = Date.now();
   try {
-    const row = await env.DB.prepare(sql).bind(...args).first();
+    // 2027-01-01 · .all() بدل .first() عشان meta.rows_read (العدّاد) — نفس الرحلة.
+    const res = await env.DB.prepare(sql).bind(...args).all();
+    meterRows(env, res);
     dbHealth.ops += 1;
     dbTrace(env, Date.now() - t, sql);
-    return row;
+    return res?.results?.[0] ?? null;
   } catch (e) {
     noteError(env, 'first', sql, e);
     return null;
@@ -200,6 +232,7 @@ export async function all(env, sql, args = []) {
   const t = Date.now();
   try {
     const res = await env.DB.prepare(sql).bind(...args).all();
+    meterRows(env, res);
     dbHealth.ops += 1;
     dbTrace(env, Date.now() - t, sql);
     return res?.results || [];
@@ -233,6 +266,7 @@ export async function run(env, sql, args = []) {
   const t = Date.now();
   try {
     const res = await env.DB.prepare(sql).bind(...args).run();
+    meterRows(env, res);
     dbHealth.ops += 1;
     dbTrace(env, Date.now() - t, sql);
     // بنرجّع عدد الصفوف اللي اتغيّرت لما يكون معروف — عليه بيتحدد لو الكتابة المشروطة نجحت.
@@ -272,7 +306,7 @@ export async function cleanupState(env, days = 2) {
   const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
   await run(
     env,
-    "DELETE FROM state WHERE updated_at < ? AND (key LIKE 'react:%' OR key LIKE 'once:%' OR key LIKE 'gate:%')",
+    "DELETE FROM state WHERE updated_at < ? AND ((key >= 'react:' AND key < 'react;') OR (key >= 'once:' AND key < 'once;') OR (key >= 'gate:' AND key < 'gate;'))",
     [cutoff],
   ).catch(() => {});
   // أصوات «كت» كانت بتتراكم للأبد: سطر لكل سؤال اتلعب في كل جروب. سبعة أيام كفاية،
@@ -280,7 +314,7 @@ export async function cleanupState(env, days = 2) {
   const katCutoff = new Date(Date.now() - Math.max(days, 7) * 24 * 60 * 60 * 1000).toISOString();
   return run(
     env,
-    "DELETE FROM state WHERE updated_at < ? AND (key LIKE 'katv:%' OR key LIKE 'katm:%')",
+    "DELETE FROM state WHERE updated_at < ? AND ((key >= 'katv:' AND key < 'katv;') OR (key >= 'katm:' AND key < 'katm;'))",
     [katCutoff],
   );
 }
