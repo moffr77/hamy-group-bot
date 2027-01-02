@@ -713,12 +713,17 @@ async function handleUpdateInner(env, update, ctx = null) {
       || /^\s*(?:يا\s+)?(?:بوت|bot|سايبورغ|سايبروج|cyborg)\s+\S/i.test(said)
       || /^\s*(?:يا\s+)?(?:بوت|bot|سايبورغ|سايبروج|cyborg)\s*[!؟?.…]*\s*$/i.test(said);
     const { isKnownCommand } = await import('./features.js');
-    const { looksLikeGuess } = await import('./game-gate.js');
+    const { looksLikeGuess, groupMessageMatters } = await import('./group-gate.js');
     const asks = /^\s*(?:\/)?\s*(?:اسال|اسأل|اشرح|اشرحلي|فسر|يعني ايه|ايه معنى)/i.test(said);
     // TODO(2026-12-29): نستخدم game-flag هنا بعد ما نربط markGameOpen بكل بدايات الألعاب.
-    const maybeGuess = looksLikeGuess(said)
-      && (await import('./game-flag.js').then((m) => m.gameOpen(env, chatId)).catch(() => true));
-    if (!addressed && !asks && !isKnownCommand(said) && !maybeGuess) {
+    // 2027-01-02 · كان الشرط بيقبل «إجابة» قصيرة (٣ كلمات أو أقل) بس، فأي إجابة
+    // أطول في لعبة مفتوحة كانت بتضيع في السكات: مفيش هاندلر بيشوفها. دلوقتي وجود
+    // لعبة مفتوحة كفاية — و`anyChatState` مجانية لأن صفّها في دفعة الرسالة أصلًا.
+    const anyGame = (await import('./game-flag.js').then((m) => m.anyChatState(env, chatId)).catch(() => 0)) > 0;
+    const matters = groupMessageMatters({
+      said, addressed, asks, isKnownCommand: isKnownCommand(said), gameOpen: anyGame, guess: looksLikeGuess(said),
+    });
+    if (!matters) {
       awardMessageXp(env, chatId, user, settings).catch(() => {});
       return { ok: true };
     }
