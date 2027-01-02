@@ -104,7 +104,9 @@ test('القفل بيمسح رسايل الأعضاء ووضع الإخفاء، 
     await hu(box.env, { update_id: Date.now() + uid, message: { message_id: Math.floor(Date.now() / 1000), date: 1, chat: { id: chat, type: 'supergroup', title: 'ج' }, from: { id: uid, first_name: 'u' + uid }, text } });
     return box.calls.slice(before).filter((c) => c.method === 'deleteMessage').length;
   };
-  assert.equal(await send(555, 'عضو عادي'), 1, 'رسالة العضو ماتمسحتش');
+  // 2027-01-02 · القفل بيمنع الكلام مش الأوامر: «عضو عادي» فيها كلمة أمر مسجّلة
+  // («عضو») فبتعدي. الكلام العادي هو اللي بيتمسح.
+  assert.equal(await send(555, 'ازيك يا شباب عاملين ايه النهاردة'), 1, 'رسالة العضو ماتمسحتش');
   assert.equal(await send(ADMIN, 'كلام مشرف'), 0, 'رسالة المشرف اتمسحت');
   assert.equal(await send(ANON, 'كلام بوضع الاخفاء'), 1, 'رسالة وضع الإخفاء ماتمسحتش');
   assert.equal(await send(OWNER, 'كلام محمد'), 0, 'رسالة صاحب البوت اتمسحت');

@@ -541,13 +541,19 @@ async function handleUpdateInner(env, update, ctx = null) {
       JSON.stringify({ at: new Date().toISOString(), chat: chatId, user: user?.id || null, role: lockRole, action: isAdminRole(lockRole) ? 'kept' : 'deleted' }),
       new Date().toISOString(),
     ]).catch(() => null);
-    if (isAdminRole(lockRole)) return { ok: true };
-    await deleteMessage(env, chatId, message.message_id);
+    // 2027-01-02 · القفل بيمنع الكلام، مش الأوامر. قبل كده أي حد غير صاحب البوت
+    // كان بيتوقف هنا: المشرف رسالته بتفضل بس أمره مبيتنفّذش، والعضو رسالته بتتمسح
+    // وأمره بيضيع — فالأوامر كانت شغالة مع صاحب البوت بس.
+    const { isCommandMessage } = await import('./commands-registry.js');
+    const keepGoing = isAdminRole(lockRole) || isCommandMessage(messageText(message));
+    if (!keepGoing) await deleteMessage(env, chatId, message.message_id);
     // عدّاد بسيط: كام رسالة اتمسحت في وضع القفل.
-    run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = CAST(state.value AS INTEGER) + 1, updated_at = excluded.updated_at', [
-      `lockdel:${chatId}`, '1', new Date().toISOString(),
-    ]).catch(() => {});
-    return { ok: true };
+    if (!keepGoing) {
+      run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = CAST(state.value AS INTEGER) + 1, updated_at = excluded.updated_at', [
+        `lockdel:${chatId}`, '1', new Date().toISOString(),
+      ]).catch(() => {});
+      return { ok: true };
+    }
   }
 
   // مانع الإباحي: صور بس، وبيشتغل لو مفعّل وعنده Workers AI.

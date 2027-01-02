@@ -103,3 +103,18 @@ export function commandAllowed(tokens, aimed) {
   // مفيش أمر في البداية: لو فيه أمر جوه الجملة ⇒ سكوت.
   return !commandInMiddle(tokens);
 }
+
+/**
+ * 2027-01-02 · الرسالة دي أمر؟ (بأي صيغة: أمر مسجّل · فعل إشرافي عامي · /أمر)
+ * مستخدمة في الجروب المقفول: القفل بيمنع الكلام، مش الأوامر.
+ */
+export function isCommandMessage(text) {
+  const said = String(text || '').trim();
+  if (!said) return false;
+  if (/^\//.test(said)) return true;
+  const tokens = said.replace(/^[/@]+/, '').replace(/@[A-Za-z0-9_]*bot\b/gi, ' ').split(/\s+/).filter(Boolean).slice(0, 3);
+  if (commandAtStart(tokens)) return true;
+  return Boolean(ADMIN_VERB_RE.test(said));
+}
+
+const ADMIN_VERB_RE = /^\s*(?:يا\s+\S+\s+)?(?:اطرد|طرد|اشيل|شيل|امسح|مسح|اكتم|كتم|احظر|حظر|انذر|انذار|ثبت|تثبيت|ارفع|رفع|نزل|تنزيل|تاك|منشن|الغاء|فك)(?=\s|$|ه|ها|هم|و|وا|وه)/;
