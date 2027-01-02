@@ -17,8 +17,11 @@ async function scene() {
 }
 const lastText = (calls) => String(calls.filter((c) => c.method === 'sendMessage').at(-1)?.body?.text || '');
 
-test('بنك الفزازير ٩', () => {
-  assert.equal(RIDDLES.length, 9);
+test('بنك الفزازير اتوسّع (ضمّ بنك الهزار) وأوله ٩ زي ما هو', () => {
+  // ٢ يناير: كان ٩ بس — اللعبة كانت بتكرر نفس الفزازير. بقى ٦٤.
+  assert.ok(RIDDLES.length >= 50, `البنك ${RIDDLES.length} بس`);
+  assert.equal(RIDDLES[0][1], 'الشمعة');
+  assert.equal(RIDDLES[8][1], 'حرف الصاد');
 });
 
 test('الأربعة أشكال بتفتح فزورة', async () => {

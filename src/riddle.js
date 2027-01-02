@@ -6,7 +6,12 @@ import { first, prefetchedRow, run, addPoints } from './store.js';
 import { displayName, escapeHtml, messageText } from './text.js';
 import { normAnswer } from './deen.js';
 
-export const RIDDLES = [
+// 2027-01-02 · كان البنك ٩ فزازير بس، وفيه بنك ٥٥ فزورة جاهز في humor-bank
+// (بيستخدمه الهزار والسؤال التلقائي). بنضمّه هنا بدل ما نألّف: اللعبة بقت ٦٠+.
+// الانضمام في الآخر مش في الأول عشان `VIDEO` (1 · 3 · 5) تفضل على نفس الفزازير.
+import { RIDDLES as HUMOR_RIDDLES } from './humor-bank.js';
+
+const OWN_RIDDLES = [
   ['ايه الحاجه اللي كل ما تطول تقصر؟', 'الشمعة'],
   ['ايه الطير اللي بيرضّع صغاره؟', 'الخفاش'],
   ['ايه الحاجه اللي ليها ورق ومالهاش جدور؟', 'الكتاب'],
@@ -16,6 +21,11 @@ export const RIDDLES = [
   ['اخين جيران عمرهم ما شافوا بعض؟', 'العينين'],
   ['ايه اللي في جسمك ومتقدرش تشوفه من غير مرايه؟', 'الوجه'],
   ['ايه الحاجه اللي في وسط مصر؟', 'حرف الصاد'],
+];
+
+export const RIDDLES = [
+  ...OWN_RIDDLES,
+  ...HUMOR_RIDDLES.filter(([q]) => !OWN_RIDDLES.some(([own]) => normAnswer(own) === normAnswer(q))),
 ];
 
 // فزازير ليها شرح فيديو عند دارك — بنعرض الزرار ونقول إن الشرح مش متاح عندنا.
