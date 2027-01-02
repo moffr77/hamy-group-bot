@@ -112,7 +112,10 @@ export function isCommandMessage(text) {
   const said = String(text || '').trim();
   if (!said) return false;
   if (/^\//.test(said)) return true;
-  const tokens = said.replace(/^[/@]+/, '').replace(/@[A-Za-z0-9_]*bot\b/gi, ' ').split(/\s+/).filter(Boolean).slice(0, 3);
+  const norm = said.replace(/^[/@]+/, '').replace(/@[A-Za-z0-9_]*bot\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  // «الغاء» لوحدها = إلغاء اللعبة المفتوحة، مش أمر إداري.
+  if (/^(?:الغاء|الغي|الغى)$/.test(norm)) return false;
+  const tokens = norm.split(/\s+/).filter(Boolean).slice(0, 3);
   if (commandAtStart(tokens)) return true;
   return Boolean(ADMIN_VERB_RE.test(said));
 }

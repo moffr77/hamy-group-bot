@@ -41,7 +41,7 @@ import { cardsTick, checkCardAnswer, starsCallback, startDrop, wikiPhoto } from 
 import { bankCallback } from './economy.js';
 import { zakhrafaCallback } from './zakhrafa.js';
 import { answerQuizText, handleArenaCallback, handleArenaMessage } from './arena.js';
-import { commandAtStart } from './commands-registry.js';
+import { commandAtStart, isCommandMessage } from './commands-registry.js';
 import { fastGameCallback, handleFastGames, ringCallback } from './fastgames.js';
 import { anyChatState } from './game-flag.js';
 import { forgetState, prefetchMessage, stateValue } from './store.js';
@@ -177,9 +177,8 @@ const BARE_USAGE = {
 function isCommandText(message) {
   const said = String(message.text || message.caption || '').trim();
   if (!said) return false;
-  if (/^\//.test(said)) return true;
-  const tokens = said.replace(/^[/@]+/, '').replace(/@[A-Za-z0-9_]*bot\b/gi, ' ').split(/\s+/).filter(Boolean).slice(0, 3);
-  return Boolean(commandAtStart(tokens));
+  // isCommandMessage بتشمل أفعال الإدارة العامية («امسح» · «طرده») مش الأوامر المسجّلة بس.
+  return isCommandMessage(said);
 }
 
 export async function handleUpdate(env, update, ctx = null) {
@@ -686,8 +685,11 @@ async function handleUpdateInner(env, update, ctx = null) {
   // كانت بتتحسب إجابة على لعبة مفتوحة.
   const { groupQuestion } = await import('./ai.js');
   const called = Boolean(groupQuestion(env, message));
+  // 2027-01-02 · وأوامر الإدارة العامية كمان («امسح» · «طرده») — كانت بتتاكل كإجابة
+  // على فزورة مفتوحة لأنها مش في السجل بالحرف.
   const readOnly = READ_ONLY_WHILE_GAME.includes(normalise(messageText(message)).trim())
-    || Boolean(cmdHit);
+    || Boolean(cmdHit)
+    || isCommandMessage(messageText(message));
   // لعبة «دين»: الإجابة بتتكتب نص عادي — لازم نتشيك قبل الألعاب والـAI.
   // 2026-12-29 · استعلام واحد بدل أربعة (اتنفذ فوق بالتوازي مع الباقي).
   if (anyState) {
