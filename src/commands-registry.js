@@ -92,7 +92,7 @@ export function commandInMiddle(tokens) {
  */
 export function commandAllowed(tokens, aimed) {
   if (aimed) return true;
-  const start = commandAtStart(tokens);
+  const start = commandAtStart(tokens) || fuzzyCommandAtStart(tokens);
   if (start) {
     if (start.trailing) return true;
     // أمر مبياخدش كلام بعده: لازم تكون الرسالة هي الأمر نفسه (بعد شيل علامات الترقيم).
@@ -116,8 +116,46 @@ export function isCommandMessage(text) {
   // «الغاء» لوحدها = إلغاء اللعبة المفتوحة، مش أمر إداري.
   if (/^(?:الغاء|الغي|الغى)$/.test(norm)) return false;
   const tokens = norm.split(/\s+/).filter(Boolean).slice(0, 3);
-  if (commandAtStart(tokens)) return true;
+  if (commandAtStart(tokens) || fuzzyCommandAtStart(tokens)) return true;
   return Boolean(ADMIN_VERB_RE.test(said));
 }
 
 const ADMIN_VERB_RE = /^\s*(?:يا\s+\S+\s+)?(?:اطرد|طرد|اشيل|شيل|امسح|مسح|اكتم|كتم|احظر|حظر|انذر|انذار|ثبت|تثبيت|ارفع|رفع|نزل|تنزيل|تاك|منشن|الغاء|فك)(?=\s|$|ه|ها|هم|و|وا|وه)/;
+
+/**
+ * 2027-01-02 · الأمر مكتوب بغلطة حرف واحد («فزورا» · «نقاطى» بعد التطبيع · «كوية»)
+ * بيتعرف على أقرب أمر مسجّل — بنفس قاعدة أفعال الإدارة. الشرط: نفس أول حرف،
+ * طول ٥ حروف على الأقل، ومسافة حرف واحد بس — عشان الكلام العادي مايتحولش لأمر
+ * («كويس» مش هتتحول لـ«كويز»).
+ */
+export function fuzzyCommandAtStart(tokens) {
+  if (!tokens?.length) return null;
+  const first = String(tokens[0] || '');
+  if (first.length < 5) return null;
+  let best = null;
+  for (const [text, entry] of REGISTRY) {
+    const word = text.split(' ')[0];
+    if (word.length < 5) continue;
+    if (word[0] !== first[0]) continue;
+    if (Math.abs(word.length - first.length) > 1) continue;
+    const d = distance(first, word);
+    if (d <= 1 && (!best || d < best.d)) best = { d, entry };
+  }
+  return best ? best.entry : null;
+}
+
+function distance(a, b) {
+  if (a === b) return 0;
+  const m = a.length;
+  const n = b.length;
+  if (!m || !n) return Math.max(m, n);
+  let prev = Array.from({ length: n + 1 }, (_, i) => i);
+  for (let i = 1; i <= m; i += 1) {
+    const cur = [i];
+    for (let j = 1; j <= n; j += 1) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[n];
+}

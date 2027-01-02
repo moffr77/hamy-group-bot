@@ -971,8 +971,13 @@ export async function handleCommand(env, message, ctx) {
   // 2026-12-27 · أسماء سلاش إنجليزية للأوامر الإدارية — نفس المنطق العربي بالظبط.
   const SLASH_LATIN = { kick: 'طرد', ban: 'حظر', mute: 'كتم', warn: 'انذار', delete: 'مسح' };
   const firstWord = String(rawBase.split(/\s+/)[0] || '').toLowerCase();
-  const raw = (SLASH_LATIN[firstWord] ? rawBase.replace(/^\S+/, SLASH_LATIN[firstWord]) : rawBase)
+  const rawBase2 = (SLASH_LATIN[firstWord] ? rawBase.replace(/^\S+/, SLASH_LATIN[firstWord]) : rawBase)
     .replace(/^[«»"'\[\]()]+/, '').replace(/[!؟?.,،؛;:…]+$/, '').trim(); // الناس بتكتب /اكس او كمان
+  // 2027-01-02 · غلطة حرف واحد في الأمر («فزورا» · «كويس» لـ«كويز») بتتصحح لأقرب أمر مسجّل.
+  const { commandAtStart: cmdAtStart, fuzzyCommandAtStart } = await import('./commands-registry.js');
+  const firstTokens = rawBase2.split(/\s+/).filter(Boolean).slice(0, 3);
+  const fuzzyHit = cmdAtStart(firstTokens) ? null : fuzzyCommandAtStart(firstTokens);
+  const raw = fuzzyHit ? rawBase2.replace(/^\S+/, fuzzyHit.text.split(' ')[0]) : rawBase2;
   const chatId = message.chat.id;
   const user = message.from || {};
 
