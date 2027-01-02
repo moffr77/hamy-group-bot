@@ -885,9 +885,11 @@ export default {
         const failedRow = await first(env, 'SELECT COUNT(*) AS n FROM posts WHERE error IS NOT NULL AND sent_at IS NULL');
         // 2026-12-31 · إمتى البوست الجاي؟ رقم واحد بيقول إن القناة لسه شغالة.
         const nextRow = await first(env, 'SELECT MIN(due_at) AS next FROM posts WHERE sent_at IS NULL AND error IS NULL AND due_at > ?', [new Date().toISOString()]);
-        posts = { due: Number(q?.n || 0), oldest: q?.oldest || null, paused: pausedRow ? String(pausedRow.value) === '1' : null, failed: Number(failedRow?.n || 0), next: nextRow?.next || null };
+        // 2027-01-02 · رقم «بوستات فاشلة: ١» من غير سبب مش بيفيد حد. آخر واحد بسببه.
+        const failRow = await first(env, 'SELECT id, due_at, error FROM posts WHERE error IS NOT NULL AND sent_at IS NULL ORDER BY id DESC LIMIT 1');
+        posts = { due: Number(q?.n || 0), oldest: q?.oldest || null, paused: pausedRow ? String(pausedRow.value) === '1' : null, failed: Number(failedRow?.n || 0), next: nextRow?.next || null, last_failed: failRow ? { id: failRow.id, due_at: failRow.due_at, error: failRow.error } : null };
       } catch {
-        posts = { due: 0, oldest: null, paused: null, failed: 0 };
+        posts = { due: 0, oldest: null, paused: null, failed: 0, last_failed: null };
       }
       // 2026-12-31 · عدّادات مسار الرد في الخاص: موديل / هوية / بديل — تبان من غير استعلام.
       let aiPaths = { model: 0, identity: 0, fallback: 0 };
@@ -923,8 +925,7 @@ export default {
         if (res && res.ok === false) warn.push(`cron_task:${name}`);
       }
       if (posts.due > 0) warn.push(`posts_due:${posts.due}`);
-      if (posts.failed > 0) warn.push(`posts_failed:${posts.failed}`);
-      return Response.json({
+      if (posts.failed > 0) warn.push(`posts_failed:${posts.failed}`);      return Response.json({
         ok: Boolean(me.ok) && db.read_errors === 0,
         bot: me.result?.username || null,
         storage: Boolean(env.DB),

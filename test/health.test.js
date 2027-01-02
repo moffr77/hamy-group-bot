@@ -296,3 +296,21 @@ test('قراءات عادية: مفيش تحذير قراءات', async () => {
   assert.equal(body.db.rows_pct, 24);
   assert.ok(!body.warn.some((w) => String(w).startsWith('rows_pct')));
 });
+
+// ٢ يناير: «بوستات فاشلة: ١» لوحده مش كفاية — لازم السبب.
+test('/health بيقول آخر بوست فشل وسببه', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const { env } = makeEnv();
+  await run(env, "INSERT INTO posts (chat_id, body, key, due_at, created_at, error) VALUES ('-1005890976345','','lf-1',?,?,'late: 271 min (حد 60)')", [new Date(Date.now() - 86400000).toISOString(), new Date().toISOString()]);
+  const body = await (await worker.fetch(new Request('https://bot.test/health'), env, {})).json();
+  assert.equal(body.posts.failed, 1);
+  assert.equal(body.posts.last_failed.error, 'late: 271 min (حد 60)');
+  assert.ok(body.posts.last_failed.id);
+});
+
+test('/health من غير فشل: last_failed فاضي', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const { env } = makeEnv();
+  const body = await (await worker.fetch(new Request('https://bot.test/health'), env, {})).json();
+  assert.equal(body.posts.last_failed, null);
+});
