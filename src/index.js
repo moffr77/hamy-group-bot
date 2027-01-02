@@ -882,14 +882,18 @@ export default {
         const q = await first(env, 'SELECT COUNT(*) AS n, MIN(due_at) AS oldest FROM posts WHERE sent_at IS NULL AND error IS NULL AND due_at <= ?', [new Date().toISOString()]);
         const pausedRow = await first(env, "SELECT value FROM config WHERE key = 'autopost:paused'");
         // بوست فشل ٣ مرات واتقفل: القناة ناقصة بوست ومحدش عارف — الرقم ده بيظهر في /health.
-        const failedRow = await first(env, 'SELECT COUNT(*) AS n FROM posts WHERE error IS NOT NULL AND sent_at IS NULL');
+        // 2027-01-02 · بس اللي فات وقته بالعمد (late) مش «فشل»: لو خلطناه بفشل حقيقي،
+        // التحذير بيفضل شغال على طول والناس تتعود تتجاهله.
+        const failedRow = await first(env, "SELECT COUNT(*) AS n FROM posts WHERE error IS NOT NULL AND sent_at IS NULL AND error NOT LIKE 'late:%'");
+        const skippedRow = await first(env, "SELECT COUNT(*) AS n FROM posts WHERE error IS NOT NULL AND sent_at IS NULL AND error LIKE 'late:%'");
         // 2026-12-31 · إمتى البوست الجاي؟ رقم واحد بيقول إن القناة لسه شغالة.
         const nextRow = await first(env, 'SELECT MIN(due_at) AS next FROM posts WHERE sent_at IS NULL AND error IS NULL AND due_at > ?', [new Date().toISOString()]);
         // 2027-01-02 · رقم «بوستات فاشلة: ١» من غير سبب مش بيفيد حد. آخر واحد بسببه.
-        const failRow = await first(env, 'SELECT id, due_at, error FROM posts WHERE error IS NOT NULL AND sent_at IS NULL ORDER BY id DESC LIMIT 1');
-        posts = { due: Number(q?.n || 0), oldest: q?.oldest || null, paused: pausedRow ? String(pausedRow.value) === '1' : null, failed: Number(failedRow?.n || 0), next: nextRow?.next || null, last_failed: failRow ? { id: failRow.id, due_at: failRow.due_at, error: failRow.error } : null };
+        const failRow = await first(env, "SELECT id, due_at, error FROM posts WHERE error IS NOT NULL AND sent_at IS NULL AND error NOT LIKE 'late:%' ORDER BY id DESC LIMIT 1");
+        const skipRow = await first(env, "SELECT id, due_at, error FROM posts WHERE error IS NOT NULL AND sent_at IS NULL AND error LIKE 'late:%' ORDER BY id DESC LIMIT 1");
+        posts = { due: Number(q?.n || 0), oldest: q?.oldest || null, paused: pausedRow ? String(pausedRow.value) === '1' : null, failed: Number(failedRow?.n || 0), skipped: Number(skippedRow?.n || 0), next: nextRow?.next || null, last_failed: failRow ? { id: failRow.id, due_at: failRow.due_at, error: failRow.error } : null, last_skipped: skipRow ? { id: skipRow.id, due_at: skipRow.due_at, error: skipRow.error } : null };
       } catch {
-        posts = { due: 0, oldest: null, paused: null, failed: 0, last_failed: null };
+        posts = { due: 0, oldest: null, paused: null, failed: 0, skipped: 0, last_failed: null, last_skipped: null };
       }
       // 2026-12-31 · عدّادات مسار الرد في الخاص: موديل / هوية / بديل — تبان من غير استعلام.
       let aiPaths = { model: 0, identity: 0, fallback: 0 };

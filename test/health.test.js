@@ -303,9 +303,11 @@ test('/health بيقول آخر بوست فشل وسببه', async () => {
   const { env } = makeEnv();
   await run(env, "INSERT INTO posts (chat_id, body, key, due_at, created_at, error) VALUES ('-1005890976345','','lf-1',?,?,'late: 271 min (حد 60)')", [new Date(Date.now() - 86400000).toISOString(), new Date().toISOString()]);
   const body = await (await worker.fetch(new Request('https://bot.test/health'), env, {})).json();
-  assert.equal(body.posts.failed, 1);
-  assert.equal(body.posts.last_failed.error, 'late: 271 min (حد 60)');
-  assert.ok(body.posts.last_failed.id);
+  assert.equal(body.posts.skipped, 1, 'اللي فات وقته بيتحسب «متخطّى» مش «فاشل»');
+  assert.equal(body.posts.failed, 0);
+  assert.equal(body.posts.last_skipped.error, 'late: 271 min (حد 60)');
+  assert.ok(body.posts.last_skipped.id);
+  assert.ok(!body.warn.includes('posts_failed:1'), 'الفوات المتعمد مش تحذير');
 });
 
 test('/health من غير فشل: last_failed فاضي', async () => {
@@ -313,4 +315,15 @@ test('/health من غير فشل: last_failed فاضي', async () => {
   const { env } = makeEnv();
   const body = await (await worker.fetch(new Request('https://bot.test/health'), env, {})).json();
   assert.equal(body.posts.last_failed, null);
+});
+
+test('بوست فشل فشل حقيقي: بيتحسب failed وبيحذّر', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const { env } = makeEnv();
+  await run(env, "INSERT INTO posts (chat_id, body, key, due_at, created_at, error) VALUES ('-1005890976345','','rf-1',?,?,'video_download: 404')", [new Date(Date.now() - 3600000).toISOString(), new Date().toISOString()]);
+  const body = await (await worker.fetch(new Request('https://bot.test/health'), env, {})).json();
+  assert.equal(body.posts.failed, 1);
+  assert.equal(body.posts.skipped, 0);
+  assert.equal(body.posts.last_failed.error, 'video_download: 404');
+  assert.ok(body.warn.includes('posts_failed:1'));
 });
