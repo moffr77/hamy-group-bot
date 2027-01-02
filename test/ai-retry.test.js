@@ -22,3 +22,23 @@ test('فشل شبكة مرتين: مفيش محاولة تالتة', async () =>
   assert.equal(out.ok, false);
   assert.equal(n, 2, 'زاد عن محاولتين');
 });
+
+// ٢ يناير: لما المهلة تكسب السباق، لازم نعرف مين كان بيحاول — مش tried:null.
+test('trace بيتسجل: مين اتحاول وكام ثانية', async () => {
+  const { env } = makeEnv({ owner: 1 });
+  env.AI = { run: async () => { throw new Error('network'); } };
+  const trace = { tried: [] };
+  const out = await askAi(env, { text: 'سؤال للتتبع', until: Date.now() + 8000, maxProviders: 1, trace });
+  assert.equal(out.ok, false);
+  assert.ok(trace.tried.length >= 1, 'المحاولة اتسجلت في trace');
+  assert.equal(trace.tried[0].name, 'workers');
+  assert.equal(trace.tried[0].ok, false);
+  assert.ok(typeof trace.tried[0].ms === 'number');
+});
+
+test('من غير trace: مفيش كسر', async () => {
+  const { env } = makeEnv({ owner: 1 });
+  env.AI = { run: async () => ({ response: 'تمام' }) };
+  const out = await askAi(env, { text: 'سؤال عادي', until: Date.now() + 8000, maxProviders: 1 });
+  assert.equal(out.ok, true);
+});

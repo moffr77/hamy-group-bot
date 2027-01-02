@@ -1192,7 +1192,7 @@ function cacheKey(text) {
 }
 
 /** ردود متكررة (تحية/نكتة/مين انت) من الكاش عشان الكوتة متتصرفش. */
-export async function askAi(env, { text, context = '', maxChars = null, meta = '', cache = false, until = 0, maxProviders = 0 } = {}) {
+export async function askAi(env, { text, context = '', maxChars = null, meta = '', cache = false, until = 0, maxProviders = 0, trace = null } = {}) {
   // 2026-12-31 · ميزانية وقت واحدة: السلسلة بتوقف نفسها قبل مهلة المستدعي،
   // فمفيش محاولة بتتقطع في نصها ومفيش مهلة بتسبق السلسلة.
   let chain = providerChain(env);
@@ -1218,6 +1218,9 @@ export async function askAi(env, { text, context = '', maxChars = null, meta = '
 
   for (const name of chain) {
     if (until && Date.now() > until) { errors.push('budget'); break; }
+    // 2027-01-02 · أثر المحاولات: لما المهلة تكسب السباق، نتيجة askAi بتضيع وكنّا
+    // بنسجل tried:null. دلوقتي كل محاولة بتتسجل في trace المستدعي.
+    const t0 = Date.now();
     let res = await CALLERS[name](env, messages, until ? { until } : {});
     // 2026-12-31 · قرار main: محاولة تانية واحدة بس، وبعد ٤٠٠ms، ولو الخطأ شبكة
     // (`_failed` مش 429). التقطّع العابر (زي ١١:١٠م في الجروب الحقيقي) بيروح في ثانية.
@@ -1232,6 +1235,9 @@ export async function askAi(env, { text, context = '', maxChars = null, meta = '
       else res = { ...second, retried: true };
     }
     stat(name, Boolean(res.ok), res.error);
+    if (trace && Array.isArray(trace.tried)) {
+      trace.tried.push({ name, ok: Boolean(res.ok), error: res.ok ? null : String(res.error || 'unknown').slice(0, 80), ms: Date.now() - t0 });
+    }
     if (res.ok) {
       const clean = cleanAiText(res.text, maxChars || (isPractical(text) ? 1200 : MAX_CHARS));
       if (!clean) {
@@ -2574,9 +2580,10 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
         [`aistream:first:${chatId}`, JSON.stringify({ at: new Date().toISOString(), ms: firstDeltaAt - streamStart, done: Boolean(streamed) }), new Date().toISOString()]).catch(() => null);
     }
   }
+  const aiTrace = { tried: [] };
   const work = streamed
     ? Promise.resolve({ ok: true, text: streamed, provider: 'gemini', model: GEMINI_MODELS[0] })
-    : Promise.race([askAi(env, { text: asked, context: fullContext, meta: REF_META, cache: generic, until: Date.now() + 10500, maxProviders: 2, maxChars: replyCap }), deadline]);
+    : Promise.race([askAi(env, { text: asked, context: fullContext, meta: REF_META, cache: generic, until: Date.now() + 10500, maxProviders: 2, maxChars: replyCap, trace: aiTrace }), deadline]);
   // 2026-12-31 · مفيش «سيبني أفكر» خلاص: مبنبعتش حاجة ونستنى الرد، ولو عدّى المهلة
   // بنقول الحقيقة في سطر واحد بدل ما نسيب العضو معلّق.
   const res = await work;
@@ -2594,7 +2601,7 @@ async function answerQuestion(env, message, question, { context = '' } = {}) {
     if (holderId) await deleteMessage(env, chatId, holderId).catch(() => null);
     // 2026-12-31 · أثر الخطأ الحقيقي: أي فشل بيتسجل بنصه عشان يبقى فيه سبب مش تخمين.
     await run(env, 'INSERT INTO state (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
-      [`aierr:last:${chatId}`, JSON.stringify({ at: new Date().toISOString(), error: String(res.error || ''), tried: res.tried || null, streamed: Boolean(streamed) }), new Date().toISOString()]).catch(() => null);
+      [`aierr:last:${chatId}`, JSON.stringify({ at: new Date().toISOString(), error: String(res.error || ''), tried: res.tried || (aiTrace.tried.length ? aiTrace.tried : null), streamed: Boolean(streamed) }), new Date().toISOString()]).catch(() => null);
     // 2026-12-31 · قرار main (محدّث): في الجروب مفيش سكوت كامل — سطر فشل قصير
     // بحد أقصى مرة كل ١٠ دقايق، عشان البوت ميبانش ميت.
     if (message.chat?.type !== 'private') {
