@@ -162,6 +162,10 @@ export async function handleUpdate(env, update, ctx = null) {
   // 2026-12-29 · عدّاد استعلامات D1 لكل رسالة (بيظهر في /health).
   const { dbCountReset, dbCountFinish } = await import('./store.js');
   dbCountReset();
+  // 2027-01-02 · كل استعلام في الطلب ده بيتحسب في عدّاد قراءات D1، حتى اللي
+  // بيتنادى على env.DB مباشرة (botlog، kings، purge).
+  const { meterDb } = await import('./store.js');
+  meterDb(env);
   // 2026-12-31 · المهام الخلفية (تلخيص الذاكرة) بتتم بعد الرد، مش في مساره.
   if (ctx && typeof ctx.waitUntil === 'function') env.__waitUntil = ctx.waitUntil.bind(ctx);
   try {
@@ -1742,6 +1746,9 @@ export default {
 
   async scheduled(event, env, ctx) {
     const when = new Date(event.scheduledTime || Date.now());
+    // نفس عدّاد القراءات في دورات الكرون.
+    const { meterDb } = await import('./store.js');
+    meterDb(env);
     // نبض الكرون في D1 — /health بيقراه ويعرف منه إن الدورات لسه بتيجي.
     ctx.waitUntil(
       run(env, "INSERT INTO config (key, value) VALUES ('cron:last', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [

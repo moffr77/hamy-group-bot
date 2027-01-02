@@ -213,12 +213,66 @@ export async function rowsToday(env) {
   return { stored, live: stored + rowsDelta, limit: ROWS_LIMIT };
 }
 
+// 2027-01-02 · العدّاد كان بيعدّ الاستعلامات اللي عدّت من first/all/run بس، وفيه
+// استعلامات بتتنادى على env.DB مباشرة (botlog في كل رسالة، kings، purge، diag).
+// قارنت مع أرقام Cloudflare: العدّاد قال ٢٧ ألف والساعة الحقيقية ٦٠ ألف — يعني
+// التحذير بدري كان هيفوت وقته. الحل: نغلّف env.DB نفسه مرة واحدة في أول الطلب،
+// فكل استعلام بيتحسب مهما كان مكانه، من غير ما نلمس ٩٠ مكان.
+const WRAPPED = Symbol('dbMetered');
+
+export function meterDb(env) {
+  if (!env || !env.DB || env.DB[WRAPPED]) return env;
+  const db = env.DB;
+  const wrapStmt = (stmt) =>
+    new Proxy(stmt, {
+      get(target, prop) {
+        const value = target[prop];
+        if (typeof value !== 'function') return value;
+        if (prop === 'bind') {
+          return (...args) => wrapStmt(value.apply(target, args));
+        }
+        if (prop === 'all' || prop === 'first' || prop === 'run' || prop === 'raw') {
+          return async (...args) => {
+            const res = await value.apply(target, args);
+            try {
+              meterRows(env, res);
+            } catch {
+              /* العدّاد ما يوقفش استعلام */
+            }
+            return res;
+          };
+        }
+        return value.bind(target);
+      },
+    });
+  const wrapped = new Proxy(db, {
+    get(target, prop) {
+      if (prop === WRAPPED) return true;
+      const value = target[prop];
+      if (prop === 'prepare') return (sql) => wrapStmt(target.prepare(sql));
+      if (prop === 'batch') {
+        return async (stmts) => {
+          const res = await value.apply(target, [stmts]);
+          try {
+            for (const r of res || []) meterRows(env, r);
+          } catch {
+            /* same */
+          }
+          return res;
+        };
+      }
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  env.DB = wrapped;
+  return env;
+}
+
 export async function first(env, sql, args = []) {
   const t = Date.now();
   try {
     // 2027-01-01 · .all() بدل .first() عشان meta.rows_read (العدّاد) — نفس الرحلة.
     const res = await env.DB.prepare(sql).bind(...args).all();
-    meterRows(env, res);
     dbHealth.ops += 1;
     dbTrace(env, Date.now() - t, sql);
     return res?.results?.[0] ?? null;
@@ -232,7 +286,6 @@ export async function all(env, sql, args = []) {
   const t = Date.now();
   try {
     const res = await env.DB.prepare(sql).bind(...args).all();
-    meterRows(env, res);
     dbHealth.ops += 1;
     dbTrace(env, Date.now() - t, sql);
     return res?.results || [];
@@ -266,7 +319,6 @@ export async function run(env, sql, args = []) {
   const t = Date.now();
   try {
     const res = await env.DB.prepare(sql).bind(...args).run();
-    meterRows(env, res);
     dbHealth.ops += 1;
     dbTrace(env, Date.now() - t, sql);
     // بنرجّع عدد الصفوف اللي اتغيّرت لما يكون معروف — عليه بيتحدد لو الكتابة المشروطة نجحت.
