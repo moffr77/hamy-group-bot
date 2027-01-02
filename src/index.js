@@ -157,6 +157,21 @@ async function botWasAdded(env, chatId, chatTitle, addedBy) {
   return res;
 }
 
+// أوامر مسجّلة محتاجة وسيط — الرد لما تيجي لوحدها (بدل السكوت).
+const BARE_USAGE = {
+  'ابحث': 'اكتب: <code>ابحث &lt;الكلمة&gt;</code> — مثال: ابحث الصبر',
+  'اسرق': 'اكتب: <code>اسرق &lt;مبلغ&gt;</code> — مثال: اسرق 100',
+  'شرطة': 'اكتب: <code>شرطة &lt;مبلغ&gt;</code> — لحماية فلوسك من السرقة.',
+  'شرطه': 'اكتب: <code>شرطه &lt;مبلغ&gt;</code> — لحماية فلوسك من السرقة.',
+  'اذاعه القران': 'اكتب: <code>اذاعه القران &lt;اسم السورة&gt;</code>',
+  'استفتاء': 'اكتب الاستفتاء كده: «تصويت السؤال؟ | خيار | خيار»',
+  'القايمه': 'اكتب «الالعاب» تشوف كل الألعاب، أو «قايمه الاوامر» تشوف الأوامر.',
+  'قايمه الاوامر': 'اكتب «الالعاب» تشوف الألعاب، أو «نقاطي» تشوف نقطك.',
+  'المشنقه': 'اكتب: <code>المشنقه &lt;كلمة&gt;</code> — أو ارد على رسالة عضو بالكلمة.',
+  'مشاهير': 'اكتب: <code>مشاهير &lt;اسم&gt;</code> — أو ارد على رسالة فيها الاسم.',
+  'المربعات': 'اكتب: <code>المربعات &lt;كلمة&gt;</code>',
+};
+
 export async function handleUpdate(env, update, ctx = null) {
   if (!update) return { ok: true };
   // 2026-12-29 · عدّاد استعلامات D1 لكل رسالة (بيظهر في /health).
@@ -226,6 +241,11 @@ async function handleUpdateInner(env, update, ctx = null) {
     const who = cm.new_chat_member?.user;
     const chatId = cm.chat?.id;
     const status = String(cm.new_chat_member?.status || '');
+    // 2027-01-02 · ترقية أو تنزيل مشرف تتنفّذ على طول: كاش الرتبة بيتشال لحظة
+    // ما تيليجرام يقول إن عضويته اتغيرت، مش بعد ٥ دقايق.
+    if (chatId && who?.id && env.SETTINGS?.delete) {
+      env.SETTINGS.delete(`role:${chatId}:${who.id}`).catch(() => null);
+    }
     // 2026-12-28 · لو صاحب البوت اتحظر: نفك الحظر فورًا ونبعتله لينك دعوة في الخاص.
     // (تليجرام مش بيسمح للبوت يضيف عضو بنفسه — أقصى حاجة فك الحظر + لينك.)
     if (chatId && who && isOwner(env, who.id) && status === 'kicked') {
@@ -717,6 +737,17 @@ async function handleUpdateInner(env, update, ctx = null) {
       }
     } catch {
       /* التسجيل مايوقفش الرسالة أبدًا */
+    }
+  }
+  // 2027-01-02 · أمر مسجّل من غير وسيط = سطر بيقول شكله الصح بدل السكوت التام.
+  // العضو اللي بيكتب أمر حقيقي ومالقاش رد بيحسب البوت ميّت.
+  if (!handled) {
+    const { commandAtStart } = await import('./commands-registry.js');
+    const said = String(message.text || message.caption || '');
+    const tokens = said.replace(/^[/@]+/, '').replace(/@[A-Za-z0-9_]*bot\b/gi, ' ').split(/\s+/).filter(Boolean).slice(0, 3);
+    const hit = commandAtStart(tokens);
+    if (hit && hit.kind !== 'silent' && BARE_USAGE[hit.text]) {
+      return sendMessage(env, chatId, BARE_USAGE[hit.text]);
     }
   }
   if (handled) return { ok: true };

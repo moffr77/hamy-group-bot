@@ -172,7 +172,12 @@ export async function roleOf(env, chatId, userId) {
       /* كاش بايظ = نسأل تليجرام */
     }
   }
-  const res = await getChatMember(env, chatId, userId);
+  // 2027-01-02 · فشل نداء واحد مايخليش المشرف يبان عضو: بنعيد المحاولة مرة، ولو
+  // فشلت برضه بنرجع 'unknown' — واللي بيستخدمها بيقول للمستخدم إنه مش عارف،
+  // مش يسكت. السكوت على فحص فاشل أسوأ نتيجة.
+  let res = await getChatMember(env, chatId, userId).catch(() => null);
+  if (!res || !res.ok) res = await getChatMember(env, chatId, userId).catch(() => null);
+  if (!res || !res.ok) return 'unknown';
   const status = res?.result?.status;
   const role = status === 'creator' ? 'creator' : status === 'administrator' ? 'admin' : status === 'member' ? 'member' : 'other';
   if (kv?.put) await kv.put(key, JSON.stringify({ role, at: Date.now() })).catch(() => {});
@@ -991,6 +996,11 @@ export async function handleCommand(env, message, ctx) {
   const settings = await getSettings(env, chatId);
   const role = await roleOf(env, chatId, user.id);
   const admin = isAdminRole(role) || isOwner(env, user.id);
+  // 2027-01-02 · لو تيليجرام رفض نداء الرتبة مرتين، منسكتش ومبنقولش «مش مشرف» —
+  // بنقول إننا مش عارفين نتأكد، واللي بيحاول أمر إداري يعيد المحاولة.
+  if (role === 'unknown' && !isOwner(env, user.id) && matchAdminCommand(normalise(messageText(message)))) {
+    return sendMessage(env, chatId, 'مش عارف أتأكد من رتبتك دلوقتي (تيليجرام ماردّش) — جرّب تبعت الأمر تاني بعد شوية.');
+  }
 
   // 2026-12-30 · طلب محمد: «رؤية الهمسة» (زرار الكيبورد، بالإيموجي أو من غيره) = نفس أمر
   // «الهمسات» بالظبط — نفس فحص canReadWhispers، في أي جروب.

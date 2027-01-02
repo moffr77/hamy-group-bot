@@ -1,7 +1,7 @@
 // ٢ يناير: تشخيص «البوت بيرد على محمد بس» — سجل أوامر في الجروبات من غير أي تغيير سلوك.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeEnv, uniqueChat } from './fake.js';
+import { makeEnv, uniqueChat, sent } from './fake.js';
 import { handleUpdate } from '../src/index.js';
 import { registerGroup } from '../src/store.js';
 import { logCmd, readCmdLog, looksLikeCommand } from '../src/cmdlog.js';
@@ -52,4 +52,18 @@ test('السجل بيقف عند ٦٠ سطر ويفضل شغال', async () => {
   const rows = await readCmdLog(env, chat, 100);
   assert.equal(rows.length, 60, 'العدد: ' + rows.length);
   assert.equal(rows.at(-1).u, 64, 'آخر سطر هو الأحدث');
+});
+
+// ٢ يناير: الأمر المسجّل من غير وسيط لازم يقول شكله الصح بدل السكوت.
+test('«ابحث» و«اسرق» لوحدهم بيردوا بسطر الاستخدام', async () => {
+  const { env, calls } = makeEnv();
+  const chat = uniqueChat();
+  await registerGroup(env, chat, 'جروب', 1);
+  for (const word of ['ابحث', 'اسرق', 'شرطة']) {
+    const before = calls.length;
+    await handleUpdate(env, upd(chat, 21, word));
+    const out = sent(calls.slice(before), 'sendMessage').filter((c) => Number(c.body.chat_id) === Number(chat)).map((c) => String(c.body.text || ''));
+    assert.ok(out.length >= 1, `«${word}» مردّش: ${JSON.stringify(out)}`);
+    assert.ok(out[0].trim().length > 3, `«${word}»: رد فاضي`);
+  }
 });
