@@ -848,7 +848,13 @@ export function cleanModelText(raw) {
  * وبنحدّث الرسالة في الجروب/الخاص كل ما ييجي نص جديد.
  * بيرجّع { ok, text } بالنص الكامل، أو { ok:false } لو الستريم مش متاح.
  */
-async function callGeminiStream(env, messages, { onDelta = null, until = 0 } = {}) {
+// 2027-01-02 · الستريم كان بياكل ٩ ثواني ومش بيرجّع ولا حرف، وبعدين السلسلة بتلاقي
+// ٢.٥ ثانية وتضرب مهلة — ده اللي حصل في الجروب الحقيقي ١٢:٢٠صZ (11.68s · streamed:false).
+// من هنا: لو أول حرف مجاش في ٣.٥ ثانية، المحاولة دي فاشلة ومبنستناش باقي المهلة.
+const FIRST_TOKEN_MS = 3500;
+
+export async function callGeminiStream(env, messages, { onDelta = null, until = 0 } = {}) {
+  const firstTokenMs = Number(env?.GEMINI_FIRST_TOKEN_MS) > 0 ? Number(env.GEMINI_FIRST_TOKEN_MS) : FIRST_TOKEN_MS;
   const keys = await liveKeys(env, geminiKeyList(env));
   if (!keys.length) return { ok: false, error: 'no_keys' };
   const system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
@@ -900,12 +906,35 @@ async function callGeminiStream(env, messages, { onDelta = null, until = 0 } = {
       }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
+      const attemptStart = Date.now();
       let buf = '';
       let text = '';
       let cut = false;
       for (;;) {
         if (until && Date.now() > until) { cut = true; break; }
-        const { value, done } = await reader.read();
+        // مفيش ولا حرف لحد دلوقتي: بنستنى القراية بس بحد أول حرف، لأن read() ممكن
+        // تفضل معلقة للأبد (الاتصال مفتوح ومفيش داتا) والمهلة كلها تروح عليها.
+        let chunk;
+        if (!text) {
+          const left = firstTokenMs - (Date.now() - attemptStart);
+          if (left <= 0) {
+            at.done();
+            detail = { model, key: kid, stall: true, waited_ms: Date.now() - attemptStart };
+            return { ok: false, error: 'stream_stall', detail };
+          }
+          let timer = null;
+          const guard = new Promise((resolve) => { timer = setTimeout(() => resolve({ __stall: true }), left); });
+          chunk = await Promise.race([reader.read(), guard]);
+          if (timer) clearTimeout(timer);
+          if (chunk && chunk.__stall) {
+            at.done();
+            detail = { model, key: kid, stall: true, waited_ms: Date.now() - attemptStart };
+            return { ok: false, error: 'stream_stall', detail };
+          }
+        } else {
+          chunk = await reader.read();
+        }
+        const { value, done } = chunk;
         if (done) break;
         buf += decoder.decode(value, { stream: true });
         let nl;
