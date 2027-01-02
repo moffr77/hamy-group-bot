@@ -203,12 +203,20 @@ test('اوصف وخمن: الكلمة البديلة بتتحسب إجابة ص�
 
 test('بنك «اوصف وخمن» كبير ومفيهوش تكرار وكل كلمة ليها 3 تلميحات', async () => {
   const { DESCRIBE_ITEMS } = await import('../src/describe-data.js');
-  assert.ok(DESCRIBE_ITEMS.length >= 40, 'البنك صغير: ' + DESCRIBE_ITEMS.length);
+  assert.ok(DESCRIBE_ITEMS.length >= 120, 'البنك صغير: ' + DESCRIBE_ITEMS.length);
+  // المقارنة على الشكل اللي اللعبة بتطابق بيه (همزات · تاء مربوطة · ي) عشان
+  // «قهوة» و«قهوه» ما يعدوش كلمتين مختلفتين.
+  const norm = (t) => String(t || '').trim().replace(/[أإآا]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
   const seen = new Set();
   for (const item of DESCRIBE_ITEMS) {
     assert.ok(item.a && item.h && item.h.length === 3, 'ناقص تلميحات: ' + JSON.stringify(item));
-    assert.ok(!seen.has(item.a), 'تكرار: ' + item.a);
-    seen.add(item.a);
+    const key = norm(item.a);
+    assert.ok(!seen.has(key), 'تكرار: ' + item.a);
+    seen.add(key);
+    // التلميح ما يقولش الإجابة نفسها — ده بيحرق اللعبة بدل ما يوصفها.
+    for (const hint of item.h) {
+      assert.ok(!norm(hint).includes(key), 'التلميح بيقول الإجابة: ' + item.a + ' :: ' + hint);
+    }
   }
 });
 
