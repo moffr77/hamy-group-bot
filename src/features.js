@@ -43,7 +43,7 @@ import {
   warningsFor,
 } from './store.js';
 import { mute, unmute } from './protect.js';
-import { matchAdminCommand, ambiguousAdminWord, isWakeOnly, strictAdminCommand, stripWake, adminVerbOf, USAGE } from './admin-words.js';
+import { matchAdminCommand, ambiguousAdminWord, isWakeOnly, strictAdminCommand, stripWake, adminVerbOf, closestCommandWord, USAGE } from './admin-words.js';
 import { handleAiDm } from './ai.js';
 import { startConfess } from './games.js';
 import { findMedia, duration } from './media.js';
@@ -1319,6 +1319,17 @@ export async function handleCommand(env, message, ctx) {
     // أسباب العقوبات: المالك بيفعّلها، وبعدها «كتم @user مسبب مشاكل» بيشتغل.
     allowReason: Boolean(settings.extras?.reasons?.enabled),
   });
+  // 2027-01-02 · محمد: «طرده» و«امسح» كانوا سكوت خالص. المسح من غير عدد ليه سطر
+  // توضيح، وأي شكل تاني قريب من أمر إداري بيتقال للمشرف أقرب أمر — الأعضاء
+  // مش بيشوفوا السطر ده، فالجروب بيفضل هادي.
+  if (!strict && admin) {
+    const bareCmd = normalise(stripWake(raw)).trim();
+    if (/^(?:امسح|مسح|احذف)(?:ه|ها|وه)?$/.test(bareCmd)) {
+      return sendMessage(env, chatId, 'المسح بالعدد أو بالرد: <code>امسح 20</code> · أو ارد على الرسالة واكتب <b>امسح</b>.');
+    }
+    const near = closestCommandWord(stripWake(raw));
+    if (near) return sendMessage(env, chatId, `مش فاهم الأمر ده — أقرب أمر: <b>${near.word}</b>.`);
+  }
   const lockWord = strict?.action === 'lock' || strict?.action === 'unlock' ? strict.action : null;
   if (lockWord && !raw.includes('الكل')) {
     if (!admin) return sendMessage(env, chatId, V.notAdmin());
