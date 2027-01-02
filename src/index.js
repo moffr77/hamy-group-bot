@@ -698,6 +698,21 @@ async function handleUpdateInner(env, update, ctx = null) {
     const p = after(ctx, bumpCommand(env, cmdKey, true));
     if (p) await p.catch(() => {});
   }
+  // 2027-01-02 · تشخيص شكوى «البوت بيرد على محمد بس»: كل رسالة في الجروب شكلها أمر
+  // بتتسجّل — مين بعتها، شكلها إيه، واتنفّذت ولا لأ. مفيش تغيير في السلوك، والقراءة
+  // من /diag?cmdlog=<chat>. آخر ٦٠ رسالة بس عشان التكلفة تفضل صفر تقريبًا.
+  if (message.chat?.type !== 'private') {
+    try {
+      const saidNow = String(message.text || message.caption || '');
+      const { looksLikeCommand, logCmd } = await import('./cmdlog.js');
+      if (looksLikeCommand(saidNow)) {
+        const p = logCmd(env, chatId, { u: user?.id || 0, t: saidNow.slice(0, 60), h: Boolean(handled) });
+        if (ctx?.waitUntil) ctx.waitUntil(p); else await p.catch(() => {});
+      }
+    } catch {
+      /* التسجيل مايوقفش الرسالة أبدًا */
+    }
+  }
   if (handled) return { ok: true };
 
   // ٢٠٢٦-١٢-٢٩ · الأوامر الأول وبعدها ردود اللعبة: قبل كده كانت ألعاب الأرينا بتاكل
@@ -1556,6 +1571,15 @@ export default {
         delete env.__diag;
         globalThis.fetch = realFetch;
         return new Response(JSON.stringify({ text, chat, mid, error: err, total_ms: Date.now() - t0, calls: out }), { headers: { 'content-type': 'application/json' } });
+      }
+
+      // 2027-01-02 · قراءة سجل الأوامر التشخيصي: ?cmdlog=<chat_id>&limit=40
+      if (url.searchParams.get('cmdlog')) {
+        const chat = String(url.searchParams.get('cmdlog'));
+        const limit = Math.min(60, Number(url.searchParams.get('limit') || 40) || 40);
+        const { readCmdLog } = await import('./cmdlog.js');
+        const rows = await readCmdLog(env, chat, limit);
+        return new Response(JSON.stringify({ chat, count: rows.length, rows }), { headers: { 'content-type': 'application/json' } });
       }
 
       // 2026-12-29 · قراءة مفاتيح state ببادئة (تشخيص): ?st=wtok:
