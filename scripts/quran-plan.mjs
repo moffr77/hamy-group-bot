@@ -26,8 +26,12 @@ if (!Array.isArray(posts)) {
   process.exit(2);
 }
 
-const { used, dupes, unknown } = auditPosts(posts);
-console.log(`البوستات: ${posts.length} · سور معروفة: ${used.length} · مش معروفة: ${unknown.length}`);
+// البوست اللي عليه error (فات وقته أو فشل) مش هينشر — مش بيتحسب «اتنشر».
+const live = posts.filter((p) => !p.error);
+const skipped = posts.length - live.length;
+
+const { used, dupes, unknown } = auditPosts(live);
+console.log(`البوستات: ${live.length}${skipped ? ` (+${skipped} ملغي)` : ''} · سور معروفة: ${used.length} · مش معروفة: ${unknown.length}`);
 console.log(`السور المستخدمة: ${[...new Set(used)].sort((a, b) => a - b).map((n) => `${n} ${surahName(n)}`).join(' · ')}`);
 if (dupes.length) {
   console.log(`⚠️ مكررة: ${[...new Set(dupes)].map((n) => `${n} ${surahName(n)}`).join(' · ')}`);

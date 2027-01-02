@@ -19,7 +19,9 @@ export function normArabic(s) {
     .replace(/\u0624/g, '\u0648')
     .replace(/\u0629/g, '\u0647')
     .replace(/\u06A9/g, '\u0643')
-    .replace(/\s+/g, '');
+    .replace(/\s+/g, '')
+    // كل اللي مش حرف عربي أو رقم بيتشال: أقواس التزويق، وسوم HTML، علامات.
+    .replace(/[^\u0621-\u064A0-9]/g, '');
 }
 
 const OPENINGS = openings.map((s) => ({ n: s.n, name: s.name, open: s.open }));
@@ -49,26 +51,51 @@ export function skeleton(s) {
   return normArabic(s).replace(/[\u0627\u064A\u0648]/g, '');
 }
 
-/** أي سورة في نص البوست؟ null لو مش معروف — «مش عارف» ≠ «جديدة». */
+/** أي سورة في نص البوست؟ null لو مش معروف — «مش عارف» ≠ «جديدة».
+ * نوعان من البوستات: نص السورة كامل (فيديو أو نص)، أو اسم السورة لوحده
+ * (بوستات الفيديو القديمة اسمها في الـbody وبس). */
 export function surahOf(body) {
   const t = normArabic(body);
   if (!t) return null;
+
+  // اسم السورة لوحده: البوست قصير، فالمقارنة بالاسم مش بالنص.
+  if (t.length <= 20) {
+    for (const s of OPENINGS) {
+      const name = normArabic(s.name);
+      if (!name) continue;
+      if (t === name || (name.length >= 4 && t.includes(name))) return s.n;
+    }
+  }
+
+  // نص السورة: نشيل البسملة الأول — فاتحة الكتاب نفسها هي البسملة، فلو سيبناها
+  // كل بوست بيبدأ بالبسملة كان بيتحسب «الفاتحة».
+  const BASMALA = 'بسماللهالرحمنالرحيم';
+  let body2 = t.startsWith(BASMALA) ? t.slice(BASMALA.length) : t;
+  if (body2.length < 6) {
+    // مفيش غير البسملة = الفاتحة.
+    return t.startsWith(BASMALA) ? 1 : null;
+  }
   for (const s of OPENINGS) {
-    if (s.open && t.includes(s.open)) return s.n;
+    if (s.n === 1 || !s.open) continue;
+    // الفواتح القصيرة («الم»، «حم»، «يس») بتظهر جوه كلام كتير — فاتحة السورة
+    // لازم تكون في الأول. الطويلة تنفع في أي مكان.
+    const hit = s.open.length >= 10 ? body2.includes(s.open) : body2.startsWith(s.open);
+    if (hit) return s.n;
   }
   // نفس الآية بخط تاني: مطابقة على هيكل الحروف من غير حروف العلة.
-  const k = skeleton(body);
+  const k = body2.replace(/[\u0627\u064A\u0648]/g, '');
   if (k.length >= 6) {
     for (const s of OPENINGS) {
+      if (s.n === 1) continue;
       const sk = skeleton(s.open);
       if (sk.length >= 6 && k.includes(sk)) return s.n;
     }
   }
-  // آخر حل: أطول جزء مشترك، بحد ١٢ حرف (عالی عشان ما نغلطش في سورة تانية).
+  // آخر حل: أطول جزء مشترك، بحد ١٢ حرف (عالي عشان ما نغلطش في سورة تانية).
   let best = { n: null, run: 0 };
   for (const s of OPENINGS) {
-    if (!s.open) continue;
-    const run = commonRun(s.open, t);
+    if (s.n === 1 || !s.open) continue;
+    const run = commonRun(s.open, body2);
     if (run > best.run) best = { n: s.n, run };
   }
   return best.run >= 12 ? best.n : null;
