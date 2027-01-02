@@ -41,6 +41,7 @@ import { cardsTick, checkCardAnswer, starsCallback, startDrop, wikiPhoto } from 
 import { bankCallback } from './economy.js';
 import { zakhrafaCallback } from './zakhrafa.js';
 import { answerQuizText, handleArenaCallback, handleArenaMessage } from './arena.js';
+import { commandAtStart } from './commands-registry.js';
 import { fastGameCallback, handleFastGames, ringCallback } from './fastgames.js';
 import { anyChatState } from './game-flag.js';
 import { forgetState, prefetchMessage, stateValue } from './store.js';
@@ -171,6 +172,15 @@ const BARE_USAGE = {
   'مشاهير': 'اكتب: <code>مشاهير &lt;اسم&gt;</code> — أو ارد على رسالة فيها الاسم.',
   'المربعات': 'اكتب: <code>المربعات &lt;كلمة&gt;</code>',
 };
+
+// الرسالة دي أمر مسجّل؟ (بتتقرا قبل مسار إجابة الكويز عشان الأوامر تسبق اللعبة)
+function isCommandText(message) {
+  const said = String(message.text || message.caption || '').trim();
+  if (!said) return false;
+  if (/^\//.test(said)) return true;
+  const tokens = said.replace(/^[/@]+/, '').replace(/@[A-Za-z0-9_]*bot\b/gi, ' ').split(/\s+/).filter(Boolean).slice(0, 3);
+  return Boolean(commandAtStart(tokens));
+}
 
 export async function handleUpdate(env, update, ctx = null) {
   if (!update) return { ok: true };
@@ -533,7 +543,8 @@ async function handleUpdateInner(env, update, ctx = null) {
   const [settings, muted, quizHit, anyState, whisperPend] = await Promise.all([
     getSettings(env, chatId),
     isMuted(env, chatId, user.id),
-    answerQuizText(env, message).catch(() => false),
+    // 2027-01-02 · أمر مسجّل (زي «امسح») مايتاكلش كإجابة كويز وهو شغال.
+    isCommandText(message) ? Promise.resolve(false) : answerQuizText(env, message).catch(() => false),
     anyChatState(env, chatId),
     // برومبت الهمسة المعلّق — كان استعلام لوحده بعد كل ده؛ بقى في نفس الدفعة.
     wpendKey ? first(env, 'SELECT value FROM state WHERE key = ?', [wpendKey]).catch(() => null) : Promise.resolve(null),
