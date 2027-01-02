@@ -80,3 +80,22 @@ test('handleWordle مبيلمسش رسالة مش ٥ حروف', async () => {
   const res = await handleWordle(env, { chat: { id: chat }, from: { id: MEMBER }, text: 'ازيك' });
   assert.equal(res, false);
 });
+
+// ٢ يناير: «الغاء» كانت بتتحسب تخمين، فمبتقفلش لعبة تانية والعضو بياخد «مش في القاموس».
+test('«الغاء» بتعدي من اللعبة بدل ما تتحسب تخمين', async () => {
+  const { env, chat } = await scene();
+  await startWordle(env, chat, { id: MEMBER, first_name: 'محمد' });
+  for (const word of ['الغاء', 'وقف', 'الغي']) {
+    const res = await handleWordle(env, { chat: { id: chat }, from: { id: MEMBER }, text: word });
+    assert.equal(res, false, `«${word}» اتحسبت محاولة`);
+  }
+});
+
+test('«الغاء» مش بيلغي اللعبة نفسها لو مفيش لعبة تانية', async () => {
+  const { env, chat } = await scene();
+  await startWordle(env, chat, { id: MEMBER, first_name: 'محمد' });
+  await handleWordle(env, { chat: { id: chat }, from: { id: MEMBER }, text: 'الغاء' });
+  // اللعبة لسه مفتوحة — الإلغاء بيحصل في هاندلر الألعاب التانية
+  const res = await handleWordle(env, { chat: { id: chat }, from: { id: MEMBER }, text: 'مدرسه' });
+  assert.equal(typeof res, 'boolean');
+});

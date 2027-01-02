@@ -182,6 +182,11 @@ export async function handleWordle(env, message) {
   if (!(await wordleOpenHere(env, chatId))) return false;
   await touchWordleOpen(env, chatId);
   const word = norm(text);
+  // 2027-01-02 · «الغاء» كانت بتتحسب تخمين في اللعبة، فالعضو اللي عايز يقفل لعبة
+  // تانية (دين/فزورة) كان بياخد «الكلمه دي مش في القاموس» واللعبة ما بتتقفلش.
+  // كلمة الإلغاء بتعدّي للي بعدنا ومبتتحسبش محاولة.
+  const CANCEL = ['الغاء', 'الغاء اللعبه', 'الغي', 'الغيه', 'وقف'];
+  if (CANCEL.includes(word)) return false;
   // 2026-12-29 · محمد: «هههههه 😂» مكانش لازم ياخد رد «مش في القاموس».
   // المحاولة بترد بس لو: رد على البوت · منشن · «يا بوت + كلام» · أو كلمة واحدة بطول اللعبة (٥ حروف أو «ال»+٥).
   const deliberate = isGameAttempt(message)
