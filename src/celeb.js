@@ -106,6 +106,35 @@ export function containsName(guess, answer, forms = []) {
   });
 }
 
+// 2027-01-02 · غلطة حرف واحد في اسم طويل مكانتش بتتقبل: العضو يكتب «توم كروزز»
+// وياخد «غلط» والاسم يتكشف. مسافة حرف واحد للأسماء الطويلة بس، عشان مانقبلش
+// اسم مكان اسم تاني.
+function oneEditApart(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i += 1; j += 1; continue; }
+    edits += 1;
+    if (edits > 1) return false;
+    if (a.length > b.length) i += 1;
+    else if (b.length > a.length) j += 1;
+    else { i += 1; j += 1; }
+  }
+  return true;
+}
+
+/** قريب كفاية: نفس الاسم بغلطة حرف واحدة (للأسماء الطويلة). */
+export function closeName(guess, answer, forms = []) {
+  const g = normName(guess);
+  if (g.length < 7) return false;
+  return [answer, ...forms].some((f) => {
+    const n = normName(f);
+    return n.length >= 7 && oneEditApart(g, n);
+  });
+}
+
 
 // 2026-12-30 · الصف بييجي في دفعة الرسالة — مفيش استعلام لوحده.
 const active = (env, chatId) => {
@@ -176,7 +205,7 @@ export async function handleCeleb(env, message, { now = Date.now() } = {}) {
   // 2027-01-02 · بس ده كان بيبلع إجابة صح مكتوبة معاها كلام («هو محمد علي كلاي بطل الملاكمة»):
   // الشرط كان ٣ كلمات أو أقل. دلوقتي: أي رسالة فيها الاسم الصح = إجابة، مهما كان طولها.
   const forms = (HINTS.find((h) => h[1] === row.name) || [])[2] || [];
-  const correct = nameMatches(text, row.name, forms) || containsName(text, row.name, forms);
+  const correct = nameMatches(text, row.name, forms) || containsName(text, row.name, forms) || closeName(text, row.name, forms);
   const deliberate = correct || isGameAttempt(message) || looksLikeGuess(text);
   if (!deliberate) return false;
   if (now - Date.parse(row.at) > WINDOW_MS) {

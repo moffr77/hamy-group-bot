@@ -113,3 +113,24 @@ test('مشاهير: كلام طويل غلط مبياخدش «غلط» ومبي�
   const all = calls.filter((c) => c.method === 'sendMessage').map((c) => String(c.body.text || '')).join(' | ');
   assert.ok(!/غلط/.test(all), 'مفيش كشف للاسم على كلام عادي');
 });
+
+// ٢ يناير: غلطة حرف واحد في اسم طويل كانت بتتحسب «غلط» والاسم يتكشف.
+test('مشاهير: غلطة حرف واحد في اسم طويل بتتقبل', async () => {
+  const { env, calls, chat } = await scene();
+  const res = await startCeleb(env, chat, { rng: () => 0 });
+  const typo = res.name.slice(0, -1) + res.name.slice(-1).repeat(2); // غلطة حرف واحد في الآخر
+  assert.notEqual(typo, res.name);
+  assert.equal(await handleCeleb(env, msg(chat, 31, typo)), true);
+  const all = calls.filter((c) => ['sendMessage', 'sendPhoto'].includes(c.method))
+    .map((c) => String(c.body.text || c.body.caption || '')).join(' | ');
+  assert.match(all, /اجابه صح/, 'الغلطة البسيطة اتحسبت غلط');
+});
+
+test('مشاهير: اسم مختلف تمامًا لسه غلط', async () => {
+  const { env, calls, chat } = await scene();
+  const res = await startCeleb(env, chat, { rng: () => 0 });
+  assert.notEqual(res.name, 'توم كروز');
+  assert.equal(await handleCeleb(env, msg(chat, 32, 'توم كروز')), true);
+  const all = calls.filter((c) => c.method === 'sendMessage').map((c) => String(c.body.text || '')).join(' | ');
+  assert.match(all, /غلط/);
+});
