@@ -96,6 +96,16 @@ export function nameMatches(guess, answer, forms = []) {
   return [answer, ...forms].some((f) => normName(f) === g);
 }
 
+/** الاسم جوه كلام أطول («هو محمد علي كلاي بطل الملاكمة») — بكلمة كاملة مش جزء منها. */
+export function containsName(guess, answer, forms = []) {
+  const g = ` ${normName(guess)} `;
+  if (g.trim().length < 4) return false;
+  return [answer, ...forms].some((f) => {
+    const n = normName(f);
+    return n.length >= 4 && g.includes(` ${n} `);
+  });
+}
+
 
 // 2026-12-30 · الصف بييجي في دفعة الرسالة — مفيش استعلام لوحده.
 const active = (env, chatId) => {
@@ -163,7 +173,11 @@ export async function handleCeleb(env, message, { now = Date.now() } = {}) {
     return true;
   }
   // 2026-12-29 · محمد: الكلام العادي («هههههه 😂») مكانش لازم ياخد «غلط» ويكشف الاسم.
-  const deliberate = isGameAttempt(message) || looksLikeGuess(text);
+  // 2027-01-02 · بس ده كان بيبلع إجابة صح مكتوبة معاها كلام («هو محمد علي كلاي بطل الملاكمة»):
+  // الشرط كان ٣ كلمات أو أقل. دلوقتي: أي رسالة فيها الاسم الصح = إجابة، مهما كان طولها.
+  const forms = (HINTS.find((h) => h[1] === row.name) || [])[2] || [];
+  const correct = nameMatches(text, row.name, forms) || containsName(text, row.name, forms);
+  const deliberate = correct || isGameAttempt(message) || looksLikeGuess(text);
   if (!deliberate) return false;
   if (now - Date.parse(row.at) > WINDOW_MS) {
     await clear(env, chatId);
@@ -171,7 +185,7 @@ export async function handleCeleb(env, message, { now = Date.now() } = {}) {
     return true;
   }
   // ٢٠٢٦-١٢-٢٩ · طلب محمد: الاسم الغلط ياخد رد «غلط» + الاسم الصح (دارك كان بيسكت).
-  if (!nameMatches(text, row.name, (HINTS.find((h) => h[1] === row.name) || [])[2] || [])) {
+  if (!correct) {
     await clear(env, chatId);
     await sendMessage(env, chatId, `غلط — الاجابه الصح: <b>${escapeHtml(row.name)}</b>\nعشان تلعب تاني ابعت » مشاهير`);
     return true;

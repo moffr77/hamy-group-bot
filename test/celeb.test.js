@@ -91,3 +91,25 @@ test('قايمة المشاهير: كبيرة ومفيهاش تكرار ولا �
   assert.ok(nameMatches('ابو تريكه', 'محمد أبو تريكة', ['ابو تريكه', 'أبو تريكة']), '«ابو تريكه» مش مقبولة');
   assert.ok(nameMatches('صلاح الدين', 'صلاح الدين الأيوبي', ['صلاح الدين']), '«صلاح الدين» مش مقبولة');
 });
+
+// ٢ يناير: الإجابة الصح مكتوبة معاها كلام زيادة كانت بتضيع (شرط ٣ كلمات).
+test('مشاهير: الاسم الصح وسط كلام طويل = إجابة صح', async () => {
+  const { env, calls, chat } = await scene();
+  const res = await startCeleb(env, chat, { rng: () => 0 });
+  const said = `بصراحة هو ${res.name} بطل الملاكمة زمانه وأنا متأكد`;
+  assert.equal(said.split(/\s+/).length > 3, true, 'الرسالة أطول من ٣ كلمات');
+  const handled = await handleCeleb(env, msg(chat, 21, said));
+  assert.equal(handled, true, 'الرسالة اتبلعت');
+  const all = calls.filter((c) => ['sendMessage', 'sendPhoto'].includes(c.method))
+    .map((c) => String(c.body.text || c.body.caption || '')).join(' | ');
+  assert.match(all, /اجابه صح/, 'الاسم الصح وسط الكلام مكانش مقبول');
+});
+
+test('مشاهير: كلام طويل غلط مبياخدش «غلط» ومبيكشفش الاسم', async () => {
+  const { env, calls, chat } = await scene();
+  await startCeleb(env, chat, { rng: () => 0 });
+  const handled = await handleCeleb(env, msg(chat, 22, 'انا بصراحة مش عارف المشهور ده مين خالص'));
+  assert.equal(handled, false, 'الكلام العادي بيتجاهل');
+  const all = calls.filter((c) => c.method === 'sendMessage').map((c) => String(c.body.text || '')).join(' | ');
+  assert.ok(!/غلط/.test(all), 'مفيش كشف للاسم على كلام عادي');
+});
